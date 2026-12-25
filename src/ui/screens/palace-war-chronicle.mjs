@@ -775,70 +775,83 @@ const PALACE_WAR_CSS = `
 }
 .tm09-header-plaque {
   position: absolute;
-  left: 11%;
-  top: 13%;
+  left: 42px;
+  top: 14px;
   z-index: 22;
-  padding: 9px 18px;
-  background: rgba(24, 19, 14, 0.92);
-  border: 1.5px solid #C5A055;
-  box-shadow: inset 0 0 0 2px rgba(24, 19, 14, 0.9), inset 0 0 0 3px rgba(197, 160, 85, 0.35), 0 8px 20px rgba(0, 0, 0, 0.52);
+  padding: 7px 15px;
+  background: rgba(24, 19, 14, 0.78);
+  backdrop-filter: blur(5px);
+  border: 1.3px solid rgba(197, 160, 85, 0.78);
+  box-shadow: inset 0 0 0 1.8px rgba(24, 19, 14, 0.75), 0 5px 14px rgba(0, 0, 0, 0.38);
   color: #F2E3C2;
+  opacity: 0.88;
+  transition: opacity 0.18s ease, background 0.18s ease;
+}
+.tm09-header-plaque:hover {
+  opacity: 1;
+  background: rgba(24, 19, 14, 0.94);
 }
 .tm09-header-title {
-  font-size: clamp(17px, 1.65vw, 22px);
+  font-size: clamp(15px, 1.45vw, 19px);
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
 }
 .tm09-header-sub {
-  margin-top: 3px;
-  font-size: 12.5px;
+  margin-top: 2px;
+  font-size: 11.5px;
   color: #D8BE87;
   letter-spacing: 0.08em;
 }
 
-/* Hanging Charred-Wood Commander Plaque on Red Cord (1:1 vs Concept Art 09) */
+/* Hanging Charred-Wood Commander Plaque on Red Cord (Tucked Flush Under Top-Left Header) */
 .tm09-commander-cord {
   position: absolute;
-  left: 9.2%;
-  top: 22.8%;
-  width: 3px;
-  height: 48px;
+  left: 102px;
+  top: 68px;
+  width: 2.5px;
+  height: 20px;
   background: linear-gradient(180deg, #B52A21, #68140E);
-  box-shadow: 1px 0 3px rgba(0, 0, 0, 0.35);
+  box-shadow: 1px 0 3px rgba(0, 0, 0, 0.30);
   z-index: 20;
 }
 .tm09-commander-cord::before {
   content: "";
   position: absolute;
   top: -4px;
-  left: -3.5px;
-  width: 10px;
-  height: 10px;
+  left: -3.2px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #F2D68D, #946D28);
   border: 1px solid #4A3210;
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
 }
 .tm09-commander-plaque {
   position: absolute;
-  left: 3.6%;
-  top: 29.5%;
-  width: clamp(134px, 11.5vw, 162px);
+  left: 42px;
+  top: 88px;
+  width: clamp(118px, 10vw, 140px);
   z-index: 22;
-  padding: 12px 10px 14px;
-  background: linear-gradient(180deg, #3A2B20 0%, #241912 60%, #19110C 100%);
-  border: 1.5px solid #8A6B3F;
-  border-radius: 6px;
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.68), inset 0 0 0 2px rgba(20, 14, 10, 0.72);
+  padding: 9px 8px 11px;
+  background: linear-gradient(180deg, rgba(58, 43, 32, 0.84) 0%, rgba(36, 25, 18, 0.88) 60%, rgba(25, 17, 12, 0.90) 100%);
+  backdrop-filter: blur(5px);
+  border: 1.3px solid rgba(138, 107, 63, 0.82);
+  border-radius: 5px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 0 0 1.8px rgba(20, 14, 10, 0.68);
   color: #EFE1C4;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  opacity: 0.84;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+.tm09-commander-plaque:hover {
+  opacity: 1;
 }
 .tm09-cmd-portrait {
   width: 100%;
-  height: clamp(118px, 11vw, 148px);
+  height: clamp(102px, 9.5vw, 126px);
   border: 1px solid #8F7248;
   overflow: hidden;
   background: #2C2119;
@@ -854,10 +867,10 @@ const PALACE_WAR_CSS = `
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  font-size: 14px;
+  gap: 2px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   text-align: center;
 }
 
@@ -908,26 +921,33 @@ const PALACE_WAR_CSS = `
   box-shadow: 0 2px 8px rgba(132, 28, 20, 0.45);
 }
 
-/* Northern Frontier Foreign Polities Strip & Canal Label */
+/* Northern Frontier Foreign Polities Strip & Canal Label (Flush Top Margin — Clear Map!) */
 .tm09-polity-strip {
   position: absolute;
-  top: 13.5%;
-  right: 17%;
+  top: 16px;
+  right: 98px;
   z-index: 22;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   flex-wrap: wrap;
+  opacity: 0.80;
+  transition: opacity 0.18s ease;
+}
+.tm09-polity-strip:hover {
+  opacity: 1;
 }
 .tm09-polity-tag {
-  padding: 4px 10px;
-  background: rgba(24, 19, 14, 0.86);
-  border: 1px solid rgba(184, 149, 79, 0.6);
+  padding: 4px 9px;
+  background: rgba(24, 19, 14, 0.74);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(184, 149, 79, 0.54);
   color: #EAD8B4;
-  font-size: 12px;
-  letter-spacing: 0.08em;
+  font-size: 11.5px;
+  letter-spacing: 0.06em;
+  border-radius: 2px;
 }
 .tm09-polity-tag.hostile {
-  border-color: #C93A2B;
+  border-color: rgba(201, 58, 43, 0.85);
   color: #FFC6BE;
 }
 .tm09-canal-badge {
@@ -938,53 +958,58 @@ const PALACE_WAR_CSS = `
   z-index: 18;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  padding: 7px 5px;
-  background: rgba(245, 236, 214, 0.88);
-  border: 1px solid rgba(154, 118, 58, 0.72);
-  box-shadow: 0 3px 10px rgba(32, 22, 10, 0.20), inset 0 0 0 1px rgba(255, 249, 234, 0.65);
+  padding: 5px 4px;
+  background: rgba(245, 236, 214, 0.66);
+  backdrop-filter: blur(2px);
+  border: 1px solid rgba(154, 118, 58, 0.50);
+  box-shadow: 0 2px 8px rgba(32, 22, 10, 0.14);
   color: #3D2B14;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.12em;
   pointer-events: none;
 }
 
-/* Bottom 4 Vertical Engraved Dark-Gold Military Command Plaques (1:1 vs Concept Art 09) */
+/* Bottom 4 Vertical Engraved Dark-Gold Military Command Plaques (Compact Translucent Anchor) */
 .tm09-command-bar {
   position: absolute;
   left: 50%;
-  bottom: 18px;
+  bottom: 12px;
   transform: translateX(-50%);
   z-index: 26;
   display: flex;
   align-items: flex-end;
-  gap: 16px;
+  gap: 12px;
 }
 .tm09-cmd-tile {
   writing-mode: vertical-rl;
   text-orientation: upright;
   font-family: inherit;
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 700;
-  letter-spacing: 0.24em;
-  padding: 16px 12px;
-  background: linear-gradient(180deg, #2D261F 0%, #15120E 100%);
+  letter-spacing: 0.2em;
+  padding: 11px 9px;
+  background: linear-gradient(180deg, rgba(45, 38, 31, 0.86) 0%, rgba(21, 18, 14, 0.90) 100%);
+  backdrop-filter: blur(4px);
   color: #EED8A8;
-  border: 2px solid #B8954F;
-  border-radius: 18px;
-  box-shadow: inset 0 0 0 2px #14110E, inset 0 0 0 3px rgba(212, 174, 96, 0.42), 0 10px 24px rgba(0, 0, 0, 0.72);
+  border: 1.6px solid rgba(184, 149, 79, 0.84);
+  border-radius: 14px;
+  box-shadow: inset 0 0 0 1.8px rgba(20, 17, 14, 0.78), 0 6px 18px rgba(0, 0, 0, 0.54);
   cursor: pointer;
-  transition: transform 0.15s ease, filter 0.15s ease;
+  opacity: 0.84;
+  transition: transform 0.15s ease, filter 0.15s ease, opacity 0.16s ease;
 }
 .tm09-cmd-tile:hover:enabled {
+  opacity: 1;
   transform: translateY(-4px);
-  filter: brightness(1.16);
+  filter: brightness(1.14);
   border-color: #F2D186;
 }
 .tm09-cmd-tile.primary {
-  background: linear-gradient(180deg, #8F221A 0%, #57120D 100%);
+  background: linear-gradient(180deg, rgba(143, 34, 26, 0.88) 0%, rgba(87, 18, 13, 0.92) 100%);
   border-color: #E7C374;
   color: #FFF5E5;
+  opacity: 0.90;
 }
 .tm09-cmd-tile:disabled {
   opacity: 0.42;
@@ -2467,11 +2492,11 @@ export function createPalaceWarChronicleScreens({
           h('path', {
             d: `M ${pFrom[0]} ${pFrom[1]} Q ${pCtrl[0]} ${pCtrl[1]} ${pTo[0]} ${pTo[1]}`,
             fill: 'none',
-            stroke: 'rgba(138, 30, 22, 0.45)',
-            strokeWidth: 0.65,
+            stroke: 'rgba(138, 30, 22, 0.28)',
+            strokeWidth: 0.52,
             strokeDasharray: '1.8 1.2',
           }),
-          h('circle', { cx: pTo[0], cy: pTo[1], r: 0.9, fill: 'rgba(154, 34, 24, 0.58)' })
+          h('circle', { cx: pTo[0], cy: pTo[1], r: 0.72, fill: 'rgba(154, 34, 24, 0.40)' })
         );
       })(),
 

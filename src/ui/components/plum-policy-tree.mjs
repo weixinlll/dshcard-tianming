@@ -8,6 +8,155 @@
 const PPT_CANVAS_W = 1000;
 const PPT_CANVAS_H = 620;
 
+// Sculpted Wang Mian ink-wash plum canopy coordinates: 4 soaring organic boughs radiating from
+// a single gnarled lower-left trunk (no rigid vertical flowchart columns!).
+const PPT_ORGANIC_POSITIONS = Object.freeze({
+  // Ancient Trunk Heart Forks
+  kaocheng_law: { x: 156, y: 148 },
+  single_whip: { x: 162, y: 312 },
+  // Bough 1: 考成吏治 (high arching crown bough)
+  six_office_deadline: { x: 292, y: 92 },
+  integrity_stipend: { x: 318, y: 174 },
+  capital_evaluation: { x: 488, y: 68 },
+  secret_memorial_sys: { x: 514, y: 142 },
+  post_station_cut: { x: 690, y: 170 },
+  audit_censorate: { x: 878, y: 98 },
+  // Bough 2: 户部赋役 (central sweeping heart bough)
+  land_survey: { x: 320, y: 258 },
+  silver_conversion: { x: 324, y: 342 },
+  fish_scale_register: { x: 506, y: 224 },
+  meltage_fee_reform: { x: 522, y: 304 },
+  audit_noble_estates: { x: 700, y: 230 },
+  tanding_rudi: { x: 888, y: 256 },
+  // Bough 3: 商贸海疆 (undulating mid-lower bough)
+  maritime_opening: { x: 288, y: 426 },
+  strict_sea_ban: { x: 228, y: 516 },
+  yuegang_customs: { x: 486, y: 382 },
+  salt_ticket_reform: { x: 496, y: 454 },
+  nanyang_silver_fleet: { x: 690, y: 312 },
+  chartered_sea_guild: { x: 706, y: 386 },
+  merchant_salt_monopoly: { x: 702, y: 454 },
+  copper_coin_foundry: { x: 884, y: 376 },
+  // Bough 4: 军工格物 (dramatic sweeping lower-right bough)
+  western_astronomy: { x: 374, y: 558 },
+  hongyi_cannon: { x: 474, y: 524 },
+  hydraulic_farming: { x: 568, y: 574 },
+  tiangong_ordnance: { x: 682, y: 528 },
+  kunyu_cartography: { x: 764, y: 576 },
+  rapid_breech_cannon: { x: 882, y: 472 },
+  wagon_fire_array: { x: 884, y: 550 },
+});
+
+// Pure-SVG ancient Wang Mian gnarled trunk segments & poetic extending shoots
+const PPT_TRUNK_LIMBS = Object.freeze([
+  // Main ancient gnarled plum trunk rising from bottom-left into 一条鞭法 heart fork
+  {
+    id: 'trunk_base',
+    pts: [[16, 626], [42, 558], [76, 488], [108, 424], [136, 362], [162, 312]],
+    r0: 25,
+    r1: 11.5,
+    seed: 11,
+  },
+  // Upper sinuous trunk fork soaring from main bend into 考成法
+  {
+    id: 'trunk_upper',
+    pts: [[134, 366], [116, 294], [112, 224], [130, 178], [156, 148]],
+    r0: 13.5,
+    r1: 7.4,
+    seed: 23,
+  },
+  // Sweeping ancient back-shoot to upper-left corner for Song painting balance
+  {
+    id: 'shoot_nw',
+    pts: [[116, 232], [86, 188], [62, 132], [44, 78]],
+    r0: 5.2,
+    r1: 1.0,
+    seed: 31,
+  },
+  // Graceful fine top shoots beyond 考成法 / 京察大计 / 都察总核
+  {
+    id: 'shoot_top_1',
+    pts: [[292, 92], [336, 54], [386, 34]],
+    r0: 3.1,
+    r1: 0.7,
+    seed: 37,
+  },
+  {
+    id: 'shoot_top_2',
+    pts: [[488, 68], [556, 36], [634, 24]],
+    r0: 2.8,
+    r1: 0.65,
+    seed: 41,
+  },
+  {
+    id: 'shoot_tip_ne',
+    pts: [[878, 98], [928, 74], [972, 48]],
+    r0: 2.9,
+    r1: 0.65,
+    seed: 47,
+  },
+  {
+    id: 'shoot_tip_e1',
+    pts: [[888, 256], [942, 238], [982, 212]],
+    r0: 2.7,
+    r1: 0.6,
+    seed: 53,
+  },
+  {
+    id: 'shoot_tip_e2',
+    pts: [[884, 376], [938, 362], [978, 336]],
+    r0: 2.5,
+    r1: 0.6,
+    seed: 59,
+  },
+  {
+    id: 'shoot_tip_se',
+    pts: [[884, 550], [936, 542], [980, 518]],
+    r0: 2.4,
+    r1: 0.6,
+    seed: 61,
+  },
+  // Lower gnarled root spur feeding 严禁保漕 / 西洋格物 organically
+  {
+    id: 'trunk_root_spur',
+    pts: [[72, 496], [124, 526], [176, 536], [228, 516]],
+    r0: 8.6,
+    r1: 3.4,
+    seed: 67,
+  },
+  {
+    id: 'shoot_sw_moss',
+    pts: [[48, 550], [22, 512], [12, 464]],
+    r0: 4.4,
+    r1: 0.85,
+    seed: 71,
+  },
+]);
+
+// Subtle decorative unpainted tiny winter ink-buds perched along outer bare shoots
+const PPT_DECOR_BUDS = Object.freeze([
+  { x: 52, y: 102, r: 2.6, blush: true },
+  { x: 358, y: 44, r: 2.4, blush: false },
+  { x: 598, y: 29, r: 2.5, blush: true },
+  { x: 948, y: 62, r: 2.8, blush: true },
+  { x: 960, y: 224, r: 2.5, blush: false },
+  { x: 956, y: 348, r: 2.6, blush: true },
+  { x: 954, y: 530, r: 2.4, blush: false },
+  { x: 18, y: 486, r: 2.3, blush: false },
+]);
+
+// Wang Mian ink moss dots (点苔) scattered organically along the gnarled trunk
+const PPT_MOSS_DOTS = Object.freeze([
+  { x: 34, y: 582, rx: 4.8, ry: 2.6, rot: -28 },
+  { x: 56, y: 534, rx: 3.9, ry: 2.2, rot: -16 },
+  { x: 84, y: 472, rx: 4.5, ry: 2.4, rot: -22 },
+  { x: 108, y: 422, rx: 3.6, ry: 2.0, rot: -12 },
+  { x: 124, y: 374, rx: 4.2, ry: 2.2, rot: -34 },
+  { x: 118, y: 266, rx: 3.5, ry: 2.0, rot: 14 },
+  { x: 122, y: 204, rx: 3.8, ry: 2.1, rot: -18 },
+  { x: 102, y: 516, rx: 3.6, ry: 1.9, rot: 12 },
+]);
+
 const PPT_LEGACY_ALIAS_MAP = Object.freeze({
   kaocheng_law: 'kaocheng',
   maritime_opening: 'maritime_trade',
@@ -109,19 +258,19 @@ const PPT_STYLE_CSS = `
 .ppt-bg-art {
   position: absolute;
   inset: 0;
-  background-size: cover;
-  background-position: left bottom;
-  opacity: 0.96;
-  filter: saturate(0.95) contrast(1.04);
+  background:
+    radial-gradient(ellipse at 20% 88%, rgba(164, 134, 92, 0.24) 0%, rgba(164, 134, 92, 0) 48%),
+    radial-gradient(ellipse at 78% 18%, rgba(252, 246, 232, 0.65) 0%, rgba(235, 222, 198, 0.14) 58%, rgba(196, 172, 134, 0.22) 100%),
+    linear-gradient(155deg, #F6EFE0 0%, #EDE2CC 48%, #E2D3B7 100%);
   pointer-events: none;
 }
 .ppt-paper-wash {
   position: absolute;
   inset: 0;
   background:
-    repeating-linear-gradient(0deg, rgba(118, 88, 48, 0.028) 0 1px, transparent 1px 4px),
-    repeating-linear-gradient(90deg, rgba(118, 88, 48, 0.014) 0 1px, transparent 1px 11px),
-    radial-gradient(ellipse at 65% 42%, rgba(250, 244, 232, 0.14) 0%, rgba(226, 212, 186, 0.1) 55%, rgba(154, 124, 82, 0.28) 100%);
+    repeating-linear-gradient(0deg, rgba(118, 88, 48, 0.024) 0 1px, transparent 1px 4px),
+    repeating-linear-gradient(90deg, rgba(118, 88, 48, 0.016) 0 1px, transparent 1px 13px),
+    radial-gradient(ellipse at 55% 46%, rgba(252, 246, 234, 0.18) 0%, rgba(226, 212, 186, 0.08) 58%, rgba(142, 112, 72, 0.26) 100%);
   pointer-events: none;
 }
 .ppt-topbar {
@@ -630,12 +779,101 @@ function pptGetNodeStatus(node, reforms, nodeMap) {
 
 function pptMakeCubicPath(x1, y1, x2, y2, curveSeed = 0) {
   const dx = x2 - x1;
-  const bend = ((curveSeed % 5) - 2) * 8;
-  const cx1 = x1 + dx * 0.42;
-  const cy1 = y1 + (y2 - y1) * 0.16 + bend;
-  const cx2 = x1 + dx * 0.62;
-  const cy2 = y2 - (y2 - y1) * 0.14 - bend * 0.7;
+  const dy = y2 - y1;
+  const bend = ((curveSeed % 5) - 2) * 10;
+  const cx1 = x1 + dx * 0.36;
+  const cy1 = y1 + dy * 0.14 + bend;
+  const cx2 = x1 + dx * 0.66;
+  const cy2 = y2 - dy * 0.18 - bend * 0.65;
   return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${cx1.toFixed(1)} ${cy1.toFixed(1)}, ${cx2.toFixed(1)} ${cy2.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+}
+
+// Pure-SVG calligraphic tapered variable-width ink plum branch generator (折枝焦墨枯笔)
+function pptBuildTaperedPolygon(samples, rStart, rEnd, seed = 1) {
+  if (!samples || samples.length < 2) return '';
+  const n = samples.length;
+  const leftPts = [];
+  const rightPts = [];
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1);
+    const p = samples[i];
+    const prev = samples[Math.max(0, i - 1)];
+    const next = samples[Math.min(n - 1, i + 1)];
+    let tx = next[0] - prev[0];
+    let ty = next[1] - prev[1];
+    const len = Math.hypot(tx, ty) || 1;
+    tx /= len;
+    ty /= len;
+    const nx = -ty;
+    const ny = tx;
+    // Slight organic bark gnarl & node swell
+    const gnarl = 1 + 0.16 * Math.sin(t * Math.PI * 3.2 + seed * 1.7) + 0.08 * Math.cos(t * Math.PI * 6.5 + seed);
+    const r = Math.max(0.45, (rStart + (rEnd - rStart) * Math.pow(t, 0.86)) * gnarl);
+    leftPts.push([p[0] + nx * r, p[1] + ny * r]);
+    rightPts.push([p[0] - nx * r, p[1] - ny * r]);
+  }
+  const fwd = leftPts.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`).join(' ');
+  const bwd = rightPts
+    .reverse()
+    .map(pt => `L ${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`)
+    .join(' ');
+  return `${fwd} ${bwd} Z`;
+}
+
+function pptSamplePolylineCatmull(ctrlPts, stepsPerSeg = 5) {
+  if (!ctrlPts || ctrlPts.length < 2) return ctrlPts || [];
+  const out = [];
+  for (let i = 0; i < ctrlPts.length - 1; i++) {
+    const p0 = ctrlPts[Math.max(0, i - 1)];
+    const p1 = ctrlPts[i];
+    const p2 = ctrlPts[i + 1];
+    const p3 = ctrlPts[Math.min(ctrlPts.length - 1, i + 2)];
+    for (let s = 0; s < stepsPerSeg; s++) {
+      const t = s / stepsPerSeg;
+      const t2 = t * t;
+      const t3 = t2 * t;
+      const x =
+        0.5 *
+        (2 * p1[0] +
+          (-p0[0] + p2[0]) * t +
+          (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+          (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+      const y =
+        0.5 *
+        (2 * p1[1] +
+          (-p0[1] + p2[1]) * t +
+          (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+          (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+      out.push([x, y]);
+    }
+  }
+  out.push(ctrlPts[ctrlPts.length - 1]);
+  return out;
+}
+
+function pptBuildOrganicBranchShapes(x1, y1, x2, y2, rStart, rEnd, curveSeed = 0) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const bend = ((curveSeed % 5) - 2) * 11;
+  // Calligraphic Wang Mian slight angular elbow (梅枝折势)
+  const k1x = x1 + dx * 0.34;
+  const k1y = y1 + dy * 0.16 + bend;
+  const k2x = x1 + dx * 0.67;
+  const k2y = y2 - dy * 0.19 - bend * 0.6;
+  const samples = [];
+  const N = 14;
+  for (let i = 0; i <= N; i++) {
+    const t = i / N;
+    const mt = 1 - t;
+    const bx = mt * mt * mt * x1 + 3 * mt * mt * t * k1x + 3 * mt * t * t * k2x + t * t * t * x2;
+    const by = mt * mt * mt * y1 + 3 * mt * mt * t * k1y + 3 * mt * t * t * k2y + t * t * t * y2;
+    // Tiny calligraphic dry-brush kink mid-branch
+    const kink = Math.sin(t * Math.PI) * Math.sin(t * Math.PI * 2 + curveSeed * 1.3) * 3.4;
+    samples.push([bx, by + kink]);
+  }
+  const polyD = pptBuildTaperedPolygon(samples, rStart, rEnd, curveSeed + 3);
+  const centerD = `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${k1x.toFixed(1)} ${k1y.toFixed(1)}, ${k2x.toFixed(1)} ${k2y.toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  return { polyD, centerD };
 }
 
 function pptCollectAncestors(nodeId, nodeMap, out = new Set()) {
@@ -668,7 +906,8 @@ function pptMergeTreeNodes(staticNodes, customNodes) {
   for (const n of baseList) {
     if (n && n.id && !seen.has(n.id)) {
       seen.add(n.id);
-      out.push(n);
+      const organic = PPT_ORGANIC_POSITIONS[n.id];
+      out.push(organic ? { ...n, treeX: organic.x, treeY: organic.y } : n);
     }
   }
   const customs = Array.isArray(customNodes)
@@ -769,16 +1008,22 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
           })
         : null,
 
-      // Soft translucent rice-paper dab behind bud/locked nodes only (keeps Xuan fibers alive!)
-      status !== 'completed'
+      // Delicate translucent calyx glow only on ready-to-bloom buds (zero loud white sticker circles on locked twigs!)
+      status === 'unlocked'
         ? h('circle', {
-            r: 15.5,
-            fill: status === 'excluded' ? 'rgba(208, 200, 188, 0.42)' : 'rgba(249, 242, 228, 0.56)',
-            stroke: isCustom ? 'rgba(46, 108, 95, 0.6)' : status === 'unlocked' ? 'rgba(138, 108, 62, 0.4)' : 'none',
-            strokeWidth: isCustom ? 1.3 : 0.9,
-            strokeDasharray: status === 'locked' ? '3 3' : undefined,
+            r: 13.5,
+            fill: 'rgba(252, 246, 232, 0.72)',
+            stroke: isCustom ? 'rgba(46, 108, 95, 0.65)' : 'rgba(176, 126, 48, 0.56)',
+            strokeWidth: isCustom ? 1.3 : 1.0,
           })
-        : null,
+        : status === 'locked'
+          ? h('circle', {
+              r: 6.2,
+              fill: 'rgba(244, 235, 218, 0.62)',
+              stroke: 'rgba(84, 70, 54, 0.45)',
+              strokeWidth: 0.9,
+            })
+          : null,
 
       // Active golden brush progress arc
       status === 'active'
@@ -1113,7 +1358,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
     const [onlySprouted, setOnlySprouted] = React.useState(false);
     const [internalSelectedId, setInternalSelectedId] = React.useState('kaocheng_law');
     const [hoveredId, setHoveredId] = React.useState(null);
-    const [detailCollapsed, setDetailCollapsed] = React.useState(false);
+    const [detailCollapsed, setDetailCollapsed] = React.useState(true);
     const [sproutOpen, setSproutOpen] = React.useState(false);
     const [sproutText, setSproutText] = React.useState('');
     const [bursts, setBursts] = React.useState([]);
@@ -1126,12 +1371,6 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
 
     const selectedId = controlledId && nodeMap[controlledId] ? controlledId : nodeMap[internalSelectedId] ? internalSelectedId : allNodes[0]?.id || 'single_whip';
     const selectedNode = nodeMap[selectedId] || allNodes[0];
-
-    const assetFn = typeof propResolver === 'function' ? propResolver : resolveAssetUrl;
-    const bgCanvasUrl =
-      typeof assetFn === 'function'
-        ? assetFn('bg_17_ink_plum_master.jpg') || assetFn('bg_16_plum_scroll_canvas.jpg') || assetFn('bg_05_plum_scroll.jpg') || ''
-        : '';
 
     const safeSfx = kind => {
       if (typeof playSfx !== 'function') return;
@@ -1299,10 +1538,16 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
       setInternalSelectedId(node.id);
       setDetailCollapsed(false);
       setSproutOpen(false);
-      const st = statusMap[node.id]?.status;
+      const stInfo = statusMap[node.id];
+      const st = stInfo?.status;
       spawnBurst(node, st === 'completed' ? 'big' : 'normal');
       safeSfx(st === 'completed' || st === 'active' ? 'bloom' : 'bell');
-      if (typeof onSelectReform === 'function') onSelectReform(node);
+      if (typeof onSelectReform === 'function') {
+        onSelectReform({
+          ...node,
+          missingParentNames: stInfo?.missingParents || [],
+        });
+      }
     };
 
     const handleLaunch = node => {
@@ -1387,21 +1632,11 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
       }
     }
 
-    // Organic shoot tendons springing directly out of the Wang Mian painted trunk forks in bg_17_ink_plum_master.jpg
-    const rootPaths = [
-      { id: 'rt_upper', d: 'M 218 148 C 180 132, 148 126, 118 124', w: 6.4 },
-      { id: 'rt_main', d: 'M 244 378 C 196 340, 154 308, 118 282', w: 7.4 },
-      { id: 'rt_twig_low', d: 'M 366 446 C 376 502, 376 544, 374 578', w: 4.2 },
-    ];
-
     return h(
       'div',
       { className: 'ppt-root', 'aria-label': '宋明水墨梅树国策科技树' },
       h('style', null, PPT_STYLE_CSS),
-      h('div', {
-        className: 'ppt-bg-art',
-        style: bgCanvasUrl ? { backgroundImage: `url("${bgCanvasUrl}")` } : undefined,
-      }),
+      h('div', { className: 'ppt-bg-art' }),
       h('div', { className: 'ppt-paper-wash' }),
 
       // Top Branch Navigation & Controls
@@ -1542,67 +1777,83 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
             )
           ),
 
-          // Painted Trunk Anchor Roots (wet ink soaking into raw Xuan)
+          // Distant misty Song-Ming mountain wash & subtle poetic calligraphy seal (negative space harmony)
           h(
             'g',
-            { fill: 'none', strokeLinecap: 'round', className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-branch)' },
-            rootPaths.map(rp =>
-              h(
+            { pointerEvents: 'none', opacity: 0.22 },
+            h('path', {
+              d: 'M 0 568 Q 160 492, 330 532 T 660 498 T 1000 540 L 1000 620 L 0 620 Z',
+              fill: 'rgba(136, 122, 102, 0.34)',
+            }),
+            h('path', {
+              d: 'M 420 620 Q 590 546, 780 572 T 1000 548 L 1000 620 Z',
+              fill: 'rgba(108, 96, 80, 0.22)',
+            }),
+            // Subtle Song-Ming colophon inscription in serene upper-right sky
+            h(
+              'text',
+              {
+                x: 964,
+                y: 122,
+                fontSize: 12.5,
+                fill: '#46382A',
+                style: { writingMode: 'vertical-rl', letterSpacing: '0.26em' },
+              },
+              '宣德墨梅国策谱'
+            ),
+            h('rect', { x: 954, y: 248, width: 17, height: 17, rx: 1.5, fill: 'none', stroke: '#9E221B', strokeWidth: 1.2, opacity: 0.72 }),
+            h('text', { x: 962.5, y: 260, textAnchor: 'middle', fontSize: 9.5, fontWeight: 700, fill: '#9E221B', opacity: 0.78 }, '御')
+          ),
+
+          // 100% Pure-SVG Wang Mian Ancient Gnarled Plum Trunk & Artistic Extending Bare Shoots (焦墨老梅干)
+          h(
+            'g',
+            { className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-branch)', pointerEvents: 'none' },
+            PPT_TRUNK_LIMBS.map(limb => {
+              const sampled = pptSamplePolylineCatmull(limb.pts, 6);
+              const polyD = pptBuildTaperedPolygon(sampled, limb.r0, limb.r1, limb.seed);
+              const innerD = pptBuildTaperedPolygon(sampled, limb.r0 * 0.42, limb.r1 * 0.36, limb.seed + 5);
+              return h(
                 'g',
-                { key: rp.id },
-                h('path', { d: rp.d, stroke: 'rgba(26, 20, 14, 0.72)', strokeWidth: rp.w }),
-                h('path', { d: rp.d, stroke: 'rgba(196, 152, 72, 0.36)', strokeWidth: Math.max(1.1, rp.w * 0.14) })
-              )
+                { key: limb.id },
+                // Soft ink-wash soak edge
+                h('path', { d: polyD, fill: '#2B2219', fillOpacity: limb.r0 >= 10 ? 0.88 : 0.64 }),
+                // Dry-brush pale Xuan bark streak (飞白) on thick gnarled trunk
+                limb.r0 >= 8
+                  ? h('path', { d: innerD, fill: '#E8DCC6', fillOpacity: 0.16, transform: 'translate(-2, -1.5)' })
+                  : null
+              );
+            }),
+            // Wang Mian ink moss dots (点苔) along gnarled bark
+            PPT_MOSS_DOTS.map((m, idx) =>
+              h('ellipse', {
+                key: `moss-${idx}`,
+                cx: m.x,
+                cy: m.y,
+                rx: m.rx,
+                ry: m.ry,
+                transform: `rotate(${m.rot} ${m.x} ${m.y})`,
+                fill: '#1A140F',
+                fillOpacity: 0.78,
+              })
+            ),
+            // Tiny decorative buds along outer extending shoots
+            PPT_DECOR_BUDS.map((b, idx) =>
+              h('circle', {
+                key: `dbud-${idx}`,
+                cx: b.x,
+                cy: b.y,
+                r: b.r,
+                fill: b.blush ? '#B84A3E' : '#3C3025',
+                fillOpacity: b.blush ? 0.62 : 0.56,
+              })
             )
           ),
 
-          // Mutual-Exclusion Dashed Withered Curves
+          // Organic Tapered Calligraphic Ink Plum Branches (Parent -> Child ARE the living plum boughs!)
           h(
             'g',
-            { fill: 'none' },
-            exclPairs.map(([a, b]) => {
-              const mx = (a.treeX + b.treeX) / 2;
-              const my = (a.treeY + b.treeY) / 2;
-              const dimmed = activeBranch !== 'all' && a.branch !== activeBranch && b.branch !== activeBranch;
-              return h(
-                'g',
-                { key: `ex-${a.id}-${b.id}`, opacity: dimmed ? 0.18 : 0.72 },
-                h('path', {
-                  d: `M ${a.treeX} ${a.treeY} Q ${mx + 14} ${my}, ${b.treeX} ${b.treeY}`,
-                  stroke: '#8D3A31',
-                  strokeWidth: 1.5,
-                  strokeDasharray: '4 4',
-                }),
-                h('rect', {
-                  x: mx - 6,
-                  y: my - 7,
-                  width: 26,
-                  height: 14,
-                  rx: 7,
-                  fill: 'rgba(248, 238, 222, 0.92)',
-                  stroke: '#9E3228',
-                  strokeWidth: 0.9,
-                }),
-                h(
-                  'text',
-                  {
-                    x: mx + 7,
-                    y: my + 3.2,
-                    textAnchor: 'middle',
-                    fontSize: 8.5,
-                    fontWeight: 700,
-                    fill: '#8E231B',
-                  },
-                  '互斥'
-                )
-              );
-            })
-          ),
-
-          // Organic Tapered Ink Branches (Parent -> Child, soaked into raw Xuan paper)
-          h(
-            'g',
-            { fill: 'none', strokeLinecap: 'round', className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-branch)' },
+            { className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-branch)' },
             allNodes.flatMap((child, idx) =>
               (child.parentIds || [])
                 .map(pid => nodeMap[pid])
@@ -1610,8 +1861,18 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
                 .map((parent, pIdx) => {
                   const pStatus = statusMap[parent.id]?.status;
                   const cStatus = statusMap[child.id]?.status;
-                  const branchD = pptMakeCubicPath(parent.treeX, parent.treeY, child.treeX, child.treeY, idx + pIdx * 3);
-                  const strokeW = Math.max(2.6, 8.2 - (child.tier || 0) * 1.35);
+                  const isSecondaryLink = pIdx > 0;
+                  const baseR0 = Math.max(2.0, (isSecondaryLink ? 3.2 : 6.4) - (child.tier || 0) * 0.95);
+                  const baseR1 = Math.max(1.15, baseR0 * 0.58);
+                  const { polyD, centerD } = pptBuildOrganicBranchShapes(
+                    parent.treeX,
+                    parent.treeY,
+                    child.treeX,
+                    child.treeY,
+                    baseR0,
+                    baseR1,
+                    idx + pIdx * 5
+                  );
 
                   const isDescendantEdge =
                     (focusId === parent.id && focusDescendants.has(child.id)) ||
@@ -1622,42 +1883,48 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
                     isDescendantEdge;
 
                   const dimmed = !isInActiveBranch(child) && !isInActiveBranch(parent) && !isOnFocusPath;
+                  const isCompletedEdge = cStatus === 'completed' && pStatus === 'completed';
+                  const isActiveTwig = pStatus === 'completed' && cStatus !== 'excluded';
                   const branchColor =
                     cStatus === 'excluded'
-                      ? '#8B8378'
-                      : cStatus === 'completed' && pStatus === 'completed'
-                        ? '#4A1813'
-                        : pStatus === 'completed'
-                          ? '#271E16'
-                          : '#6A5F52';
+                      ? '#8A8074'
+                      : isCompletedEdge
+                        ? '#231611'
+                        : isActiveTwig
+                          ? '#2E2319'
+                          : '#5E5245';
+                  const branchOpacity =
+                    cStatus === 'excluded'
+                      ? 0.24
+                      : isOnFocusPath
+                        ? 0.92
+                        : isCompletedEdge
+                          ? 0.88
+                          : isActiveTwig
+                            ? 0.72
+                            : isSecondaryLink
+                              ? 0.22
+                              : 0.36;
 
                   return h(
                     'g',
-                    { key: `br-${parent.id}-${child.id}`, opacity: dimmed ? 0.16 : 1 },
-                    // Ink bleed shadow (水墨晕边)
+                    { key: `br-${parent.id}-${child.id}`, opacity: dimmed ? 0.14 : 1 },
+                    // Filled organic variable-width calligraphic ink plum limb (NO ugly dashed flowchart lines!)
                     h('path', {
-                      d: branchD,
-                      stroke: branchColor,
-                      strokeWidth: strokeW + 2.0,
-                      opacity: cStatus === 'excluded' ? 0.18 : pStatus === 'completed' ? 0.28 : 0.12,
+                      d: polyD,
+                      fill: branchColor,
+                      fillOpacity: branchOpacity,
                     }),
-                    // Core ink bough (animated stroke growth when parent completed!)
-                    h('path', {
-                      d: branchD,
-                      stroke: branchColor,
-                      strokeWidth: strokeW * 0.72,
-                      strokeDasharray: cStatus === 'locked' && pStatus !== 'completed' ? '6 5' : undefined,
-                      className: pStatus === 'completed' && cStatus !== 'excluded' ? 'ppt-branch-grow' : undefined,
-                      opacity: cStatus === 'excluded' ? 0.34 : 0.88,
-                    }),
-                    // Luminous gold-ink filament vein (flowing preview along child branches on hover!)
-                    (cStatus === 'completed' && pStatus === 'completed') || isOnFocusPath || child.isCustom
+                    // Delicate living crimson-gold sap highlight ONLY along focused/completed ancestral lineage
+                    isCompletedEdge || isOnFocusPath || child.isCustom
                       ? h('path', {
-                          d: branchD,
-                          stroke: child.isCustom ? '#2F8875' : isDescendantEdge ? '#CE932A' : isOnFocusPath ? '#DBA942' : '#B98732',
-                          strokeWidth: isOnFocusPath ? 2.1 : 1.4,
+                          d: centerD,
+                          fill: 'none',
+                          stroke: child.isCustom ? '#2F8875' : isDescendantEdge ? '#C88928' : isOnFocusPath ? '#D69F3C' : '#9E3828',
+                          strokeWidth: isOnFocusPath ? 1.85 : 1.05,
+                          strokeLinecap: 'round',
                           className: isDescendantEdge ? 'ppt-sap-flow' : undefined,
-                          opacity: isOnFocusPath ? 0.92 : 0.62,
+                          opacity: isOnFocusPath ? 0.88 : 0.42,
                         })
                       : null
                   );
@@ -1665,15 +1932,59 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
             )
           ),
 
-          // Delicate Branch Watermark Calligraphy Labels in Panoramic View
+          // Mutual-Exclusion Subtle Crimson Silk Tie (whisper-thin, never clashes with ink branches)
+          h(
+            'g',
+            { fill: 'none' },
+            exclPairs.map(([a, b]) => {
+              const mx = (a.treeX + b.treeX) / 2;
+              const my = (a.treeY + b.treeY) / 2;
+              const dimmed = activeBranch !== 'all' && a.branch !== activeBranch && b.branch !== activeBranch;
+              const hoveredPair = focusId === a.id || focusId === b.id;
+              return h(
+                'g',
+                { key: `ex-${a.id}-${b.id}`, opacity: dimmed ? 0.12 : hoveredPair ? 0.9 : 0.44 },
+                h('path', {
+                  d: `M ${a.treeX} ${a.treeY} Q ${mx + 14} ${my}, ${b.treeX} ${b.treeY}`,
+                  stroke: '#9B342A',
+                  strokeWidth: hoveredPair ? 1.35 : 0.95,
+                  strokeDasharray: '3 4',
+                }),
+                h('rect', {
+                  x: mx - 6,
+                  y: my - 6.5,
+                  width: 24,
+                  height: 13,
+                  rx: 6.5,
+                  fill: 'rgba(248, 239, 224, 0.92)',
+                  stroke: '#9E3228',
+                  strokeWidth: 0.75,
+                }),
+                h(
+                  'text',
+                  {
+                    x: mx + 6,
+                    y: my + 3,
+                    textAnchor: 'middle',
+                    fontSize: 8,
+                    fontWeight: 700,
+                    fill: '#8E231B',
+                  },
+                  '互斥'
+                )
+              );
+            })
+          ),
+
+          // Subtle Branch Watermark Calligraphy Labels integrated into scroll whitespace
           activeBranch === 'all'
             ? h(
                 'g',
-                { pointerEvents: 'none', opacity: 0.42 },
-                h('text', { x: 40, y: 80, fontSize: 13, fontWeight: 700, fill: '#2B4A4C', letterSpacing: 2 }, '考成吏治'),
-                h('text', { x: 40, y: 244, fontSize: 13, fontWeight: 700, fill: '#7B1E18', letterSpacing: 2 }, '户部赋役'),
-                h('text', { x: 174, y: 452, fontSize: 13, fontWeight: 700, fill: '#865B1A', letterSpacing: 2 }, '商贸海疆'),
-                h('text', { x: 242, y: 582, fontSize: 13, fontWeight: 700, fill: '#572D4B', letterSpacing: 2 }, '军工格物')
+                { pointerEvents: 'none', opacity: 0.48 },
+                h('text', { x: 46, y: 112, fontSize: 12.5, fontWeight: 700, fill: '#2B4A4C', letterSpacing: 2.5 }, '考成吏治'),
+                h('text', { x: 46, y: 274, fontSize: 12.5, fontWeight: 700, fill: '#7B1E18', letterSpacing: 2.5 }, '户部赋役'),
+                h('text', { x: 186, y: 454, fontSize: 12.5, fontWeight: 700, fill: '#865B1A', letterSpacing: 2.5 }, '商贸海疆'),
+                h('text', { x: 256, y: 586, fontSize: 12.5, fontWeight: 700, fill: '#572D4B', letterSpacing: 2.5 }, '军工格物')
               )
             : null,
 

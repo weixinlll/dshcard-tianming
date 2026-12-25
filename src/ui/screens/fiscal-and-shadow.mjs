@@ -8,6 +8,41 @@ import { V4_SCREENS, createPlayerIntent, formatSilverWan, formatRumorSilver } fr
  * Strictly decoupled from Layer 1/2/3/4b. All top-level identifiers globally unique for build.mjs bundling.
  */
 
+const FISCAL_REFORM_NAME_MAP = Object.freeze({
+  kaocheng: '考成法',
+  kaocheng_law: '考成法',
+  six_office_deadline: '六科限销',
+  integrity_stipend: '养廉银制',
+  capital_evaluation: '京察大计',
+  secret_memorial_sys: '密折奏事制',
+  post_station_cut: '裁革驿站冗费',
+  audit_censorate: '都察总核院',
+  single_whip: '一条鞭法',
+  land_survey: '清丈田亩',
+  silver_conversion: '折银归并',
+  fish_scale_register: '重造鱼鳞册',
+  meltage_fee_reform: '火耗归公',
+  audit_noble_estates: '清查勋戚庄田',
+  tanding_rudi: '摊丁入亩试行',
+  maritime_trade: '开海通商',
+  maritime_opening: '开海通商',
+  strict_sea_ban: '申严海禁保漕',
+  yuegang_customs: '月港市舶司',
+  salt_ticket_reform: '盐引改票法',
+  nanyang_silver_fleet: '南洋番银入库',
+  chartered_sea_guild: '官督商办海帮',
+  merchant_salt_monopoly: '晋商包揽盐引',
+  copper_coin_foundry: '开炉铸精铜钱',
+  red_barbarian_cannon: '红夷火器',
+  hongyi_cannon: '红夷火器',
+  western_astronomy: '西洋历法格物',
+  tiangong_ordnance: '天工火器营',
+  rapid_breech_cannon: '佛郎机连发炮',
+  wagon_fire_array: '车营火攻阵',
+  kunyu_cartography: '坤舆舆图重测',
+  hydraulic_farming: '西洋水车水利',
+});
+
 const PLUM_V4_COORDS = Object.freeze({
   single_whip: { x: 11.5, y: 42, labelPos: 'top', desc: '赋役折银合并一条，稳定岁入根基' },
   kaocheng: { x: 28.5, y: 20, labelPos: 'right', desc: '六科立限销号，逐月肃贪并提振执行度' },
@@ -823,9 +858,18 @@ export function createFiscalAndShadowScreens({
       const ex = readReformSt(exId);
       return ex.unlocked || ex.progress > 0;
     });
-    const missingPrereqNames = reqParents
-      .filter(p => !readReformSt(p).unlocked)
-      .map(p => combinedNodes.find(n => n.id === p)?.name || reformsMeta.find(rm => rm.id === p)?.name || p);
+    const missingPrereqNames =
+      Array.isArray(activeReform.missingParentNames) && activeReform.missingParentNames.length > 0
+        ? activeReform.missingParentNames.map(p => FISCAL_REFORM_NAME_MAP[p] || p)
+        : reqParents
+            .filter(p => !readReformSt(p).unlocked)
+            .map(
+              p =>
+                combinedNodes.find(n => n.id === p)?.name ||
+                reformsMeta.find(rm => rm.id === p)?.name ||
+                FISCAL_REFORM_NAME_MAP[p] ||
+                '前置国策'
+            );
 
     const bgUrl = assetUrl('bg_05_plum_scroll.jpg', props.resolveAssetUrl);
 

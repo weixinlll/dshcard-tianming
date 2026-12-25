@@ -701,9 +701,9 @@ function WMP_drawGraticule(ctx, proj) {
   const isWorld = proj.mode === 'world';
   const step = isWorld ? 30 : proj.mode === 'china' ? 10 : 4;
 
-  // Faint curved meridians
-  ctx.strokeStyle = 'rgba(94, 72, 42, 0.22)';
-  ctx.lineWidth = isWorld ? 0.75 : 0.65;
+  // Ultra-faint antique graticule meridians (never compete with coastlines or routes!)
+  ctx.strokeStyle = 'rgba(94, 72, 42, 0.10)';
+  ctx.lineWidth = isWorld ? 0.65 : 0.55;
   for (let lon = isWorld ? -180 : Math.floor(proj.lonMin / step) * step; lon <= (isWorld ? 180 : proj.lonMax); lon += step) {
     ctx.beginPath();
     const latA = isWorld ? -76 : proj.latMin;
@@ -727,8 +727,8 @@ function WMP_drawGraticule(ctx, proj) {
     const lat = lats[i];
     const isSpecial = isWorld && (lat === 0 || Math.abs(lat - 23.4) < 0.2 || Math.abs(lat + 23.4) < 0.2);
     ctx.save();
-    ctx.strokeStyle = isSpecial ? 'rgba(130, 86, 40, 0.30)' : 'rgba(94, 72, 42, 0.20)';
-    ctx.lineWidth = lat === 0 ? 1.05 : isSpecial ? 0.8 : 0.65;
+    ctx.strokeStyle = isSpecial ? 'rgba(130, 86, 40, 0.14)' : 'rgba(94, 72, 42, 0.09)';
+    ctx.lineWidth = lat === 0 ? 0.85 : isSpecial ? 0.68 : 0.55;
     if (isSpecial && lat !== 0) ctx.setLineDash([6, 4]);
     ctx.beginPath();
     const steps = 40;
@@ -764,8 +764,8 @@ function WMP_drawGraticule(ctx, proj) {
     ctx.save();
     for (let k = 0; k < 16; k++) {
       const ang = (k * Math.PI) / 8;
-      ctx.strokeStyle = k % 4 === 0 ? 'rgba(92, 68, 36, 0.17)' : 'rgba(92, 68, 36, 0.08)';
-      ctx.lineWidth = k % 4 === 0 ? 0.72 : 0.42;
+      ctx.strokeStyle = k % 4 === 0 ? 'rgba(92, 68, 36, 0.09)' : 'rgba(92, 68, 36, 0.04)';
+      ctx.lineWidth = k % 4 === 0 ? 0.60 : 0.35;
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx + Math.cos(ang) * rose.rayLen, cy + Math.sin(ang) * rose.rayLen);

@@ -23,15 +23,76 @@ const WORLD_NODE_BY_ID = Object.freeze(
 );
 
 const VALID_CONTACT_LEVELS = new Set(['unknown', 'heard', 'embassy', 'trade', 'hostile', 'ally']);
-const VALID_MISSION_KINDS = new Set(['explore', 'trade', 'ally', 'pressure']);
+const VALID_MISSION_KINDS = new Set(['explore', 'trade', 'ally', 'pressure', 'vassalize', 'invade', 'annex', 'subvert']);
+const VALID_SPHERES = new Set(['ming', 'spain', 'holland', 'ottoman', 'safavid', 'mughal', 'tokugawa', 'europe_north', 'independent']);
+const VALID_SOVEREIGNTY = new Set(['ming_core', 'ming_vassal', 'ming_protectorate', 'independent', 'rival_colony']);
+const VALID_WAR_STATES = new Set(['peace', 'at_war', 'truce']);
+const VALID_FOG_LEVELS = new Set(['fogged', 'rumored', 'known']);
 const MAX_EXPEDITIONS = 8;
 
+const INITIAL_KNOWN_NODES = new Set(['joseon', 'ryukyu', 'japan', 'taiwan', 'annam', 'luzon']);
+const INITIAL_RUMORED_NODES = new Set(['siam', 'malacca', 'java', 'india', 'samarkand', 'persia']);
+
+function defaultFogLevelForNode(node) {
+  if (node.layer === 'china' || INITIAL_KNOWN_NODES.has(node.id)) return 'known';
+  if (INITIAL_RUMORED_NODES.has(node.id)) return 'rumored';
+  return 'fogged';
+}
+
 const MISSION_META = Object.freeze({
-  explore: Object.freeze({ label: '通使探查', defaultAttitude: 4, defaultCost: 30000 }),
-  trade: Object.freeze({ label: '开市互市', defaultAttitude: 6, defaultCost: 50000 }),
-  ally: Object.freeze({ label: '结好盟约', defaultAttitude: 10, defaultCost: 80000 }),
-  pressure: Object.freeze({ label: '耀武施压', defaultAttitude: -8, defaultCost: 60000 }),
+  explore: Object.freeze({ label: '通使探查', defaultAttitude: 5, defaultCost: 25000 }),
+  trade: Object.freeze({ label: '开市互市', defaultAttitude: 7, defaultCost: 45000 }),
+  ally: Object.freeze({ label: '结好盟约', defaultAttitude: 12, defaultCost: 70000 }),
+  pressure: Object.freeze({ label: '耀武施压', defaultAttitude: -10, defaultCost: 50000 }),
+  subvert: Object.freeze({ label: '离间削防', defaultAttitude: -8, defaultCost: 60000 }),
+  vassalize: Object.freeze({ label: '遣使册封', defaultAttitude: 8, defaultCost: 90000 }),
+  invade: Object.freeze({ label: '兴师远征', defaultAttitude: -24, defaultCost: 140000 }),
+  annex: Object.freeze({ label: '改设都护', defaultAttitude: -12, defaultCost: 160000 }),
 });
+
+const DEFAULT_NODE_GEOPOLITICS = Object.freeze({
+  joseon: { sphere: 'ming', sovereignty: 'ming_vassal', defense: 48 },
+  ryukyu: { sphere: 'ming', sovereignty: 'ming_vassal', defense: 26 },
+  annam: { sphere: 'ming', sovereignty: 'ming_vassal', defense: 44 },
+  taiwan: { sphere: 'holland', sovereignty: 'rival_colony', defense: 34 },
+  siam: { sphere: 'mughal', sovereignty: 'independent', defense: 46 },
+  japan: { sphere: 'tokugawa', sovereignty: 'independent', defense: 78 },
+  luzon: { sphere: 'spain', sovereignty: 'rival_colony', defense: 52 },
+  malacca: { sphere: 'holland', sovereignty: 'rival_colony', defense: 48 },
+  java: { sphere: 'holland', sovereignty: 'rival_colony', defense: 62 },
+  australia: { sphere: 'holland', sovereignty: 'independent', defense: 24 },
+  india: { sphere: 'mughal', sovereignty: 'independent', defense: 74 },
+  samarkand: { sphere: 'safavid', sovereignty: 'independent', defense: 50 },
+  persia: { sphere: 'safavid', sovereignty: 'independent', defense: 72 },
+  mecca: { sphere: 'ottoman', sovereignty: 'independent', defense: 54 },
+  cairo: { sphere: 'ottoman', sovereignty: 'independent', defense: 64 },
+  malindi: { sphere: 'ottoman', sovereignty: 'independent', defense: 36 },
+  cape_good_hope: { sphere: 'holland', sovereignty: 'rival_colony', defense: 42 },
+  moscow: { sphere: 'europe_north', sovereignty: 'independent', defense: 70 },
+  ottoman: { sphere: 'ottoman', sovereignty: 'independent', defense: 86 },
+  holland: { sphere: 'holland', sovereignty: 'independent', defense: 80 },
+  england: { sphere: 'europe_north', sovereignty: 'independent', defense: 78 },
+  papal_rome: { sphere: 'europe_north', sovereignty: 'independent', defense: 58 },
+  europe_west: { sphere: 'spain', sovereignty: 'independent', defense: 88 },
+  california: { sphere: 'spain', sovereignty: 'rival_colony', defense: 32 },
+  mexico: { sphere: 'spain', sovereignty: 'rival_colony', defense: 58 },
+  brazil: { sphere: 'spain', sovereignty: 'rival_colony', defense: 54 },
+  americas: { sphere: 'spain', sovereignty: 'rival_colony', defense: 60 },
+});
+
+function defaultGeopoliticsForNode(node) {
+  if (node.layer === 'china') {
+    return { sphere: 'ming', sovereignty: 'ming_core', defense: 70 };
+  }
+  return DEFAULT_NODE_GEOPOLITICS[node.id] || { sphere: 'independent', sovereignty: 'independent', defense: 45 };
+}
+
+function computeAnnualTributeSilver(node, sovereignty) {
+  const pot = Math.max(40000, Number(node.tradeSilverPotential || 120000));
+  if (sovereignty === 'ming_vassal') return Math.round(pot * 0.28);
+  if (sovereignty === 'ming_protectorate') return Math.round(pot * 0.52);
+  return 0;
+}
 
 function clampRange(val, min, max) {
   return Math.max(min, Math.min(max, val));
@@ -66,10 +127,18 @@ function defaultTradeActiveForNode(node, seaBanPolicy) {
 function buildDefaultWorldNodes(seaBanPolicy) {
   const nodes = {};
   for (const node of KUNYU_WORLD_MAP.nodes || []) {
+    const geo = defaultGeopoliticsForNode(node);
     nodes[node.id] = {
       attitude: clampRange(Math.round(Number(node.defaultAttitude ?? 0)), -100, 100),
       contactLevel: defaultContactForNode(node),
       tradeActive: defaultTradeActiveForNode(node, seaBanPolicy),
+      sphere: geo.sphere,
+      sovereignty: geo.sovereignty,
+      defenseStrength: geo.defense,
+      warState: 'peace',
+      campaignProgress: 0,
+      fogLevel: defaultFogLevelForNode(node),
+      tributeSilver: computeAnnualTributeSilver(node, geo.sovereignty),
       lastActionSummary: defaultSummaryForNode(node),
     };
   }
@@ -81,12 +150,20 @@ function ensureWorldState(diplomacy) {
     diplomacy.worldNodes = buildDefaultWorldNodes(diplomacy.seaBanPolicy);
   } else {
     for (const node of KUNYU_WORLD_MAP.nodes || []) {
+      const geo = defaultGeopoliticsForNode(node);
       const existing = diplomacy.worldNodes[node.id];
       if (!existing || typeof existing !== 'object') {
         diplomacy.worldNodes[node.id] = {
           attitude: clampRange(Math.round(Number(node.defaultAttitude ?? 0)), -100, 100),
           contactLevel: defaultContactForNode(node),
           tradeActive: defaultTradeActiveForNode(node, diplomacy.seaBanPolicy),
+          sphere: geo.sphere,
+          sovereignty: geo.sovereignty,
+          defenseStrength: geo.defense,
+          warState: 'peace',
+          campaignProgress: 0,
+          fogLevel: defaultFogLevelForNode(node),
+          tributeSilver: computeAnnualTributeSilver(node, geo.sovereignty),
           lastActionSummary: defaultSummaryForNode(node),
         };
       } else {
@@ -95,6 +172,14 @@ function ensureWorldState(diplomacy) {
           existing.contactLevel = defaultContactForNode(node);
         }
         existing.tradeActive = Boolean(existing.tradeActive);
+        if (!VALID_SPHERES.has(existing.sphere)) existing.sphere = geo.sphere;
+        if (!VALID_SOVEREIGNTY.has(existing.sovereignty)) existing.sovereignty = geo.sovereignty;
+        if (!Number.isFinite(existing.defenseStrength)) existing.defenseStrength = geo.defense;
+        existing.defenseStrength = clampRange(Math.round(existing.defenseStrength), 5, 100);
+        if (!VALID_WAR_STATES.has(existing.warState)) existing.warState = 'peace';
+        existing.campaignProgress = clampRange(Math.round(Number(existing.campaignProgress || 0)), 0, 100);
+        if (!VALID_FOG_LEVELS.has(existing.fogLevel)) existing.fogLevel = defaultFogLevelForNode(node);
+        existing.tributeSilver = computeAnnualTributeSilver(node, existing.sovereignty);
         if (typeof existing.lastActionSummary !== 'string') {
           existing.lastActionSummary = defaultSummaryForNode(node);
         }
@@ -193,7 +278,7 @@ export const DiplomacyTributeModule = Object.freeze({
           return { ok: false, code: 'UNKNOWN_WORLD_REGION', reason: `未载入坤舆节点：${String(op.regionId || '')}` };
         }
         if (!VALID_MISSION_KINDS.has(op.missionKind)) {
-          return { ok: false, code: 'INVALID_MISSION_KIND', reason: '使团方略仅支持 explore / trade / ally / pressure' };
+          return { ok: false, code: 'INVALID_MISSION_KIND', reason: '使团方略无效' };
         }
         const activeCount = Array.isArray(state.diplomacy?.expeditions) ? state.diplomacy.expeditions.length : 0;
         if (activeCount >= MAX_EXPEDITIONS) {
@@ -311,6 +396,46 @@ export const DiplomacyTributeModule = Object.freeze({
         if (typeof op.tradeActive === 'boolean') {
           entry.tradeActive = op.tradeActive;
         }
+        if (op.sphere !== undefined && VALID_SPHERES.has(op.sphere)) {
+          entry.sphere = op.sphere;
+        }
+        if (op.sovereignty !== undefined && VALID_SOVEREIGNTY.has(op.sovereignty)) {
+          entry.sovereignty = op.sovereignty;
+          if (op.sovereignty === 'ming_vassal' || op.sovereignty === 'ming_protectorate') {
+            entry.sphere = 'ming';
+            entry.warState = 'peace';
+            entry.tradeActive = true;
+            if (op.sovereignty === 'ming_vassal' && entry.contactLevel !== 'ally') {
+              entry.contactLevel = 'ally';
+            }
+          }
+        }
+        if (op.warState !== undefined && VALID_WAR_STATES.has(op.warState)) {
+          entry.warState = op.warState;
+        }
+        if (Number.isFinite(op.campaignProgress)) {
+          entry.campaignProgress = clampRange(Math.round(op.campaignProgress), 0, 100);
+        } else if (Number.isFinite(op.campaignProgressDelta)) {
+          entry.campaignProgress = clampRange(Math.round((entry.campaignProgress || 0) + op.campaignProgressDelta), 0, 100);
+        }
+        if (Number.isFinite(op.defenseStrength)) {
+          entry.defenseStrength = clampRange(Math.round(op.defenseStrength), 5, 100);
+        } else if (Number.isFinite(op.defenseDelta)) {
+          entry.defenseStrength = clampRange(Math.round((entry.defenseStrength ?? 45) + op.defenseDelta), 5, 100);
+        }
+        if (op.fogLevel !== undefined && VALID_FOG_LEVELS.has(op.fogLevel)) {
+          entry.fogLevel = op.fogLevel;
+          if (op.fogLevel === 'known' && Array.isArray(node.connectedIds)) {
+            // Scouting a port naturally unveils rumors of its immediate sea/silk neighbors!
+            for (const nbrId of node.connectedIds) {
+              const nbr = diplomacy.worldNodes[nbrId];
+              if (nbr && nbr.fogLevel === 'fogged') {
+                nbr.fogLevel = 'rumored';
+              }
+            }
+          }
+        }
+        entry.tributeSilver = computeAnnualTributeSilver(node, entry.sovereignty);
         const summary =
           typeof op.summary === 'string' && op.summary.trim()
             ? op.summary.trim().slice(0, 160)
@@ -395,6 +520,13 @@ export const DiplomacyTributeModule = Object.freeze({
           entry.attitude = clampRange(entry.attitude + finishDelta, -100, 100);
 
           if (exp.missionKind === 'explore') {
+            entry.fogLevel = 'known';
+            if (Array.isArray(node.connectedIds)) {
+              for (const nbrId of node.connectedIds) {
+                const nbr = diplomacy.worldNodes[nbrId];
+                if (nbr && nbr.fogLevel === 'fogged') nbr.fogLevel = 'rumored';
+              }
+            }
             if (entry.contactLevel === 'unknown' || entry.contactLevel === 'heard') {
               entry.contactLevel = 'embassy';
             }
@@ -409,6 +541,41 @@ export const DiplomacyTributeModule = Object.freeze({
             entry.contactLevel = 'ally';
             entry.tradeActive = true;
             entry.attitude = clampRange(entry.attitude + 6, -100, 100);
+          } else if (exp.missionKind === 'invade') {
+            const gain = clampRange(Math.round(48 - (entry.defenseStrength || 45) * 0.25), 18, 45);
+            entry.campaignProgress = clampRange((entry.campaignProgress || 0) + gain, 0, 100);
+            entry.defenseStrength = clampRange((entry.defenseStrength || 45) - 14, 5, 100);
+            if (entry.campaignProgress >= 100) {
+              entry.sovereignty = 'ming_vassal';
+              entry.sphere = 'ming';
+              entry.warState = 'peace';
+              entry.contactLevel = 'ally';
+              entry.tradeActive = true;
+              entry.tributeSilver = computeAnnualTributeSilver(node, entry.sovereignty);
+            } else {
+              entry.warState = 'at_war';
+              entry.contactLevel = 'hostile';
+            }
+          } else if (exp.missionKind === 'vassalize') {
+            if (entry.attitude >= 45 || entry.campaignProgress >= 75 || (entry.defenseStrength || 50) <= 32) {
+              entry.sovereignty = 'ming_vassal';
+              entry.sphere = 'ming';
+              entry.warState = 'peace';
+              entry.contactLevel = 'ally';
+              entry.tradeActive = true;
+              entry.tributeSilver = computeAnnualTributeSilver(node, entry.sovereignty);
+            }
+          } else if (exp.missionKind === 'annex') {
+            if (entry.campaignProgress >= 75 || entry.sovereignty === 'ming_vassal') {
+              entry.sovereignty = 'ming_protectorate';
+              entry.sphere = 'ming';
+              entry.warState = 'peace';
+              entry.tradeActive = true;
+              entry.tributeSilver = computeAnnualTributeSilver(node, entry.sovereignty);
+            }
+          } else if (exp.missionKind === 'subvert') {
+            entry.defenseStrength = clampRange((entry.defenseStrength || 45) - 16, 5, 100);
+            entry.attitude = clampRange(entry.attitude - 6, -100, 100);
           } else if (exp.missionKind === 'pressure') {
             entry.attitude = clampRange(entry.attitude - 3, -100, 100);
             if (entry.attitude <= -25) {
@@ -449,6 +616,42 @@ export const DiplomacyTributeModule = Object.freeze({
           });
         }
         diplomacy.expeditions = remaining;
+      }
+
+      // Monthly Overseas Vassal & Protectorate Tribute Income (scales automatically as Ming expands its global sphere!)
+      let totalAnnualTribute = 0;
+      let vassalCount = 0;
+      let protectorateCount = 0;
+      for (const node of KUNYU_WORLD_MAP.nodes || []) {
+        if (node.layer !== 'world') continue;
+        const entry = diplomacy.worldNodes[node.id];
+        if (!entry) continue;
+        if (entry.sovereignty === 'ming_vassal') {
+          vassalCount += 1;
+          totalAnnualTribute += computeAnnualTributeSilver(node, 'ming_vassal');
+        } else if (entry.sovereignty === 'ming_protectorate') {
+          protectorateCount += 1;
+          totalAnnualTribute += computeAnnualTributeSilver(node, 'ming_protectorate');
+        }
+      }
+      const monthlyTribute = Math.round(totalAnnualTribute / 12);
+      diplomacy.overseasTributeMonthly = monthlyTribute;
+      diplomacy.vassalCount = vassalCount;
+      diplomacy.protectorateCount = protectorateCount;
+      if (monthlyTribute > 0 && state.calendar.month % 3 === 0) {
+        const seasonalTribute = monthlyTribute * 3;
+        events.push({
+          type: 'WORLD_TRADE_PROFIT',
+          visibility: VISIBILITY_LEVELS.PUBLIC,
+          payload: {
+            regionId: 'ming_empire',
+            regionName: '四海藩属岁贡',
+            missionKind: 'vassalize',
+            missionLabel: '藩属岁贡',
+            silverProfit: seasonalTribute,
+            summary: `大明海外 ${vassalCount} 藩属、${protectorateCount} 都护府纳季贡番银 ${(seasonalTribute / 10000).toFixed(1)} 万两`,
+          },
+        });
       }
 
       return { slicePatches: { diplomacy }, events };

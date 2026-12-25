@@ -1039,6 +1039,13 @@ export async function dispatchPlayerIntent({
         attitudeDelta: result.attitudeDelta,
         contactLevel: result.contactLevel,
         tradeActive: result.tradeActive,
+        sphere: result.sphere,
+        sovereignty: result.sovereignty,
+        warState: result.warState,
+        campaignProgress: result.campaignProgress,
+        campaignProgressDelta: result.campaignProgressDelta,
+        defenseDelta: result.defenseDelta,
+        fogLevel: result.fogLevel || 'known',
         summary: result.outcome.headline,
       },
       {

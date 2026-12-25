@@ -340,11 +340,56 @@ function projectEmperorView(state) {
 function projectDiplomacyView(state) {
   const dip = state.diplomacy || {};
   const rawNodes = dip.worldNodes && typeof dip.worldNodes === 'object' ? dip.worldNodes : {};
+  const defaultGeo = {
+    joseon: ['ming', 'ming_vassal', 48],
+    ryukyu: ['ming', 'ming_vassal', 26],
+    annam: ['ming', 'ming_vassal', 44],
+    taiwan: ['holland', 'rival_colony', 34],
+    siam: ['mughal', 'independent', 46],
+    japan: ['tokugawa', 'independent', 78],
+    luzon: ['spain', 'rival_colony', 52],
+    malacca: ['holland', 'rival_colony', 48],
+    java: ['holland', 'rival_colony', 62],
+    australia: ['holland', 'independent', 24],
+    india: ['mughal', 'independent', 74],
+    samarkand: ['safavid', 'independent', 50],
+    persia: ['safavid', 'independent', 72],
+    mecca: ['ottoman', 'independent', 54],
+    cairo: ['ottoman', 'independent', 64],
+    malindi: ['ottoman', 'independent', 36],
+    cape_good_hope: ['holland', 'rival_colony', 42],
+    moscow: ['europe_north', 'independent', 70],
+    ottoman: ['ottoman', 'independent', 86],
+    holland: ['holland', 'independent', 80],
+    england: ['europe_north', 'independent', 78],
+    papal_rome: ['europe_north', 'independent', 58],
+    europe_west: ['spain', 'independent', 88],
+    california: ['spain', 'rival_colony', 32],
+    mexico: ['spain', 'rival_colony', 58],
+    brazil: ['spain', 'rival_colony', 54],
+    americas: ['spain', 'rival_colony', 60],
+  };
+  const initialKnown = new Set(['joseon', 'ryukyu', 'japan', 'taiwan', 'annam', 'luzon']);
+  const initialRumored = new Set(['siam', 'malacca', 'java', 'india', 'samarkand', 'persia']);
   const worldNodes = {};
+  let vassalCount = 0;
+  let protectorateCount = 0;
+  let atWarCount = 0;
+  let discoveredCount = 0;
+  let annualTributeSilver = 0;
   for (const node of KUNYU_WORLD_MAP.nodes || []) {
     const saved = rawNodes[node.id];
+    const [defSphere, defSov, defDef] =
+      node.layer === 'china' ? ['ming', 'ming_core', 70] : defaultGeo[node.id] || ['independent', 'independent', 45];
+    const defaultFog =
+      node.layer === 'china' || initialKnown.has(node.id)
+        ? 'known'
+        : initialRumored.has(node.id)
+          ? 'rumored'
+          : 'fogged';
+    const fogLevel = saved?.fogLevel || defaultFog;
     const defaultContact =
-      node.layer === 'china' || node.id === 'joseon'
+      node.layer === 'china' || node.id === 'joseon' || node.id === 'annam'
         ? 'ally'
         : node.id === 'ryukyu'
           ? 'embassy'
@@ -353,6 +398,23 @@ function projectDiplomacyView(state) {
             : node.id === 'americas'
               ? 'unknown'
               : 'heard';
+    const sovereignty = saved?.sovereignty || defSov;
+    const sphere = saved?.sphere || (sovereignty === 'ming_vassal' || sovereignty === 'ming_protectorate' ? 'ming' : defSphere);
+    const warState = saved?.warState || 'peace';
+    const pot = Math.max(40000, Number(node.tradeSilverPotential || 120000));
+    const tributeSilver =
+      sovereignty === 'ming_vassal'
+        ? Math.round(pot * 0.28)
+        : sovereignty === 'ming_protectorate'
+          ? Math.round(pot * 0.52)
+          : 0;
+    if (node.layer === 'world') {
+      if (fogLevel === 'known') discoveredCount += 1;
+      if (sovereignty === 'ming_vassal') vassalCount += 1;
+      if (sovereignty === 'ming_protectorate') protectorateCount += 1;
+      if (warState === 'at_war') atWarCount += 1;
+      annualTributeSilver += tributeSilver;
+    }
     worldNodes[node.id] = {
       attitude: Math.max(-100, Math.min(100, Math.round(Number(saved?.attitude ?? node.defaultAttitude ?? 0)))),
       contactLevel: saved?.contactLevel || defaultContact,
@@ -360,6 +422,13 @@ function projectDiplomacyView(state) {
         saved?.tradeActive !== undefined
           ? Boolean(saved.tradeActive)
           : node.layer === 'china' || node.id === 'joseon' || node.id === 'ryukyu' || (node.id === 'luzon' && dip.seaBanPolicy === 'licensed_trade'),
+      sphere,
+      sovereignty,
+      defenseStrength: Math.max(5, Math.min(100, Math.round(Number(saved?.defenseStrength ?? defDef)))),
+      warState,
+      campaignProgress: Math.max(0, Math.min(100, Math.round(Number(saved?.campaignProgress ?? 0)))),
+      fogLevel,
+      tributeSilver,
       lastActionSummary: saved?.lastActionSummary || node.poeticNote || '远邦通使待定',
     };
   }
@@ -368,6 +437,13 @@ function projectDiplomacyView(state) {
     ...structuredClone(dip),
     worldNodes,
     expeditions,
+    empireSphereStats: {
+      vassalCount,
+      protectorateCount,
+      atWarCount,
+      discoveredCount,
+      annualTributeSilver,
+    },
     kunyuWorldMap: KUNYU_WORLD_MAP,
   };
 }

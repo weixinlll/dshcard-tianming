@@ -196,7 +196,9 @@ export function createTianmingUi({
       onEnterNativeStage,
     } = props;
 
-    const [activeScreen, setActiveScreen] = React.useState(V4_SCREENS.INK_MAP);
+    const [activeScreen, setActiveScreen] = React.useState(
+      WORKSPACES[V4_SCREENS.AFTER_COURT] ? V4_SCREENS.AFTER_COURT : V4_SCREENS.INK_MAP
+    );
     const [navFocus, setNavFocus] = React.useState(null);
     const [showSetupModal, setShowSetupModal] = React.useState(false);
     const [localError, setLocalError] = React.useState('');
@@ -333,7 +335,7 @@ export function createTianmingUi({
     const handleReturnMap = () => {
       playSfx('scroll');
       setNavFocus(null);
-      setActiveScreen(V4_SCREENS.INK_MAP);
+      setActiveScreen(WORKSPACES[V4_SCREENS.AFTER_COURT] ? V4_SCREENS.AFTER_COURT : V4_SCREENS.INK_MAP);
     };
 
     const sendIntent = async (intent, opts = {}) => {

@@ -806,18 +806,23 @@ export const CHRONICLE_CSS = `
 /* Upper-Left Pine-Soot Status Ribbon + Circular Dynasty Seal + Young Emperor Medallion */
 .tm-map-top-ribbon-wrap {
   position: absolute;
-  top: 14px;
-  left: 16px;
+  top: 8px;
+  left: 12px;
   z-index: 25;
   display: flex;
   align-items: center;
-  max-width: calc(100% - 36px);
+  max-width: calc(100% - 268px);
+  opacity: 0.88;
+  transition: opacity 0.18s ease;
+}
+.tm-map-top-ribbon-wrap:hover {
+  opacity: 1;
 }
 .tm-dynasty-medallion {
   position: relative;
   z-index: 3;
-  width: 56px;
-  height: 56px;
+  width: 46px;
+  height: 46px;
   flex: none;
   border-radius: 50%;
   border: 2px solid #DFBD7B;
@@ -826,12 +831,12 @@ export const CHRONICLE_CSS = `
   box-shadow:
     inset 0 0 0 2px rgba(90, 14, 10, 0.78),
     inset 0 0 0 3.5px rgba(244, 215, 162, 0.55),
-    0 6px 18px rgba(0, 0, 0, 0.55);
+    0 4px 14px rgba(0, 0, 0, 0.45);
   color: #FAF0DC;
   font-family: var(--tm-serif);
-  font-size: 18px;
+  font-size: 15.5px;
   font-weight: 700;
-  line-height: 1.05;
+  line-height: 1.02;
   letter-spacing: 0.04em;
   display: flex;
   flex-direction: column;
@@ -846,23 +851,34 @@ export const CHRONICLE_CSS = `
 }
 .tm-ink-ribbon-bar {
   position: relative;
-  margin-left: -20px;
-  padding: 5px 44px 5px 28px;
-  min-height: 42px;
+  margin-left: -16px;
+  padding: 4px 36px 4px 22px;
+  min-height: 36px;
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 7px;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 14, 12, 0.78) 0%,
+    rgba(22, 19, 15, 0.72) 78%,
+    rgba(22, 19, 15, 0.46) 93%,
+    rgba(22, 19, 15, 0.0) 100%
+  );
+  backdrop-filter: blur(5px);
+  border-top: 1px solid rgba(212, 178, 112, 0.40);
+  border-bottom: 1px solid rgba(212, 178, 112, 0.30);
+  color: #F4EAD6;
+  transition: background 0.18s ease;
+}
+.tm-ink-ribbon-bar:hover {
   background: linear-gradient(
     90deg,
     rgba(16, 14, 12, 0.92) 0%,
-    rgba(22, 19, 15, 0.86) 78%,
-    rgba(22, 19, 15, 0.60) 93%,
+    rgba(22, 19, 15, 0.88) 78%,
+    rgba(22, 19, 15, 0.62) 93%,
     rgba(22, 19, 15, 0.0) 100%
   );
-  border-top: 1px solid rgba(212, 178, 112, 0.48);
-  border-bottom: 1px solid rgba(212, 178, 112, 0.36);
-  color: #F4EAD6;
 }
 .tm-emperor-avatar-pill {
   width: 30px;
@@ -1010,15 +1026,15 @@ export const CHRONICLE_CSS = `
   border-bottom: 0;
 }
 
-/* Upper-Right Six Hanging Jade-Tassel Wooden Plaques (1:1 Replica of Concept Art 01) */
+/* Upper-Right Six Hanging Jade-Tassel Wooden Plaques (Flush Top-Right — Zero Map Obstruction!) */
 .tm-jade-plaque-rack {
   position: absolute;
-  top: 21%;
-  right: 22px;
-  z-index: 22;
+  top: 0;
+  right: 16px;
+  z-index: 26;
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 7px;
 }
 .tm-jade-plaque {
   position: relative;
@@ -1029,93 +1045,98 @@ export const CHRONICLE_CSS = `
   border: 0;
   padding: 0;
   cursor: pointer;
+  opacity: 0.78;
   transform-origin: top center;
-  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
 }
 .tm-jade-plaque:hover {
-  transform: rotate(-2.4deg) translateY(3px);
+  opacity: 1;
+  transform: rotate(-2deg) translateY(3px);
 }
 .tm-jade-plaque:focus-visible {
   outline: 2px solid #E5C887;
   outline-offset: 4px;
+  opacity: 1;
 }
 .tm-jade-cord {
   width: 1.5px;
-  height: 30px;
-  background: linear-gradient(180deg, rgba(196, 160, 90, 0.15) 0%, #C8A560 100%);
+  height: 10px;
+  background: linear-gradient(180deg, rgba(196, 160, 90, 0.35) 0%, #C8A560 100%);
 }
 .tm-jade-tablet {
   position: relative;
-  width: 36px;
-  min-height: 92px;
-  padding: 12px 4px;
+  width: 31px;
+  min-height: 70px;
+  padding: 8px 3px;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #2A241C 0%, #15120F 55%, #231E18 100%);
-  border: 1.5px solid #BF9B54;
-  border-radius: 14px / 18px;
+  background: linear-gradient(180deg, rgba(42, 36, 28, 0.90) 0%, rgba(21, 18, 15, 0.92) 55%, rgba(35, 30, 24, 0.90) 100%);
+  backdrop-filter: blur(4px);
+  border: 1.3px solid rgba(191, 155, 84, 0.85);
+  border-radius: 12px / 15px;
   box-shadow:
-    inset 0 1px 0 rgba(255, 236, 196, 0.22),
-    inset 0 0 0 2px rgba(14, 12, 10, 0.8),
-    inset 0 0 0 3px rgba(210, 176, 108, 0.3),
-    0 8px 18px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 236, 196, 0.20),
+    inset 0 0 0 1.8px rgba(14, 12, 10, 0.74),
+    inset 0 0 0 2.6px rgba(210, 176, 108, 0.26),
+    0 5px 14px rgba(0, 0, 0, 0.42);
   color: #F4EAD4;
   font-family: var(--tm-serif);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 600;
-  line-height: 1.25;
+  line-height: 1.2;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  letter-spacing: 0.22em;
-  transition: border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease;
+  letter-spacing: 0.18em;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease, color 0.18s ease, background 0.18s ease;
 }
 .tm-jade-plaque:hover .tm-jade-tablet {
+  background: linear-gradient(180deg, #2A241C 0%, #15120F 55%, #231E18 100%);
   border-color: #F0D28D;
   color: #FFF7E4;
   box-shadow:
     inset 0 0 0 2px rgba(14, 12, 10, 0.8),
     inset 0 0 0 3px rgba(240, 210, 141, 0.55),
-    0 10px 24px rgba(0, 0, 0, 0.65),
-    0 0 14px rgba(196, 160, 90, 0.35);
+    0 8px 20px rgba(0, 0, 0, 0.60),
+    0 0 12px rgba(196, 160, 90, 0.35);
 }
 .tm-jade-alert-dot {
   position: absolute;
-  top: 5px;
-  right: 5px;
-  width: 7px;
-  height: 7px;
+  top: 4px;
+  right: 4px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
   background: #E23B2E;
-  box-shadow: 0 0 8px #FF5544;
+  box-shadow: 0 0 7px #FF5544;
 }
 .tm-jade-bead {
-  width: 8px;
-  height: 8px;
-  margin-top: 3px;
+  width: 6px;
+  height: 6px;
+  margin-top: 2px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #BCE0CF, #5E8B7A 75%, #2B483E 100%);
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
 }
 .tm-jade-pendant {
-  width: 11px;
-  height: 28px;
-  margin-top: 3px;
-  border-radius: 4px 4px 6px 6px;
+  width: 8px;
+  height: 15px;
+  margin-top: 2px;
+  border-radius: 3px 3px 5px 5px;
   background: linear-gradient(180deg, #B5D9C8 0%, #7EA897 48%, #4F7869 100%);
-  border: 1px solid rgba(226, 244, 236, 0.45);
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.42);
+  border: 1px solid rgba(226, 244, 236, 0.42);
+  box-shadow: 0 3px 7px rgba(0, 0, 0, 0.36);
 }
 
-/* Lower-Left Two Celadon-Jade Scrolls (1:1 Replica of Concept Art 01) */
+/* Lower-Left Two Celadon-Jade Scrolls (Refined Compact Corner Anchor) */
 .tm-map-scroll-pair {
   position: absolute;
-  bottom: 24px;
-  left: 24px;
+  bottom: 14px;
+  left: 16px;
   z-index: 22;
   display: flex;
   align-items: flex-end;
-  gap: 14px;
+  gap: 10px;
 }
 .tm-handscroll-btn {
   position: relative;
@@ -1126,47 +1147,49 @@ export const CHRONICLE_CSS = `
   border: 0;
   padding: 0;
   cursor: pointer;
-  transition: transform 0.18s ease;
+  opacity: 0.80;
+  transition: transform 0.18s ease, opacity 0.18s ease;
 }
 .tm-handscroll-btn:hover {
+  opacity: 1;
   transform: translateY(-4px);
 }
 .tm-handscroll-roller {
-  width: 44px;
-  height: 11px;
-  border-radius: 5px;
+  width: 38px;
+  height: 9px;
+  border-radius: 4px;
   background: linear-gradient(90deg, #648F7E 0%, #9DC4B4 16%, #453526 22%, #6E563F 50%, #453526 78%, #9DC4B4 84%, #577D6E 100%);
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.44);
   position: relative;
   z-index: 2;
 }
 .tm-handscroll-knob {
-  width: 16px;
-  height: 11px;
+  width: 13px;
+  height: 9px;
   border-radius: 50%;
   background: radial-gradient(circle at 35% 30%, #CCE9DB, #75A391 68%, #3B5D51 100%);
-  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.36);
 }
 .tm-handscroll-body {
   position: relative;
-  width: 38px;
-  min-height: 132px;
-  margin: -3px 0;
-  padding: 14px 4px;
+  width: 33px;
+  min-height: 100px;
+  margin: -2px 0;
+  padding: 10px 3px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(90deg, #C7B89B 0%, #EFE5CF 28%, #F7EFE0 52%, #DFD1B5 82%, #B5A486 100%);
   border-left: 1px solid #6E5D47;
   border-right: 1px solid #6E5D47;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.38);
   color: #1D1813;
   font-family: var(--tm-serif);
-  font-size: 16px;
+  font-size: 14.5px;
   font-weight: 700;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.2em;
 }
 .tm-handscroll-btn.has-urgent .tm-handscroll-body {
   box-shadow: 0 0 18px rgba(193, 47, 37, 0.55), 0 8px 20px rgba(0, 0, 0, 0.45);
@@ -1199,33 +1222,39 @@ export const CHRONICLE_CSS = `
   50% { box-shadow: inset 0 1px 0 rgba(255, 244, 212, 0.52), 0 8px 22px rgba(0, 0, 0, 0.55), 0 0 22px rgba(246, 208, 122, 0.82); }
 }
 
-/* Bottom-Center Minimalist Dark-Ink Urgent Briefing Banner (1:1 Replica of Concept Art 01) */
+/* Bottom-Center Minimalist Dark-Ink Urgent Briefing Banner (Translucent Ink Whisper) */
 .tm-map-urgent-wrap {
   position: absolute;
-  bottom: 20px;
+  bottom: 10px;
   left: 48%;
   transform: translateX(-50%);
   z-index: 22;
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(700px, calc(100vw - 410px));
+  max-width: min(680px, calc(100vw - 380px));
+  opacity: 0.80;
+  transition: opacity 0.18s ease;
+}
+.tm-map-urgent-wrap:hover {
+  opacity: 1;
 }
 .tm-urgent-ink-banner {
   flex: 1;
   min-width: 0;
-  padding: 7px 20px;
+  padding: 5px 16px;
   background: linear-gradient(
     90deg,
     rgba(18, 16, 14, 0.0) 0%,
-    rgba(18, 16, 14, 0.86) 8%,
-    rgba(22, 19, 16, 0.88) 92%,
+    rgba(18, 16, 14, 0.68) 8%,
+    rgba(22, 19, 16, 0.72) 92%,
     rgba(18, 16, 14, 0.0) 100%
   );
+  backdrop-filter: blur(4px);
   border: 0;
   color: #F4EAD6;
   font-family: var(--tm-serif);
-  font-size: clamp(12px, 0.96vw, 13.8px);
+  font-size: clamp(11.5px, 0.92vw, 13px);
   letter-spacing: 0.05em;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   white-space: nowrap;
@@ -1265,52 +1294,53 @@ export const CHRONICLE_CSS = `
 /* Lower-Right Splashed-Ink Seal Triad (退朝燕居 + 下月 + 御笔拟旨) */
 .tm-map-bottom-seals {
   position: absolute;
-  bottom: 22px;
-  right: 22px;
+  bottom: 14px;
+  right: 16px;
   z-index: 23;
   display: flex;
   align-items: flex-end;
-  gap: 10px;
+  gap: 8px;
 }
 .tm-map-ink-splash-base {
   position: absolute;
-  right: -12px;
-  bottom: -10px;
-  width: 268px;
-  height: 46px;
-  background: radial-gradient(ellipse at 60% 60%, rgba(16, 14, 12, 0.78) 0%, rgba(16, 14, 12, 0.36) 56%, transparent 78%);
+  right: -10px;
+  bottom: -8px;
+  width: 228px;
+  height: 36px;
+  background: radial-gradient(ellipse at 60% 60%, rgba(16, 14, 12, 0.56) 0%, rgba(16, 14, 12, 0.22) 56%, transparent 78%);
   transform: rotate(-4deg);
   pointer-events: none;
   z-index: -1;
 }
 .tm-emperor-life-seal {
   position: relative;
-  width: 64px;
-  height: 64px;
-  padding: 4px;
+  width: 54px;
+  height: 54px;
+  padding: 3px;
   border-radius: 5px;
-  background: linear-gradient(150deg, #52391C 0%, #2C1E10 62%, #1C130A 100%);
-  border: 2px solid #E2BE74;
+  background: linear-gradient(150deg, rgba(82, 57, 28, 0.86) 0%, rgba(44, 30, 16, 0.88) 62%, rgba(28, 19, 10, 0.90) 100%);
+  border: 1.8px solid rgba(226, 190, 116, 0.86);
   box-shadow:
-    inset 0 1px 0 rgba(255, 240, 200, 0.34),
-    inset 0 0 0 2px rgba(24, 16, 8, 0.72),
-    inset 0 0 0 3px rgba(235, 200, 126, 0.36),
-    0 8px 20px rgba(0, 0, 0, 0.52);
+    inset 0 1px 0 rgba(255, 240, 200, 0.30),
+    inset 0 0 0 1.8px rgba(24, 16, 8, 0.72),
+    0 6px 16px rgba(0, 0, 0, 0.44);
   color: #FCECC7;
   font-family: var(--tm-serif);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.12;
-  letter-spacing: 0.12em;
+  line-height: 1.1;
+  letter-spacing: 0.1em;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+  opacity: 0.84;
+  transition: transform 0.16s ease, border-color 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
 }
 .tm-emperor-life-seal:hover:enabled {
+  opacity: 1;
   transform: translateY(-3px);
   border-color: #FFF0C2;
   filter: brightness(1.12);
@@ -1318,71 +1348,75 @@ export const CHRONICLE_CSS = `
 .tm-emperor-life-seal.has-scene {
   background: linear-gradient(150deg, #7A4B1E 0%, #442811 65%, #271509 100%);
   border-color: #F7D88E;
+  opacity: 0.94;
   animation: tm-gold-breathe 2.4s ease-in-out infinite;
 }
 .tm-emperor-life-sub {
-  font-size: 10.5px;
+  font-size: 9.5px;
   font-weight: 600;
   color: #E7CA88;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
 }
 .tm-imperial-square-seal {
   position: relative;
-  width: 72px;
-  height: 72px;
-  padding: 5px;
-  background: linear-gradient(145deg, #F8F2E7 0%, #E7DCC8 100%);
-  border: 2px solid #9E221B;
-  border-radius: 6px;
+  width: 60px;
+  height: 60px;
+  padding: 4px;
+  background: linear-gradient(145deg, rgba(248, 242, 231, 0.92) 0%, rgba(231, 220, 200, 0.92) 100%);
+  border: 1.8px solid #9E221B;
+  border-radius: 5px;
   box-shadow:
     inset 0 0 0 2px #F6EFE2,
-    inset 0 0 0 3.5px #A5251D,
-    0 8px 22px rgba(0, 0, 0, 0.48);
+    inset 0 0 0 3px #A5251D,
+    0 6px 18px rgba(0, 0, 0, 0.42);
   color: #9E221B;
   font-family: var(--tm-kaiti);
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: 0.08em;
+  line-height: 1.06;
+  letter-spacing: 0.06em;
   display: grid;
   place-items: center;
   cursor: pointer;
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  opacity: 0.88;
+  transition: transform 0.16s ease, box-shadow 0.16s ease, opacity 0.16s ease;
 }
 .tm-imperial-square-seal:hover:enabled {
+  opacity: 1;
   transform: translateY(-3px) scale(1.03);
   box-shadow:
     inset 0 0 0 2px #F6EFE2,
     inset 0 0 0 3.5px #C22C23,
-    0 12px 28px rgba(158, 34, 27, 0.45);
+    0 10px 24px rgba(158, 34, 27, 0.45);
 }
 .tm-next-month-seal {
-  width: 64px;
-  height: 64px;
-  padding: 4px;
+  width: 54px;
+  height: 54px;
+  padding: 3px;
   border-radius: 5px;
-  background: linear-gradient(155deg, #32281D 0%, #19140E 100%);
-  border: 2px solid #CFA960;
+  background: linear-gradient(155deg, rgba(50, 40, 29, 0.86) 0%, rgba(25, 20, 14, 0.88) 100%);
+  border: 1.8px solid rgba(207, 169, 96, 0.84);
   box-shadow:
-    inset 0 1px 0 rgba(255, 236, 196, 0.22),
-    inset 0 0 0 2px rgba(18, 14, 10, 0.8),
-    inset 0 0 0 3px rgba(219, 184, 114, 0.35),
-    0 8px 20px rgba(0, 0, 0, 0.5);
+    inset 0 1px 0 rgba(255, 236, 196, 0.20),
+    inset 0 0 0 1.8px rgba(18, 14, 10, 0.78),
+    0 6px 16px rgba(0, 0, 0, 0.44);
   color: #F4E4C1;
   font-family: var(--tm-serif);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 700;
-  line-height: 1.15;
-  letter-spacing: 0.12em;
+  line-height: 1.1;
+  letter-spacing: 0.1em;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 1px;
   cursor: pointer;
-  transition: transform 0.16s ease, border-color 0.16s ease, filter 0.16s ease;
+  opacity: 0.84;
+  transition: transform 0.16s ease, border-color 0.16s ease, filter 0.16s ease, opacity 0.16s ease;
 }
 .tm-next-month-seal:hover:enabled {
+  opacity: 1;
   transform: translateY(-3px);
   border-color: #F4D895;
   filter: brightness(1.12);
@@ -1417,10 +1451,12 @@ export const CHRONICLE_CSS = `
   border: 0;
   padding: 2px;
   cursor: pointer;
-  transition: transform 0.16s ease;
+  opacity: 0.86;
+  transition: transform 0.16s ease, opacity 0.16s ease;
 }
 .tm-map-pin:hover,
 .tm-map-pin.selected {
+  opacity: 1;
   transform: translate(-50%, -53%) scale(1.1);
   z-index: 18;
 }

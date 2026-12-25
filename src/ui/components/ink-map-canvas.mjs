@@ -540,9 +540,18 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
         missionKind: actionType,
         prompt: payload?.prompt || '',
       };
+      const sealMap = {
+        trade: '颁引通商',
+        invade: '兴师远征',
+        vassalize: '金印册封',
+        annex: '置都护府',
+        subvert: '密使离间',
+        pressure: '耀武宣威',
+        ally: '远洋结盟',
+      };
       emitIntent(createPlayerIntent('WORLD_REGION_ACTION', intentPayload), {
-        sfx: actionType === 'pressure' ? 'drum' : 'scroll',
-        sealText: actionType === 'trade' ? '颁引通商' : '远交国书',
+        sfx: ['pressure', 'invade', 'annex'].includes(actionType) ? 'drum' : actionType === 'vassalize' ? 'seal' : 'scroll',
+        sealText: sealMap[actionType] || '远交国书',
       });
     };
 
@@ -1101,8 +1110,8 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             onMouseEnter: playHoverTick,
             onClick: handleEnterEmperorDay,
           },
-          h('span', null, activeScene ? '续演' : dayPhaseMeta.sealTop),
-          h('span', { className: 'tm-emperor-life-sub' }, activeScene ? '戏幕' : dayPhaseMeta.sealBottom)
+          h('span', null, activeScene ? '续演' : '返回'),
+          h('span', { className: 'tm-emperor-life-sub' }, activeScene ? '戏幕' : '皇宫')
         ),
         h(
           'button',
