@@ -1149,13 +1149,73 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
   WMP_traceAllLand(ctx, proj, true);
   ctx.stroke();
 
-  // Delicate outer parchment hairline halo frame
+  // Subtle antique cartouche title stamp tucked into open ocean margin (pure vector typography!)
+  ctx.save();
+  if (proj.mode === 'world') {
+    const cx = proj.width * 0.635;
+    const cy = proj.height * 0.77;
+    ctx.strokeStyle = 'rgba(92, 68, 38, 0.34)';
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(cx - 86, cy - 26, 172, 52);
+    ctx.strokeStyle = 'rgba(92, 68, 38, 0.22)';
+    ctx.lineWidth = 0.7;
+    ctx.strokeRect(cx - 82, cy - 22, 164, 44);
+    ctx.fillStyle = 'rgba(66, 48, 28, 0.52)';
+    ctx.font = '700 18px "Noto Serif SC", "Songti SC", "STSong", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('坤 舆 万 国 全 图', cx, cy - 3);
+    ctx.font = '500 10.5px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillStyle = 'rgba(92, 68, 38, 0.48)';
+    ctx.fillText('崇祯御览 · 四海同风', cx, cy + 14);
+  } else if (proj.mode === 'china') {
+    const cx = proj.width * 0.875;
+    const cy = proj.height * 0.755;
+    ctx.strokeStyle = 'rgba(92, 68, 38, 0.32)';
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(cx - 72, cy - 22, 144, 44);
+    ctx.strokeRect(cx - 68, cy - 18, 136, 36);
+    ctx.fillStyle = 'rgba(66, 48, 28, 0.52)';
+    ctx.font = '700 15px "Noto Serif SC", "Songti SC", "STSong", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('大 明 山 河 舆 图', cx, cy - 1);
+  } else if (proj.mode === 'frontier') {
+    const cx = proj.width * 0.82;
+    const cy = proj.height * 0.85;
+    ctx.strokeStyle = 'rgba(92, 68, 38, 0.32)';
+    ctx.lineWidth = 1.0;
+    ctx.strokeRect(cx - 68, cy - 21, 136, 42);
+    ctx.strokeRect(cx - 64, cy - 17, 128, 34);
+    ctx.fillStyle = 'rgba(66, 48, 28, 0.50)';
+    ctx.font = '700 14.5px "Noto Serif SC", "Songti SC", "STSong", serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('九 边 关 防 舆 图', cx, cy);
+  }
+  ctx.restore();
+
+  // Delicate outer parchment hairline halo frame + vintage copperplate latitude/longitude degree ticks!
   ctx.strokeStyle = 'rgba(72, 54, 32, 0.58)';
   ctx.lineWidth = 2.0;
   ctx.strokeRect(4, 4, proj.width - 8, proj.height - 8);
-  ctx.strokeStyle = 'rgba(104, 80, 48, 0.35)';
+  ctx.strokeStyle = 'rgba(104, 80, 48, 0.36)';
   ctx.lineWidth = 0.9;
   ctx.strokeRect(10, 10, proj.width - 20, proj.height - 20);
+  // Subtle engraved alternating tick bars along top/bottom/left/right margins
+  ctx.fillStyle = 'rgba(84, 62, 36, 0.28)';
+  const tickCountX = 24;
+  const tickStepX = (proj.width - 20) / tickCountX;
+  for (let i = 0; i < tickCountX; i += 2) {
+    ctx.fillRect(10 + i * tickStepX, 4.5, tickStepX, 5);
+    ctx.fillRect(10 + i * tickStepX, proj.height - 9.5, tickStepX, 5);
+  }
+  const tickCountY = 14;
+  const tickStepY = (proj.height - 20) / tickCountY;
+  for (let i = 0; i < tickCountY; i += 2) {
+    ctx.fillRect(4.5, 10 + i * tickStepY, 5, tickStepY);
+    ctx.fillRect(proj.width - 9.5, 10 + i * tickStepY, 5, tickStepY);
+  }
   ctx.restore();
 }
 

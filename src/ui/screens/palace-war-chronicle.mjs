@@ -2304,6 +2304,59 @@ export function createPalaceWarChronicleScreens({
       // Grand Canal Label right along the golden dotted supply line
       h('div', { className: 'tm09-canal-badge' }, `漕运粮道 ${canalPct}%`),
 
+      // Live Dynamic Garrison Supply Aura + Animated Grand Canal Grain Fleet (100% pure code SVG!)
+      h(
+        'svg',
+        {
+          viewBox: '0 0 100 100',
+          preserveAspectRatio: 'none',
+          style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 7 },
+          'aria-hidden': 'true',
+        },
+        h(
+          'defs',
+          null,
+          h('radialGradient', { id: 'tm09-aura-red' }, h('stop', { offset: '0%', stopColor: '#A8261C', stopOpacity: '0.38' }), h('stop', { offset: '55%', stopColor: '#A8261C', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#A8261C', stopOpacity: '0' })),
+          h('radialGradient', { id: 'tm09-aura-amber' }, h('stop', { offset: '0%', stopColor: '#C49430', stopOpacity: '0.34' }), h('stop', { offset: '55%', stopColor: '#C49430', stopOpacity: '0.12' }), h('stop', { offset: '100%', stopColor: '#C49430', stopOpacity: '0' })),
+          h('radialGradient', { id: 'tm09-aura-jade' }, h('stop', { offset: '0%', stopColor: '#2A7260', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#2A7260', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#2A7260', stopOpacity: '0' }))
+        ),
+        // Live status feathered watercolor halo + pulsing ember ripple when garrison is in distress!
+        garrisons.map(g => {
+          const pin = WAR_V4_GARRISON_PINS[g.id];
+          if (!pin) return null;
+          const critical = g.arrearsMonths >= 3 || g.morale < 50;
+          const low = !critical && g.supplyDays < 35;
+          const col = critical ? 'url(#tm09-aura-red)' : low ? 'url(#tm09-aura-amber)' : 'url(#tm09-aura-jade)';
+          return h(
+            'g',
+            { key: `aura-${g.id}` },
+            h('circle', { cx: pin.x, cy: pin.y, r: critical ? 11.5 : 9.2, fill: col }),
+            critical
+              ? h(
+                  'circle',
+                  { cx: pin.x, cy: pin.y, r: 2.2, fill: 'none', stroke: 'rgba(176, 38, 28, 0.72)', strokeWidth: 0.35 },
+                  h('animate', { attributeName: 'r', values: '2.2;7.8', dur: '2.8s', repeatCount: 'indefinite' }),
+                  h('animate', { attributeName: 'opacity', values: '0.8;0', dur: '2.8s', repeatCount: 'indefinite' })
+                )
+              : null
+          );
+        }),
+        // Animated golden Ming grain barge gliding up the Grand Canal vein (`rotate="auto"`)!
+        (() => {
+          const c0 = WAR_V4_FRONTIER_PROJ.project(116.4, 34.8);
+          const c1 = WAR_V4_FRONTIER_PROJ.project(116.6, 37.5);
+          const c2 = WAR_V4_FRONTIER_PROJ.project(117.2, 39.1);
+          const c3 = WAR_V4_FRONTIER_PROJ.project(116.4, 39.92);
+          const canalPath = `M ${c0[0].toFixed(2)} ${c0[1].toFixed(2)} L ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} L ${c3[0].toFixed(2)} ${c3[1].toFixed(2)}`;
+          return h(
+            'g',
+            null,
+            h('path', { d: 'M -1.1 0.3 L 1.2 0 L -1.1 -0.7 Z', fill: '#F4CE72', stroke: '#6E4612', strokeWidth: 0.16 }),
+            h('animateMotion', { dur: '9s', repeatCount: 'indefinite', rotate: 'auto', path: canalPath })
+          );
+        })()
+      ),
+
       // Dynamic Live War-Front Arrows (NEVER hardcoded! Drawn strictly when real hostility/active conflict exists!)
       (() => {
         const hostilePolities = polities.filter(p => Number(p.hostility || 0) >= 80 && !Number(p.truceMonths || 0));

@@ -654,6 +654,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             onDispatchFreeform: handleWorldFreeform,
             playSfx: sfx,
             chinaNodes: null,
+            chinaOverlayRegions: regions,
             children: chinaPinLayer,
           })
         : [

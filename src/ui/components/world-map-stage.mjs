@@ -43,6 +43,12 @@ const WMS_ROUTE_META = Object.freeze({
   land: { stroke: '#7D4427', dash: '5 4', label: '陆上丝路' },
 });
 
+const WMS_LAYER_MODES = Object.freeze([
+  { id: 'terrain', label: '山水', title: '纯净古卷山水舆图' },
+  { id: 'stability', label: '民情', title: '实时显示天下安靖、灾荒与边警热力' },
+  { id: 'trade', label: '海贸', title: '高亮白银海贸航路、盟友与外邦态度' },
+]);
+
 const WMS_LABEL_DIRECTIONS = Object.freeze({
   liaodong: 'n',
   xuanda: 'nw',
@@ -357,6 +363,53 @@ const WMS_CSS = `
 @keyframes wms-ship-pulse {
   0%, 100% { opacity: 0.72; }
   50% { opacity: 1; }
+}
+.wms-layer-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  background: rgba(34, 27, 20, 0.82);
+  border: 1px solid rgba(202, 168, 98, 0.48);
+  border-radius: 6px;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.28);
+}
+.wms-layer-pill {
+  border: none;
+  background: transparent;
+  color: rgba(236, 220, 186, 0.8);
+  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.16s ease, color 0.16s ease;
+}
+.wms-layer-pill:hover {
+  color: #FBF0D4;
+  background: rgba(202, 168, 98, 0.18);
+}
+.wms-layer-pill.active {
+  background: linear-gradient(180deg, #8F241C 0%, #681711 100%);
+  color: #FAF0D8;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+@keyframes wms-fog-drift {
+  0% { transform: translateX(-18px); opacity: 0.22; }
+  50% { transform: translateX(18px); opacity: 0.38; }
+  100% { transform: translateX(-18px); opacity: 0.22; }
+}
+.wms-ambient-mist {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 36% 18% at 22% 16%, rgba(248, 240, 220, 0.28), transparent 72%),
+    radial-gradient(ellipse 40% 20% at 76% 84%, rgba(244, 234, 208, 0.24), transparent 74%);
+  animation: wms-fog-drift 22s ease-in-out infinite;
 }
 .wms-controls-bar {
   position: absolute;
@@ -938,6 +991,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       worldNodesState = null,
       expeditions = [],
       chinaNodes = null,
+      chinaOverlayRegions = null,
       activeRegionId = null,
       onSelectRegion,
       onWorldAction,
@@ -971,6 +1025,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     const [worldBgFailed, setWorldBgFailed] = React.useState(false);
     const [chinaBgFailed, setChinaBgFailed] = React.useState(false);
     const [modeAnimKey, setModeAnimKey] = React.useState(0);
+    const [layerMode, setLayerMode] = React.useState('terrain'); // 'terrain' | 'stability' | 'trade'
 
     zoomRef.current = zoom;
     panRef.current = pan;
@@ -1272,11 +1327,114 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
           mode === 'china'
             ? [
                 h(WMS_ProceduralMapCanvas, { key: 'wms-china-proc', React, mode: 'china', zoom }),
+                // Live interactive watercolor state overlay (`民情` / `海贸`) — powered by real engine data!
+                layerMode !== 'terrain' && Array.isArray(chinaOverlayRegions) && chinaOverlayRegions.length > 0
+                  ? h(
+                      'svg',
+                      {
+                        key: 'wms-china-overlay',
+                        className: 'wms-world-svg-layer',
+                        viewBox: `0 0 ${WMS_VIEW_W} ${WMS_VIEW_H}`,
+                        preserveAspectRatio: 'none',
+                        'aria-hidden': 'true',
+                      },
+                      h(
+                        'defs',
+                        null,
+                        h('radialGradient', { id: 'wms-wash-red' }, h('stop', { offset: '0%', stopColor: '#AC2A1E', stopOpacity: '0.42' }), h('stop', { offset: '55%', stopColor: '#AC2A1E', stopOpacity: '0.18' }), h('stop', { offset: '100%', stopColor: '#AC2A1E', stopOpacity: '0' })),
+                        h('radialGradient', { id: 'wms-wash-amber' }, h('stop', { offset: '0%', stopColor: '#C4922E', stopOpacity: '0.38' }), h('stop', { offset: '55%', stopColor: '#C4922E', stopOpacity: '0.15' }), h('stop', { offset: '100%', stopColor: '#C4922E', stopOpacity: '0' })),
+                        h('radialGradient', { id: 'wms-wash-jade' }, h('stop', { offset: '0%', stopColor: '#287662', stopOpacity: '0.36' }), h('stop', { offset: '55%', stopColor: '#287662', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#287662', stopOpacity: '0' })),
+                        h('radialGradient', { id: 'wms-wash-gold' }, h('stop', { offset: '0%', stopColor: '#D4A43A', stopOpacity: '0.42' }), h('stop', { offset: '55%', stopColor: '#D4A43A', stopOpacity: '0.16' }), h('stop', { offset: '100%', stopColor: '#D4A43A', stopOpacity: '0' }))
+                      ),
+                      chinaOverlayRegions.map(reg => {
+                        const cProj = WMP_createProjection('china', WMS_VIEW_W, WMS_VIEW_H);
+                        const aliasMap = {
+                          beizhili: 'beijing',
+                          shaanxi_frontier: 'shaanxi',
+                          nanzhili: 'nanjing',
+                          zhejiang: 'jiangnan',
+                          fujian: 'yuegang',
+                          liaodong: 'liaodong',
+                          xuanda: 'xuanda',
+                        };
+                        const [cx, cy] = WMP_projectNode(aliasMap[reg.id] || reg.id, cProj, 60, 50);
+                        if (!aliasMap[reg.id]) return null;
+                        const labelOff = {
+                          beizhili: [0, 28],
+                          xuanda: [-18, 26],
+                          liaodong: [0, 26],
+                          shaanxi_frontier: [0, 26],
+                          nanzhili: [-28, 14],
+                          zhejiang: [24, 24],
+                          fujian: [0, 26],
+                        }[reg.id] || [0, 26];
+                        if (layerMode === 'stability') {
+                          const s = Number(reg.stabilityScore ?? 60);
+                          const fill = s < 45 || reg.alertLevel === 'critical'
+                            ? 'url(#wms-wash-red)'
+                            : s < 65
+                              ? 'url(#wms-wash-amber)'
+                              : 'url(#wms-wash-jade)';
+                          return h(
+                            'g',
+                            { key: reg.id },
+                            h('circle', { cx, cy, r: 92, fill }),
+                            h(
+                              'text',
+                              {
+                                x: cx + labelOff[0],
+                                y: cy + labelOff[1],
+                                textAnchor: 'middle',
+                                fontSize: 10.5,
+                                fontWeight: 700,
+                                fill: s < 45 || reg.alertLevel === 'critical' ? '#8C1D14' : s < 65 ? '#7D5416' : '#1C5B4D',
+                                stroke: 'rgba(246,238,218,0.95)',
+                                strokeWidth: 3,
+                                paintOrder: 'stroke',
+                                fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                              },
+                              `安靖 ${s}`
+                            )
+                          );
+                        }
+                        if (layerMode === 'trade') {
+                          const isPort = ['fujian', 'zhejiang', 'nanzhili', 'beizhili'].includes(reg.id);
+                          const portTags = { fujian: '月港银舶', zhejiang: '湖丝青花', nanzhili: '漕赋总枢', beizhili: '朝贡中枢' };
+                          return isPort
+                            ? h(
+                                'g',
+                                { key: reg.id },
+                                h('circle', { cx, cy, r: 78, fill: 'url(#wms-wash-gold)' }),
+                                h(
+                                  'text',
+                                  {
+                                    x: cx,
+                                    y: cy + 28,
+                                    textAnchor: 'middle',
+                                    fontSize: 10.5,
+                                    fontWeight: 700,
+                                    fill: '#6E4612',
+                                    stroke: 'rgba(246,238,218,0.94)',
+                                    strokeWidth: 3,
+                                    paintOrder: 'stroke',
+                                    fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                  },
+                                  portTags[reg.id] || '通商港'
+                                )
+                              )
+                            : null;
+                        }
+                        return null;
+                      })
+                    )
+                  : null,
+                h('div', { key: 'wms-china-mist', className: 'wms-ambient-mist', 'aria-hidden': 'true' }),
                 children || null,
               ]
             : [
                 h(WMS_ProceduralMapCanvas, { key: 'wms-world-proc', React, mode: 'world', zoom }),
-                // SVG Animated Maritime / Silver / Silk Routes + Active Expeditions (exact lon/lat synced!)
+                h('div', { key: 'wms-world-mist', className: 'wms-ambient-mist', 'aria-hidden': 'true' }),
+                // SVG Animated Maritime / Silver / Silk Routes + Live Gliding Ships + Active Layer Overlays!
                 h(
                   'svg',
                   {
@@ -1286,27 +1444,138 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                     preserveAspectRatio: 'none',
                     'aria-hidden': 'true',
                   },
+                  h(
+                    'defs',
+                    null,
+                    h('radialGradient', { id: 'wms-w-red' }, h('stop', { offset: '0%', stopColor: '#AC2A1E', stopOpacity: '0.40' }), h('stop', { offset: '55%', stopColor: '#AC2A1E', stopOpacity: '0.16' }), h('stop', { offset: '100%', stopColor: '#AC2A1E', stopOpacity: '0' })),
+                    h('radialGradient', { id: 'wms-w-amber' }, h('stop', { offset: '0%', stopColor: '#C4922E', stopOpacity: '0.32' }), h('stop', { offset: '55%', stopColor: '#C4922E', stopOpacity: '0.12' }), h('stop', { offset: '100%', stopColor: '#C4922E', stopOpacity: '0' })),
+                    h('radialGradient', { id: 'wms-w-jade' }, h('stop', { offset: '0%', stopColor: '#287662', stopOpacity: '0.36' }), h('stop', { offset: '55%', stopColor: '#287662', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#287662', stopOpacity: '0' })),
+                    h('radialGradient', { id: 'wms-w-gold' }, h('stop', { offset: '0%', stopColor: '#D4A43A', stopOpacity: '0.42' }), h('stop', { offset: '55%', stopColor: '#D4A43A', stopOpacity: '0.15' }), h('stop', { offset: '100%', stopColor: '#D4A43A', stopOpacity: '0' }))
+                  ),
+                  // Dynamic watercolor feathered state/trade aura layer (`民情` / `海贸`)
+                  layerMode !== 'terrain'
+                    ? worldNodes.map(node => {
+                        if (layerMode === 'stability') {
+                          const att = Number(node.attitude ?? 0);
+                          const fill = att < -10 || node.contactLevel === 'hostile'
+                            ? 'url(#wms-w-red)'
+                            : att >= 40
+                              ? 'url(#wms-w-jade)'
+                              : 'url(#wms-w-amber)';
+                          return h('circle', { key: `st-${node.id}`, cx: node.mapX, cy: node.mapY, r: node.layer === 'china' ? 32 : 48, fill });
+                        }
+                        if (layerMode === 'trade') {
+                          const pot = Number(node.tradeSilverPotential || 0);
+                          const fill = node.tradeActive
+                            ? 'url(#wms-w-gold)'
+                            : pot >= 250000
+                              ? 'url(#wms-w-amber)'
+                              : 'url(#wms-w-jade)';
+                          return h(
+                            'g',
+                            { key: `tr-${node.id}` },
+                            h('circle', {
+                              cx: node.mapX,
+                              cy: node.mapY,
+                              r: node.tradeActive ? 52 : 36,
+                              fill,
+                            }),
+                            pot >= 260000 && node.layer === 'world'
+                              ? (() => {
+                                  const off = {
+                                    malacca: [16, 16],
+                                    luzon: [18, 14],
+                                    japan: [20, 12],
+                                    holland: [0, -14],
+                                    europe_west: [0, 20],
+                                    americas: [0, 22],
+                                  }[node.id] || [0, 18];
+                                  const zs = Math.pow(Math.max(1, zoom), 0.72);
+                                  return h(
+                                    'text',
+                                    {
+                                      x: node.mapX + off[0] / zs,
+                                      y: node.mapY + off[1] / zs,
+                                      textAnchor: 'middle',
+                                      fontSize: (9.2 / Math.pow(Math.max(1, zoom), 0.65)).toFixed(2),
+                                      fontWeight: 700,
+                                      fill: '#6E4612',
+                                      stroke: 'rgba(246,238,218,0.95)',
+                                      strokeWidth: (2.6 / Math.pow(Math.max(1, zoom), 0.65)).toFixed(2),
+                                      paintOrder: 'stroke',
+                                      fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                    },
+                                    `${Math.round(pot / 10000)}万`
+                                  );
+                                })()
+                              : null
+                          );
+                        }
+                        return null;
+                      })
+                    : null,
                   worldRoutes.map(route => {
                     const fromNode = nodeById[route.from];
                     const toNode = nodeById[route.to];
                     if (!fromNode || !toNode) return null;
                     const meta = WMS_ROUTE_META[route.kind] || WMS_ROUTE_META.sea;
                     const highlighted =
-                      focusNodeId && (route.from === focusNodeId || route.to === focusNodeId);
-                    const dimmed = focusNodeId && !highlighted;
+                      layerMode === 'trade' ||
+                      (focusNodeId && (route.from === focusNodeId || route.to === focusNodeId));
+                    const dimmed = focusNodeId && layerMode !== 'trade' && !highlighted;
                     const routeScale = Math.pow(Math.max(1, zoom), 0.72);
                     const dashNums = String(meta.dash || '6 4').split(/\s+/).map(v => (Number(v) / Math.pow(Math.max(1, zoom), 0.55)).toFixed(2)).join(' ');
-                    return h('path', {
-                      key: route.id,
-                      d: WMS_buildCurvePath(fromNode, toNode, route),
-                      className:
-                        `wms-route-line wms-kind-${route.kind || 'sea'}` +
-                        (highlighted ? ' wms-highlighted' : ''),
-                      stroke: meta.stroke,
-                      strokeWidth: (highlighted ? 2.2 : route.kind === 'silver' ? 1.4 : 1.05) / routeScale,
-                      strokeDasharray: dashNums,
-                      opacity: highlighted ? 0.94 : dimmed ? 0.22 : route.kind === 'silver' ? 0.74 : 0.56,
-                    });
+                    const pathD = WMS_buildCurvePath(fromNode, toNode, route);
+                    const isLivingShip = route.kind === 'silver' || (layerMode === 'trade' && route.kind === 'sea');
+                    return h(
+                      'g',
+                      { key: route.id },
+                      h('path', {
+                        id: `wms-r-${route.id}`,
+                        d: pathD,
+                        className:
+                          `wms-route-line wms-kind-${route.kind || 'sea'}` +
+                          (highlighted ? ' wms-highlighted' : ''),
+                        stroke: layerMode === 'trade' && route.kind === 'silver' ? '#C28A20' : meta.stroke,
+                        strokeWidth: (highlighted ? 2.15 : route.kind === 'silver' ? 1.4 : 1.05) / routeScale,
+                        strokeDasharray: dashNums,
+                        opacity: highlighted ? 0.94 : dimmed ? 0.22 : route.kind === 'silver' ? 0.74 : 0.56,
+                      }),
+                      // Live gliding pure-SVG miniature Ming treasure junk / silver galleon facing along curve (`rotate="auto"`)!
+                      isLivingShip
+                        ? h(
+                            'g',
+                            { opacity: 0.94 },
+                            h(
+                              'g',
+                              {
+                                transform: `scale(${( (layerMode === 'trade' ? 1.15 : 0.88) / Math.pow(Math.max(1, zoom), 0.62) ).toFixed(3)})`,
+                              },
+                              // Hull + curved lateen sail
+                              h('path', {
+                                d: 'M -6 1 L 5 1 L 3 4 L -4 4 Z',
+                                fill: route.kind === 'silver' ? '#6D4316' : '#2C4246',
+                              }),
+                              h('path', {
+                                d: 'M -1 0.5 L -1 -7 Q 4.5 -3.5 2.5 0.5 Z',
+                                fill: route.kind === 'silver' ? '#F6D984' : '#ECE3CD',
+                                stroke: route.kind === 'silver' ? '#7E5118' : '#2C4E52',
+                                strokeWidth: 0.6,
+                              }),
+                              h('path', {
+                                d: 'M -2 -1 L -2 -5 Q -5.5 -2.5 -4 -1 Z',
+                                fill: route.kind === 'silver' ? '#E2BC5E' : '#D5D8CE',
+                              })
+                            ),
+                            h('animateMotion', {
+                              dur: route.kind === 'silver' ? '14s' : '19s',
+                              repeatCount: 'indefinite',
+                              rotate: 'auto',
+                              path: pathD,
+                            })
+                          )
+                        : null
+                    );
                   }),
                   // Subtle traveling ship dots for active expeditions (optional prop)
                   Array.isArray(expeditions)
@@ -1434,32 +1703,52 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
             },
             '复原'
           )
+        ),
+        // Live pure-code cartographic overlay pills (`山水 / 民情 / 海贸`)
+        h(
+          'div',
+          { className: 'wms-layer-pills', role: 'group', 'aria-label': '舆图图层切换' },
+          WMS_LAYER_MODES.map(lm =>
+            h(
+              'button',
+              {
+                key: lm.id,
+                type: 'button',
+                className: 'wms-layer-pill' + (layerMode === lm.id ? ' active' : ''),
+                title: lm.title,
+                onClick: () => {
+                  playSfx?.('click');
+                  setLayerMode(lm.id);
+                },
+              },
+              lm.label
+            )
+          )
         )
       ),
 
-      // Route legend in World Mode
-      mode === 'world'
+      // Contextual Live Layer Legend (`山水` route keys / `民情` stability / `海贸` silver ports)
+      mode === 'world' || layerMode !== 'terrain'
         ? h(
             'div',
             { className: 'wms-route-legend', 'data-wms-no-drag': 'true', 'aria-hidden': 'true' },
-            h(
-              'span',
-              { className: 'wms-legend-item', style: { color: '#235969' } },
-              h('span', { className: 'wms-legend-swatch' }),
-              '郑和航线'
-            ),
-            h(
-              'span',
-              { className: 'wms-legend-item', style: { color: '#B07D20' } },
-              h('span', { className: 'wms-legend-swatch' }),
-              '大帆船银路'
-            ),
-            h(
-              'span',
-              { className: 'wms-legend-item', style: { color: '#7D4427' } },
-              h('span', { className: 'wms-legend-swatch' }),
-              '陆上丝路'
-            )
+            layerMode === 'stability'
+              ? [
+                  h('span', { key: 'st-j', className: 'wms-legend-item', style: { color: '#215C4D' } }, h('span', { className: 'wms-legend-swatch' }), '安靖翠色'),
+                  h('span', { key: 'st-a', className: 'wms-legend-item', style: { color: '#9D7120' } }, h('span', { className: 'wms-legend-swatch' }), '动荡琥珀'),
+                  h('span', { key: 'st-r', className: 'wms-legend-item', style: { color: '#9A261D' } }, h('span', { className: 'wms-legend-swatch' }), '危急朱砂'),
+                ]
+              : layerMode === 'trade'
+                ? [
+                    h('span', { key: 'tr-g', className: 'wms-legend-item', style: { color: '#A5751C' } }, h('span', { className: 'wms-legend-swatch' }), '白银通商港（标潜银）'),
+                    h('span', { key: 'tr-j', className: 'wms-legend-item', style: { color: '#235969' } }, h('span', { className: 'wms-legend-swatch' }), '郑和航路 · 帆影'),
+                    h('span', { key: 'tr-s', className: 'wms-legend-item', style: { color: '#7D4427' } }, h('span', { className: 'wms-legend-swatch' }), '丝路贡道'),
+                  ]
+                : [
+                    h('span', { key: 'r-sea', className: 'wms-legend-item', style: { color: '#235969' } }, h('span', { className: 'wms-legend-swatch' }), '郑和航线'),
+                    h('span', { key: 'r-sil', className: 'wms-legend-item', style: { color: '#B07D20' } }, h('span', { className: 'wms-legend-swatch' }), '大帆船银路'),
+                    h('span', { key: 'r-lnd', className: 'wms-legend-item', style: { color: '#7D4427' } }, h('span', { className: 'wms-legend-swatch' }), '陆上丝路'),
+                  ]
           )
         : null,
 
