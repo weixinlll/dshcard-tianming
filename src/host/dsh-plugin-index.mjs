@@ -3,26 +3,121 @@ import { createGameModeController, PLUGIN_PACKAGE_NAME } from './game-mode-contr
 /**
  * Layer 4b DSH Tavern Card Plugin Entry (`index.mjs` inside `plugins/dsh-card-tianming/`)
  * Requires `ctx.tavern.capabilities.gameMode === 1` (`tavernApi: 8` compatible).
+ * Connects directly to DSH Tavern's native `llm` provider/model catalog and
+ * native `generationPresets` library (`listGenerationPresets` / `readGenerationPreset`).
  */
 
 export const name = PLUGIN_PACKAGE_NAME;
 export const inject = ['tavern'];
 
+const ST_PRESET_MARKERS = new Set([
+  'worldInfoBefore',
+  'worldInfoAfter',
+  'personaDescription',
+  'charDescription',
+  'charPersonality',
+  'scenario',
+  'dialogueExamples',
+  'chatHistory',
+]);
+
+/**
+ * Extracts enabled literary / style / system directives from a raw SillyTavern JSON preset
+ * returned by DSH Tavern `ctx.tavern.readGenerationPreset()`.
+ */
+export function extractTavernPresetPrompt(rawText, maxChars = 2800) {
+  if (typeof rawText !== 'string' || !rawText.trim()) return '';
+  let doc;
+  try {
+    doc = JSON.parse(rawText);
+  } catch {
+    return rawText.trim().slice(0, maxChars);
+  }
+  if (!doc || typeof doc !== 'object') return '';
+
+  const parts = [];
+  if (Array.isArray(doc.prompts) && doc.prompts.length > 0) {
+    const byId = new Map();
+    for (const p of doc.prompts) {
+      if (p && typeof p.identifier === 'string') byId.set(p.identifier, p);
+    }
+
+    let ordered = null;
+    if (Array.isArray(doc.prompt_order) && doc.prompt_order.length > 0) {
+      const group =
+        doc.prompt_order.find(g => Number(g?.character_id) === 100001) || doc.prompt_order[0];
+      if (Array.isArray(group?.order)) {
+        ordered = group.order
+          .filter(entry => entry && entry.enabled !== false && typeof entry.identifier === 'string')
+          .map(entry => byId.get(entry.identifier))
+          .filter(Boolean);
+      }
+    }
+    const list = ordered || doc.prompts.filter(p => p && p.enabled !== false);
+    for (const item of list) {
+      if (!item || item.marker === true || ST_PRESET_MARKERS.has(item.identifier)) continue;
+      const content = String(item.content || '')
+        .replace(/<!--[\s\S]*?-->/g, '')
+        .replace(/\{\{[^}]{0,80}\}\}/g, '')
+        .trim();
+      if (content.length >= 6) parts.push(content);
+    }
+  } else {
+    for (const key of ['system_prompt', 'jailbreak_prompt', 'post_history_instructions', 'impersonation_prompt']) {
+      const v = typeof doc[key] === 'string' ? doc[key].trim() : '';
+      if (v.length >= 6) parts.push(v);
+    }
+  }
+
+  return parts.join('\n\n').slice(0, maxChars).trim();
+}
+
 export function apply(ctx) {
-  if (ctx.tavern.capabilities?.gameMode !== 1) {
+  const tavern = ctx?.tavern;
+  if (!tavern || tavern.capabilities?.gameMode !== 1) {
     throw new Error('《天命·山河》需要支持 gameMode 能力的 DSH Tavern 宿主');
   }
 
+  const disposers = [];
+  const keep = fn => {
+    if (typeof fn === 'function') disposers.push(fn);
+    return fn;
+  };
+
   // Disable unrelated generic background agents while programmatic gameMode governs the dynasty
-  if (ctx.tavern.capabilities?.hostBehavior === 1 && typeof ctx.tavern.hostBehavior === 'function') {
-    ctx.tavern.hostBehavior({ backgroundAgents: false });
+  if (tavern.capabilities?.hostBehavior === 1 && typeof tavern.hostBehavior === 'function') {
+    keep(tavern.hostBehavior({ backgroundAgents: false }));
   }
 
-  const useConversation = ctx.tavern.capabilities?.gameModeAgentConversation === 1;
+  // Subscribe cleanly to DSH Tavern's native LLM registry (same pattern as official plot-compass)
+  let runtimeLlm = null;
+  if (typeof ctx.inject === 'function') {
+    try {
+      ctx.inject(['llm'], scoped => {
+        runtimeLlm = scoped?.llm || null;
+        return () => {
+          runtimeLlm = null;
+        };
+      });
+    } catch {
+      runtimeLlm = null;
+    }
+  }
+  if (!runtimeLlm && typeof ctx.get === 'function') {
+    try {
+      runtimeLlm = ctx.get('llm') || null;
+    } catch {
+      runtimeLlm = null;
+    }
+  }
+
+  const useConversation = tavern.capabilities?.gameModeAgentConversation === 1;
+  const presetCache = new Map();
+
   const resolveHostStoryPrefix = () => {
     try {
-      if (typeof ctx.tavern.getStorySettingPrefix === 'function') {
-        const prefix = ctx.tavern.getStorySettingPrefix();
+      if (typeof tavern.getStorySettingPrefix === 'function') {
+        const prefix = tavern.getStorySettingPrefix();
         return typeof prefix === 'string' ? prefix.slice(0, 1800) : '';
       }
     } catch {
@@ -31,15 +126,125 @@ export function apply(ctx) {
     return '';
   };
 
+  // Directly reads the player's native DSH Tavern Preset Library (auto-follows bound game preset!)
+  const resolveHostPresetText = async ({ gameId, aiConfig } = {}) => {
+    if (tavern.capabilities?.generationPresets !== 1 || typeof tavern.readGenerationPreset !== 'function') {
+      return '';
+    }
+    const mode = aiConfig?.presetMode || 'follow_game';
+    if (mode === 'none') return '';
+    try {
+      const target =
+        mode === 'preset' && aiConfig?.presetId
+          ? { id: aiConfig.presetId }
+          : gameId
+            ? { gameId }
+            : null;
+      if (!target) return '';
+      const raw = await tavern.readGenerationPreset(target);
+      if (!raw || typeof raw.text !== 'string') return '';
+      const cacheKey = `${raw.id || gameId}:${raw.revision || ''}`;
+      if (presetCache.has(cacheKey)) return presetCache.get(cacheKey);
+      const extracted = extractTavernPresetPrompt(raw.text, 2600);
+      if (presetCache.size > 24) presetCache.clear();
+      presetCache.set(cacheKey, extracted);
+      return extracted;
+    } catch {
+      return '';
+    }
+  };
+
   const controller = createGameModeController({
     useConversation,
     getHostStoryPrefix: resolveHostStoryPrefix,
+    resolveHostPresetText,
   });
 
-  ctx.tavern.gameMode(controller.gameModeSpec);
+  keep(tavern.gameMode(controller.gameModeSpec));
 
   // Zero-side-effect Six-Offices Edict Feasibility Preview RPC
-  ctx.tavern.handle(`${PLUGIN_PACKAGE_NAME}:preview-edict`, async ({ text, perceivedView }) => {
-    return controller.previewFreeformFromProjection(perceivedView, text);
-  });
+  keep(
+    tavern.handle(`${PLUGIN_PACKAGE_NAME}:preview-edict`, async ({ text, perceivedView } = {}) => {
+      return controller.previewFreeformFromProjection(perceivedView, text);
+    })
+  );
+
+  // Native DSH Tavern Model Catalog & Preset Library Bridge RPC
+  keep(
+    tavern.handle(`${PLUGIN_PACKAGE_NAME}:host-ai-catalog`, async ({ gameId } = {}) => {
+      let modelCatalog = [];
+      if (runtimeLlm && typeof runtimeLlm.listProviders === 'function' && typeof runtimeLlm.listModels === 'function') {
+        try {
+          const providers = await Promise.resolve(runtimeLlm.listProviders());
+          const groups = await Promise.all(
+            (Array.isArray(providers) ? providers : []).map(async provider => {
+              try {
+                const models = await runtimeLlm.listModels(provider.id);
+                return {
+                  provider: provider.id,
+                  providerName: provider.name || provider.id,
+                  models: (Array.isArray(models) ? models : [])
+                    .filter(m => !Array.isArray(m.inputModalities) || m.inputModalities.includes('text'))
+                    .map(m => ({ id: m.id, name: m.name || m.id })),
+                };
+              } catch {
+                return { provider: provider.id, providerName: provider.name || provider.id, models: [] };
+              }
+            })
+          );
+          modelCatalog = groups.filter(g => g.models.length > 0);
+        } catch {
+          modelCatalog = [];
+        }
+      }
+
+      let presets = [];
+      let gameBoundPreset = null;
+      if (tavern.capabilities?.generationPresets === 1 && typeof tavern.listGenerationPresets === 'function') {
+        try {
+          const rawList = await tavern.listGenerationPresets();
+          presets = (Array.isArray(rawList) ? rawList : [])
+            .filter(p => p && p.id)
+            .map(p => ({ id: String(p.id), name: String(p.name || p.id) }));
+        } catch {
+          presets = [];
+        }
+        if (gameId && typeof tavern.readGenerationPreset === 'function') {
+          try {
+            const bound = await tavern.readGenerationPreset({ gameId });
+            if (bound?.id) gameBoundPreset = { id: String(bound.id), name: String(bound.name || bound.id) };
+          } catch {
+            gameBoundPreset = null;
+          }
+        }
+      }
+
+      let defaultModel = null;
+      try {
+        const bg = typeof tavern.backgroundModel === 'function' ? await tavern.backgroundModel({ gameId }) : tavern.backgroundModel;
+        if (bg && (bg.model || bg.id)) {
+          defaultModel = { provider: String(bg.provider || ''), model: String(bg.model || bg.id || '') };
+        }
+      } catch {
+        defaultModel = null;
+      }
+
+      return {
+        connected: true,
+        useConversation,
+        defaultModel,
+        modelCatalog,
+        presets,
+        gameBoundPreset,
+      };
+    })
+  );
+
+  return () => {
+    for (const dispose of disposers.splice(0)) {
+      try {
+        dispose();
+      } catch {}
+    }
+  };
 }

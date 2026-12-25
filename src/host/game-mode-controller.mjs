@@ -137,6 +137,7 @@ export function createGameModeController({
   engine = createTianmingEngine(),
   useConversation = false,
   getHostStoryPrefix = null,
+  resolveHostPresetText = null,
 } = {}) {
   const gameModeSpec = {
     name: GAME_MODE_NAME,
@@ -157,15 +158,31 @@ export function createGameModeController({
     },
 
     async advance({ gameId, state, input, agent, acceptAgent }) {
-      let hostStoryPrefix = '';
+      const prefixChunks = [];
       if (typeof getHostStoryPrefix === 'function') {
         try {
           const val = getHostStoryPrefix({ gameId, state, input });
-          if (typeof val === 'string') hostStoryPrefix = val.slice(0, 1800);
+          if (typeof val === 'string' && val.trim()) prefixChunks.push(val.trim().slice(0, 1400));
         } catch {
-          hostStoryPrefix = '';
+          // Safe silent fallback
         }
       }
+      if (typeof resolveHostPresetText === 'function') {
+        try {
+          const presetText = await resolveHostPresetText({
+            gameId,
+            state,
+            input,
+            aiConfig: state?.emperor?.aiConfig || null,
+          });
+          if (typeof presetText === 'string' && presetText.trim()) {
+            prefixChunks.push(`【DSH 酒馆预设指令】\n${presetText.trim().slice(0, 2600)}`);
+          }
+        } catch {
+          // Safe silent fallback
+        }
+      }
+      const hostStoryPrefix = prefixChunks.join('\n\n').slice(0, 3800);
       const result = await dispatchPlayerIntent({
         engine,
         state,

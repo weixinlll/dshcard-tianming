@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTianmingEngine } from '../src/host/create-engine.mjs';
 import { dispatchPlayerIntent, INTENT_KINDS } from '../src/ai/intent-router.mjs';
+import { apply as applyDshPlugin, extractTavernPresetPrompt } from '../src/host/dsh-plugin-index.mjs';
 
 test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & Unshackled Pure-Prose Longform', async () => {
   const engine = createTianmingEngine();
@@ -218,4 +219,140 @@ test('AI Overhaul 2: Network Failure (Failed to fetch) Gracefully Falls Back Wit
 
   assert.equal(res.chamberScene.source, 'offline_romance');
   assert.ok(res.state.emperor.activeScene, 'Even when LLM throws Failed to fetch, offline Harem Theater mounts smoothly');
+});
+
+test('AI Overhaul 3: Native DSH Tavern LLM Catalog & Generation Preset Bridge', async () => {
+  // 1. Verify SillyTavern JSON preset prompt extraction respects prompt_order & skips markers
+  const stPresetJson = JSON.stringify({
+    prompts: [
+      { identifier: 'main', name: '主文风', content: '<!-- comment -->采用典雅明代白话长文，重描光影、眼神与气息。', enabled: true },
+      { identifier: 'chatHistory', name: 'Chat History', marker: true, content: 'SHOULD_SKIP_MARKER' },
+      { identifier: 'worldInfoBefore', name: 'WI', content: 'SHOULD_SKIP_KNOWN_MARKER' },
+      { identifier: 'disabled_item', name: 'Disabled', content: 'SHOULD_SKIP_DISABLED', enabled: false },
+      { identifier: 'nsfw_style', name: '深宫私设', content: '红帐温存段落保持顺畅细腻描写，勿生硬说教。{{user}}', enabled: true },
+    ],
+    prompt_order: [
+      {
+        character_id: 100001,
+        order: [
+          { identifier: 'main', enabled: true },
+          { identifier: 'worldInfoBefore', enabled: true },
+          { identifier: 'disabled_item', enabled: false },
+          { identifier: 'nsfw_style', enabled: true },
+          { identifier: 'chatHistory', enabled: true },
+        ],
+      },
+    ],
+  });
+
+  const extracted = extractTavernPresetPrompt(stPresetJson);
+  assert.match(extracted, /典雅明代白话长文/);
+  assert.match(extracted, /红帐温存段落/);
+  assert.doesNotMatch(extracted, /SHOULD_SKIP/);
+  assert.doesNotMatch(extracted, /<!--/);
+  assert.doesNotMatch(extracted, /\{\{user\}\}/);
+
+  // 2. Verify applyDshPlugin connects directly to DSH Tavern native llm + generationPresets APIs
+  const rpcHandlers = new Map();
+  let registeredMode = null;
+
+  const mockLlm = {
+    listProviders: () => [
+      { id: 'anthropic', name: 'Anthropic Claude' },
+      { id: 'google', name: 'Google Gemini' },
+    ],
+    listModels: async providerId =>
+      providerId === 'anthropic'
+        ? [
+            { id: 'claude-sonnet-4', name: 'Claude Sonnet 4', inputModalities: ['text', 'image'] },
+            { id: 'whisper-audio', name: 'Audio Only', inputModalities: ['audio'] },
+          ]
+        : [{ id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', inputModalities: ['text'] }],
+  };
+
+  const mockCtx = {
+    inject(deps, cb) {
+      if (Array.isArray(deps) && deps.includes('llm')) {
+        cb({ llm: mockLlm });
+      }
+    },
+    tavern: {
+      capabilities: {
+        gameMode: 1,
+        hostBehavior: 1,
+        gameModeAgentConversation: 1,
+        generationPresets: 1,
+      },
+      backgroundModel: { provider: 'anthropic', model: 'claude-sonnet-4' },
+      hostBehavior: () => () => {},
+      gameMode: spec => {
+        registeredMode = spec;
+        return () => {};
+      },
+      handle: (name, fn) => {
+        rpcHandlers.set(name, fn);
+        return () => rpcHandlers.delete(name);
+      },
+      listGenerationPresets: async () => [
+        { id: 'preset_ming_novel', name: '明代深宫长文预设' },
+        { id: 'preset_political', name: '朝堂权谋冷峻预设' },
+      ],
+      readGenerationPreset: async ({ id, gameId }) => {
+        if (id === 'preset_political') {
+          return {
+            id: 'preset_political',
+            name: '朝堂权谋冷峻预设',
+            revision: 'rev-2',
+            text: JSON.stringify({ system_prompt: '权谋冷冽，句句暗藏机锋。' }),
+          };
+        }
+        return {
+          id: 'preset_ming_novel',
+          name: '明代深宫长文预设',
+          revision: 'rev-1',
+          text: stPresetJson,
+          gameId,
+        };
+      },
+    },
+  };
+
+  const dispose = applyDshPlugin(mockCtx);
+  assert.ok(registeredMode, 'gameModeSpec must be registered');
+
+  const catalogHandler = rpcHandlers.get('dsh-card-tianming:host-ai-catalog');
+  assert.equal(typeof catalogHandler, 'function', 'host-ai-catalog RPC must be registered');
+  const catalog = await catalogHandler({ gameId: 'dsh_game_42' });
+  assert.equal(catalog.connected, true);
+  assert.equal(catalog.useConversation, true);
+  assert.equal(catalog.defaultModel.model, 'claude-sonnet-4');
+  assert.equal(catalog.modelCatalog.length, 2);
+  assert.equal(catalog.modelCatalog[0].models.length, 1, 'Non-text models should be filtered out');
+  assert.equal(catalog.presets.length, 2);
+  assert.equal(catalog.gameBoundPreset.id, 'preset_ming_novel');
+
+  // 3. Verify advance() automatically reads & injects the game-bound native DSH preset (default presetMode='follow_game')
+  const { state: initialState } = await registeredMode.create({ input: { mode: 'historical', seed: 20261225 } });
+  const capturedSystems = [];
+  const res = await registeredMode.advance({
+    gameId: 'dsh_game_42',
+    state: initialState,
+    input: {
+      kind: INTENT_KINDS.AUDIENCE_SPEAK,
+      payload: { subjectKind: 'consort', subjectId: 'c_empress_zhou', text: '皇后今晚气色甚好。' },
+    },
+    agent: async callArgs => {
+      capturedSystems.push(callArgs.system);
+      return { text: '周皇后垂眸浅笑，指尖轻拢袖口道：「陛下日理万机，难得今夜清闲。」' };
+    },
+    acceptAgent: () => {},
+  });
+
+  assert.ok(res.state);
+  assert.equal(capturedSystems.length, 1);
+  assert.match(capturedSystems[0], /DSH 酒馆预设指令/);
+  assert.match(capturedSystems[0], /典雅明代白话长文/);
+  assert.match(capturedSystems[0], /红帐温存段落/);
+
+  dispose();
 });

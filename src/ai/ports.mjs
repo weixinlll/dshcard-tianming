@@ -84,7 +84,7 @@ export function buildStylePromptSuffix({
   const styleSpec = resolveNarrativeStyle(narrativeStyle);
   const lengthSpec = resolveProseLength(proseLength);
   const parts = [];
-  const hostPrefix = String(hostStoryPrefix || '').trim().slice(0, 1800);
+  const hostPrefix = String(hostStoryPrefix || '').trim().slice(0, 3800);
   if (hostPrefix) {
     parts.push(`【DSH酒馆本局原生设定（自动继承）】\n${hostPrefix}`);
   }
@@ -164,7 +164,10 @@ export async function invokeAgentWithTimeout(agent, callArgs, timeoutMs = 38000)
       timer = setTimeout(() => reject(new Error('AI_AGENT_TIMEOUT')), timeoutMs);
       if (typeof timer?.unref === 'function') timer.unref();
     });
-    return await Promise.race([Promise.resolve(agent(callArgs)), racePromise]);
+    const agentPromise = Promise.resolve().then(() => agent(callArgs));
+    // Neutralize late rejections after timeout so Node host never sees UnhandledPromiseRejection
+    agentPromise.catch(() => {});
+    return await Promise.race([agentPromise, racePromise]);
   } finally {
     if (timer) clearTimeout(timer);
   }

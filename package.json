@@ -1,6 +1,6 @@
 {
   "name": "dsh-card-tianming",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "《天命·山河》— DSH Tavern 高上限全屏水墨史书皇帝模拟程序游戏卡（规则/数值/AI/表现四分离模块化工程）",
   "type": "module",
   "engines": {

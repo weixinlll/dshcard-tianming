@@ -46,11 +46,15 @@ const VALID_NARRATIVE_STYLES = Object.freeze([
 ]);
 const VALID_PROSE_LENGTHS = Object.freeze(['concise', 'standard', 'longform']);
 
+const VALID_PRESET_MODES = Object.freeze(['follow_game', 'preset', 'none']);
+
 const DEFAULT_AI_CONFIG = Object.freeze({
   narrativeStyle: 'palace_romance',
   proseLength: 'standard',
   writerSelection: Object.freeze({ provider: '', model: '', reasoningEffort: '' }),
   logicSelection: Object.freeze({ provider: '', model: '', reasoningEffort: '' }),
+  presetMode: 'follow_game',
+  presetId: '',
   writerPreset: '',
   customAuthorNote: '',
   autoOpenHaremTheater: true,
@@ -73,11 +77,16 @@ function normalizeAiConfig(raw) {
   const length = VALID_PROSE_LENGTHS.includes(src.proseLength)
     ? src.proseLength
     : DEFAULT_AI_CONFIG.proseLength;
+  const presetMode = VALID_PRESET_MODES.includes(src.presetMode)
+    ? src.presetMode
+    : DEFAULT_AI_CONFIG.presetMode;
   return {
     narrativeStyle: style,
     proseLength: length,
     writerSelection: normalizeModelSelection(src.writerSelection),
     logicSelection: normalizeModelSelection(src.logicSelection),
+    presetMode,
+    presetId: String(src.presetId || '').trim().slice(0, 160),
     writerPreset: String(src.writerPreset || '').trim().slice(0, 4000),
     customAuthorNote: String(src.customAuthorNote || '').trim().slice(0, 1600),
     autoOpenHaremTheater: src.autoOpenHaremTheater !== false,

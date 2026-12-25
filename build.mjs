@@ -70,6 +70,10 @@ ${chunks.join('\n\n')}
               text,
               perceivedView: latestPerceived,
             }),
+          loadHostAiCatalog: ({ gameId } = {}) =>
+            hostUi.callHost(${JSON.stringify(PLUGIN_PACKAGE_NAME + ':host-ai-catalog')}, {
+              gameId,
+            }),
         });
 
         function WrappedPageView(props) {

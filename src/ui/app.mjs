@@ -139,6 +139,7 @@ export function createTianmingUi({
   React,
   createPortal = null,
   previewFreeformHandler = null,
+  loadHostAiCatalog = null,
   resolveAssetUrl = null,
 }) {
   const h = React.createElement;
@@ -205,6 +206,8 @@ export function createTianmingUi({
       advance,
       page = true,
       GameControls,
+      hostPanels = null,
+      openHostPanel = null,
       onEnterNativeStage,
     } = props;
 
@@ -214,6 +217,7 @@ export function createTianmingUi({
     const [navFocus, setNavFocus] = React.useState(null);
     const [showSetupModal, setShowSetupModal] = React.useState(false);
     const [localError, setLocalError] = React.useState('');
+    const [dismissedHostError, setDismissedHostError] = React.useState('');
     const [actionEcho, setActionEcho] = React.useState('');
     const [audioMuted, setAudioMuted] = React.useState(() => Boolean(audioEngine?.isMuted?.()));
     const [sealFx, setSealFx] = React.useState({ key: 0, text: '御览之宝' });
@@ -223,6 +227,8 @@ export function createTianmingUi({
     const [activeDreamModal, setActiveDreamModal] = React.useState(null);
     const [aiDispatchOpen, setAiDispatchOpen] = React.useState(false);
     const [aiDispatchTab, setAiDispatchTab] = React.useState('style');
+    const [hostAiCatalog, setHostAiCatalog] = React.useState(null);
+    const [aiCatalogLoading, setAiCatalogLoading] = React.useState(false);
     const [aiDraft, setAiDraft] = React.useState({
       narrativeStyle: 'palace_romance',
       proseLength: 'standard',
@@ -230,6 +236,8 @@ export function createTianmingUi({
       writerModel: '',
       logicProvider: '',
       logicModel: '',
+      presetMode: 'follow_game',
+      presetId: '',
       writerPreset: '',
       customAuthorNote: '',
       autoOpenHaremTheater: true,
@@ -244,12 +252,23 @@ export function createTianmingUi({
         writerModel: cfg.writerSelection?.model || '',
         logicProvider: cfg.logicSelection?.provider || '',
         logicModel: cfg.logicSelection?.model || '',
+        presetMode: cfg.presetMode || 'follow_game',
+        presetId: cfg.presetId || '',
         writerPreset: cfg.writerPreset || '',
         customAuthorNote: cfg.customAuthorNote || '',
         autoOpenHaremTheater: cfg.autoOpenHaremTheater !== false,
       });
       playSfx('scroll');
       setAiDispatchOpen(true);
+      if (typeof loadHostAiCatalog === 'function') {
+        setAiCatalogLoading(true);
+        Promise.resolve(loadHostAiCatalog({ gameId }))
+          .then(res => {
+            if (res && typeof res === 'object') setHostAiCatalog(res);
+          })
+          .catch(() => {})
+          .finally(() => setAiCatalogLoading(false));
+      }
     };
 
     const lastOutcomeIdRef = React.useRef(data?.latestDecreeOutcome?.id || null);
@@ -382,6 +401,7 @@ export function createTianmingUi({
 
     const sendIntent = async (intent, opts = {}) => {
       setLocalError('');
+      if (error) setDismissedHostError(String(error));
       const finalIntent = intent;
 
       const inferred = tianmingAppInferFeedback(finalIntent);
@@ -438,7 +458,8 @@ export function createTianmingUi({
     const isSetupPhase = data?.meta?.turnPhase === 'setup' || showSetupModal;
     const isMapScreen = activeScreen === V4_SCREENS.INK_MAP;
     const ActiveWorkspaceComponent = WORKSPACES[activeScreen] || WORKSPACES[V4_SCREENS.INK_MAP];
-    const displayError = tianmingFormatDisplayError(error || localError);
+    const activeHostError = error && String(error) !== dismissedHostError ? error : '';
+    const displayError = tianmingFormatDisplayError(activeHostError || localError);
     const previewFn = previewFreeformHandler ? text => previewFreeformHandler({ gameId, text }) : null;
     const currentDayPhase = data?.emperorView?.dayPhase || 'morning_court';
 
@@ -526,6 +547,7 @@ export function createTianmingUi({
                 className: 'tm-ribbon-mini-btn',
                 onClick: () => {
                   setLocalError('');
+                  if (error) setDismissedHostError(String(error));
                   resume?.();
                 },
               },
@@ -714,6 +736,8 @@ export function createTianmingUi({
                         model: aiDraft.logicModel.trim(),
                         reasoningEffort: '',
                       },
+                      presetMode: aiDraft.presetMode || 'follow_game',
+                      presetId: aiDraft.presetMode === 'preset' ? aiDraft.presetId : '',
                       writerPreset: aiDraft.writerPreset,
                       customAuthorNote: aiDraft.customAuthorNote,
                       autoOpenHaremTheater: aiDraft.autoOpenHaremTheater,
@@ -866,116 +890,199 @@ export function createTianmingUi({
                   })
                 )
               )
-            : h(
-                'div',
-                { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-                h(
-                  'div',
-                  { style: { fontSize: '11.5px', color: '#665340', lineHeight: 1.5 } },
-                  '两栏留空则自动沿用 DSH 酒馆宿主默认模型（单次调用最快）。若填写不同模型，则后宫/剧场/召对走「写作主力」，政令/廷议/外交/后台抽取走「政令快模型」。'
-                ),
-                h(
-                  'div',
-                  { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
+            : (() => {
+                const catalogGroups = Array.isArray(hostAiCatalog?.modelCatalog) ? hostAiCatalog.modelCatalog : [];
+                const hostPresets = Array.isArray(hostAiCatalog?.presets) ? hostAiCatalog.presets : [];
+                const boundPreset = hostAiCatalog?.gameBoundPreset || null;
+                const defaultModelLabel = hostAiCatalog?.defaultModel?.model
+                  ? `${hostAiCatalog.defaultModel.provider ? `${hostAiCatalog.defaultModel.provider} / ` : ''}${hostAiCatalog.defaultModel.model}`
+                  : 'DSH 酒馆当前默认模型';
+                const encodeSel = (p, m) => (p && m ? `${p}::${m}` : '');
+                const decodeSel = val => {
+                  const idx = String(val || '').indexOf('::');
+                  if (idx <= 0) return { provider: '', model: '' };
+                  return { provider: val.slice(0, idx), model: val.slice(idx + 2) };
+                };
+                const subagentPanel = Array.isArray(hostPanels)
+                  ? hostPanels.find(p => p && p.id === 'dsh-tavern:game-subagents') || hostPanels[0]
+                  : null;
+
+                const renderModelSelect = (title, accentColor, bgColor, borderColor, curP, curM, emptyLabel, onPick) =>
                   h(
                     'div',
-                    { style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '8px', background: 'rgba(158,34,27,0.06)', border: '1px solid rgba(158,34,27,0.22)', borderRadius: '3px' } },
-                    h('strong', { style: { fontSize: '12px', color: '#8A1F18' } }, '写作主力模型（后宫 · 剧场 · 召对）'),
-                    h('input', {
-                      type: 'text',
-                      value: aiDraft.writerProvider,
-                      placeholder: 'Provider（如 anthropic / deepseek / openai）',
-                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
-                      onChange: e => setAiDraft(d => ({ ...d, writerProvider: e.target.value })),
-                    }),
-                    h('input', {
-                      type: 'text',
-                      value: aiDraft.writerModel,
-                      placeholder: 'Model（留空即沿用宿主默认）',
-                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
-                      onChange: e => setAiDraft(d => ({ ...d, writerModel: e.target.value })),
+                    { style: { display: 'flex', flexDirection: 'column', gap: '5px', padding: '9px', background: bgColor, border: `1px solid ${borderColor}`, borderRadius: '3px' } },
+                    h('strong', { style: { fontSize: '12px', color: accentColor } }, title),
+                    catalogGroups.length > 0
+                      ? h(
+                          'select',
+                          {
+                            value: encodeSel(curP, curM),
+                            style: { padding: '6px 8px', fontSize: '12px', fontFamily: 'inherit', border: '1px solid rgba(138,108,62,0.48)', borderRadius: '2px', background: '#FFFDF8', color: '#241B13' },
+                            onChange: e => onPick(decodeSel(e.target.value)),
+                          },
+                          h('option', { value: '' }, emptyLabel),
+                          catalogGroups.map(group =>
+                            h(
+                              'optgroup',
+                              { key: group.provider, label: group.providerName || group.provider },
+                              group.models.map(m =>
+                                h(
+                                  'option',
+                                  { key: `${group.provider}::${m.id}`, value: `${group.provider}::${m.id}` },
+                                  m.name || m.id
+                                )
+                              )
+                            )
+                          )
+                        )
+                      : h(
+                          'div',
+                          { style: { fontSize: '11.5px', color: '#6E5C48', lineHeight: 1.5 } },
+                          aiCatalogLoading
+                            ? '正在读取 DSH 酒馆已配置模型…'
+                            : `当前自动沿用：${defaultModelLabel}（在 DSH 酒馆内运行将直接列出您已配好的模型下拉框）`
+                        )
+                  );
+
+                return h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+                  h(
+                    'div',
+                    { style: { fontSize: '11.5px', color: '#665340', lineHeight: 1.5 } },
+                    hostAiCatalog?.connected
+                      ? `已直连 DSH 酒馆原生模型与预设库（默认：${defaultModelLabel}）。留空即沿用宿主默认；选定后自动按文戏/政令双轨路由。`
+                      : '已接入 DSH 酒馆原生模型与预设库接口；导入 DSH Tavern 后自动直连您已配好的 API 与预设，无需重复配置。'
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
+                    renderModelSelect(
+                      '写作主力模型（后宫 · 剧场 · 召对）',
+                      '#8A1F18',
+                      'rgba(158,34,27,0.06)',
+                      'rgba(158,34,27,0.22)',
+                      aiDraft.writerProvider,
+                      aiDraft.writerModel,
+                      `沿用酒馆默认（${defaultModelLabel}）`,
+                      ({ provider, model }) => setAiDraft(d => ({ ...d, writerProvider: provider, writerModel: model }))
+                    ),
+                    renderModelSelect(
+                      '政令逻辑快模型（廷议 · 拟旨 · 状态抽取）',
+                      '#214A43',
+                      'rgba(36,77,70,0.06)',
+                      'rgba(36,77,70,0.24)',
+                      aiDraft.logicProvider,
+                      aiDraft.logicModel,
+                      '沿用酒馆默认（零等待本地抽取）',
+                      ({ provider, model }) => setAiDraft(d => ({ ...d, logicProvider: provider, logicModel: model }))
+                    )
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+                    h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, 'DSH 酒馆原生预设库直连'),
+                    h(
+                      'select',
+                      {
+                        value: aiDraft.presetMode === 'preset' && aiDraft.presetId ? `preset:${aiDraft.presetId}` : aiDraft.presetMode || 'follow_game',
+                        style: { padding: '6px 8px', fontSize: '12.5px', fontFamily: 'inherit', border: '1px solid rgba(138,108,62,0.48)', borderRadius: '3px', background: '#FFFDF8', color: '#241B13' },
+                        onChange: e => {
+                          const v = e.target.value;
+                          if (v === 'follow_game' || v === 'none') {
+                            setAiDraft(d => ({ ...d, presetMode: v, presetId: '' }));
+                          } else if (v.startsWith('preset:')) {
+                            setAiDraft(d => ({ ...d, presetMode: 'preset', presetId: v.slice(7) }));
+                          }
+                        },
+                      },
+                      h(
+                        'option',
+                        { value: 'follow_game' },
+                        boundPreset
+                          ? `自动同步本局酒馆绑定预设（当前：${boundPreset.name}）`
+                          : '自动同步本局酒馆绑定预设（推荐 · 免重复配置）'
+                      ),
+                      h('option', { value: 'none' }, '仅使用本卡内置文风（不套用外部预设）'),
+                      hostPresets.map(p => h('option', { key: p.id, value: `preset:${p.id}` }, `酒馆预设：${p.name}`))
+                    )
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '补充笔锋提示（可选 · 叠加在酒馆预设之上）'),
+                    h('textarea', {
+                      rows: 2,
+                      value: aiDraft.writerPreset,
+                      placeholder: '如无需额外补充可留空，直接沿用上方酒馆原生预设…',
+                      style: {
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '7px 9px',
+                        fontFamily: 'inherit',
+                        fontSize: '12px',
+                        border: '1px solid rgba(138,108,62,0.48)',
+                        borderRadius: '3px',
+                        background: 'rgba(255,252,244,0.85)',
+                        color: '#2A2016',
+                        resize: 'vertical',
+                      },
+                      onChange: e => setAiDraft(d => ({ ...d, writerPreset: e.target.value })),
                     })
                   ),
                   h(
                     'div',
-                    { style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '8px', background: 'rgba(36,77,70,0.06)', border: '1px solid rgba(36,77,70,0.24)', borderRadius: '3px' } },
-                    h('strong', { style: { fontSize: '12px', color: '#214A43' } }, '政令逻辑快模型（廷议 · 拟旨 · 状态抽取）'),
-                    h('input', {
-                      type: 'text',
-                      value: aiDraft.logicProvider,
-                      placeholder: 'Provider（如 google / deepseek / openai）',
-                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
-                      onChange: e => setAiDraft(d => ({ ...d, logicProvider: e.target.value })),
-                    }),
-                    h('input', {
-                      type: 'text',
-                      value: aiDraft.logicModel,
-                      placeholder: 'Model（留空则零等待本地抽取）',
-                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
-                      onChange: e => setAiDraft(d => ({ ...d, logicModel: e.target.value })),
-                    })
-                  )
-                ),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '酒馆写作预设 / 破限词导入（持久化存入本局存档）'),
-                  h('textarea', {
-                    rows: 3,
-                    value: aiDraft.writerPreset,
-                    placeholder: '粘贴您常用的笔锋提示词 / 角色演绎破限预设，将在所有后宫、暖阁与宫苑对戏中最高优先级生效…',
-                    style: {
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      padding: '7px 9px',
-                      fontFamily: 'inherit',
-                      fontSize: '12px',
-                      border: '1px solid rgba(138,108,62,0.48)',
-                      borderRadius: '3px',
-                      background: 'rgba(255,252,244,0.85)',
-                      color: '#2A2016',
-                      resize: 'vertical',
-                    },
-                    onChange: e => setAiDraft(d => ({ ...d, writerPreset: e.target.value })),
-                  })
-                ),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '常驻角色子代理名册（跨暖阁 / 后宫 / 宫苑共享连续记忆）'),
-                  (data?.emperorView?.rememberedNpcList || []).length === 0
-                    ? h('div', { style: { fontSize: '11.5px', color: '#7A6854' } }, '尚未与臣妃开启对戏；首次召对、侍寝或赴宫苑即自动建立专属子代理。')
-                    : h(
-                        'div',
-                        { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '110px', overflowY: 'auto' } },
-                        (data?.emperorView?.rememberedNpcList || []).slice(0, 6).map(npc =>
-                          h(
-                            'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                    h(
+                      'div',
+                      { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } },
+                      h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '常驻角色子代理名册（跨暖阁 / 后宫 / 宫苑共享连续记忆）'),
+                      subagentPanel && typeof openHostPanel === 'function'
+                        ? h(
+                            'button',
                             {
-                              key: npc.id,
-                              style: {
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: '8px',
-                                padding: '4px 8px',
-                                background: 'rgba(255,250,240,0.72)',
-                                border: '1px solid rgba(138,108,62,0.26)',
-                                borderRadius: '2px',
-                                fontSize: '11.5px',
-                              },
+                              type: 'button',
+                              style: { fontSize: '11px', padding: '2px 8px', background: 'rgba(158,34,27,0.1)', border: '1px solid rgba(158,34,27,0.35)', borderRadius: '2px', color: '#8A1F18', cursor: 'pointer', fontFamily: 'inherit' },
+                              onClick: e => openHostPanel(subagentPanel.id, { gameId, trigger: e.currentTarget }),
                             },
-                            h('span', null, h('strong', null, npc.name), ` · ${npc.impression || '已建记忆'}`),
+                            `查看${subagentPanel.title || '酒馆子代理'}`
+                          )
+                        : null
+                    ),
+                    (data?.emperorView?.rememberedNpcList || []).length === 0
+                      ? h('div', { style: { fontSize: '11.5px', color: '#7A6854' } }, '尚未与臣妃开启对戏；首次召对、侍寝或赴宫苑即自动建立专属子代理。')
+                      : h(
+                          'div',
+                          { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '104px', overflowY: 'auto' } },
+                          (data?.emperorView?.rememberedNpcList || []).slice(0, 6).map(npc =>
                             h(
-                              'span',
-                              { style: { color: '#6D5B47', whiteSpace: 'nowrap' } },
-                              `记忆 ${(npc.rememberedQuotes || []).length} 条 · 眷 ${npc.trust}`
+                              'div',
+                              {
+                                key: npc.id,
+                                style: {
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  padding: '4px 8px',
+                                  background: 'rgba(255,250,240,0.72)',
+                                  border: '1px solid rgba(138,108,62,0.26)',
+                                  borderRadius: '2px',
+                                  fontSize: '11.5px',
+                                },
+                              },
+                              h('span', null, h('strong', null, npc.name), ` · ${npc.impression || '已建记忆'}`),
+                              h(
+                                'span',
+                                { style: { color: '#6D5B47', whiteSpace: 'nowrap' } },
+                                `记忆 ${(npc.rememberedQuotes || []).length} 条 · 眷 ${npc.trust}`
+                              )
                             )
                           )
                         )
-                      )
-                )
-              )
+                  )
+                );
+              })()
         )
       )
     );

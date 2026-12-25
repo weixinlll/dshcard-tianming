@@ -47,6 +47,8 @@ export function createInitialWorldState(overrides = {}) {
     proseLength: 'standard',
     writerSelection: { provider: '', model: '', reasoningEffort: '' },
     logicSelection: { provider: '', model: '', reasoningEffort: '' },
+    presetMode: 'follow_game',
+    presetId: '',
     writerPreset: '',
     customAuthorNote: '',
     autoOpenHaremTheater: true,

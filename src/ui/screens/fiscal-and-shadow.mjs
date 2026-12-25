@@ -858,18 +858,22 @@ export function createFiscalAndShadowScreens({
       const ex = readReformSt(exId);
       return ex.unlocked || ex.progress > 0;
     });
+    const resolvePolicyName = idOrName => {
+      const key = String(idOrName || '').trim();
+      if (!key) return '前置国策';
+      return (
+        combinedNodes.find(n => n.id === key || n.legacyAlias === key)?.name ||
+        reformsMeta.find(rm => rm.id === key)?.name ||
+        FISCAL_REFORM_NAME_MAP[key] ||
+        key
+      );
+    };
     const missingPrereqNames =
       Array.isArray(activeReform.missingParentNames) && activeReform.missingParentNames.length > 0
-        ? activeReform.missingParentNames.map(p => FISCAL_REFORM_NAME_MAP[p] || p)
+        ? activeReform.missingParentNames.map(resolvePolicyName)
         : reqParents
             .filter(p => !readReformSt(p).unlocked)
-            .map(
-              p =>
-                combinedNodes.find(n => n.id === p)?.name ||
-                reformsMeta.find(rm => rm.id === p)?.name ||
-                FISCAL_REFORM_NAME_MAP[p] ||
-                '前置国策'
-            );
+            .map(resolvePolicyName);
 
     const bgUrl = assetUrl('bg_05_plum_scroll.jpg', props.resolveAssetUrl);
 

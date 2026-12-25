@@ -135,7 +135,7 @@ export async function dispatchPlayerIntent({
   useConversation = false,
   hostStoryPrefix = '',
 }) {
-  const safeHostPrefix = typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 1800) : '';
+  const safeHostPrefix = typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 3800) : '';
   const kind = intent?.kind;
   const payload = intent?.payload || {};
 
