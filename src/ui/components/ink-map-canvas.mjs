@@ -12,6 +12,7 @@ import {
   computeArmyMorale,
 } from '../contracts.mjs';
 import { createWorldMapStage } from './world-map-stage.mjs';
+import { WMP_createProjection, WMP_projectNode } from '../map-engine/parchment-renderer.mjs';
 
 /**
  * Layer 4a `01_主界面_千里泼墨山河舆图` — Museum-Grade 1:1 Concept-Art Replica + Kunyu Global Ink World Map
@@ -36,13 +37,25 @@ const INK_MAP_RIGHT_PLAQUES = Object.freeze([
   { id: V4_SCREENS.COURT_DEBATE, label: '廷议', hint: '金銮廷议 · 三立轴争鸣与邦交' },
 ]);
 
+const INK_MAP_CHINA_NODE_ALIAS = Object.freeze({
+  beizhili: 'beijing',
+  shaanxi_frontier: 'shaanxi',
+  nanzhili: 'nanjing',
+  zhejiang: 'jiangnan',
+  fujian: 'yuegang',
+  liaodong: 'liaodong',
+  xuanda: 'xuanda',
+});
+
+const INK_MAP_CHINA_PROJ = WMP_createProjection('china', 100, 100);
+
 const INK_MAP_LANDMARKS = Object.freeze([
   {
     regionId: 'liaodong',
     shortName: '辽东',
     sealChars: '辽东都司',
-    x: 78.2,
-    y: 12.2,
+    x: WMP_projectNode('liaodong', INK_MAP_CHINA_PROJ, 78.2, 12.2)[0],
+    y: WMP_projectNode('liaodong', INK_MAP_CHINA_PROJ, 78.2, 12.2)[1],
     isCapital: false,
     defaultScreen: V4_SCREENS.FRONTIER_WAR,
     screenLabel: '检阅辽东战卷',
@@ -51,8 +64,8 @@ const INK_MAP_LANDMARKS = Object.freeze([
     regionId: 'beizhili',
     shortName: '京师',
     sealChars: '顺天京师',
-    x: 64.5,
-    y: 24.8,
+    x: WMP_projectNode('beijing', INK_MAP_CHINA_PROJ, 64.5, 24.8)[0],
+    y: WMP_projectNode('beijing', INK_MAP_CHINA_PROJ, 64.5, 24.8)[1],
     isCapital: true,
     defaultScreen: V4_SCREENS.COURT_SCROLL,
     screenLabel: '巡视内阁六部',
@@ -63,8 +76,8 @@ const INK_MAP_LANDMARKS = Object.freeze([
     regionId: 'xuanda',
     shortName: '宣大',
     sealChars: '宣大重镇',
-    x: 54.0,
-    y: 18.8,
+    x: WMP_projectNode('xuanda', INK_MAP_CHINA_PROJ, 54.0, 18.8)[0],
+    y: WMP_projectNode('xuanda', INK_MAP_CHINA_PROJ, 54.0, 18.8)[1],
     isCapital: false,
     defaultScreen: V4_SCREENS.FRONTIER_WAR,
     screenLabel: '巡视宣大防务',
@@ -73,8 +86,8 @@ const INK_MAP_LANDMARKS = Object.freeze([
     regionId: 'shaanxi_frontier',
     shortName: '陕西',
     sealChars: '陕西三边',
-    x: 43.2,
-    y: 46.2,
+    x: WMP_projectNode('shaanxi', INK_MAP_CHINA_PROJ, 43.2, 46.2)[0],
+    y: WMP_projectNode('shaanxi', INK_MAP_CHINA_PROJ, 43.2, 46.2)[1],
     isCapital: false,
     defaultScreen: V4_SCREENS.FRONTIER_WAR,
     screenLabel: '督办陕西三边',
@@ -83,8 +96,8 @@ const INK_MAP_LANDMARKS = Object.freeze([
     regionId: 'nanzhili',
     shortName: '南京',
     sealChars: '南京应天',
-    x: 68.4,
-    y: 65.2,
+    x: WMP_projectNode('nanjing', INK_MAP_CHINA_PROJ, 68.4, 65.2)[0],
+    y: WMP_projectNode('nanjing', INK_MAP_CHINA_PROJ, 68.4, 65.2)[1],
     isCapital: false,
     defaultScreen: V4_SCREENS.PLUM_REFORM,
     screenLabel: '核查度支漕赋',
@@ -93,8 +106,8 @@ const INK_MAP_LANDMARKS = Object.freeze([
     regionId: 'zhejiang',
     shortName: '江南',
     sealChars: '江南布政',
-    x: 74.8,
-    y: 74.5,
+    x: WMP_projectNode('jiangnan', INK_MAP_CHINA_PROJ, 74.8, 74.5)[0],
+    y: WMP_projectNode('jiangnan', INK_MAP_CHINA_PROJ, 74.8, 74.5)[1],
     isCapital: false,
     defaultScreen: V4_SCREENS.PLUM_REFORM,
     screenLabel: '江南钱粮变法',
@@ -103,8 +116,8 @@ const INK_MAP_LANDMARKS = Object.freeze([
     regionId: 'fujian',
     shortName: '月港',
     sealChars: '福建月港',
-    x: 74.2,
-    y: 85.2,
+    x: WMP_projectNode('yuegang', INK_MAP_CHINA_PROJ, 74.2, 85.2)[0],
+    y: WMP_projectNode('yuegang', INK_MAP_CHINA_PROJ, 74.2, 85.2)[1],
     isCapital: false,
     defaultScreen: V4_SCREENS.COURT_DEBATE,
     screenLabel: '议海禁与市舶',
@@ -626,8 +639,8 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
               setShowQuickEdict(false);
               if (next === 'china') setActiveWorldRegionId(null);
             },
-            chinaBackdropUrl: mapBgUrl,
-            worldBackdropUrl: worldBgUrl,
+            chinaBackdropUrl: '',
+            worldBackdropUrl: '',
             regions: diplo.worldRegions || null,
             routes: diplo.worldRoutes || null,
             worldNodesState: diplo.worldNodes || null,
@@ -640,7 +653,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             onWorldAction: handleWorldAction,
             onDispatchFreeform: handleWorldFreeform,
             playSfx: sfx,
-            chinaNodes: mapBgUrl && !bgFailed ? null : h(FallbackInkMapBackdrop),
+            chinaNodes: null,
             children: chinaPinLayer,
           })
         : [

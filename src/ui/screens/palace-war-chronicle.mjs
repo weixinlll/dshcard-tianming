@@ -5,6 +5,7 @@ import {
   formatEraYearLabel,
   formatLunarMonth,
 } from '../contracts.mjs';
+import { WMP_createProjection, WMP_getProceduralMapCanvas, WMP_projectNode } from '../map-engine/parchment-renderer.mjs';
 
 /**
  * Layer 4a V4 Museum-Grade Inner Scrolls — Part 3:
@@ -23,10 +24,26 @@ const HAREM_V4_RANK_TABS = Object.freeze([
   { rankId: 'concubine', label: '九嫔' },
 ]);
 
+const WAR_V4_FRONTIER_PROJ = WMP_createProjection('frontier', 100, 100);
 const WAR_V4_GARRISON_PINS = Object.freeze({
-  shaanxi_three_borders: { x: 34.5, y: 50, short: '陕西三边', commanderTitle: '三边总制' },
-  xuanda: { x: 50.5, y: 33, short: '宣大重镇', commanderTitle: '宣大总督' },
-  liaodong: { x: 74.5, y: 37, short: '辽东宁锦', commanderTitle: '辽东督师' },
+  shaanxi_three_borders: {
+    x: WAR_V4_FRONTIER_PROJ.project(110.2, 36.8)[0],
+    y: WAR_V4_FRONTIER_PROJ.project(110.2, 36.8)[1],
+    short: '陕西三边',
+    commanderTitle: '三边总制',
+  },
+  xuanda: {
+    x: WMP_projectNode('xuanda', WAR_V4_FRONTIER_PROJ, 42, 38)[0],
+    y: WMP_projectNode('xuanda', WAR_V4_FRONTIER_PROJ, 42, 38)[1],
+    short: '宣大重镇',
+    commanderTitle: '宣大总督',
+  },
+  liaodong: {
+    x: WMP_projectNode('liaodong', WAR_V4_FRONTIER_PROJ, 71, 35)[0],
+    y: WMP_projectNode('liaodong', WAR_V4_FRONTIER_PROJ, 71, 35)[1],
+    short: '辽东宁锦',
+    commanderTitle: '辽东督师',
+  },
 });
 
 const CHRONICLE_V4_STRATA_PEAKS = Object.freeze([
@@ -782,7 +799,7 @@ const PALACE_WAR_CSS = `
 /* Hanging Charred-Wood Commander Plaque on Red Cord (1:1 vs Concept Art 09) */
 .tm09-commander-cord {
   position: absolute;
-  left: 16.5%;
+  left: 9.2%;
   top: 23.5%;
   width: 3px;
   height: 44px;
@@ -791,7 +808,7 @@ const PALACE_WAR_CSS = `
 }
 .tm09-commander-plaque {
   position: absolute;
-  left: 11.2%;
+  left: 3.6%;
   top: 29.5%;
   width: clamp(134px, 11.5vw, 162px);
   z-index: 22;
@@ -856,20 +873,26 @@ const PALACE_WAR_CSS = `
   filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.58));
 }
 .tm09-pin-label {
-  padding: 2px 9px;
-  background: rgba(244, 234, 214, 0.92);
-  border: 1.5px solid #4A3927;
-  color: #1D1712;
+  padding: 1px 6px;
+  background: transparent;
+  border: none;
+  color: #211810;
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   white-space: nowrap;
+  text-shadow:
+    0 0 4px rgba(244, 234, 212, 0.98),
+    0 0 8px rgba(238, 224, 194, 0.92),
+    0 1px 1px rgba(248, 240, 222, 1);
 }
 .tm09-garrison-pin.selected .tm09-pin-label {
-  background: #9E221B;
-  color: #FFF5E6;
-  border-color: #E8C574;
-  box-shadow: 0 0 14px rgba(184, 41, 33, 0.65);
+  background: rgba(142, 32, 24, 0.88);
+  color: #FAF0DC;
+  border: 1px solid #DFB968;
+  border-radius: 2px;
+  text-shadow: none;
+  box-shadow: 0 2px 8px rgba(132, 28, 20, 0.45);
 }
 
 /* Northern Frontier Foreign Polities Strip & Canal Label */
@@ -2102,8 +2125,23 @@ export function createPalaceWarChronicleScreens({
     }, [focus?.garrisonId]);
 
     const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
-    const bgUrl = assetUrl('bg_09_frontier_war_scroll.jpg', props.resolveAssetUrl);
     const generalPortraitUrl = assetUrl('portrait_war_general.jpg', props.resolveAssetUrl);
+    const frontierCanvasRef = React.useRef(null);
+
+    React.useEffect(() => {
+      const el = frontierCanvasRef.current;
+      if (!el || typeof document === 'undefined') return;
+      const atlas = WMP_getProceduralMapCanvas('frontier', 1600, 900);
+      if (el.width !== 1600 || el.height !== 900) {
+        el.width = 1600;
+        el.height = 900;
+      }
+      const ctx = el.getContext('2d');
+      if (ctx && atlas?.canvas) {
+        ctx.clearRect(0, 0, 1600, 900);
+        ctx.drawImage(atlas.canvas, 0, 0, 1600, 900);
+      }
+    }, []);
 
     const warMinisterId = data?.courtView?.offices?.ministry_war;
     const warMinister = warMinisterId ? data?.courtView?.ministers?.[warMinisterId] : null;
@@ -2137,9 +2175,44 @@ export function createPalaceWarChronicleScreens({
       'section',
       { className: 'tm09-root tm-scene-stage', 'aria-label': '九边烽火战卷与漕运金脉' },
       h('style', null, PALACE_WAR_CSS),
-      h('div', {
+      h('canvas', {
+        ref: frontierCanvasRef,
+        width: 1600,
+        height: 900,
         className: 'tm-v4-bg-plate',
-        style: bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined,
+        'data-wms-pure-code': 'true',
+        'data-wms-map-mode': 'frontier',
+        style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
+        'aria-hidden': 'true',
+      }),
+      // Pure-CSS antique dark-wood scroll rollers framing left & right edges
+      h('div', {
+        'aria-hidden': 'true',
+        style: {
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: '20px',
+          background: 'linear-gradient(90deg, #1A120B 0%, #4A3320 42%, #2B1C10 78%, #0E0905 100%)',
+          boxShadow: '4px 0 18px rgba(0,0,0,0.45)',
+          zIndex: 2,
+          pointerEvents: 'none',
+        },
+      }),
+      h('div', {
+        'aria-hidden': 'true',
+        style: {
+          position: 'absolute',
+          right: 0,
+          top: 0,
+          bottom: 0,
+          width: '20px',
+          background: 'linear-gradient(90deg, #0E0905 0%, #2B1C10 22%, #4A3320 58%, #1A120B 100%)',
+          boxShadow: '-4px 0 18px rgba(0,0,0,0.45)',
+          zIndex: 2,
+          pointerEvents: 'none',
+        },
       }),
 
       // Top-Left Antique-Gold Plaque (inside scroll)
@@ -2230,6 +2303,37 @@ export function createPalaceWarChronicleScreens({
 
       // Grand Canal Label right along the golden dotted supply line
       h('div', { className: 'tm09-canal-badge' }, `漕运粮道 ${canalPct}%`),
+
+      // Dynamic Live War-Front Arrows (NEVER hardcoded! Drawn strictly when real hostility/active conflict exists!)
+      (() => {
+        const hostilePolities = polities.filter(p => Number(p.hostility || 0) >= 80 && !Number(p.truceMonths || 0));
+        const activeGarrison = garrisons.find(g => g.id === 'liaodong');
+        const showLiaodongIncursion =
+          hostilePolities.some(p => String(p.id).includes('jin') || String(p.name).includes('后金') || Number(p.hostility) >= 88) &&
+          activeGarrison &&
+          activeGarrison.morale < 65;
+        if (!showLiaodongIncursion) return null;
+        const pFrom = WAR_V4_FRONTIER_PROJ.project(125.6, 42.9);
+        const pCtrl = WAR_V4_FRONTIER_PROJ.project(123.6, 43.3);
+        const pTo = WAR_V4_FRONTIER_PROJ.project(121.8, 41.5);
+        return h(
+          'svg',
+          {
+            viewBox: '0 0 100 100',
+            preserveAspectRatio: 'none',
+            style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 8 },
+            'aria-hidden': 'true',
+          },
+          h('path', {
+            d: `M ${pFrom[0]} ${pFrom[1]} Q ${pCtrl[0]} ${pCtrl[1]} ${pTo[0]} ${pTo[1]}`,
+            fill: 'none',
+            stroke: 'rgba(138, 30, 22, 0.45)',
+            strokeWidth: 0.65,
+            strokeDasharray: '1.8 1.2',
+          }),
+          h('circle', { cx: pTo[0], cy: pTo[1], r: 0.9, fill: 'rgba(154, 34, 24, 0.58)' })
+        );
+      })(),
 
       // Clickable Garrison Chess Pieces + Live Beacon Fire Markers on the Map
       garrisons.map(g => {

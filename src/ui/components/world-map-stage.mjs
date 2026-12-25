@@ -1,6 +1,15 @@
+import {
+  WMP_createProjection,
+  WMP_getProceduralMapCanvas,
+  WMP_projectNode,
+} from '../map-engine/parchment-renderer.mjs';
+
 /**
  * Layer 4a Independent Reusable Pan/Zoom Ink World Map Stage Engine
- * Powers seamless switching between `九州山河` (China ink map) and `坤舆四海` (Kunyu Wanguo Quantu).
+ * Powers seamless 100% pure-code procedural switching between:
+ * - `九州山河` (China parchment & celadon ink map + Great Wall + Grand Canal)
+ * - `坤舆四海` (Pacific-centered Kunyu Wanguo Quantu world map)
+ * ZERO external PNG/JPG/base64 raster cheats!
  * Strictly zero coupling to domains/kernel/ai/host.
  * DSH Tavern single-closure safe: NO useMemo / React.memo, globally unique WMS_* top-level symbols.
  */
@@ -8,7 +17,7 @@
 const WMS_VIEW_W = 1000;
 const WMS_VIEW_H = 562;
 const WMS_MIN_ZOOM = 0.8;
-const WMS_MAX_ZOOM = 2.4;
+const WMS_MAX_ZOOM = 4.5;
 const WMS_DRAG_THRESHOLD_PX = 6;
 const WMS_STYLE_ID = 'wms-kunyu-world-map-styles';
 
@@ -219,119 +228,122 @@ const WMS_CSS = `
   z-index: 14;
 }
 .wms-node-seal {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  line-height: 1;
-  transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+  border-radius: 50%;
+  font-size: 0;
+  line-height: 0;
+  transition: transform 180ms ease, box-shadow 180ms ease;
   user-select: none;
+}
+.wms-node-seal::after {
+  content: "";
+  display: block;
+  width: 4.5px;
+  height: 4.5px;
+  border-radius: 50%;
+  background: currentColor;
 }
 .wms-node-btn:hover .wms-node-seal,
 .wms-node-btn.wms-active .wms-node-seal {
-  transform: scale(1.18);
+  transform: scale(1.42);
 }
 .wms-seal-china {
-  min-width: 24px;
-  height: 22px;
-  padding: 0 4px;
-  border-radius: 3px;
-  font-size: 9.5px;
-  color: #F8ECD2;
-  background: linear-gradient(145deg, #B82921, #8B1B15);
-  border: 1.5px solid rgba(242, 214, 152, 0.78);
-  box-shadow: 0 2px 6px rgba(32, 16, 10, 0.42), inset 0 0 0 1px rgba(255, 240, 210, 0.25);
+  width: 10px;
+  height: 10px;
+  color: #8E241C;
+  background: rgba(244, 232, 206, 0.88);
+  border: 1.25px solid rgba(132, 34, 24, 0.88);
+  box-shadow: 0 1px 3px rgba(32, 16, 10, 0.3);
 }
 .wms-seal-china.wms-capital {
-  min-width: 28px;
-  height: 26px;
-  font-size: 10px;
-  box-shadow: 0 0 0 2px rgba(212, 168, 79, 0.72), 0 3px 10px rgba(36, 14, 8, 0.55);
+  width: 13px;
+  height: 13px;
+  color: #8B1C14;
+  background: #F6EAD2;
+  border: 1.4px solid #8A1E16;
+  box-shadow: 0 0 0 1.8px rgba(196, 152, 66, 0.62), 0 1px 4px rgba(36, 14, 8, 0.36);
 }
 .wms-seal-jade {
-  min-width: 24px;
-  height: 24px;
-  padding: 0 4px;
-  border-radius: 5px;
-  font-size: 9px;
-  color: #F1EFE5;
-  background: linear-gradient(145deg, #3C726B, #234743);
-  border: 1.5px solid rgba(206, 224, 212, 0.76);
-  box-shadow: 0 2px 6px rgba(16, 30, 28, 0.4);
+  width: 9.5px;
+  height: 9.5px;
+  color: #21574F;
+  background: rgba(226, 236, 228, 0.88);
+  border: 1.2px solid rgba(40, 98, 90, 0.84);
+  box-shadow: 0 1px 3px rgba(16, 30, 28, 0.28);
 }
 .wms-seal-gold {
-  min-width: 26px;
-  height: 26px;
-  padding: 0 4px;
-  border-radius: 999px;
-  font-size: 9px;
-  color: #24190C;
-  background: radial-gradient(circle at 35% 30%, #F4DCA0, #C79A44 74%, #9B7126);
-  border: 1.5px solid rgba(64, 41, 14, 0.62);
-  box-shadow: 0 2px 7px rgba(48, 30, 10, 0.38), inset 0 0 4px rgba(255, 247, 215, 0.6);
+  width: 9.5px;
+  height: 9.5px;
+  color: #7A5218;
+  background: rgba(242, 226, 190, 0.9);
+  border: 1.2px solid rgba(138, 98, 36, 0.85);
+  box-shadow: 0 1px 3px rgba(48, 30, 10, 0.26);
 }
 .wms-seal-hostile {
-  min-width: 25px;
-  height: 25px;
-  padding: 0 4px;
-  border-radius: 999px;
-  font-size: 9px;
-  color: #FDE9E4;
-  background: radial-gradient(circle at 35% 30%, #BD342A, #6F1813);
-  border: 1.5px dashed rgba(246, 200, 134, 0.85);
-  box-shadow: 0 0 10px rgba(182, 42, 32, 0.45);
+  width: 11px;
+  height: 11px;
+  color: #8D1E15;
+  background: rgba(246, 224, 216, 0.92);
+  border: 1.3px dashed rgba(142, 28, 20, 0.9);
+  box-shadow: 0 0 6px rgba(158, 34, 27, 0.36);
 }
 .wms-seal-unknown {
-  min-width: 28px;
-  height: 28px;
-  padding: 0 4px;
-  border-radius: 999px;
-  font-size: 9px;
-  color: #2B241C;
-  background: rgba(235, 223, 198, 0.56);
-  border: 1.5px dashed rgba(48, 38, 28, 0.68);
-  box-shadow: 0 1px 5px rgba(40, 32, 22, 0.22);
+  width: 8.5px;
+  height: 8.5px;
+  color: #5C4C38;
+  background: rgba(235, 223, 198, 0.78);
+  border: 1px dashed rgba(68, 54, 38, 0.66);
 }
 .wms-node-btn.wms-active .wms-node-seal {
-  box-shadow: 0 0 0 2.5px rgba(232, 198, 118, 0.92), 0 0 14px rgba(184, 44, 34, 0.55);
+  box-shadow: 0 0 0 2.5px rgba(212, 170, 88, 0.86), 0 0 10px rgba(154, 38, 28, 0.42);
 }
 .wms-node-trade-dot {
   position: absolute;
-  top: -3px;
-  right: -3px;
-  width: 7px;
-  height: 7px;
+  top: -2px;
+  right: -2px;
+  width: 4.5px;
+  height: 4.5px;
   border-radius: 50%;
-  background: #E8C05A;
-  border: 1px solid #43280B;
-  box-shadow: 0 0 4px rgba(232, 192, 90, 0.9);
+  background: #C99838;
+  border: 0.8px solid #3D250B;
 }
 .wms-node-label {
   position: absolute;
   white-space: nowrap;
-  font-family: "LXGW WenKai", "STKaiti", "KaiTi", serif;
-  font-size: 9.5px;
+  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-size: 11px;
   font-weight: 700;
-  color: #231A12;
-  background: rgba(240, 229, 205, 0.86);
-  border: 0.8px solid rgba(114, 86, 48, 0.42);
-  border-radius: 2px;
-  padding: 0.5px 4px;
-  line-height: 1.25;
+  letter-spacing: 0.1em;
+  color: #2A2014;
+  background: transparent;
+  border: none;
+  border-radius: 0;
+  padding: 0 1px;
+  line-height: 1.2;
   pointer-events: none;
-  box-shadow: 0 1px 3px rgba(28, 18, 10, 0.2);
-  transition: opacity 180ms ease;
+  box-shadow: none;
+  text-shadow:
+    0 0 4px rgba(246, 238, 216, 1),
+    0 0 8px rgba(242, 230, 202, 0.96),
+    0 1px 2px rgba(248, 240, 222, 0.98);
+  transition: opacity 180ms ease, color 160ms ease;
+}
+.wms-node-btn:hover .wms-node-label,
+.wms-node-btn.wms-active .wms-node-label {
+  color: #8A1E16;
+  opacity: 1 !important;
 }
 .wms-dir-n { bottom: calc(100% + 2px); left: 50%; transform: translateX(-50%); }
 .wms-dir-s { top: calc(100% + 2px); left: 50%; transform: translateX(-50%); }
-.wms-dir-w { right: calc(100% + 3px); top: 50%; transform: translateY(-50%); }
-.wms-dir-e { left: calc(100% + 3px); top: 50%; transform: translateY(-50%); }
-.wms-dir-nw { bottom: calc(100% + 1px); right: 40%; }
-.wms-dir-ne { bottom: calc(100% + 1px); left: 45%; }
-.wms-dir-sw { top: calc(100% + 1px); right: 40%; }
-.wms-dir-se { top: calc(100% + 1px); left: 45%; }
+.wms-dir-w { right: calc(100% + 4px); top: 50%; transform: translateY(-50%); }
+.wms-dir-e { left: calc(100% + 4px); top: 50%; transform: translateY(-50%); }
+.wms-dir-nw { bottom: calc(100% + 1px); right: 60%; }
+.wms-dir-ne { bottom: calc(100% + 1px); left: 65%; }
+.wms-dir-sw { top: calc(100% + 1px); right: 60%; }
+.wms-dir-se { top: calc(100% + 1px); left: 65%; }
 .wms-node-label.wms-quiet {
   opacity: 0;
 }
@@ -880,6 +892,38 @@ function WMS_renderCompassRose(h, cx, cy, radius) {
   );
 }
 
+function WMS_ProceduralMapCanvas({ React, mode, zoom = 1 }) {
+  const canvasRef = React.useRef(null);
+  const baseW = mode === 'world' ? 1920 : 1600;
+  const baseH = mode === 'world' ? 1080 : 900;
+
+  React.useEffect(() => {
+    const el = canvasRef.current;
+    if (!el || typeof document === 'undefined') return;
+    if (el.width !== baseW || el.height !== baseH) {
+      el.width = baseW;
+      el.height = baseH;
+    }
+    const atlas = WMP_getProceduralMapCanvas(mode, baseW, baseH);
+    const ctx = el.getContext('2d');
+    if (ctx && atlas?.canvas) {
+      ctx.clearRect(0, 0, baseW, baseH);
+      ctx.drawImage(atlas.canvas, 0, 0, baseW, baseH);
+    }
+  }, [mode, baseW, baseH]);
+
+  return React.createElement('canvas', {
+    ref: canvasRef,
+    width: baseW,
+    height: baseH,
+    className: 'wms-backdrop-img',
+    'data-wms-pure-code': 'true',
+    'data-wms-map-mode': mode,
+    'data-wms-zoom': Number(zoom || 1).toFixed(2),
+    'aria-hidden': 'true',
+  });
+}
+
 export function createWorldMapStage({ React, resolveAssetUrl = null }) {
   const h = React.createElement;
 
@@ -997,12 +1041,15 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       const rawPanX = px - (px - panRef.current.x) * ratio;
       const rawPanY = py - (py - panRef.current.y) * ratio;
       const bounds = computeBounds(nextZoom);
-      setSmoothMove(smooth);
-      setZoom(nextZoom);
-      setPan({
+      const nextPan = {
         x: WMS_clamp(rawPanX, -bounds.maxX, bounds.maxX),
         y: WMS_clamp(rawPanY, -bounds.maxY, bounds.maxY),
-      });
+      };
+      zoomRef.current = nextZoom;
+      panRef.current = nextPan;
+      setSmoothMove(smooth);
+      setZoom(nextZoom);
+      setPan(nextPan);
     };
 
     // Native non-passive wheel listener so wheel zooming never scrolls parent containers.
@@ -1117,11 +1164,17 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       }
     };
 
-    const { nodes: worldNodes, routes: worldRoutes } = WMS_normalizeRegionsAndRoutes(
+    const { nodes: rawWorldNodes, routes: worldRoutes } = WMS_normalizeRegionsAndRoutes(
       regions,
       routes,
       worldNodesState
     );
+    // Project every diplomatic node strictly onto its exact Natural Earth [lon, lat] coastline coordinate!
+    const worldProj = WMP_createProjection('world', WMS_VIEW_W, WMS_VIEW_H);
+    const worldNodes = rawWorldNodes.map(n => {
+      const [px, py] = WMP_projectNode(n.id, worldProj, (Number(n.mapX || 0) / WMS_VIEW_W) * 100, (Number(n.mapY || 0) / WMS_VIEW_H) * 100);
+      return { ...n, mapX: px, mapY: py };
+    });
     const nodeById = Object.fromEntries(worldNodes.map(n => [n.id, n]));
     const selectedRegion = mode === 'world' && effectiveSelectedId ? nodeById[effectiveSelectedId] || null : null;
     const focusNodeId = hoveredId || selectedRegion?.id || null;
@@ -1218,42 +1271,21 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
           },
           mode === 'china'
             ? [
-                resolvedChinaBg && !chinaBgFailed
-                  ? h('img', {
-                      key: 'wms-china-bg',
-                      className: 'wms-backdrop-img',
-                      src: resolvedChinaBg,
-                      alt: '',
-                      draggable: false,
-                      onError: () => setChinaBgFailed(true),
-                    })
-                  : null,
-                Array.isArray(chinaNodes) ? chinaNodes : null,
+                h(WMS_ProceduralMapCanvas, { key: 'wms-china-proc', React, mode: 'china', zoom }),
                 children || null,
               ]
             : [
-                resolvedWorldBg && !worldBgFailed
-                  ? h('img', {
-                      key: 'wms-world-bg',
-                      className: 'wms-backdrop-img',
-                      src: resolvedWorldBg,
-                      alt: '',
-                      draggable: false,
-                      onError: () => setWorldBgFailed(true),
-                    })
-                  : h('span', { key: 'wms-world-fb' }, WMS_renderFallbackWorldBackdrop(h)),
-                // SVG Rhumb Compass Lines + Animated Maritime / Silver / Silk Routes + Active Expeditions
+                h(WMS_ProceduralMapCanvas, { key: 'wms-world-proc', React, mode: 'world', zoom }),
+                // SVG Animated Maritime / Silver / Silk Routes + Active Expeditions (exact lon/lat synced!)
                 h(
                   'svg',
                   {
                     key: 'wms-world-svg',
                     className: 'wms-world-svg-layer',
                     viewBox: `0 0 ${WMS_VIEW_W} ${WMS_VIEW_H}`,
-                    preserveAspectRatio: 'xMidYMid slice',
+                    preserveAspectRatio: 'none',
                     'aria-hidden': 'true',
                   },
-                  WMS_renderCompassRose(h, 668, 366, 26),
-                  WMS_renderCompassRose(h, 316, 378, 20),
                   worldRoutes.map(route => {
                     const fromNode = nodeById[route.from];
                     const toNode = nodeById[route.to];
@@ -1262,6 +1294,8 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                     const highlighted =
                       focusNodeId && (route.from === focusNodeId || route.to === focusNodeId);
                     const dimmed = focusNodeId && !highlighted;
+                    const routeScale = Math.pow(Math.max(1, zoom), 0.72);
+                    const dashNums = String(meta.dash || '6 4').split(/\s+/).map(v => (Number(v) / Math.pow(Math.max(1, zoom), 0.55)).toFixed(2)).join(' ');
                     return h('path', {
                       key: route.id,
                       d: WMS_buildCurvePath(fromNode, toNode, route),
@@ -1269,9 +1303,9 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         `wms-route-line wms-kind-${route.kind || 'sea'}` +
                         (highlighted ? ' wms-highlighted' : ''),
                       stroke: meta.stroke,
-                      strokeWidth: highlighted ? 2.4 : route.kind === 'silver' ? 1.7 : 1.25,
-                      strokeDasharray: meta.dash,
-                      opacity: highlighted ? 0.96 : dimmed ? 0.24 : route.kind === 'silver' ? 0.8 : 0.62,
+                      strokeWidth: (highlighted ? 2.2 : route.kind === 'silver' ? 1.4 : 1.05) / routeScale,
+                      strokeDasharray: dashNums,
+                      opacity: highlighted ? 0.94 : dimmed ? 0.22 : route.kind === 'silver' ? 0.74 : 0.56,
                     });
                   }),
                   // Subtle traveling ship dots for active expeditions (optional prop)
@@ -1295,10 +1329,17 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                 h(
                   'div',
                   { key: 'wms-world-pins', className: 'wms-world-pins-layer' },
-                  worldNodes.map(node => {
+                  worldNodes
+                    .filter(node => {
+                      if (zoom >= 1.9 || node.layer !== 'china') return true;
+                      if (node.id === effectiveSelectedId || node.id === hoveredId) return true;
+                      return ['beijing', 'yuegang'].includes(node.id);
+                    })
+                    .map(node => {
                     const dir = WMS_LABEL_DIRECTIONS[node.id] || 's';
                     const isActive = selectedRegion?.id === node.id;
                     const quietLabel = !showDenseLabels && !WMS_ALWAYS_VISIBLE_LABELS.has(node.id) && !isActive && hoveredId !== node.id;
+                    const invScale = 1 / Math.max(1, zoom);
                     return h(
                       'button',
                       {
@@ -1308,6 +1349,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         style: {
                           left: `${(Number(node.mapX || 0) / WMS_VIEW_W) * 100}%`,
                           top: `${(Number(node.mapY || 0) / WMS_VIEW_H) * 100}%`,
+                          transform: `translate(-50%, -50%) scale(${invScale.toFixed(3)})`,
                         },
                         'aria-label': `${node.name}（${node.polity || ''}）`,
                         title: `${node.name} · ${node.polity || ''} · 态度 ${node.attitude}`,

@@ -1412,7 +1412,7 @@ export const CHRONICLE_CSS = `
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   background: transparent;
   border: 0;
   padding: 2px;
@@ -1421,58 +1421,58 @@ export const CHRONICLE_CSS = `
 }
 .tm-map-pin:hover,
 .tm-map-pin.selected {
-  transform: translate(-50%, -54%) scale(1.08);
+  transform: translate(-50%, -53%) scale(1.1);
   z-index: 18;
 }
 .tm-pin-stamp {
   position: relative;
-  width: 34px;
-  height: 34px;
-  padding: 2px;
-  border-radius: 3px;
-  background: rgba(162, 34, 26, 0.9);
-  border: 1.5px solid #F4E7D1;
-  box-shadow:
-    inset 0 0 0 1.5px rgba(124, 18, 12, 0.85),
-    0 3px 10px rgba(0, 0, 0, 0.35);
-  color: #FAF1E2;
-  font-family: var(--tm-kaiti);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1.08;
-  letter-spacing: 0.04em;
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  background: rgba(142, 34, 24, 0.78);
+  border: 1.2px solid rgba(242, 226, 194, 0.86);
+  box-shadow: 0 1px 4px rgba(24, 14, 8, 0.34);
+  font-size: 0;
+  line-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  word-break: break-all;
+}
+.tm-pin-stamp::after {
+  content: "";
+  width: 4px;
+  height: 4px;
+  border-radius: 1px;
+  background: #F6E6C4;
+  opacity: 0.92;
 }
 .tm-map-pin.capital .tm-pin-stamp {
-  width: 38px;
-  height: 38px;
-  border-color: #F0CF86;
-  background: linear-gradient(145deg, #BA2C22, #8B1912);
-  font-size: 12px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border-color: #E7C475;
+  background: rgba(154, 30, 22, 0.9);
+  box-shadow: 0 0 0 2px rgba(212, 168, 79, 0.45), 0 2px 6px rgba(24, 14, 8, 0.38);
 }
 .tm-map-pin.selected .tm-pin-stamp {
-  box-shadow: 0 0 0 2.5px #E8C57B, 0 4px 16px rgba(158, 34, 27, 0.72);
+  box-shadow: 0 0 0 2.5px #E8C57B, 0 2px 10px rgba(158, 34, 27, 0.56);
 }
 .tm-pin-label {
   font-family: var(--tm-serif);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.12em;
-  color: #171411;
+  letter-spacing: 0.14em;
+  color: #211910;
   text-shadow:
-    0 0 5px rgba(242, 234, 218, 0.95),
-    0 0 10px rgba(242, 234, 218, 0.9),
-    0 1px 1px rgba(242, 234, 218, 1);
+    0 0 4px rgba(244, 236, 214, 0.98),
+    0 0 8px rgba(240, 228, 200, 0.92),
+    0 1px 1px rgba(248, 240, 220, 1);
   white-space: nowrap;
 }
 .tm-pin-beacon-badge {
   position: absolute;
-  top: -12px;
-  right: -12px;
+  top: -11px;
+  right: -11px;
   pointer-events: none;
 }
 
