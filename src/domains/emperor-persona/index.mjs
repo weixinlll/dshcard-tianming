@@ -37,6 +37,53 @@ const DEFAULT_DAILY_BRIEF = Object.freeze({
   moodHint: '晨起神清，宜先定今日早朝主旨。',
 });
 
+const VALID_NARRATIVE_STYLES = Object.freeze([
+  'chronicle',
+  'palace_romance',
+  'palace_unbounded',
+  'political_noir',
+  'tavern_longform',
+]);
+const VALID_PROSE_LENGTHS = Object.freeze(['concise', 'standard', 'longform']);
+
+const DEFAULT_AI_CONFIG = Object.freeze({
+  narrativeStyle: 'palace_romance',
+  proseLength: 'standard',
+  writerSelection: Object.freeze({ provider: '', model: '', reasoningEffort: '' }),
+  logicSelection: Object.freeze({ provider: '', model: '', reasoningEffort: '' }),
+  writerPreset: '',
+  customAuthorNote: '',
+  autoOpenHaremTheater: true,
+});
+
+function normalizeModelSelection(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  return {
+    provider: String(src.provider || '').trim().slice(0, 80),
+    model: String(src.model || '').trim().slice(0, 120),
+    reasoningEffort: String(src.reasoningEffort || '').trim().slice(0, 24),
+  };
+}
+
+function normalizeAiConfig(raw) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const style = VALID_NARRATIVE_STYLES.includes(src.narrativeStyle)
+    ? src.narrativeStyle
+    : DEFAULT_AI_CONFIG.narrativeStyle;
+  const length = VALID_PROSE_LENGTHS.includes(src.proseLength)
+    ? src.proseLength
+    : DEFAULT_AI_CONFIG.proseLength;
+  return {
+    narrativeStyle: style,
+    proseLength: length,
+    writerSelection: normalizeModelSelection(src.writerSelection),
+    logicSelection: normalizeModelSelection(src.logicSelection),
+    writerPreset: String(src.writerPreset || '').trim().slice(0, 4000),
+    customAuthorNote: String(src.customAuthorNote || '').trim().slice(0, 1600),
+    autoOpenHaremTheater: src.autoOpenHaremTheater !== false,
+  };
+}
+
 const VENUE_MAP = Object.freeze(
   Object.fromEntries((AFTER_COURT_SCENES.venues || []).map(v => [v.id, v]))
 );
@@ -73,13 +120,13 @@ function sanitizeSceneValue(value, depth = 0) {
   if (value === null || value === undefined) return null;
   if (typeof value === 'boolean') return value;
   if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
-  if (typeof value === 'string') return value.slice(0, 2000);
+  if (typeof value === 'string') return value.slice(0, 12000);
   if (Array.isArray(value)) {
     return value.slice(0, 60).map(item => sanitizeSceneValue(item, depth + 1));
   }
   if (typeof value === 'object') {
     const out = {};
-    const entries = Object.entries(value).slice(0, 50);
+    const entries = Object.entries(value).slice(0, 64);
     for (const [k, v] of entries) {
       if (v === undefined || typeof v === 'function' || typeof v === 'symbol') continue;
       out[String(k).slice(0, 64)] = sanitizeSceneValue(v, depth + 1);
@@ -245,6 +292,7 @@ export function normalizeEmperorSlice(raw = {}) {
     ? emp.activitiesDoneThisMonth
     : [];
   emp.activeScene = emp.activeScene && typeof emp.activeScene === 'object' ? emp.activeScene : null;
+  emp.aiConfig = normalizeAiConfig(emp.aiConfig);
   return emp;
 }
 
@@ -671,6 +719,39 @@ export const EmperorPersonaModule = Object.freeze({
           summary: `当前戏幕：「${title}」`,
           previewImpact: { sceneId: cleanScene.id || null, venueId: cleanScene.venueId || null },
           events,
+        };
+      },
+    },
+
+    UPDATE_AI_CONFIG: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
+      validate(_state, op) {
+        if (!op || typeof op !== 'object') {
+          return { ok: false, code: 'INVALID_AI_CONFIG', reason: '灵枢调度配置格式有误' };
+        }
+        return { ok: true, summary: '更新灵枢双轨模型与酒馆文风预设' };
+      },
+      apply(state, op) {
+        const emperor = normalizeEmperorSlice(state.emperor);
+        const cur = normalizeAiConfig(emperor.aiConfig);
+        const patch = op.config && typeof op.config === 'object' ? op.config : op;
+        emperor.aiConfig = normalizeAiConfig({
+          ...cur,
+          ...patch,
+          writerSelection:
+            patch.writerSelection && typeof patch.writerSelection === 'object'
+              ? { ...cur.writerSelection, ...patch.writerSelection }
+              : cur.writerSelection,
+          logicSelection:
+            patch.logicSelection && typeof patch.logicSelection === 'object'
+              ? { ...cur.logicSelection, ...patch.logicSelection }
+              : cur.logicSelection,
+        });
+        return {
+          slicePatches: { emperor },
+          summary: `灵枢调度已生效（${emperor.aiConfig.narrativeStyle} · ${emperor.aiConfig.proseLength}）`,
+          previewImpact: { aiConfig: emperor.aiConfig },
+          events: [],
         };
       },
     },

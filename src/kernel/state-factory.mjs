@@ -42,6 +42,28 @@ export function createInitialWorldState(overrides = {}) {
     servantWhisper: '王承恩低声禀报：昨夜东华门外待漏院灯火亮至四更，似有言官连夜修改弹章。',
     moodHint: '晨起神清，宜先定今日早朝主旨。',
   };
+  const defaultAiConfig = {
+    narrativeStyle: 'palace_romance',
+    proseLength: 'standard',
+    writerSelection: { provider: '', model: '', reasoningEffort: '' },
+    logicSelection: { provider: '', model: '', reasoningEffort: '' },
+    writerPreset: '',
+    customAuthorNote: '',
+    autoOpenHaremTheater: true,
+  };
+  const rawAiCfg = rawEmperor.aiConfig && typeof rawEmperor.aiConfig === 'object' ? rawEmperor.aiConfig : {};
+  const mergedAiConfig = {
+    ...defaultAiConfig,
+    ...rawAiCfg,
+    writerSelection: {
+      ...defaultAiConfig.writerSelection,
+      ...(rawAiCfg.writerSelection && typeof rawAiCfg.writerSelection === 'object' ? rawAiCfg.writerSelection : {}),
+    },
+    logicSelection: {
+      ...defaultAiConfig.logicSelection,
+      ...(rawAiCfg.logicSelection && typeof rawAiCfg.logicSelection === 'object' ? rawAiCfg.logicSelection : {}),
+    },
+  };
 
   const base = {
     meta: {
@@ -105,6 +127,7 @@ export function createInitialWorldState(overrides = {}) {
         ? rawEmperor.activitiesDoneThisMonth
         : [],
       activeScene: rawEmperor.activeScene ?? null,
+      aiConfig: mergedAiConfig,
     },
     court: {
       cabinetVsEunuchBalance: 50,

@@ -1,6 +1,8 @@
 import {
   V4_SCREENS,
   V4_SCREEN_AUDIO_MOOD,
+  V4_NARRATIVE_STYLES,
+  V4_PROSE_LENGTHS,
   createPlayerIntent,
 } from './contracts.mjs';
 import { CHRONICLE_CSS } from './theme/chronicle-styles.mjs';
@@ -44,8 +46,18 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   HOLD_IMPERIAL_EXAM: '金榜题名，新科状元已奉旨入朝。',
   HOLD_HAREM_SELECTION: '玉牒添芳，新晋妃嫔已迁入六宫。',
   COMPILE_TEMPLE_VERDICT: '国史馆已拟定庙号与春秋谥评。',
+  UPDATE_AI_CONFIG: '灵枢双轨模型与长文写作预设已生效。',
   EXECUTE_OPS: '圣裁政令已下达各该衙署遵办。',
 });
+
+function tianmingFormatDisplayError(raw) {
+  const msg = String(raw || '').trim();
+  if (!msg) return '';
+  if (/failed to fetch|networkerror|fetch failed|load failed|abort/i.test(msg)) {
+    return '与酒馆宿主连接中断或模型响应超时，请确认服务在线，或点「灵枢」切换精炼篇幅/快速模型后重试。';
+  }
+  return msg;
+}
 
 function tianmingAppNormalizeArtRel(rel) {
   return String(rel || '').replace(/^\/?(?:assets\/)?(?:art\/)+/i, '');
@@ -209,6 +221,36 @@ export function createTianmingUi({
     const [activeOutcomeModal, setActiveOutcomeModal] = React.useState(null);
     const [activeGazetteModal, setActiveGazetteModal] = React.useState(null);
     const [activeDreamModal, setActiveDreamModal] = React.useState(null);
+    const [aiDispatchOpen, setAiDispatchOpen] = React.useState(false);
+    const [aiDispatchTab, setAiDispatchTab] = React.useState('style');
+    const [aiDraft, setAiDraft] = React.useState({
+      narrativeStyle: 'palace_romance',
+      proseLength: 'standard',
+      writerProvider: '',
+      writerModel: '',
+      logicProvider: '',
+      logicModel: '',
+      writerPreset: '',
+      customAuthorNote: '',
+      autoOpenHaremTheater: true,
+    });
+
+    const openAiDispatchDrawer = () => {
+      const cfg = data?.emperorView?.aiConfig || {};
+      setAiDraft({
+        narrativeStyle: cfg.narrativeStyle || 'palace_romance',
+        proseLength: cfg.proseLength || 'standard',
+        writerProvider: cfg.writerSelection?.provider || '',
+        writerModel: cfg.writerSelection?.model || '',
+        logicProvider: cfg.logicSelection?.provider || '',
+        logicModel: cfg.logicSelection?.model || '',
+        writerPreset: cfg.writerPreset || '',
+        customAuthorNote: cfg.customAuthorNote || '',
+        autoOpenHaremTheater: cfg.autoOpenHaremTheater !== false,
+      });
+      playSfx('scroll');
+      setAiDispatchOpen(true);
+    };
 
     const lastOutcomeIdRef = React.useRef(data?.latestDecreeOutcome?.id || null);
     const lastGazetteKeyRef = React.useRef(
@@ -349,11 +391,18 @@ export function createTianmingUi({
       if (finalIntent?.kind === 'END_MONTH') {
         expectGazetteRef.current = true;
       }
+      const autoOpenHarem = data?.emperorView?.aiConfig?.autoOpenHaremTheater !== false;
+      const isDirectHaremTheater =
+        finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' &&
+        autoOpenHarem &&
+        finalIntent?.payload?.action !== 'cold_palace' &&
+        finalIntent?.payload?.openTheater !== false;
+
       if (
         finalIntent?.kind === 'FREEFORM_EDICT' ||
         finalIntent?.kind === 'TRIGGER_RANDOM_ENCOUNTER' ||
         finalIntent?.kind === 'WORLD_REGION_ACTION' ||
-        finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' ||
+        (finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' && !isDirectHaremTheater) ||
         finalIntent?.kind === 'HOLD_IMPERIAL_EXAM' ||
         finalIntent?.kind === 'HOLD_HAREM_SELECTION'
       ) {
@@ -389,7 +438,7 @@ export function createTianmingUi({
     const isSetupPhase = data?.meta?.turnPhase === 'setup' || showSetupModal;
     const isMapScreen = activeScreen === V4_SCREENS.INK_MAP;
     const ActiveWorkspaceComponent = WORKSPACES[activeScreen] || WORKSPACES[V4_SCREENS.INK_MAP];
-    const displayError = error || localError;
+    const displayError = tianmingFormatDisplayError(error || localError);
     const previewFn = previewFreeformHandler ? text => previewFreeformHandler({ gameId, text }) : null;
     const currentDayPhase = data?.emperorView?.dayPhase || 'morning_court';
 
@@ -410,6 +459,7 @@ export function createTianmingUi({
       onTriggerSeal: triggerSeal,
       onEndMonth: () => sendIntent(createPlayerIntent('END_MONTH')),
       onOpenSetup: () => setShowSetupModal(true),
+      onOpenAiDispatch: openAiDispatchDrawer,
     };
 
     return h(
@@ -450,6 +500,7 @@ export function createTianmingUi({
                 onTriggerEncounter: () => sendIntent(createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', {})),
                 audioMuted,
                 onToggleAudio: handleToggleAudio,
+                onOpenAiDispatch: openAiDispatchDrawer,
                 GameControls,
               })
             : h(ActiveWorkspaceComponent, sharedScreenProps),
@@ -623,6 +674,309 @@ export function createTianmingUi({
                 : null
             )
           : null
+      ),
+
+      // 「灵枢 · AI 调度」Clean Two-Tab Dispatch Drawer (Style/Length + Dual-Model/Preset/Persona Subagents)
+      h(
+        ImperialScrollModal,
+        {
+          open: aiDispatchOpen,
+          title: '灵枢 · AI 调度台',
+          subtitle: '文风篇幅、双模型分轨、酒馆预设与常驻角色子代理记忆',
+          badgeText:
+            aiDraft.writerProvider && aiDraft.writerModel
+              ? '双轨分模型'
+              : data?.emperorView?.activeScene?.source === 'llm'
+                ? '在线模型'
+                : '默认沿用酒馆',
+          sealText: '灵枢通微',
+          primaryLabel: '取消',
+          extraAction: h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm-lacquer-btn',
+              disabled: busy,
+              style: { background: 'linear-gradient(180deg, #A3271E 0%, #6E140E 100%)', borderColor: '#E5C175', color: '#FFF4E0' },
+              onClick: async () => {
+                const ok = await sendIntent(
+                  createPlayerIntent('UPDATE_AI_CONFIG', {
+                    config: {
+                      narrativeStyle: aiDraft.narrativeStyle,
+                      proseLength: aiDraft.proseLength,
+                      writerSelection: {
+                        provider: aiDraft.writerProvider.trim(),
+                        model: aiDraft.writerModel.trim(),
+                        reasoningEffort: '',
+                      },
+                      logicSelection: {
+                        provider: aiDraft.logicProvider.trim(),
+                        model: aiDraft.logicModel.trim(),
+                        reasoningEffort: '',
+                      },
+                      writerPreset: aiDraft.writerPreset,
+                      customAuthorNote: aiDraft.customAuthorNote,
+                      autoOpenHaremTheater: aiDraft.autoOpenHaremTheater,
+                    },
+                  }),
+                  { sfx: 'seal', sealText: '灵枢生效' }
+                );
+                if (ok !== false) setAiDispatchOpen(false);
+              },
+            },
+            '保存并生效'
+          ),
+          onClose: () => setAiDispatchOpen(false),
+        },
+        h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', color: '#2B2118' } },
+          h(
+            'div',
+            { style: { display: 'flex', gap: '8px', borderBottom: '1px solid rgba(138, 108, 62, 0.3)', paddingBottom: '8px' } },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm-lacquer-btn',
+                style: aiDispatchTab === 'style'
+                  ? { background: '#7E1D17', color: '#FFF4DF', borderColor: '#D6AE60', padding: '5px 14px', fontSize: '12.5px' }
+                  : { background: 'rgba(60, 44, 28, 0.1)', color: '#4B3A29', borderColor: 'rgba(138, 108, 62, 0.35)', padding: '5px 14px', fontSize: '12.5px' },
+                onClick: () => setAiDispatchTab('style'),
+              },
+              '文风与速度'
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm-lacquer-btn',
+                style: aiDispatchTab === 'models'
+                  ? { background: '#7E1D17', color: '#FFF4DF', borderColor: '#D6AE60', padding: '5px 14px', fontSize: '12.5px' }
+                  : { background: 'rgba(60, 44, 28, 0.1)', color: '#4B3A29', borderColor: 'rgba(138, 108, 62, 0.35)', padding: '5px 14px', fontSize: '12.5px' },
+                onClick: () => setAiDispatchTab('models'),
+              },
+              `双模型 · 预设与角色记忆 (${(data?.emperorView?.rememberedNpcList || []).length})`
+            )
+          ),
+          aiDispatchTab === 'style'
+            ? h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: '11px' } },
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+                  h('strong', { style: { fontSize: '12.5px', color: '#5A3F24' } }, '演绎文风（纯正文直写 · 无 JSON 束缚）'),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
+                    V4_NARRATIVE_STYLES.map(st =>
+                      h(
+                        'button',
+                        {
+                          key: st.id,
+                          type: 'button',
+                          title: st.hint,
+                          style: {
+                            fontFamily: 'inherit',
+                            fontSize: '12.5px',
+                            padding: '5px 11px',
+                            borderRadius: '3px',
+                            cursor: 'pointer',
+                            border: aiDraft.narrativeStyle === st.id ? '1.5px solid #9E221B' : '1px solid rgba(138,108,62,0.42)',
+                            background: aiDraft.narrativeStyle === st.id ? '#9E221B' : 'rgba(255,250,238,0.75)',
+                            color: aiDraft.narrativeStyle === st.id ? '#FFF5E4' : '#3A2B1D',
+                            fontWeight: aiDraft.narrativeStyle === st.id ? 700 : 500,
+                          },
+                          onClick: () => setAiDraft(d => ({ ...d, narrativeStyle: st.id })),
+                        },
+                        st.label
+                      )
+                    )
+                  ),
+                  h(
+                    'div',
+                    { style: { fontSize: '11.5px', color: '#6A5844' } },
+                    (V4_NARRATIVE_STYLES.find(s => s.id === aiDraft.narrativeStyle) || V4_NARRATIVE_STYLES[0]).hint
+                  )
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
+                  h('strong', { style: { fontSize: '12.5px', color: '#5A3F24' } }, '篇幅与响应速度'),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
+                    V4_PROSE_LENGTHS.map(len =>
+                      h(
+                        'button',
+                        {
+                          key: len.id,
+                          type: 'button',
+                          title: len.hint,
+                          style: {
+                            fontFamily: 'inherit',
+                            fontSize: '12.5px',
+                            padding: '5px 11px',
+                            borderRadius: '3px',
+                            cursor: 'pointer',
+                            border: aiDraft.proseLength === len.id ? '1.5px solid #2C5E54' : '1px solid rgba(138,108,62,0.42)',
+                            background: aiDraft.proseLength === len.id ? '#244D46' : 'rgba(255,250,238,0.75)',
+                            color: aiDraft.proseLength === len.id ? '#EEF9F4' : '#3A2B1D',
+                            fontWeight: aiDraft.proseLength === len.id ? 700 : 500,
+                          },
+                          onClick: () => setAiDraft(d => ({ ...d, proseLength: len.id })),
+                        },
+                        len.label
+                      )
+                    )
+                  )
+                ),
+                h(
+                  'label',
+                  { style: { display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', cursor: 'pointer', color: '#3E2D1E' } },
+                  h('input', {
+                    type: 'checkbox',
+                    checked: Boolean(aiDraft.autoOpenHaremTheater),
+                    onChange: e => setAiDraft(d => ({ ...d, autoOpenHaremTheater: e.target.checked })),
+                  }),
+                  '后宫侍寝 / 赐浴 / 微醺 / 密语自动直入卡内红帐长文剧场（无需切回酒馆）'
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '作者注记 / 场景偏重（可选）'),
+                  h('textarea', {
+                    rows: 2,
+                    value: aiDraft.customAuthorNote,
+                    placeholder: '例如：偏重明代服饰礼仪、更细腻的心理独白、慢节奏感情拉扯…',
+                    style: {
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '7px 9px',
+                      fontFamily: 'inherit',
+                      fontSize: '12.5px',
+                      border: '1px solid rgba(138,108,62,0.48)',
+                      borderRadius: '3px',
+                      background: 'rgba(255,252,244,0.85)',
+                      color: '#2A2016',
+                      resize: 'vertical',
+                    },
+                    onChange: e => setAiDraft(d => ({ ...d, customAuthorNote: e.target.value })),
+                  })
+                )
+              )
+            : h(
+                'div',
+                { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
+                h(
+                  'div',
+                  { style: { fontSize: '11.5px', color: '#665340', lineHeight: 1.5 } },
+                  '两栏留空则自动沿用 DSH 酒馆宿主默认模型（单次调用最快）。若填写不同模型，则后宫/剧场/召对走「写作主力」，政令/廷议/外交/后台抽取走「政令快模型」。'
+                ),
+                h(
+                  'div',
+                  { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '8px', background: 'rgba(158,34,27,0.06)', border: '1px solid rgba(158,34,27,0.22)', borderRadius: '3px' } },
+                    h('strong', { style: { fontSize: '12px', color: '#8A1F18' } }, '写作主力模型（后宫 · 剧场 · 召对）'),
+                    h('input', {
+                      type: 'text',
+                      value: aiDraft.writerProvider,
+                      placeholder: 'Provider（如 anthropic / deepseek / openai）',
+                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
+                      onChange: e => setAiDraft(d => ({ ...d, writerProvider: e.target.value })),
+                    }),
+                    h('input', {
+                      type: 'text',
+                      value: aiDraft.writerModel,
+                      placeholder: 'Model（留空即沿用宿主默认）',
+                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
+                      onChange: e => setAiDraft(d => ({ ...d, writerModel: e.target.value })),
+                    })
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '4px', padding: '8px', background: 'rgba(36,77,70,0.06)', border: '1px solid rgba(36,77,70,0.24)', borderRadius: '3px' } },
+                    h('strong', { style: { fontSize: '12px', color: '#214A43' } }, '政令逻辑快模型（廷议 · 拟旨 · 状态抽取）'),
+                    h('input', {
+                      type: 'text',
+                      value: aiDraft.logicProvider,
+                      placeholder: 'Provider（如 google / deepseek / openai）',
+                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
+                      onChange: e => setAiDraft(d => ({ ...d, logicProvider: e.target.value })),
+                    }),
+                    h('input', {
+                      type: 'text',
+                      value: aiDraft.logicModel,
+                      placeholder: 'Model（留空则零等待本地抽取）',
+                      style: { padding: '5px 7px', fontSize: '12px', border: '1px solid rgba(138,108,62,0.42)', borderRadius: '2px', background: '#FFFDF8' },
+                      onChange: e => setAiDraft(d => ({ ...d, logicModel: e.target.value })),
+                    })
+                  )
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '酒馆写作预设 / 破限词导入（持久化存入本局存档）'),
+                  h('textarea', {
+                    rows: 3,
+                    value: aiDraft.writerPreset,
+                    placeholder: '粘贴您常用的笔锋提示词 / 角色演绎破限预设，将在所有后宫、暖阁与宫苑对戏中最高优先级生效…',
+                    style: {
+                      width: '100%',
+                      boxSizing: 'border-box',
+                      padding: '7px 9px',
+                      fontFamily: 'inherit',
+                      fontSize: '12px',
+                      border: '1px solid rgba(138,108,62,0.48)',
+                      borderRadius: '3px',
+                      background: 'rgba(255,252,244,0.85)',
+                      color: '#2A2016',
+                      resize: 'vertical',
+                    },
+                    onChange: e => setAiDraft(d => ({ ...d, writerPreset: e.target.value })),
+                  })
+                ),
+                h(
+                  'div',
+                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
+                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '常驻角色子代理名册（跨暖阁 / 后宫 / 宫苑共享连续记忆）'),
+                  (data?.emperorView?.rememberedNpcList || []).length === 0
+                    ? h('div', { style: { fontSize: '11.5px', color: '#7A6854' } }, '尚未与臣妃开启对戏；首次召对、侍寝或赴宫苑即自动建立专属子代理。')
+                    : h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '110px', overflowY: 'auto' } },
+                        (data?.emperorView?.rememberedNpcList || []).slice(0, 6).map(npc =>
+                          h(
+                            'div',
+                            {
+                              key: npc.id,
+                              style: {
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '4px 8px',
+                                background: 'rgba(255,250,240,0.72)',
+                                border: '1px solid rgba(138,108,62,0.26)',
+                                borderRadius: '2px',
+                                fontSize: '11.5px',
+                              },
+                            },
+                            h('span', null, h('strong', null, npc.name), ` · ${npc.impression || '已建记忆'}`),
+                            h(
+                              'span',
+                              { style: { color: '#6D5B47', whiteSpace: 'nowrap' } },
+                              `记忆 ${(npc.rememberedQuotes || []).length} 条 · 眷 ${npc.trust}`
+                            )
+                          )
+                        )
+                      )
+                )
+              )
+        )
       )
     );
   }

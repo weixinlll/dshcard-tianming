@@ -364,6 +364,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
       onPreviewFreeform,
       audioMuted = false,
       onToggleAudio,
+      onOpenAiDispatch,
       GameControls,
       resolveAssetUrl: propResolveAssetUrl,
       playSfx: propPlaySfx,
@@ -871,6 +872,18 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
           h(
             'div',
             { className: 'tm-ribbon-controls' },
+            typeof onOpenAiDispatch === 'function'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm-ribbon-mini-btn',
+                    title: '灵枢 · AI 文风、速度、双模型分轨与酒馆预设调度',
+                    onClick: () => onOpenAiDispatch(),
+                  },
+                  '灵枢'
+                )
+              : null,
             typeof onToggleAudio === 'function'
               ? h(
                   'button',

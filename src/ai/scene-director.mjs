@@ -1456,14 +1456,23 @@ export async function openAfterCourtScene({
   venueId,
   partnerId = null,
   partnerKind = null,
-  narrativeStyle = 'chronicle',
-  customAuthorNote = '',
+  narrativeStyle = null,
+  proseLength = null,
+  writerPreset = null,
+  customAuthorNote = null,
   hostStoryPrefix = '',
+  aiConfig = null,
+  useConversation = false,
   perceivedView,
   gameId = 'local',
   agent = null,
   acceptAgent = null,
 } = {}) {
+  const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+  const effStyle = narrativeStyle || cfg.narrativeStyle || (venueId === 'harem_night' ? 'palace_romance' : 'chronicle');
+  const effLength = proseLength || cfg.proseLength || 'standard';
+  const effPreset = writerPreset ?? cfg.writerPreset ?? '';
+  const effNote = customAuthorNote ?? cfg.customAuthorNote ?? '';
   const spec = THEATER_VENUE_SPECS[venueId] || THEATER_VENUE_SPECS.imperial_garden;
   const seed = perceivedView?.meta?.seed ?? 20261225;
   const turn = perceivedView?.meta?.turn ?? 1;
@@ -1526,9 +1535,13 @@ export async function openAfterCourtScene({
       npcMemory: existingMem,
       recalledMemoryQuote,
       lifestyleHint,
-      narrativeStyle,
-      customAuthorNote,
+      narrativeStyle: effStyle,
+      proseLength: effLength,
+      writerPreset: effPreset,
+      customAuthorNote: effNote,
       hostStoryPrefix,
+      aiConfig: cfg,
+      useConversation,
     },
     agent,
     acceptAgent
@@ -1585,6 +1598,16 @@ export async function openAfterCourtScene({
   }
 
   const counselHints = buildAiImperialCounsel(perceivedView);
+  const initialVersion = {
+    id: `v_1_0`,
+    npcSpeech: opening.npcSpeech,
+    stageDirection: opening.stageDirection,
+    partnerMood: opening.partnerMood,
+    innerThought: opening.innerThought,
+    choices: opening.choices,
+    source: opening.source || 'offline_director',
+    label: '初稿',
+  };
   const scene = {
     id: `scene_t${turn}_${spec.id}_${doneCount + 1}`,
     venueId: spec.id,
@@ -1599,7 +1622,8 @@ export async function openAfterCourtScene({
       spriteKey: partner.spriteKey || resolveSpriteForPartner(partner),
     },
     spriteKey: partner.spriteKey || resolveSpriteForPartner(partner),
-    narrativeStyle,
+    narrativeStyle: effStyle,
+    proseLength: effLength,
     partnerMood: opening.partnerMood,
     trust,
     fear,
@@ -1611,6 +1635,10 @@ export async function openAfterCourtScene({
     npcSpeech: opening.npcSpeech,
     text: opening.npcSpeech,
     choices: opening.choices,
+    versions: [initialVersion],
+    activeVersionIndex: 0,
+    lastPlayerInput: '',
+    lastPlayerTone: '温言抚慰',
     worldEffectsSummary,
     cumulativeEffects: [...worldEffectsSummary],
     recalledMemoryQuote,
@@ -1655,21 +1683,167 @@ export async function openAfterCourtScene({
 }
 
 /**
+ * Mounts a Harem Chamber Intimate Scene (`HAREM_CHAMBER_INTIMATE`) directly into the In-Card
+ * Full-Screen Tavern-Grade Longform Theater (`Screen 12`) so players can keep flirting, continuing,
+ * swiping, or editing seamlessly without ever switching back to Tavern chat!
+ */
+export function buildHaremTheaterSceneFromChamber({
+  consort,
+  action = 'bedchamber',
+  chamberScene,
+  perceivedView,
+  playerNote = '',
+  effectsSummary = '',
+  aiConfig = null,
+} = {}) {
+  const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+  const turn = perceivedView?.meta?.turn ?? 1;
+  const consortId = consort?.id || 'c_empress_zhou';
+  const consortName = consort?.name || '六宫佳人';
+  const consortTitle = consort?.title || consort?.rankTitle || '宫妃';
+  const partner = {
+    id: consortId,
+    name: consortName,
+    title: consortTitle,
+    kind: 'consort',
+    rankId: consort?.rankId || '',
+    factionName: '后宫玉牒',
+    bio: consort?.bio || '蕙质兰心，深宫长伴',
+    portraitKey: pickPortraitForConsort(consort),
+    spriteKey: resolveSpriteForPartner({ ...consort, kind: 'consort' }),
+  };
+
+  const prose = String(chamberScene?.narrative || '').trim();
+  const whisper = String(chamberScene?.whisperLine || '').trim();
+  const fullSpeech = whisper && !prose.includes(whisper) ? `${prose}\n\n${consortName}轻声道：「${whisper}」` : prose;
+  const stageDir =
+    chamberScene?.stageDirection ||
+    `红烛映帐，${consortName}${chamberScene?.partnerMood || '含情垂眸'}，暖香漫过鲛绡罗帷。`;
+  const choices =
+    Array.isArray(chamberScene?.choices) && chamberScene.choices.length > 0
+      ? chamberScene.choices
+      : [
+          {
+            id: `harem_ch_${turn}_1`,
+            stanceTag: '温存',
+            tone: '温言抚慰',
+            label: `揽${consortName}入怀轻声安抚，续写今夜红帐温情`,
+            previewHint: '情愫升温 · 续写缠绵',
+          },
+          {
+            id: `harem_ch_${turn}_2`,
+            stanceTag: '戏谑',
+            tone: '随性戏谑',
+            label: `含笑轻挑她的下颌打趣，逗她吐露心底醋意`,
+            previewHint: '氛围旖旎 · 撩拨心弦',
+          },
+          {
+            id: `harem_ch_${turn}_3`,
+            stanceTag: '密语',
+            tone: '笑里藏刀',
+            label: `趁枕边耳语顺势打探外家与前朝秘辛`,
+            previewHint: '前朝暗线 · 枕边探密',
+          },
+        ];
+
+  const effectsArr = effectsSummary ? [String(effectsSummary).slice(0, 64)] : ['红帐春暖 · 圣眷升温'];
+  const trust = clamp100(Number(consort?.favor ?? 70));
+  const fear = clamp100(Number(consort?.jealousy ?? 24));
+  const tension = clamp100(Math.max(45, Number(consort?.intimacy ?? 60)));
+
+  const initialVersion = {
+    id: `v_1_0`,
+    npcSpeech: fullSpeech,
+    stageDirection: stageDir,
+    partnerMood: chamberScene?.partnerMood || '含情脉脉',
+    innerThought: chamberScene?.innerThought || whisper || '红烛长夜，妾身唯愿圣心常留此间。',
+    choices,
+    source: chamberScene?.source || 'offline_romance',
+    label: '初稿',
+  };
+
+  return {
+    id: `scene_harem_t${turn}_${consortId}_${action}`,
+    venueId: 'harem_night',
+    venueTitle: '坤宁红帐 · 椒房长剧',
+    chamberAction: action,
+    title: chamberScene?.headline || `红帐夜话 · ${consortName}`,
+    backdropKey: 'bg_08_kunning_snow.jpg',
+    atmosphereKind: 'snow',
+    turnCount: 1,
+    maxTurns: 8,
+    partner,
+    spriteKey: partner.spriteKey,
+    narrativeStyle: cfg.narrativeStyle || 'palace_romance',
+    proseLength: cfg.proseLength || 'standard',
+    partnerMood: initialVersion.partnerMood,
+    trust,
+    fear,
+    tension,
+    bond: clamp100(Number(consort?.intimacy ?? 58)),
+    insightUnlocked: Boolean(Number(consort?.intimacy ?? 50) >= 50),
+    innerThought: initialVersion.innerThought,
+    stageDirection: stageDir,
+    npcSpeech: fullSpeech,
+    text: fullSpeech,
+    choices,
+    versions: [initialVersion],
+    activeVersionIndex: 0,
+    lastPlayerInput: String(playerNote || '').trim(),
+    lastPlayerTone: '温言抚慰',
+    worldEffectsSummary: effectsArr,
+    cumulativeEffects: [...effectsArr],
+    recalledMemoryQuote: chamberScene?.memoryQuote || null,
+    memoryImpression: '红烛恩浓，情愫渐深',
+    memoryUpdatedNote: `已与「${consortName}」接续专属角色子代理记忆`,
+    plantedForeshadow: chamberScene?.foreshadow || null,
+    aiBadges: ['后宫红帐长文', chamberScene?.source === 'llm' ? '专属角色子代理' : '本地演义'],
+    aiAdvisorHints: buildAiImperialCounsel(perceivedView),
+    history: [
+      {
+        turn: 1,
+        playerAction: playerNote ? { text: String(playerNote).slice(0, 120), tone: '温言抚慰', stanceTag: '红帐宣召' } : null,
+        speaker: consortName,
+        stageDirection: stageDir,
+        text: fullSpeech,
+        npcSpeech: fullSpeech,
+        partnerMood: initialVersion.partnerMood,
+        effects: effectsArr,
+      },
+    ],
+    concluded: false,
+    conclusionSummary: null,
+    followUpMemorialTitle: null,
+    source: chamberScene?.source || 'offline_romance',
+  };
+}
+
+/**
  * Advances an active Multi-Turn AI Theater Scene (`SCENE_INTERACT`)
  * Supports:
  * - `revealInsight: true` (peeks NPC's hidden inner thought using Emperor's statecraft!)
- * - `choiceId` (clicks one of the 3~4 ink-brush choices)
- * - `speech` + `tone` (arbitrary freeform emperor line with selected mood tone!)
+ * - `action: 'switch_version'` (instant 0ms swipe between generated prose versions)
+ * - `action: 'edit_text'` (instant 0ms in-card direct prose editing)
+ * - `action: 'continue'` (seamless Tavern-style continuation `续写` on the same character subagent!)
+ * - `action: 'regenerate'` (Tavern-style swipe regeneration `重写` appending a new version!)
+ * - `choiceId` / `speech` + `tone` (normal multi-turn interaction!)
  */
 export async function advanceAfterCourtScene({
   activeScene,
+  action = 'reply',
+  versionIndex = null,
+  editedText = '',
   choiceId = null,
   speech = '',
   tone = null,
   revealInsight = false,
   narrativeStyle = null,
-  customAuthorNote = '',
+  proseLength = null,
+  writerPreset = null,
+  customAuthorNote = null,
   hostStoryPrefix = '',
+  aiConfig = null,
+  useConversation = false,
   perceivedView,
   gameId = 'local',
   agent = null,
@@ -1677,6 +1851,276 @@ export async function advanceAfterCourtScene({
 } = {}) {
   if (!activeScene || typeof activeScene !== 'object') {
     throw new Error('当前并无进行中的退朝对手戏剧场');
+  }
+
+  const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+  const effStyle = narrativeStyle || cfg.narrativeStyle || activeScene.narrativeStyle || 'chronicle';
+  const effLength = proseLength || cfg.proseLength || activeScene.proseLength || 'standard';
+  const effPreset = writerPreset ?? cfg.writerPreset ?? '';
+  const effNote = customAuthorNote ?? cfg.customAuthorNote ?? '';
+
+  // Ensure existing scenes always have a normalized `versions` list
+  const ensureVersions = sc => {
+    if (Array.isArray(sc.versions) && sc.versions.length > 0) return sc.versions;
+    return [
+      {
+        id: `v_${sc.turnCount || 1}_0`,
+        npcSpeech: sc.npcSpeech || sc.text || '',
+        stageDirection: sc.stageDirection || '',
+        partnerMood: sc.partnerMood || '沉吟凝神',
+        innerThought: sc.innerThought || '',
+        choices: Array.isArray(sc.choices) ? sc.choices : [],
+        source: sc.source || 'offline_director',
+        label: '初稿',
+      },
+    ];
+  };
+
+  // Mode 0a: Instant Swipe Version Switch (`‹ 1/2 ›`, 0ms, zero LLM cost)
+  if (action === 'switch_version') {
+    const nextScene = structuredClone(activeScene);
+    const versions = ensureVersions(nextScene);
+    const targetIdx = Math.max(0, Math.min(versions.length - 1, Math.round(Number(versionIndex) || 0)));
+    const picked = versions[targetIdx];
+    nextScene.versions = versions;
+    nextScene.activeVersionIndex = targetIdx;
+    nextScene.npcSpeech = picked.npcSpeech;
+    nextScene.text = picked.npcSpeech;
+    nextScene.stageDirection = picked.stageDirection || nextScene.stageDirection;
+    nextScene.partnerMood = picked.partnerMood || nextScene.partnerMood;
+    nextScene.innerThought = picked.innerThought || nextScene.innerThought;
+    if (Array.isArray(picked.choices) && picked.choices.length > 0) {
+      nextScene.choices = picked.choices;
+    }
+    if (Array.isArray(nextScene.history) && nextScene.history.length > 0) {
+      const last = nextScene.history[nextScene.history.length - 1];
+      last.npcSpeech = picked.npcSpeech;
+      last.text = picked.npcSpeech;
+      last.stageDirection = nextScene.stageDirection;
+      last.partnerMood = nextScene.partnerMood;
+    }
+    return { scene: nextScene, safeOps: [], followUpMemorial: null, source: 'version_switch' };
+  }
+
+  // Mode 0b: Instant In-Card Direct Text Edit (`润色改文`, 0ms, zero LLM cost)
+  if (action === 'edit_text') {
+    const cleanEdited = String(editedText || '').trim().slice(0, 11000);
+    if (!cleanEdited) throw new Error('改写正文不可为空');
+    const nextScene = structuredClone(activeScene);
+    const versions = ensureVersions(nextScene);
+    const curIdx = Math.max(0, Math.min(versions.length - 1, Number(nextScene.activeVersionIndex) || 0));
+    versions[curIdx] = {
+      ...versions[curIdx],
+      npcSpeech: cleanEdited,
+      label: versions[curIdx].label?.includes('已润色') ? versions[curIdx].label : `${versions[curIdx].label || '稿'}·已润色`,
+    };
+    nextScene.versions = versions;
+    nextScene.activeVersionIndex = curIdx;
+    nextScene.npcSpeech = cleanEdited;
+    nextScene.text = cleanEdited;
+    if (Array.isArray(nextScene.history) && nextScene.history.length > 0) {
+      const last = nextScene.history[nextScene.history.length - 1];
+      last.npcSpeech = cleanEdited;
+      last.text = cleanEdited;
+    }
+    return { scene: nextScene, safeOps: [], followUpMemorial: null, source: 'manual_edit' };
+  }
+
+  // Mode 0c: Seamless Tavern Continuation (`续写`) on the same persistent character subagent!
+  if (action === 'continue') {
+    const nextScene = structuredClone(activeScene);
+    const venueSpec = THEATER_VENUE_SPECS[activeScene.venueId] || THEATER_VENUE_SPECS.imperial_garden;
+    const existingProse = String(activeScene.npcSpeech || activeScene.text || '').trim();
+    const llmCont = await directAiTheaterTurn(
+      {
+        gameId,
+        mode: 'continue',
+        venue: { id: activeScene.venueId, title: activeScene.venueTitle, subtitle: venueSpec.subtitle },
+        partner: activeScene.partner,
+        perceivedView,
+        turnCount: activeScene.turnCount || 1,
+        maxTurns: activeScene.maxTurns || 6,
+        trust: activeScene.trust ?? 50,
+        fear: activeScene.fear ?? 30,
+        tension: activeScene.tension ?? 40,
+        history: activeScene.history || [],
+        existingProse,
+        playerTone: activeScene.lastPlayerTone || '温言抚慰',
+        narrativeStyle: effStyle,
+        proseLength: effLength,
+        writerPreset: effPreset,
+        customAuthorNote: effNote,
+        hostStoryPrefix,
+        aiConfig: cfg,
+        useConversation,
+      },
+      agent,
+      acceptAgent
+    );
+
+    const isConsort = activeScene.partner?.kind === 'consort' || activeScene.venueId === 'harem_night';
+    const partnerName = activeScene.partner?.name || '对方';
+    const offlineCont = isConsort
+      ? `红烛悄然滴下一串烛泪，暖香在罗帐间愈发缱绻。${partnerName}微微抬眸望向天子，指尖轻轻摩挲着帝王温热的掌心，低声呢喃道：「外头雪深风紧，陛下今夜便多留片刻……莫急着去想六部那些烦心事，可好？」`
+      : `殿内炉火噼啪轻响，茶烟袅袅散开。${partnerName}略一沉吟，复又趋前半步压低嗓音道：「陛下圣明洞鉴，方才臣尚有一句紧要隐情未敢直言——此事牵涉盘根错节，若圣上真欲雷霆一击，臣愿暗中先行查清脉络，再呈密折御览。」`;
+
+    const addedText = (llmCont?.npcSpeech || offlineCont).trim();
+    const combined = existingProse ? `${existingProse}\n\n${addedText}` : addedText;
+    const versions = ensureVersions(nextScene);
+    const curIdx = Math.max(0, Math.min(versions.length - 1, Number(nextScene.activeVersionIndex) || 0));
+    versions[curIdx] = {
+      ...versions[curIdx],
+      npcSpeech: combined,
+      partnerMood: llmCont?.partnerMood || versions[curIdx].partnerMood,
+      innerThought: llmCont?.innerThought || versions[curIdx].innerThought,
+      choices: llmCont?.choices?.length ? llmCont.choices : versions[curIdx].choices,
+      source: llmCont?.source || nextScene.source,
+    };
+    nextScene.versions = versions;
+    nextScene.activeVersionIndex = curIdx;
+    nextScene.npcSpeech = combined;
+    nextScene.text = combined;
+    nextScene.partnerMood = versions[curIdx].partnerMood;
+    nextScene.innerThought = versions[curIdx].innerThought;
+    if (versions[curIdx].choices?.length) nextScene.choices = versions[curIdx].choices;
+    nextScene.source = llmCont?.source || nextScene.source;
+    if (Array.isArray(nextScene.history) && nextScene.history.length > 0) {
+      const last = nextScene.history[nextScene.history.length - 1];
+      last.npcSpeech = combined;
+      last.text = combined;
+    }
+    return {
+      scene: nextScene,
+      safeOps: llmCont?.safeOps || [],
+      followUpMemorial: null,
+      source: llmCont ? 'llm' : 'offline_continue',
+    };
+  }
+
+  // Mode 0d: Tavern Swipe Regeneration (`重写` -> appends new version `versions[k]`)
+  if (action === 'regenerate') {
+    const nextScene = structuredClone(activeScene);
+    const venueSpec = THEATER_VENUE_SPECS[activeScene.venueId] || THEATER_VENUE_SPECS.imperial_garden;
+    const lastHist = Array.isArray(activeScene.history) && activeScene.history.length > 0
+      ? activeScene.history[activeScene.history.length - 1]
+      : null;
+    const lastInput = activeScene.lastPlayerInput || lastHist?.playerAction?.text || '';
+    const lastTone = activeScene.lastPlayerTone || lastHist?.playerAction?.tone || '温言抚慰';
+
+    const llmRegen = await directAiTheaterTurn(
+      {
+        gameId,
+        mode: lastInput ? 'regenerate' : 'open',
+        venue: { id: activeScene.venueId, title: activeScene.venueTitle, subtitle: venueSpec.subtitle },
+        partner: activeScene.partner,
+        perceivedView,
+        turnCount: activeScene.turnCount || 1,
+        maxTurns: activeScene.maxTurns || 6,
+        trust: activeScene.trust ?? 50,
+        fear: activeScene.fear ?? 30,
+        tension: activeScene.tension ?? 40,
+        history: (activeScene.history || []).slice(0, -1),
+        playerInput: lastInput,
+        playerTone: lastTone,
+        narrativeStyle: effStyle,
+        proseLength: effLength,
+        writerPreset: effPreset,
+        customAuthorNote: effNote,
+        hostStoryPrefix,
+        aiConfig: cfg,
+        useConversation,
+      },
+      agent,
+      acceptAgent
+    );
+
+    const versions = ensureVersions(nextScene);
+    const altCount = versions.length + 1;
+    let newVersion;
+    if (llmRegen) {
+      newVersion = {
+        id: `v_${activeScene.turnCount || 1}_${versions.length}`,
+        npcSpeech: llmRegen.npcSpeech,
+        stageDirection: llmRegen.stageDirection,
+        partnerMood: llmRegen.partnerMood,
+        innerThought: llmRegen.innerThought,
+        choices: llmRegen.choices?.length ? llmRegen.choices : activeScene.choices,
+        source: 'llm',
+        label: `第${altCount}稿`,
+      };
+    } else {
+      const isConsort = activeScene.partner?.kind === 'consort' || activeScene.venueId === 'harem_night';
+      const pName = activeScene.partner?.name || '宫妃';
+      if (isConsort) {
+        const haremAlts = [
+          {
+            stageDirection: `红烛摇曳，鲛绡帐影轻晃，${pName}含情抬眸，指尖轻轻搭在天子袖口。`,
+            npcSpeech: lastInput
+              ? `听陛下轻声提及「${lastInput.slice(0, 24)}」，${pName}双颊微绯，眼波盈盈如春水，缓步依偎至御榻之侧低语道：「宫门深锁，夜雪无声，陛下白日为天下操劳，今夜在臣妾这儿，便只做一回寻常夫婿可好？」`
+              : `殿内沉水香袅袅漫过织金红帐，${pName}褪去平日端肃礼数，轻解云鬓上的白玉步摇，含羞垂眸道：「外头雪紧风寒，臣妾早早温好了梅花酿与汤婆子，只盼陛下今夜不必再为前朝奏章费神，多陪臣妾说说话……」`,
+            partnerMood: '柔情似水',
+            innerThought: `（今夜烛影温柔，天子神色难得松弛，妾身须好生温存，莫让前朝烦忧惊扰良宵。）`,
+          },
+          {
+            stageDirection: `烛花轻爆，暖香扑面，${pName}执起玉壶为天子满上一盏微温桂花酿，眉梢带着几分娇嗔。`,
+            npcSpeech: `「陛下瞧瞧，方才还说要歇息，眉头却又悄悄皱起来了。」${pName}说着便伸出温软纤指，轻轻抚平天子眉心，气息温热地凑近耳畔呢喃：「六宫诸事与前朝折子明日再理也不迟，今夜红烛既燃，陛下眼里可只能有臣妾一人。」`,
+            partnerMood: '娇嗔醋意',
+            innerThought: `（听闻近来别宫姐妹颇受圣眷，今夜可得牢牢留住陛下心神才好。）`,
+          },
+        ];
+        const pickedAlt = haremAlts[versions.length % haremAlts.length];
+        newVersion = {
+          id: `v_${activeScene.turnCount || 1}_${versions.length}`,
+          npcSpeech: pickedAlt.npcSpeech,
+          stageDirection: pickedAlt.stageDirection,
+          partnerMood: pickedAlt.partnerMood,
+          innerThought: pickedAlt.innerThought,
+          choices: activeScene.choices?.length ? activeScene.choices : [],
+          source: 'offline_romance',
+          label: `第${altCount}稿`,
+        };
+      } else {
+        const offlineAlt = advanceOfflineTheaterTurn(
+          { ...activeScene, turnCount: Math.max(1, (activeScene.turnCount || 1) - 1) },
+          { playerText: lastInput || '朕且听卿细陈底细', tone: lastTone, perceivedView }
+        );
+        newVersion = {
+          id: `v_${activeScene.turnCount || 1}_${versions.length}`,
+          npcSpeech: offlineAlt.npcSpeech,
+          stageDirection: offlineAlt.stageDirection,
+          partnerMood: offlineAlt.partnerMood,
+          innerThought: offlineAlt.innerThought,
+          choices: offlineAlt.choices?.length ? offlineAlt.choices : activeScene.choices,
+          source: 'offline_director',
+          label: `第${altCount}稿`,
+        };
+      }
+    }
+
+    const updatedVersions = [...versions, newVersion].slice(-5);
+    const newIdx = updatedVersions.length - 1;
+    nextScene.versions = updatedVersions;
+    nextScene.activeVersionIndex = newIdx;
+    nextScene.npcSpeech = newVersion.npcSpeech;
+    nextScene.text = newVersion.npcSpeech;
+    nextScene.stageDirection = newVersion.stageDirection;
+    nextScene.partnerMood = newVersion.partnerMood;
+    nextScene.innerThought = newVersion.innerThought;
+    if (newVersion.choices?.length) nextScene.choices = newVersion.choices;
+    nextScene.source = newVersion.source;
+    if (Array.isArray(nextScene.history) && nextScene.history.length > 0) {
+      const last = nextScene.history[nextScene.history.length - 1];
+      last.npcSpeech = newVersion.npcSpeech;
+      last.text = newVersion.npcSpeech;
+      last.stageDirection = newVersion.stageDirection;
+      last.partnerMood = newVersion.partnerMood;
+    }
+    return {
+      scene: nextScene,
+      safeOps: [],
+      followUpMemorial: null,
+      source: newVersion.source,
+    };
   }
 
   // Mode A: Pure insight peek (`运起心术·察言观色`) without advancing the dramatic act
@@ -1740,9 +2184,13 @@ export async function advanceAfterCourtScene({
       history: activeScene.history || [],
       playerInput: playerText,
       playerTone: chosenTone,
-      narrativeStyle: narrativeStyle || activeScene.narrativeStyle || 'chronicle',
-      customAuthorNote,
+      narrativeStyle: effStyle,
+      proseLength: effLength,
+      writerPreset: effPreset,
+      customAuthorNote: effNote,
       hostStoryPrefix,
+      aiConfig: cfg,
+      useConversation,
     },
     agent,
     acceptAgent
@@ -1872,10 +2320,23 @@ export async function advanceAfterCourtScene({
   if (activeScene.recalledMemoryQuote) aiBadges.unshift('活人记忆回响');
   if (plantedForeshadow) aiBadges.push(`埋下伏笔：${plantedForeshadow.title}`);
 
+  const turnVersion = {
+    id: `v_${nextTurnCount}_0`,
+    npcSpeech: turnResult.npcSpeech,
+    stageDirection: turnResult.stageDirection,
+    partnerMood: turnResult.partnerMood,
+    innerThought: turnResult.innerThought,
+    choices: turnResult.concluded ? [] : turnResult.choices || [],
+    source: turnResult.source || 'offline_director',
+    label: '初稿',
+  };
+
   const nextScene = {
     ...structuredClone(activeScene),
     title: turnResult.title || activeScene.title,
     turnCount: nextTurnCount,
+    narrativeStyle: effStyle,
+    proseLength: effLength,
     partnerMood: turnResult.partnerMood,
     trust: nextTrust,
     fear: nextFear,
@@ -1887,6 +2348,10 @@ export async function advanceAfterCourtScene({
     npcSpeech: turnResult.npcSpeech,
     text: turnResult.npcSpeech,
     choices: turnResult.concluded ? [] : turnResult.choices || [],
+    versions: [turnVersion],
+    activeVersionIndex: 0,
+    lastPlayerInput: playerText.slice(0, 200),
+    lastPlayerTone: chosenTone,
     worldEffectsSummary: effects,
     cumulativeEffects: [...(activeScene.cumulativeEffects || []), ...effects].slice(-12),
     memoryImpression: impressionLabel,

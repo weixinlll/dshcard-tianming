@@ -548,8 +548,8 @@ const EMPEROR_LIFE_THEATER_CSS = `
 }
 @keyframes tm12-stage-enter {
   0% {
-    opacity: 0;
-    transform: translateY(10px);
+    opacity: 0.78;
+    transform: translateY(6px);
   }
   100% {
     opacity: 1;
@@ -2252,22 +2252,28 @@ const EMPEROR_LIFE_THEATER_CSS = `
   display: block;
 }
 
-/* ==================== BOTTOM CINEMATIC BLACK-LACQUER THEATER DECK (~40% height) ==================== */
+/* ==================== BOTTOM CINEMATIC BLACK-LACQUER THEATER DECK ==================== */
 .tm12-deck-wrap {
   position: absolute;
   left: 22px;
   right: 22px;
   bottom: 14px;
-  height: 40%;
-  min-height: 244px;
-  max-height: 320px;
+  height: 44%;
+  min-height: 266px;
+  max-height: 360px;
   z-index: 24;
-  padding: 13px 18px 12px;
+  padding: 12px 18px 11px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 9px;
-  animation: tm12-stage-enter 0.35s ease;
+  gap: 8px;
+  animation: tm12-stage-enter 0.18s ease;
+  transition: height 0.22s ease, max-height 0.22s ease;
+}
+.tm12-deck-wrap.reading-expanded {
+  height: 70%;
+  max-height: 76vh;
+  background: linear-gradient(175deg, rgba(16, 13, 10, 0.94) 0%, rgba(12, 10, 8, 0.96) 100%);
 }
 .tm12-script-zone {
   flex: 1;
@@ -2275,8 +2281,8 @@ const EMPEROR_LIFE_THEATER_CSS = `
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  padding-right: 4px;
+  gap: 6px;
+  padding-right: 6px;
 }
 .tm12-stage-direction {
   font-family: var(--tm-kaiti, "LXGW WenKai", "STKaiti", "KaiTi", serif);
@@ -2287,11 +2293,66 @@ const EMPEROR_LIFE_THEATER_CSS = `
   letter-spacing: 0.06em;
 }
 .tm12-dialogue-text {
-  font-size: clamp(16px, 1.45vw, 19.5px);
-  line-height: 1.62;
+  font-size: clamp(15px, 1.32vw, 17.5px);
+  line-height: 1.78;
   color: #FBF3E4;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
+  white-space: pre-line;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.7);
+}
+.tm12-tavern-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(208, 170, 96, 0.24);
+}
+.tm12-tavern-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.tm12-mini-tool {
+  font-family: inherit;
+  font-size: 11.5px;
+  padding: 3px 9px;
+  color: #EAD8B4;
+  background: rgba(24, 19, 15, 0.82);
+  border: 1px solid rgba(202, 166, 98, 0.42);
+  border-radius: 2px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, color 0.14s ease, background 0.14s ease;
+}
+.tm12-mini-tool:hover:enabled {
+  border-color: #F0C974;
+  color: #FFF6E2;
+  background: rgba(58, 42, 24, 0.9);
+}
+.tm12-mini-tool:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.tm12-mini-tool.active {
+  border-color: #E5B95B;
+  color: #FFF4DC;
+  background: rgba(132, 34, 24, 0.78);
+}
+.tm12-edit-box {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 110px;
+  padding: 9px 11px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.72;
+  color: #FBF2E1;
+  background: rgba(10, 8, 7, 0.88);
+  border: 1px solid rgba(226, 186, 104, 0.65);
+  border-radius: 3px;
+  resize: vertical;
 }
 .tm12-outcome-seals {
   display: flex;
@@ -2506,6 +2567,360 @@ const EMPEROR_LIFE_THEATER_CSS = `
   flex-shrink: 0;
 }
 
+/* ==================== MINIMALIST SONG-MING STORY SCROLL THEATER (Screen 12) ==================== */
+.tm12-minimal-shell {
+  position: relative;
+  z-index: 16;
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: minmax(280px, 44%) minmax(0, 1fr);
+  align-items: stretch;
+  gap: 14px;
+  padding: 18px 24px 18px 20px;
+  box-sizing: border-box;
+}
+.tm12-stage-left {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  pointer-events: none;
+  min-width: 0;
+}
+.tm12-stage-plaque {
+  align-self: flex-start;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  background: rgba(18, 13, 10, 0.76);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(212, 174, 98, 0.56);
+  border-radius: 3px;
+  color: #F6E6C4;
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
+}
+.tm12-stage-figure {
+  position: absolute;
+  left: 50%;
+  bottom: -18px;
+  transform: translateX(-50%);
+  height: 92%;
+  max-width: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.tm12-stage-footplate {
+  position: relative;
+  z-index: 4;
+  align-self: flex-start;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 8px 14px;
+  background: linear-gradient(155deg, rgba(16, 12, 9, 0.82) 0%, rgba(16, 12, 9, 0.62) 100%);
+  backdrop-filter: blur(6px);
+  border-left: 2.5px solid #B83126;
+  border-radius: 2px;
+  color: #F5E8CE;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+}
+.tm12-footplate-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tm12-footplate-name {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: #FFF4DF;
+}
+.tm12-footplate-mood {
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(168, 42, 32, 0.72);
+  border: 1px solid rgba(232, 192, 114, 0.58);
+  color: #FFEED4;
+}
+.tm12-footplate-meta {
+  font-size: 11.5px;
+  color: #D8C5A0;
+  letter-spacing: 0.06em;
+}
+
+/* Right Column: Museum-Mounted Song-Ming Xuan-Paper Story Scroll (echoes 08 坤宁后宫) */
+.tm12-scroll-book {
+  position: relative;
+  z-index: 22;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: linear-gradient(180deg, #1E3239 0%, #15252B 100%);
+  border: 1.5px solid #C8A45D;
+  border-radius: 4px;
+  padding: 10px 12px;
+  box-shadow:
+    0 20px 46px rgba(0, 0, 0, 0.64),
+    inset 0 0 0 1px rgba(242, 212, 146, 0.25);
+  animation: tm12-stage-enter 0.18s ease;
+}
+.tm12-scroll-book::before,
+.tm12-scroll-book::after {
+  content: '';
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  height: 8px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #C7A35B 0%, #7C5C2A 55%, #553D1A 100%);
+  border: 1px solid rgba(255, 232, 178, 0.42);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+}
+.tm12-scroll-book::before { top: -5px; }
+.tm12-scroll-book::after { bottom: -5px; }
+
+.tm12-scroll-paper {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background:
+    radial-gradient(circle at 86% 12%, rgba(204, 166, 98, 0.14), transparent 44%),
+    linear-gradient(180deg, #F7F0E0 0%, #F1E6CE 56%, #EAE0C7 100%);
+  border: 1px solid rgba(158, 34, 27, 0.32);
+  box-shadow: inset 0 0 0 3px rgba(247, 240, 224, 0.9), inset 0 0 0 4px rgba(158, 34, 27, 0.16);
+  color: #241B13;
+  overflow: hidden;
+}
+.tm12-scroll-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 11px 18px 9px;
+  border-bottom: 1px solid rgba(138, 108, 62, 0.3);
+}
+.tm12-scroll-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.tm12-scroll-title strong {
+  font-size: 16.5px;
+  letter-spacing: 0.12em;
+  color: #22170F;
+  white-space: nowrap;
+}
+.tm12-scroll-source {
+  font-size: 11px;
+  color: #7D6344;
+  white-space: nowrap;
+}
+.tm12-scroll-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-shrink: 0;
+}
+.tm12-paper-link {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 4px 10px;
+  color: #553E26;
+  background: rgba(255, 252, 244, 0.66);
+  border: 1px solid rgba(138, 108, 62, 0.42);
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.tm12-paper-link:hover:enabled,
+.tm12-paper-link.active {
+  color: #8E1F18;
+  border-color: #9E221B;
+  background: rgba(158, 34, 27, 0.08);
+}
+.tm12-paper-exit {
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 4px 12px;
+  color: #FFF6E8;
+  background: linear-gradient(180deg, #A9261E 0%, #7C1812 100%);
+  border: 1px solid #C89B54;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tm12-paper-exit:hover:enabled {
+  filter: brightness(1.08);
+}
+
+.tm12-inline-insight {
+  flex: none;
+  margin: 0 18px;
+  padding: 8px 12px;
+  margin-top: 8px;
+  background: rgba(158, 34, 27, 0.06);
+  border-left: 3px solid #9E221B;
+  font-family: var(--tm-kaiti, "LXGW WenKai", "STKaiti", "KaiTi", serif);
+  font-size: 13px;
+  line-height: 1.6;
+  color: #6B231A;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.tm12-story-stream {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 20px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.tm12-story-turn {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tm12-story-turn + .tm12-story-turn {
+  padding-top: 14px;
+  border-top: 1px dashed rgba(138, 108, 62, 0.28);
+}
+.tm12-emperor-quote {
+  align-self: flex-end;
+  max-width: 88%;
+  padding: 7px 12px;
+  background: rgba(158, 34, 27, 0.08);
+  border-right: 3px solid #9E221B;
+  border-radius: 2px;
+  font-size: 14px;
+  line-height: 1.68;
+  color: #4A1F18;
+}
+.tm12-prose-stage {
+  font-family: var(--tm-kaiti, "LXGW WenKai", "STKaiti", "KaiTi", serif);
+  font-style: italic;
+  font-size: 13px;
+  line-height: 1.55;
+  color: #82623B;
+}
+.tm12-prose-body {
+  font-size: 15.5px;
+  line-height: 1.88;
+  color: #231911;
+  letter-spacing: 0.03em;
+  white-space: pre-line;
+}
+.tm12-micro-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+}
+.tm12-micro-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.tm12-micro-btn {
+  font-family: inherit;
+  font-size: 12px;
+  padding: 2px 4px;
+  background: transparent;
+  border: none;
+  color: #7A5F3E;
+  cursor: pointer;
+  transition: color 0.14s ease;
+}
+.tm12-micro-btn:hover:enabled {
+  color: #9E221B;
+}
+.tm12-micro-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.tm12-paper-edit {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 130px;
+  padding: 10px 12px;
+  font-family: inherit;
+  font-size: 14.5px;
+  line-height: 1.78;
+  color: #231911;
+  background: #FFFDF7;
+  border: 1px solid rgba(158, 34, 27, 0.45);
+  border-radius: 3px;
+  resize: vertical;
+}
+.tm12-compose-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 11px 16px 12px;
+  border-top: 1px solid rgba(138, 108, 62, 0.32);
+  background: rgba(235, 224, 198, 0.55);
+}
+.tm12-compose-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 12px;
+  font-family: inherit;
+  font-size: 14.5px;
+  color: #231911;
+  background: #FFFDF8;
+  border: 1px solid rgba(138, 108, 62, 0.52);
+  border-radius: 3px;
+  outline: none;
+}
+.tm12-compose-input:focus {
+  border-color: #9E221B;
+}
+.tm12-compose-input::placeholder {
+  color: #8C775D;
+}
+.tm12-compose-send {
+  flex-shrink: 0;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  padding: 8px 18px;
+  color: #FFF6E8;
+  background: linear-gradient(180deg, #B22B21 0%, #831912 100%);
+  border: 1px solid #C89B54;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.tm12-compose-send:hover:enabled {
+  filter: brightness(1.08);
+}
+.tm12-compose-send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
 @media (max-width: 1080px) {
   .tm11-stage-grid {
     grid-template-columns: minmax(260px, 34%) minmax(0, 1fr);
@@ -2517,8 +2932,9 @@ const EMPEROR_LIFE_THEATER_CSS = `
   .tm11-venue-slip.wide-incognito {
     grid-column: span 2;
   }
-  .tm12-tone-group {
-    display: none;
+  .tm12-minimal-shell {
+    grid-template-columns: minmax(210px, 38%) minmax(0, 1fr);
+    padding: 12px 14px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -3108,6 +3524,19 @@ export function createEmperorLifeScreens({
                   },
                 },
                 `✦ 续演 · ${ev.activeScene.title || ev.activeScene.venueTitle || '宫苑对戏'}`
+              )
+            : null,
+          typeof props.onOpenAiDispatch === 'function'
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm11-gilded-pill-btn',
+                  disabled: busy,
+                  onClick: () => props.onOpenAiDispatch(),
+                  title: '灵枢 · AI 文风、篇幅速度、双模型分轨与酒馆预设',
+                },
+                '灵枢'
               )
             : null,
           h(
@@ -4154,11 +4583,21 @@ export function createEmperorLifeScreens({
     const ev = emperorLifeNormalizeView(data);
     const scene = ev.activeScene || null;
 
-    const [selectedTone, setSelectedTone] = React.useState('warm');
     const [speechInput, setSpeechInput] = React.useState('');
-    const [historyOpen, setHistoryOpen] = React.useState(false);
     const [insightOpen, setInsightOpen] = React.useState(false);
-    const [counselOpen, setCounselOpen] = React.useState(false);
+    const [editingProse, setEditingProse] = React.useState(false);
+    const [editDraft, setEditDraft] = React.useState('');
+    const streamEndRef = React.useRef(null);
+
+    React.useEffect(() => {
+      try {
+        if (streamEndRef.current && typeof streamEndRef.current.scrollIntoView === 'function') {
+          streamEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+      } catch {
+        // Headless SSR safe
+      }
+    }, [scene?.id, scene?.turnCount, scene?.npcSpeech?.length]);
 
     // Graceful empty-stage fallback when no activeScene exists
     if (!scene) {
@@ -4323,8 +4762,34 @@ export function createEmperorLifeScreens({
 
     const aiSourceBadge =
       scene.source === 'llm' || scene.source === 'agent' || scene.directorSource === 'llm'
-        ? '✨ AI 实时演绎'
-        : '✨ 智能剧作导演';
+        ? '在线模型 · 角色子代理'
+        : '本地演义';
+
+    const sceneVersions = Array.isArray(scene.versions) && scene.versions.length > 0 ? scene.versions : [];
+    const activeVerIdx = Math.max(0, Math.min(Math.max(0, sceneVersions.length - 1), Number(scene.activeVersionIndex) || 0));
+    const curAiCfg = data?.emperorView?.aiConfig || {};
+    const styleShortMap = {
+      chronicle: '史传',
+      palace_romance: '旖旎',
+      palace_unbounded: '欢好',
+      political_noir: '权谋',
+      tavern_longform: '长文',
+    };
+    const lengthShortMap = { concise: '精炼', standard: '沉浸', longform: '畅写' };
+    const aiBadgeShort = `${styleShortMap[curAiCfg.narrativeStyle || scene.narrativeStyle] || '旖旎'}·${lengthShortMap[curAiCfg.proseLength || scene.proseLength] || '沉浸'}`;
+
+    async function handleTavernAction(actionName, extra = {}) {
+      if (busy) return;
+      fireSfx(actionName === 'switch_version' ? 'click' : 'scroll', props);
+      await emitIntent(
+        createPlayerIntent('SCENE_INTERACT', {
+          sceneId: scene.id,
+          action: actionName,
+          ...extra,
+        }),
+        props
+      );
+    }
 
     const aiBadges = Array.isArray(scene.aiBadges) ? scene.aiBadges.filter(Boolean).slice(0, 3) : [];
     const plantedTitle =
@@ -4346,21 +4811,6 @@ export function createEmperorLifeScreens({
 
     const displayImpression = scene.memoryImpression || partnerMemory?.impression || '';
 
-    async function handleChoiceClick(choice) {
-      if (busy || isConcluded) return;
-      const toneObj = EMPEROR_LIFE_IMPERIAL_TONES.find(t => t.id === selectedTone) || EMPEROR_LIFE_IMPERIAL_TONES[0];
-      fireSfx('scroll', props);
-      await emitIntent(
-        createPlayerIntent('SCENE_INTERACT', {
-          sceneId: scene.id,
-          choiceId: choice.id,
-          label: choice.label,
-          tone: choice.tone || toneObj.label,
-        }),
-        props
-      );
-    }
-
     async function handleRevealInsight() {
       if (busy) return;
       fireSfx('whisper', props);
@@ -4374,27 +4824,19 @@ export function createEmperorLifeScreens({
       );
     }
 
-    async function handleApplyCounsel(hint) {
-      if (busy || !hint || !Array.isArray(hint.ops) || hint.ops.length === 0) return;
-      fireSfx('seal', props);
-      fireSeal('依策行事', props);
-      await emitIntent(createPlayerIntent('EXECUTE_OPS', { ops: hint.ops }), props);
-    }
-
     async function handleFreeformSubmit(e) {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       const clean = speechInput.trim();
       if (!clean || busy || isConcluded) return;
-      const toneObj = EMPEROR_LIFE_IMPERIAL_TONES.find(t => t.id === selectedTone) || EMPEROR_LIFE_IMPERIAL_TONES[0];
-      fireSfx(selectedTone === 'wrath' ? 'drum' : 'scroll', props);
+      fireSfx('scroll', props);
       setSpeechInput('');
       await emitIntent(
         createPlayerIntent('SCENE_INTERACT', {
           sceneId: scene.id,
           speech: clean,
           text: clean,
-          tone: toneObj.label,
-          toneId: toneObj.id,
+          tone: '温言抚慰',
+          toneId: 'warm',
         }),
         props
       );
@@ -4408,15 +4850,29 @@ export function createEmperorLifeScreens({
       goToScreen(destScreen || getAfterCourtScreenId(), props);
     }
 
+    const renderHistory =
+      history.length > 0
+        ? history
+        : [
+            {
+              turn: 1,
+              playerAction: null,
+              speaker: partnerName,
+              stageDirection,
+              npcSpeech: dialogueText,
+              text: dialogueText,
+            },
+          ];
+
     return h(
       'section',
       {
         className: 'tm12-root',
-        'aria-label': `AI 沉浸对手戏剧场：${scene.title || scene.venueTitle || '紫禁夜话'}`,
+        'aria-label': `AI 对戏卷轴：${scene.venueTitle || '紫禁夜话'}`,
       },
       h('style', { 'data-tm-emperor-life': '1' }, EMPEROR_LIFE_THEATER_CSS),
 
-      // Full-Bleed Theater Backdrop + Dynamic Atmosphere
+      // Full-Bleed Palace / Garden / Study Backdrop
       h(FullBleedBackdrop, {
         primaryFile: backdropFile,
         fallbackFile: 'bg_11_after_court_palace.jpg',
@@ -4424,523 +4880,316 @@ export function createEmperorLifeScreens({
         propResolver: props.resolveAssetUrl,
       }),
       h('div', { className: 'tm12-bg-vignette', 'aria-hidden': 'true' }),
-      isSnowScene && typeof SnowFx === 'function' ? h(SnowFx, { count: 32 }) : null,
+      isSnowScene && typeof SnowFx === 'function' ? h(SnowFx, { count: 26 }) : null,
       isIncenseScene && typeof SmokeFx === 'function'
-        ? h(SmokeFx, { left: '72%', bottom: '42%', width: 120, height: 180 })
-        : null,
-      renderLanternEmbers(isSnowScene ? 10 : 18),
-
-      // Single-Row Floating Top Silk Marquee (never wraps to push midground stage down)
-      h(
-        'header',
-        { className: 'tm12-topbar' },
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'nowrap', minWidth: 0, flex: '1 1 auto', overflow: 'hidden' } },
-          h(
-            'div',
-            { className: 'tm12-marquee' },
-            h(
-              'span',
-              { className: 'tm12-act-seal' },
-              isConcluded
-                ? '终幕·收官'
-                : maxTurns
-                  ? `第${emperorLifeToCnNum(roundNum)} / ${emperorLifeToCnNum(maxTurns)}幕`
-                  : `第${emperorLifeToCnNum(roundNum)}幕`
-            ),
-            h(
-              'span',
-              { className: 'tm12-marquee-title', title: `${scene.venueTitle || venueMeta?.title || '紫禁私行'} · ${scene.title || '灯下对戏'}` },
-              `${scene.venueTitle || venueMeta?.title || '紫禁私行'} · ${scene.title || '灯下对戏'}`
-            ),
-            h('span', { className: 'tm12-ai-crest' }, aiSourceBadge)
-          )
-        ),
-        h(
-          'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '7px', flexShrink: 0 } },
-          advisorHints.length > 0
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm12-insight-toggle' + (counselOpen ? ' active' : ''),
-                  onClick: () => {
-                    fireSfx('scroll', props);
-                    setCounselOpen(v => !v);
-                    setHistoryOpen(false);
-                  },
-                },
-                `✦ AI 破局锦囊 (${advisorHints.length})`
-              )
-            : null,
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-gilded-pill-btn',
-              onClick: () => {
-                fireSfx('scroll', props);
-                setHistoryOpen(v => !v);
-                setCounselOpen(false);
-              },
-            },
-            historyOpen ? '收起起居录' : `前情起居录 (${history.length})`
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-return-court-seal',
-              disabled: busy,
-              onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
-            },
-            '起驾回宫'
-          )
-        )
-      ),
-
-      // Floating Causal Memory / Foreshadow Strip (out of flow, never pushes stage sprite)
-      causalEchoText || aiBadges.length > 0
-        ? h(
-            'div',
-            { className: 'tm12-causal-bar', 'aria-live': 'polite' },
-            causalEchoText
-              ? h('div', { className: 'tm12-causal-ribbon', title: causalEchoText }, `✦ ${causalEchoText}`)
-              : null,
-            aiBadges.length > 0
-              ? aiBadges.slice(0, 2).map((bg, i) =>
-                  h('span', { key: `${bg}-${i}`, className: 'tm12-ai-crest', style: { fontSize: '10.5px', boxShadow: '0 4px 12px rgba(0,0,0,0.4)' } }, `✦ ${bg}`)
-                )
-              : null
-          )
+        ? h(SmokeFx, { left: '34%', bottom: '42%', width: 110, height: 170 })
         : null,
 
-      // FRAMELESS FULL-BODY TRANSPARENT STAGE SPRITE LAYER (Zero boxes / Zero arch borders!)
+      // Clean 2-Column Composition: Unobstructed Stage Sprite (Left) + Mounted Song-Ming Story Scroll (Right)
       h(
         'div',
-        { className: 'tm12-sprite-stage-layer', 'aria-hidden': 'true' },
+        { className: 'tm12-minimal-shell' },
+
+        // Left Stage: Full-Height Character Sprite with zero covering rectangles!
         h(
           'div',
-          { className: 'tm12-sprite-anchor' },
-          typeof StageAura === 'function' && partnerSpriteUrl
-            ? h(StageAura, {
-                src: partnerSpriteUrl,
-                alt: partnerName,
-                mood: isSnowScene ? 'moon' : 'candle',
-                speaking: true,
-                enterKey: `${scene.id}:${partnerName}`,
-                height: '100%',
-                maxWidth: '44vw',
-              })
-            : partnerSpriteUrl
-              ? h('img', {
+          { className: 'tm12-stage-left' },
+          h(
+            'div',
+            { className: 'tm12-stage-plaque' },
+            `${scene.venueTitle || venueMeta?.title || '紫禁夜话'}`
+          ),
+          h(
+            'div',
+            { className: 'tm12-stage-figure', 'aria-hidden': 'true' },
+            typeof StageAura === 'function' && partnerSpriteUrl
+              ? h(StageAura, {
                   src: partnerSpriteUrl,
                   alt: partnerName,
-                  className: 'tm12-sprite-standalone tm-sprite-breathe',
+                  mood: isSnowScene ? 'moon' : 'candle',
+                  speaking: true,
+                  enterKey: `${scene.id}:${partnerName}`,
+                  height: '100%',
+                  maxWidth: '100%',
                 })
-              : null
-        )
-      ),
-
-      // Compact Right-Side Floating Nameplate + Three Filaments + Heart-Reading Secret Slip
-      h(
-        'aside',
-        { className: 'tm12-side-dock', 'aria-label': '人物态势与心声窥秘' },
-        h(
-          'div',
-          { className: 'tm12-nameplate-pill' },
-          h(
-            'div',
-            { className: 'tm12-partner-name-line' },
-            h('span', { className: 'tm12-partner-name' }, partnerName),
-            h('span', { className: 'tm12-mood-pill' }, partnerMood)
-          ),
-          h('div', { className: 'tm12-partner-role' }, partnerFaction ? `${partnerTitle} · ${partnerFaction}` : partnerTitle)
-        ),
-        h(
-          'div',
-          { className: 'tm12-filaments-card', 'aria-label': '圣眷、戒心与场势' },
-          h(
-            'div',
-            { className: 'tm12-filament-row' },
-            h('span', { className: 'tm12-filament-label' }, '圣眷'),
-            h(
-              'div',
-              { className: 'tm12-filament-track' },
-              h('div', {
-                className: 'tm12-filament-bar',
-                style: { width: `${trustVal}%`, background: 'linear-gradient(90deg, #437E70, #8FD2BC)' },
-              })
-            ),
-            h('span', { className: 'tm12-filament-val' }, trustVal)
-          ),
-          h(
-            'div',
-            { className: 'tm12-filament-row' },
-            h('span', { className: 'tm12-filament-label' }, '戒心'),
-            h(
-              'div',
-              { className: 'tm12-filament-track' },
-              h('div', {
-                className: 'tm12-filament-bar',
-                style: { width: `${fearVal}%`, background: 'linear-gradient(90deg, #8E241C, #E06352)' },
-              })
-            ),
-            h('span', { className: 'tm12-filament-val' }, fearVal)
-          ),
-          h(
-            'div',
-            { className: 'tm12-filament-row' },
-            h('span', { className: 'tm12-filament-label' }, '场势'),
-            h(
-              'div',
-              { className: 'tm12-filament-track' },
-              h('div', {
-                className: 'tm12-filament-bar',
-                style: { width: `${tensionVal}%`, background: 'linear-gradient(90deg, #9C7228, #F0C974)' },
-              })
-            ),
-            h('span', { className: 'tm12-filament-val' }, tensionVal)
-          ),
-          displayImpression
-            ? h(
-                'div',
-                {
-                  className: 'tm12-memory-echo-strip',
-                  title: partnerMemory?.rememberedQuotes?.join(' / ') || displayImpression,
-                },
-                `记忆印象：${displayImpression}`
-              )
-            : null
-        ),
-        h(
-          'div',
-          { className: 'tm12-insight-dock' },
-          h(
-            'div',
-            { className: 'tm12-dock-chip-row' },
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'tm12-insight-toggle' + (insightOpen ? ' active' : ''),
-                onClick: () => setInsightOpen(v => !v),
-              },
-              insightOpen ? '▾ 收起心声密笺' : '▸ 察言观色 · 心声'
-            )
-          ),
-          insightOpen
-            ? h(
-                'div',
-                { className: 'tm12-insight-slip' },
-                insightRevealed && innerThought
-                  ? h('p', { className: 'tm12-insight-thought' }, `「${innerThought}」`)
-                  : h(
-                      React.Fragment,
-                      null,
-                      h(
-                        'p',
-                        { className: 'tm12-insight-thought', style: { color: '#CBB896', fontSize: '11.5px' } },
-                        `${partnerName}眸光深敛，尚难辨其肺腑真意。可运起心术（${ev.talents.statecraft}）细察。`
-                      ),
-                      !isConcluded
-                        ? h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'tm12-insight-btn',
-                              disabled: busy,
-                              onClick: handleRevealInsight,
-                            },
-                            '✦ 运起心术 · 察言观色'
-                          )
-                        : null
-                    )
-              )
-            : null
-        ),
-        scene.venueId === 'harem_night' || scene.venueId === 'private_banquet' || scene.venueId === 'incognito_beijing'
-          ? h(
-              'div',
-              { className: 'tm12-tavern-sync-hint' },
-              '已同步酒馆起居，特殊深演可点「返回酒馆」直续'
-            )
-          : null
-      ),
-
-      // Actionable AI Advisor Counsel Popover (`AI 破局锦囊`)
-      counselOpen && advisorHints.length > 0
-        ? h(
-            'aside',
-            { className: 'tm11-lacquer-glass tm12-float-popover', 'aria-label': 'AI 破局锦囊' },
-            renderFrameCorners(),
-            h(
-              'div',
-              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-              h('strong', { style: { letterSpacing: '0.12em', color: '#F6E4BE', fontSize: '13.5px' } }, '✦ AI 破局锦囊 · 实时献策'),
-              h('button', { type: 'button', className: 'tm11-green-slip-change', onClick: () => setCounselOpen(false) }, '收起')
-            ),
-            advisorHints.map(hint =>
-              h(
-                'div',
-                { key: hint.id, className: 'tm12-counsel-item' },
-                h(
-                  'div',
-                  { className: 'tm12-counsel-head' },
-                  h('span', null, `${hint.tag ? `【${hint.tag}】` : ''}${hint.title}`),
-                  h('span', { style: { fontSize: '10.5px', color: '#CBB894', fontWeight: 400 } }, hint.advisor || '幕僚')
-                ),
-                h('div', { className: 'tm12-counsel-insight' }, hint.insight),
-                h(
-                  'div',
-                  { className: 'tm12-counsel-foot' },
-                  h('span', { style: { fontSize: '10.5px', color: '#9FD4BE' } }, hint.impactNote || ''),
-                  Array.isArray(hint.ops) && hint.ops.length > 0
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'tm12-insight-toggle active',
-                          disabled: busy,
-                          onClick: () => handleApplyCounsel(hint),
-                        },
-                        '依策行事'
-                      )
-                    : null
-                )
-              )
-            )
-          )
-        : null,
-
-      // Expandable Multi-Turn Transcript Drawer (`前情起居录`)
-      historyOpen
-        ? h(
-            'aside',
-            { className: 'tm11-lacquer-glass tm12-history-drawer', 'aria-label': '前情起居录' },
-            renderFrameCorners(),
-            h(
-              'div',
-              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderBottom: '1px solid rgba(202, 166, 98, 0.35)', paddingBottom: '6px' } },
-              h('strong', { style: { letterSpacing: '0.14em', color: '#F6E4BE' } }, '《起居注》· 本幕前情录'),
-              h(
-                'button',
-                { type: 'button', className: 'tm11-green-slip-change', onClick: () => setHistoryOpen(false) },
-                '收卷'
-              )
-            ),
-            h(
-              'div',
-              { className: 'tm12-history-list' },
-              history.length === 0
-                ? h('div', { style: { color: '#BBA98C', fontSize: '12px' } }, '戏幕初启，尚无前情记录。')
-                : history.map((turn, idx) => {
-                    const pText = turn.playerAction?.text || turn.playerSpeech || '';
-                    const pTone = turn.playerAction?.tone || turn.playerTone || '';
-                    const pStance = turn.playerAction?.stanceTag || '';
-                    return h(
-                      'div',
-                      { key: idx, className: 'tm12-history-turn' },
-                      h(
-                        'div',
-                        { style: { fontSize: '11px', color: '#D8B774', marginBottom: '3px' } },
-                        `第${emperorLifeToCnNum(turn.turn || turn.round || idx + 1)}幕` +
-                          (pTone ? ` · 圣颜【${pTone}】` : '') +
-                          (pStance ? ` · ${pStance}` : '')
-                      ),
-                      pText
-                        ? h(
-                            'div',
-                            { style: { color: '#F7D896', marginBottom: '4px' } },
-                            `御口：「${pText}」`
-                          )
-                        : null,
-                      turn.stageDirection
-                        ? h(
-                            'div',
-                            { style: { color: '#CBB58A', fontStyle: 'italic', fontSize: '11.5px', marginBottom: '2px' } },
-                            turn.stageDirection
-                          )
-                        : null,
-                      h('div', { style: { color: '#F4EBD8' } }, turn.npcSpeech || turn.text || '')
-                    );
+              : partnerSpriteUrl
+                ? h('img', {
+                    src: partnerSpriteUrl,
+                    alt: partnerName,
+                    className: 'tm12-sprite-standalone tm-sprite-breathe',
                   })
+                : null
+          ),
+          h(
+            'div',
+            { className: 'tm12-stage-footplate' },
+            h(
+              'div',
+              { className: 'tm12-footplate-top' },
+              h('span', { className: 'tm12-footplate-name' }, partnerName),
+              h('span', { className: 'tm12-footplate-mood' }, partnerMood)
+            ),
+            h(
+              'div',
+              { className: 'tm12-footplate-meta' },
+              `${partnerTitle} · 圣眷 ${trustVal} · 戒心 ${fearVal}`
             )
           )
-        : null,
-
-      // Bottom Cinematic Translucent Black-Lacquer Gilded Theater Deck (~40% height)
-      h(
-        'section',
-        { className: 'tm11-lacquer-glass tm12-deck-wrap', 'aria-label': '戏幕对白与御口抉择台' },
-        renderFrameCorners(),
-
-        // Latest Act Script + Golden Stage Direction + Live Outcome Cinnabar/Jade Seal Pills
-        h(
-          'div',
-          { className: 'tm12-script-zone' },
-          h('div', { className: 'tm12-stage-direction' }, stageDirection),
-          h('div', { className: 'tm12-dialogue-text' }, dialogueText),
-          effectTags.length > 0
-            ? h(
-                'div',
-                { className: 'tm12-outcome-seals' },
-                effectTags.map((tag, i) => {
-                  const isJade = /减|舒|安|忠|眷|增|文|武|玄|得|密|把柄/.test(tag);
-                  const isGold = /伏笔|秘闻|称号|声名|梦/.test(tag);
-                  return h(
-                    'span',
-                    {
-                      key: `${tag}-${i}`,
-                      className: 'tm12-result-seal' + (isGold ? ' gold' : isJade ? ' jade' : ''),
-                    },
-                    tag
-                  );
-                })
-              )
-            : null
         ),
 
-        // Interactive Choices + Freeform AI Speech OR Concluded 《起居注》 Summary
-        isConcluded
-          ? h(
-              'div',
-              { className: 'tm12-conclusion-box' },
+        // Right Column: Museum-Mounted Song-Ming Xuan-Paper Story Scroll (Pure Freeform AI Chat!)
+        h(
+          'section',
+          { className: 'tm12-scroll-book', 'aria-label': '御前对戏书卷' },
+          h(
+            'div',
+            { className: 'tm12-scroll-paper' },
+
+            // Single Minimal Scroll Header
+            h(
+              'header',
+              { className: 'tm12-scroll-head' },
               h(
                 'div',
-                { style: { flex: 1, minWidth: 0 } },
-                h(
-                  'div',
-                  { style: { fontSize: '12px', fontWeight: 700, color: '#F1CC7B', letterSpacing: '0.14em', marginBottom: '3px' } },
-                  '《起居注》· 本幕结语'
-                ),
-                h('div', { style: { fontSize: '13.5px', lineHeight: 1.6, color: '#F5EBD7' } }, conclusionSummary),
-                followUpMemorialTitle
-                  ? h(
-                      'div',
-                      { style: { fontSize: '11.5px', color: '#F69A8A', fontWeight: 700, marginTop: '3px' } },
-                      `【连锁回响】次日御案已呈急折：${followUpMemorialTitle}`
-                    )
-                  : null
+                { className: 'tm12-scroll-title' },
+                h('strong', null, `${partnerName} · ${partnerTitle}`),
+                h('span', { className: 'tm12-scroll-source' }, aiSourceBadge)
               ),
               h(
                 'div',
-                { className: 'tm12-conclusion-actions' },
-                followUpMemorialTitle
+                { className: 'tm12-scroll-head-actions' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm12-paper-link' + (insightOpen ? ' active' : ''),
+                    onClick: () => setInsightOpen(v => !v),
+                  },
+                  '心声'
+                ),
+                typeof props.onOpenAiDispatch === 'function'
                   ? h(
                       'button',
                       {
                         type: 'button',
-                        className: 'tm11-gilded-pill-btn',
-                        disabled: busy,
-                        onClick: () => handleConcludeAndReturn(V4_SCREENS.MEMORIAL_DESK),
+                        className: 'tm12-paper-link',
+                        title: '调整文风、篇幅、双模型与写作预设',
+                        onClick: () => props.onOpenAiDispatch(),
                       },
-                      '径赴御案阅续折'
+                      `灵枢 · ${aiBadgeShort}`
                     )
                   : null,
                 h(
                   'button',
                   {
                     type: 'button',
-                    className: 'tm11-gilded-pill-btn',
-                    disabled: busy,
-                    onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
-                  },
-                  '再赴他处'
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm12-speak-seal',
+                    className: 'tm12-paper-exit',
                     disabled: busy,
                     onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
                   },
                   '起驾回宫'
                 )
               )
-            )
-          : h(
-              React.Fragment,
-              null,
-              choices.length > 0
-                ? h(
-                    'div',
-                    { className: 'tm12-choices-grid', 'aria-label': '帝王水墨抉择条' },
-                    choices.map((ch, idx) =>
-                      h(
-                        'button',
-                        {
-                          key: ch.id,
-                          type: 'button',
-                          className: 'tm12-choice-strip',
-                          disabled: busy,
-                          onClick: () => handleChoiceClick(ch),
-                          title: ch.previewHint ? `${ch.label}（${ch.previewHint}）` : ch.label,
-                        },
-                        h(
-                          'span',
-                          { className: 'tm12-choice-stamp' + (idx % 2 === 1 ? ' gold' : '') },
-                          `【${ch.stamp}】`
-                        ),
-                        h('span', { className: 'tm12-choice-label' }, ch.label),
-                        ch.previewHint
+            ),
+
+            // Optional 1-Line Inline Heart-Reading Slip (only when toggled)
+            insightOpen
+              ? h(
+                  'div',
+                  { className: 'tm12-inline-insight' },
+                  insightRevealed && innerThought
+                    ? h('span', null, `心声：「${innerThought}」`)
+                    : h(
+                        React.Fragment,
+                        null,
+                        h('span', null, `${partnerName}眸光深敛，尚难辨其肺腑真意。`),
+                        !isConcluded
                           ? h(
-                              'span',
-                              { style: { fontSize: '10.5px', color: '#CDB78B', flexShrink: 0, opacity: 0.88 } },
-                              ch.previewHint
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm12-paper-link active',
+                                disabled: busy,
+                                onClick: handleRevealInsight,
+                              },
+                              '察言观色'
                             )
                           : null
                       )
-                    )
-                  )
-                : null,
-              h(
-                'form',
-                { className: 'tm12-freeform-row', onSubmit: handleFreeformSubmit },
-                h(
-                  'div',
-                  { className: 'tm12-tone-group', role: 'group', 'aria-label': '帝王神色语气签' },
-                  EMPEROR_LIFE_IMPERIAL_TONES.map(t =>
-                    h(
-                      'button',
-                      {
-                        key: t.id,
-                        type: 'button',
-                        className: 'tm12-tone-slip' + (selectedTone === t.id ? ' active' : ''),
-                        title: t.hint,
-                        onClick: () => {
-                          fireSfx('click', props);
-                          setSelectedTone(t.id);
-                        },
-                      },
-                      t.label
-                    )
-                  )
-                ),
-                h('input', {
-                  type: 'text',
-                  className: 'tm12-freeform-input',
-                  disabled: busy,
-                  value: speechInput,
-                  placeholder: busy
-                    ? '戏幕推演中 · 观其神色变幻…'
-                    : `御口亲谕（${EMPEROR_LIFE_IMPERIAL_TONES.find(t => t.id === selectedTone)?.label || '温言抚慰'}）：输入任意言行、试探、赏赐或亮明圣驾，回车直演下一幕…`,
-                  onChange: e => setSpeechInput(e.target.value),
-                }),
-                h(
-                  'button',
-                  {
-                    type: 'submit',
-                    className: 'tm12-speak-seal',
-                    disabled: busy || !speechInput.trim(),
-                  },
-                  busy ? '推演中…' : '御口宣谕'
                 )
-              )
-            )
+              : null,
+
+            // Continuous Uninterrupted Novel / Tavern Conversation Stream
+            h(
+              'div',
+              { className: 'tm12-story-stream' },
+              renderHistory.map((turn, idx) => {
+                const isLatest = idx === renderHistory.length - 1;
+                const pText = turn.playerAction?.text || turn.playerSpeech || '';
+                const sDir = isLatest ? stageDirection : turn.stageDirection || '';
+                const prose = isLatest ? dialogueText : turn.npcSpeech || turn.text || '';
+                return h(
+                  'article',
+                  { key: `${turn.turn || idx}-${idx}`, className: 'tm12-story-turn' },
+                  pText
+                    ? h('div', { className: 'tm12-emperor-quote' }, `朕：「${pText}」`)
+                    : null,
+                  sDir ? h('div', { className: 'tm12-prose-stage' }, sDir) : null,
+                  isLatest && editingProse
+                    ? h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
+                        h('textarea', {
+                          className: 'tm12-paper-edit',
+                          value: editDraft,
+                          onChange: e => setEditDraft(e.target.value),
+                        }),
+                        h(
+                          'div',
+                          { style: { display: 'flex', gap: '6px', justifyContent: 'flex-end' } },
+                          h(
+                            'button',
+                            { type: 'button', className: 'tm12-paper-link', onClick: () => setEditingProse(false) },
+                            '取消'
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm12-paper-exit',
+                              disabled: busy || !editDraft.trim(),
+                              onClick: async () => {
+                                await handleTavernAction('edit_text', { editedText: editDraft });
+                                setEditingProse(false);
+                              },
+                            },
+                            '保存改文'
+                          )
+                        )
+                      )
+                    : h('div', { className: 'tm12-prose-body tm12-dialogue-text' }, prose),
+
+                  // Quiet 1-Line Tavern Micro-Tools right under the latest reply
+                  isLatest && !isConcluded && !editingProse
+                    ? h(
+                        'div',
+                        { className: 'tm12-micro-tools tm12-tavern-bar' },
+                        h(
+                          'div',
+                          { className: 'tm12-micro-group' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm12-micro-btn',
+                              disabled: busy,
+                              onClick: () => handleTavernAction('continue'),
+                            },
+                            busy ? '续写中…' : '✦ 续写'
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm12-micro-btn',
+                              disabled: busy,
+                              onClick: () => handleTavernAction('regenerate'),
+                            },
+                            '↻ 重写'
+                          ),
+                          sceneVersions.length > 1
+                            ? h(
+                                'span',
+                                { className: 'tm12-swipe-group', style: { display: 'inline-flex', alignItems: 'center', gap: '4px', fontSize: '12px', color: '#7A5F3E' } },
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tm12-micro-btn',
+                                    disabled: busy || activeVerIdx <= 0,
+                                    onClick: () => handleTavernAction('switch_version', { versionIndex: activeVerIdx - 1 }),
+                                  },
+                                  '‹'
+                                ),
+                                h('span', null, `${activeVerIdx + 1}/${sceneVersions.length}`),
+                                h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tm12-micro-btn',
+                                    disabled: busy || activeVerIdx >= sceneVersions.length - 1,
+                                    onClick: () => handleTavernAction('switch_version', { versionIndex: activeVerIdx + 1 }),
+                                  },
+                                  '›'
+                                )
+                              )
+                            : null,
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm12-micro-btn',
+                              disabled: busy,
+                              onClick: () => {
+                                setEditDraft(dialogueText);
+                                setEditingProse(true);
+                              },
+                            },
+                            '✎ 改文'
+                          )
+                        ),
+                        effectTags.length > 0
+                          ? h('span', { style: { fontSize: '11.5px', color: '#8A6B46' } }, effectTags[0])
+                          : null
+                      )
+                    : null
+                );
+              }),
+              h('div', { ref: streamEndRef })
+            ),
+
+            // Clean Single-Row Freeform Input Bar (ZERO canned choices / ZERO tone clutter!)
+            isConcluded
+              ? h(
+                  'div',
+                  { className: 'tm12-compose-bar', style: { justifyContent: 'space-between' } },
+                  h('span', { style: { fontSize: '13px', color: '#5A4228' } }, conclusionSummary),
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm12-compose-send',
+                      disabled: busy,
+                      onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
+                    },
+                    '起驾回宫'
+                  )
+                )
+              : h(
+                  'form',
+                  { className: 'tm12-compose-bar', onSubmit: handleFreeformSubmit },
+                  h('input', {
+                    type: 'text',
+                    className: 'tm12-compose-input',
+                    disabled: busy,
+                    value: speechInput,
+                    placeholder: busy
+                      ? '对方思忖回应中…'
+                      : `对${partnerName}说点什么，或写下神态动作，回车发送…`,
+                    onChange: e => setSpeechInput(e.target.value),
+                  }),
+                  h(
+                    'button',
+                    {
+                      type: 'submit',
+                      className: 'tm12-compose-send',
+                      disabled: busy || !speechInput.trim(),
+                    },
+                    busy ? '推演中…' : '宣谕'
+                  )
+                )
+          )
+        )
       )
     );
   }

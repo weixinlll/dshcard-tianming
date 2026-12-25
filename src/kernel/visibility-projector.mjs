@@ -333,6 +333,17 @@ function projectEmperorView(state) {
     sleepDream: emp.sleepDream ? structuredClone(emp.sleepDream) : null,
     activitiesDoneThisMonth,
     activeScene: emp.activeScene ? structuredClone(emp.activeScene) : null,
+    aiConfig: emp.aiConfig
+      ? structuredClone(emp.aiConfig)
+      : {
+          narrativeStyle: 'palace_romance',
+          proseLength: 'standard',
+          writerSelection: { provider: '', model: '', reasoningEffort: '' },
+          logicSelection: { provider: '', model: '', reasoningEffort: '' },
+          writerPreset: '',
+          customAuthorNote: '',
+          autoOpenHaremTheater: true,
+        },
     venues,
   });
 }

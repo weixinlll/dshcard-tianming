@@ -95,10 +95,17 @@ export const V4_ART_ASSETS = Object.freeze({
 });
 
 export const V4_NARRATIVE_STYLES = Object.freeze([
-  Object.freeze({ id: 'chronicle', label: '史传古雅', hint: '仿明史起居注，典雅克制，春秋微言。' }),
-  Object.freeze({ id: 'palace_romance', label: '旖旎深宫', hint: '红烛罗帐，暗香眼波，偏重情愫与醋意拉扯。' }),
-  Object.freeze({ id: 'political_noir', label: '权谋冷峻', hint: '机锋暗涌，刀光唇枪，偏重派系与把柄博弈。' }),
-  Object.freeze({ id: 'tavern_longform', label: '酒馆长文沉浸', hint: '详写氛围神态与心理转折，发挥酒馆大模型长文特色。' }),
+  Object.freeze({ id: 'chronicle', label: '史传古雅', shortLabel: '史传', hint: '仿明史起居注，典雅克制，春秋微言。' }),
+  Object.freeze({ id: 'palace_romance', label: '旖旎深宫', shortLabel: '旖旎', hint: '红烛罗帐，暗香眼波，偏重情愫与醋意拉扯。' }),
+  Object.freeze({ id: 'palace_unbounded', label: '深宫欢好·畅写', shortLabel: '欢好', hint: '无 JSON 束缚纯长文直写，由您自选的酒馆主力模型与破限预设全权演绎亲密红帐戏。' }),
+  Object.freeze({ id: 'political_noir', label: '权谋冷峻', shortLabel: '权谋', hint: '机锋暗涌，刀光唇枪，偏重派系与把柄博弈。' }),
+  Object.freeze({ id: 'tavern_longform', label: '酒馆长文沉浸', shortLabel: '长文', hint: '多自然段详写氛围神态与心理转折，发挥酒馆大模型长文特色。' }),
+]);
+
+export const V4_PROSE_LENGTHS = Object.freeze([
+  Object.freeze({ id: 'concise', label: '精炼 · 300字', shortLabel: '精炼', hint: '节奏轻快，适合快速推演日常戏幕。' }),
+  Object.freeze({ id: 'standard', label: '沉浸 · 800字', shortLabel: '沉浸', hint: '均衡细腻，兼顾剧情推进与文学描写。' }),
+  Object.freeze({ id: 'longform', label: '畅写 · 1500字+', shortLabel: '畅写', hint: '酒馆长文沉浸模式，多段纵深刻画细节与对白。' }),
 ]);
 
 export const V4_DAY_PHASES = Object.freeze({

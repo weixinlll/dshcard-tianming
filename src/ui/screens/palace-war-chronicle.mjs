@@ -206,16 +206,16 @@ const PALACE_WAR_CSS = `
   left: 4.5%;
   right: 4.5%;
   bottom: 16px;
-  min-height: 166px;
-  max-height: 192px;
+  min-height: 158px;
+  max-height: 196px;
   z-index: 26;
-  background: rgba(16, 13, 10, 0.88);
+  background: rgba(16, 13, 10, 0.9);
   border: 1.5px solid rgba(184, 149, 79, 0.75);
   box-shadow: inset 0 0 0 3px rgba(16, 13, 10, 0.9), inset 0 0 0 4px rgba(184, 149, 79, 0.28), 0 14px 34px rgba(0, 0, 0, 0.72);
   padding: 14px 18px;
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(240px, 310px);
-  gap: 18px;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 16px;
   align-items: stretch;
 }
 .tm07-vrole-tag {
@@ -1632,17 +1632,75 @@ export function createPalaceWarChronicleScreens({
                 : '文华殿暖阁'
             ),
             h(
-              'button',
-              {
-                type: 'button',
-                className: 'tm07-drawer-tab',
-                style: { padding: '2px 9px' },
-                onClick: () => {
-                  sound('scroll', props.playSfx);
-                  setHistoryOpen(!historyOpen);
+              'div',
+              { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+              latestCounsel
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm07-drawer-tab active',
+                      style: { padding: '2px 9px' },
+                      disabled: busy,
+                      title: latestCounsel.label,
+                      onClick: () => {
+                        onIntent(createPlayerIntent('EXECUTE_OPS', { ops: latestCounsel.ops }), {
+                          sfx: 'seal',
+                          sealText: '准其密策',
+                        });
+                      },
+                    },
+                    `准其密策：${latestCounsel.label}`
+                  )
+                : null,
+              hasHook
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm07-drawer-tab active',
+                      style: { padding: '2px 9px' },
+                      disabled: busy,
+                      onClick: () => {
+                        onIntent(
+                          createPlayerIntent('EXECUTE_OPS', {
+                            ops: [
+                              { type: 'BLACKMAIL_MINISTER', ministerId: activeSubject.id },
+                              { type: 'CONSUME_MINISTER_HOOK', ministerId: activeSubject.id },
+                            ],
+                          }),
+                          { sfx: 'seal', sealText: '亮档施压' }
+                        );
+                      },
+                    },
+                    '亮出厂卫密揭'
+                  )
+                : null,
+              typeof props.onOpenAiDispatch === 'function'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm07-drawer-tab',
+                      style: { padding: '2px 9px' },
+                      onClick: () => props.onOpenAiDispatch(),
+                    },
+                    '灵枢'
+                  )
+                : null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm07-drawer-tab',
+                  style: { padding: '2px 9px' },
+                  onClick: () => {
+                    sound('scroll', props.playSfx);
+                    setHistoryOpen(!historyOpen);
+                  },
                 },
-              },
-              historyOpen ? '收起前文' : `查看前文 (${lines.length})`
+                historyOpen ? '收起前文' : `前文 (${lines.length})`
+              )
             )
           ),
           h('div', { className: 'tm07-speech-line' }, latestLine ? latestLine.text : openingLine),
@@ -1654,7 +1712,7 @@ export function createPalaceWarChronicleScreens({
               className: 'tm07-ask-input',
               value: askText,
               disabled: busy || !activeSubject,
-              placeholder: `向${activeSubject?.name || '臣妃'}御笔垂询军国大计或宫闱密事…`,
+              placeholder: `直接向${activeSubject?.name || '臣妃'}发问或对话，回车即演…`,
               'aria-label': '暖阁天子垂询',
               onChange: e => setAskText(e.target.value),
               onKeyDown: e => {
@@ -1671,83 +1729,6 @@ export function createPalaceWarChronicleScreens({
               },
               busy ? '奏对中…' : '宣谕'
             )
-          )
-        ),
-
-        // 3 Ink-Brush Stroke Option Strips on the right
-        h(
-          'div',
-          { className: 'tm07-brush-choices' },
-          latestCounsel
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm07-brush-strip counsel',
-                  disabled: busy,
-                  title: latestCounsel.label,
-                  onClick: () => {
-                    onIntent(createPlayerIntent('EXECUTE_OPS', { ops: latestCounsel.ops }), {
-                      sfx: 'seal',
-                      sealText: '准其密策',
-                    });
-                  },
-                },
-                `✒ 准其密策：${latestCounsel.label}`
-              )
-            : h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm07-brush-strip',
-                  disabled: busy || !activeSubject,
-                  onClick: () =>
-                    askQuestion(subjectKind === 'consort' ? '宫中与外家近日安否？可有隐忧？' : '今太仓空虚，卿有何实策核查户部实账？'),
-                },
-                subjectKind === 'consort' ? '垂询宫闱与外家近况' : '严词核查户部实账'
-              ),
-
-          hasHook
-            ? h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm07-brush-strip counsel',
-                  disabled: busy,
-                  onClick: () => {
-                    onIntent(
-                      createPlayerIntent('EXECUTE_OPS', {
-                        ops: [
-                          { type: 'BLACKMAIL_MINISTER', ministerId: activeSubject.id },
-                          { type: 'CONSUME_MINISTER_HOOK', ministerId: activeSubject.id },
-                        ],
-                      }),
-                      { sfx: 'seal', sealText: '亮档施压' }
-                    );
-                  },
-                },
-                '亮出厂卫密揭施压'
-              )
-            : h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm07-brush-strip',
-                  disabled: busy || !activeSubject,
-                  onClick: () =>
-                    askQuestion(subjectKind === 'consort' ? '东宫皇嗣近来学业与宗藩岁禄如何？' : '九边军饷与塞外战局，卿以为当战当守？'),
-                },
-                subjectKind === 'consort' ? '垂问皇嗣经筵与宗室' : '问策九边防务与军饷'
-              ),
-
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm07-brush-strip',
-              onClick: () => goBackMap(props),
-            },
-            '留中不发 · 退朝归图'
           )
         )
       )
@@ -1771,6 +1752,8 @@ export function createPalaceWarChronicleScreens({
 
     const [selectedConsortId, setSelectedConsortId] = React.useState(consorts[0]?.id || '');
     const [detailsOpen, setDetailsOpen] = React.useState(false);
+    const [recruitOpen, setRecruitOpen] = React.useState(false);
+    const [recruitPrompt, setRecruitPrompt] = React.useState('');
     const selected = consorts.find(c => c.id === selectedConsortId) || consorts[0] || null;
     const bgUrl = assetUrl('bg_08_kunning_snow.jpg', props.resolveAssetUrl);
     const consortSpriteUrl = selected ? assetUrl(resolveSprite(selected), props.resolveAssetUrl) : '';
@@ -1968,16 +1951,64 @@ export function createPalaceWarChronicleScreens({
                       type: 'button',
                       className: 'tm08-select-consort-btn',
                       disabled: busy,
-                      title: '钦选良家秀女，册封新妃入宫',
-                      onClick: () =>
-                        onIntent(createPlayerIntent('HOLD_HAREM_SELECTION', { preference: 'any' }), {
-                          sfx: 'lantern',
-                          sealText: '钦选秀女',
-                        }),
+                      title: '钦选良家秀女或自定人设由 AI 自由生成新妃入宫',
+                      onClick: () => setRecruitOpen(v => !v),
                     },
-                    '钦选秀女'
+                    recruitOpen ? '收起选秀' : '钦选秀女'
                   )
                 ),
+
+                recruitOpen
+                  ? h(
+                      'form',
+                      {
+                        style: {
+                          display: 'flex',
+                          gap: '6px',
+                          alignItems: 'center',
+                          padding: '6px 8px',
+                          background: 'rgba(158, 34, 27, 0.06)',
+                          border: '1px solid rgba(158, 34, 27, 0.28)',
+                          borderRadius: '3px',
+                        },
+                        onSubmit: async e => {
+                          e.preventDefault();
+                          if (busy) return;
+                          await onIntent(
+                            createPlayerIntent('HOLD_HAREM_SELECTION', {
+                              preference: 'any',
+                              customPrompt: recruitPrompt.trim(),
+                            }),
+                            { sfx: 'lantern', sealText: '钦选秀女' }
+                          );
+                          setRecruitPrompt('');
+                          setRecruitOpen(false);
+                        },
+                      },
+                      h('input', {
+                        type: 'text',
+                        value: recruitPrompt,
+                        disabled: busy,
+                        placeholder: '可选：写下心仪佳人姓名或性情（留空由 AI 自由生成）',
+                        style: {
+                          flex: 1,
+                          minWidth: 0,
+                          padding: '5px 8px',
+                          fontSize: '12px',
+                          fontFamily: 'inherit',
+                          background: '#FFFDF8',
+                          border: '1px solid rgba(138,108,62,0.45)',
+                          borderRadius: '2px',
+                        },
+                        onChange: e => setRecruitPrompt(e.target.value),
+                      }),
+                      h(
+                        'button',
+                        { type: 'submit', className: 'tm08-select-consort-btn', disabled: busy },
+                        '册封入宫'
+                      )
+                    )
+                  : null,
 
                 h(
                   'div',
@@ -2131,8 +2162,29 @@ export function createPalaceWarChronicleScreens({
 
                 h(
                   'div',
-                  { className: 'tm08-tavern-hint' },
-                  '※ 已同步酒馆起居，特殊深演可点宿主「返回酒馆」直续正文'
+                  { className: 'tm08-tavern-hint', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+                  h('span', null, '※ 侍寝/赐浴/微醺/密语直入红帐长文剧场，支持续写重写'),
+                  typeof props.onOpenAiDispatch === 'function'
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          style: {
+                            background: 'none',
+                            border: '1px solid rgba(158, 34, 27, 0.35)',
+                            color: '#8E2019',
+                            borderRadius: '2px',
+                            padding: '1px 6px',
+                            fontSize: '10.5px',
+                            fontFamily: 'inherit',
+                            cursor: 'pointer',
+                            flexShrink: 0,
+                          },
+                          onClick: () => props.onOpenAiDispatch(),
+                        },
+                        '灵枢文风'
+                      )
+                    : null
                 )
               )
             : null

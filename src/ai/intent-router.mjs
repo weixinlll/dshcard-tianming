@@ -22,6 +22,7 @@ import { buildAiWorldContext, buildAiImperialCounsel } from './context-builder.m
 import {
   openAfterCourtScene,
   advanceAfterCourtScene,
+  buildHaremTheaterSceneFromChamber,
 } from './scene-director.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 
@@ -118,6 +119,7 @@ export const INTENT_KINDS = Object.freeze({
   HOLD_IMPERIAL_EXAM: 'HOLD_IMPERIAL_EXAM',
   HOLD_HAREM_SELECTION: 'HOLD_HAREM_SELECTION',
   COMPILE_TEMPLE_VERDICT: 'COMPILE_TEMPLE_VERDICT',
+  UPDATE_AI_CONFIG: 'UPDATE_AI_CONFIG',
   CONVENE_COURT_DEBATE: 'CONVENE_COURT_DEBATE',
   AUDIENCE_SPEAK: 'AUDIENCE_SPEAK',
   END_MONTH: 'END_MONTH',
@@ -364,6 +366,7 @@ export async function dispatchPlayerIntent({
       gameId,
       agent,
       acceptAgent,
+      aiConfig: workingState.emperor?.aiConfig || null,
     });
 
     let nextState = workingState;
@@ -496,6 +499,7 @@ export async function dispatchPlayerIntent({
       gameId,
       agent,
       acceptAgent,
+      aiConfig: workingState.emperor?.aiConfig || null,
     });
 
     let nextState = workingState;
@@ -586,9 +590,13 @@ export async function dispatchPlayerIntent({
       venueId,
       partnerId: payload.partnerId || null,
       partnerKind: payload.partnerKind || null,
-      narrativeStyle: payload.narrativeStyle || 'chronicle',
-      customAuthorNote: payload.customAuthorNote || '',
+      narrativeStyle: payload.narrativeStyle || null,
+      proseLength: payload.proseLength || null,
+      writerPreset: payload.writerPreset ?? null,
+      customAuthorNote: payload.customAuthorNote ?? null,
       hostStoryPrefix: safeHostPrefix,
+      aiConfig: workingState.emperor?.aiConfig || null,
+      useConversation,
       perceivedView: perceived,
       gameId,
       agent,
@@ -670,13 +678,20 @@ export async function dispatchPlayerIntent({
     const perceived = engine.project(workingState);
     const stepped = await advanceAfterCourtScene({
       activeScene,
+      action: payload.action || 'reply',
+      versionIndex: payload.versionIndex ?? null,
+      editedText: payload.editedText ?? payload.text ?? '',
       choiceId: payload.choiceId || null,
       speech: payload.speech ?? payload.text ?? '',
       tone: payload.tone || null,
       revealInsight: Boolean(payload.revealInsight),
-      narrativeStyle: payload.narrativeStyle || activeScene.narrativeStyle || 'chronicle',
-      customAuthorNote: payload.customAuthorNote || '',
+      narrativeStyle: payload.narrativeStyle || null,
+      proseLength: payload.proseLength || null,
+      writerPreset: payload.writerPreset ?? null,
+      customAuthorNote: payload.customAuthorNote ?? null,
       hostStoryPrefix: safeHostPrefix,
+      aiConfig: workingState.emperor?.aiConfig || null,
+      useConversation,
       perceivedView: perceived,
       gameId,
       agent,
@@ -881,6 +896,9 @@ export async function dispatchPlayerIntent({
         venueId,
         partnerId: payload.partnerId || null,
         partnerKind: dest === 'harem' ? 'consort' : null,
+        hostStoryPrefix: safeHostPrefix,
+        aiConfig: nextState.emperor?.aiConfig || null,
+        useConversation,
         perceivedView: engine.project(nextState),
         gameId,
         agent,
@@ -935,21 +953,35 @@ export async function dispatchPlayerIntent({
 
     const updatedConsort = nextState.harem?.consorts?.[consort.id] || consort;
     const chamberEvt = actRes.events?.find(e => e.type === 'HAREM_CHAMBER_ACTION')?.payload || {};
+    const haremAiCfg = nextState.emperor?.aiConfig || {};
+    const postActionPerceived = engine.project(nextState);
     const sceneText = await composeHaremChamberScene(
       {
         consort: updatedConsort,
         action,
-        perceivedView: engine.project(nextState),
-        narrativeStyle: payload.narrativeStyle || 'palace_romance',
-        customAuthorNote: payload.customAuthorNote || '',
+        perceivedView: postActionPerceived,
+        narrativeStyle: payload.narrativeStyle || null,
+        proseLength: payload.proseLength || null,
+        writerPreset: payload.writerPreset ?? null,
+        customAuthorNote: payload.customAuthorNote ?? null,
         hostStoryPrefix: safeHostPrefix,
         playerNote: payload.playerNote || payload.note || '',
         outcomeMeta: chamberEvt,
         gameId,
+        aiConfig: haremAiCfg,
+        useConversation,
       },
       agent,
       acceptAgent
     );
+
+    const effSummary =
+      actRes.receipts?.[0]?.summary ||
+      `恩宠 ${updatedConsort.favor} · 情愫 ${updatedConsort.intimacy ?? '—'} · 醋意 ${updatedConsort.jealousy ?? '—'}`;
+    const shouldOpenTheater =
+      action !== 'cold_palace' &&
+      payload.openTheater !== false &&
+      haremAiCfg.autoOpenHaremTheater !== false;
 
     const sysOps = [
       {
@@ -977,9 +1009,7 @@ export async function dispatchPlayerIntent({
           outcomeTier: sceneText.styleLabel || '旖旎深宫',
           headline: sceneText.headline,
           narrative: sceneText.narrative,
-          effectsSummary:
-            actRes.receipts?.[0]?.summary ||
-            `恩宠 ${updatedConsort.favor} · 情愫 ${updatedConsort.intimacy ?? '—'} · 醋意 ${updatedConsort.jealousy ?? '—'}`,
+          effectsSummary: effSummary,
           courtReaction: {
             speaker: updatedConsort.name,
             title: updatedConsort.title || '宫妃',
@@ -989,6 +1019,18 @@ export async function dispatchPlayerIntent({
         },
       },
     ];
+    if (shouldOpenTheater) {
+      const theaterScene = buildHaremTheaterSceneFromChamber({
+        consort: updatedConsort,
+        action,
+        chamberScene: sceneText,
+        perceivedView: postActionPerceived,
+        playerNote: payload.playerNote || payload.note || '',
+        effectsSummary: effSummary,
+        aiConfig: haremAiCfg,
+      });
+      sysOps.push({ type: 'SET_ACTIVE_AI_SCENE', scene: theaterScene });
+    }
     if (sceneText.foreshadow) {
       sysOps.push({ type: 'PLANT_FORESHADOW_THREAD', ...sceneText.foreshadow });
     }
@@ -1182,7 +1224,14 @@ export async function dispatchPlayerIntent({
     const perceived = engine.project(workingState);
     const existingNames = Object.values(workingState.court.ministers || {}).map(m => m.name);
     const cand = await generateImperialExamCandidate(
-      { focus: payload.focus || 'any', existingNames, perceivedView: perceived, gameId },
+      {
+        focus: payload.focus || 'any',
+        customPrompt: payload.customPrompt || '',
+        chosenName: payload.chosenName || '',
+        existingNames,
+        perceivedView: perceived,
+        gameId,
+      },
       agent,
       acceptAgent
     );
@@ -1256,16 +1305,24 @@ export async function dispatchPlayerIntent({
     const perceived = engine.project(workingState);
     const existingNames = Object.values(workingState.harem.consorts || {}).map(c => c.name);
     const cand = await generateHaremSelectionCandidate(
-      { preference: payload.preference || 'any', existingNames, perceivedView: perceived, gameId },
+      {
+        preference: payload.preference || 'any',
+        customPrompt: payload.customPrompt || '',
+        chosenName: payload.chosenName || '',
+        existingNames,
+        perceivedView: perceived,
+        gameId,
+      },
       agent,
       acceptAgent
     );
+    const inductedName = payload.chosenName ? String(payload.chosenName).trim().slice(0, 10) : cand.name;
     const indRes = engine.executeOperations(
       workingState,
       [
         {
           type: 'INDUCT_CONSORT',
-          name: cand.name,
+          name: inductedName,
           rankTitle: cand.rankTitle,
           clanName: cand.clanName,
           favor: cand.favor,
@@ -1389,6 +1446,25 @@ export async function dispatchPlayerIntent({
     };
   }
 
+  // 4.99. Update AI Dual-Model Routing, Prose Length, Narrative Style & Tavern Preset (`UPDATE_AI_CONFIG`)
+  if (kind === INTENT_KINDS.UPDATE_AI_CONFIG) {
+    const res = engine.executeOperations(
+      workingState,
+      [{ type: 'UPDATE_AI_CONFIG', config: payload.config || payload }],
+      { actorRole: ACTOR_ROLES.PLAYER }
+    );
+    if (!res.committed) {
+      const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '灵枢配置更新失败';
+      throw new Error(reason);
+    }
+    return {
+      state: res.state,
+      events: res.events,
+      receipts: res.receipts,
+      turnEnd: false,
+    };
+  }
+
   // 5. Golden Hall Three-Minister Live Debate (04 金銮廷议·三臣唇枪舌剑争鸣)
   if (kind === INTENT_KINDS.CONVENE_COURT_DEBATE) {
     const topic = String(payload.topic || '').trim();
@@ -1400,6 +1476,7 @@ export async function dispatchPlayerIntent({
       gameId,
       agent,
       acceptAgent,
+      aiConfig: workingState.emperor?.aiConfig || null,
     });
 
     const systemOps = [
@@ -1434,6 +1511,8 @@ export async function dispatchPlayerIntent({
       agent,
       acceptAgent,
       useConversation,
+      aiConfig: workingState.emperor?.aiConfig || null,
+      hostStoryPrefix: safeHostPrefix,
     });
 
     const lineOps = [
@@ -1473,6 +1552,8 @@ export async function dispatchPlayerIntent({
       : [];
     const dueForeshadow = tryDetonateDueForeshadow(finalState, { tickDays: true });
     let emergent;
+    let polishedCommentary = null;
+    const monthAiCfg = finalState.emperor?.aiConfig || null;
     if (dueForeshadow?.memorial) {
       emergent = {
         memorial: dueForeshadow.memorial,
@@ -1485,12 +1566,38 @@ export async function dispatchPlayerIntent({
         { actorRole: ACTOR_ROLES.SYSTEM }
       );
       if (resFs.committed) finalState = resFs.state;
+      if (typeof agent === 'function') {
+        polishedCommentary = await generateHistorianPolish(settledPerceived, {
+          gameId,
+          agent,
+          acceptAgent,
+          aiConfig: monthAiCfg,
+        });
+      }
+    } else if (typeof agent === 'function') {
+      // Run emergent memorial + royal historian polish concurrently to halve month-end latency!
+      [emergent, polishedCommentary] = await Promise.all([
+        generateEmergentMonthlyMemorial(settledPerceived, turnReport.events, {
+          gameId,
+          agent,
+          acceptAgent,
+          seenTwistIds,
+          aiConfig: monthAiCfg,
+        }),
+        generateHistorianPolish(settledPerceived, {
+          gameId,
+          agent,
+          acceptAgent,
+          aiConfig: monthAiCfg,
+        }),
+      ]);
     } else {
       emergent = await generateEmergentMonthlyMemorial(settledPerceived, turnReport.events, {
         gameId,
         agent,
         acceptAgent,
         seenTwistIds,
+        aiConfig: monthAiCfg,
       });
     }
 
@@ -1516,22 +1623,13 @@ export async function dispatchPlayerIntent({
       extraEvents.push(...dramaRes.events);
     }
 
-    // 7b. Optional AI Royal Historian Commentary Polish
-    if (typeof agent === 'function') {
-      const postDramaPerceived = engine.project(finalState);
-      const polishedCommentary = await generateHistorianPolish(postDramaPerceived, {
-        gameId,
-        agent,
-        acceptAgent,
-      });
-      if (polishedCommentary) {
-        const polRes = engine.executeOperations(
-          finalState,
-          [{ type: 'APPEND_HISTORIAN_COMMENTARY', commentary: polishedCommentary }],
-          { actorRole: ACTOR_ROLES.SYSTEM }
-        );
-        if (polRes.committed) finalState = polRes.state;
-      }
+    if (polishedCommentary) {
+      const polRes = engine.executeOperations(
+        finalState,
+        [{ type: 'APPEND_HISTORIAN_COMMENTARY', commentary: polishedCommentary }],
+        { actorRole: ACTOR_ROLES.SYSTEM }
+      );
+      if (polRes.committed) finalState = polRes.state;
     }
 
     // 4.99. Refresh actionable AI Imperial Counsel on return if caller wants it

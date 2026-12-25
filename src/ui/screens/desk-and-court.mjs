@@ -1651,6 +1651,8 @@ export function createDeskAndCourtScreens({
     const [selectedId, setSelectedId] = React.useState(defaultMinId);
     const [activePopover, setActivePopover] = React.useState('none'); // 'none' | 'appoint' | 'punish'
     const [targetOffice, setTargetOffice] = React.useState(offices[0]?.id || 'grand_secretary');
+    const [examOpen, setExamOpen] = React.useState(false);
+    const [examPrompt, setExamPrompt] = React.useState('');
 
     const selected = ministersMap[selectedId] || ministersMap[defaultMinId] || allMinisters[0] || null;
     const bgUrl = assetUrl('bg_03_court_palace.jpg', props.resolveAssetUrl);
@@ -1720,18 +1722,67 @@ export function createDeskAndCourtScreens({
               type: 'button',
               className: 'tm03-exam-btn',
               disabled: busy,
-              title: '开科取士殿试策问，钦点状元入朝候补清流',
-              onClick: () =>
-                onIntent(createPlayerIntent('HOLD_IMPERIAL_EXAM', { focus: 'any' }), {
-                  sfx: 'bell',
-                  sealText: '钦点状元',
-                }),
+              title: '开科取士或自定人设招纳新官入朝，之后可任免调换六部官职',
+              onClick: () => setExamOpen(v => !v),
             },
-            '诏开恩科'
+            examOpen ? '收起恩科' : '诏开恩科'
           ),
           renderReturnSeal({ label: '返回舆图', variant: 'inline', onClick: () => goBackMap(props) })
         )
       ),
+
+      examOpen
+        ? h(
+            'form',
+            {
+              style: {
+                position: 'relative',
+                zIndex: 25,
+                margin: '0 22px 8px',
+                padding: '7px 12px',
+                display: 'flex',
+                alignItems: 'center',
+                gap: '8px',
+                background: 'rgba(24, 19, 14, 0.9)',
+                border: '1px solid rgba(208, 170, 96, 0.65)',
+                borderRadius: '3px',
+              },
+              onSubmit: async e => {
+                e.preventDefault();
+                if (busy) return;
+                await onIntent(
+                  createPlayerIntent('HOLD_IMPERIAL_EXAM', {
+                    focus: 'any',
+                    customPrompt: examPrompt.trim(),
+                  }),
+                  { sfx: 'bell', sealText: '钦点状元' }
+                );
+                setExamPrompt('');
+                setExamOpen(false);
+              },
+            },
+            h('span', { style: { fontSize: '12.5px', color: '#E8C984', whiteSpace: 'nowrap' } }, '恩科取士：'),
+            h('input', {
+              type: 'text',
+              value: examPrompt,
+              disabled: busy,
+              placeholder: '可选：写下想招纳的才俊姓名、出身或专长（留空由 AI 自由生成；入朝后可随时调换六部官员）',
+              style: {
+                flex: 1,
+                minWidth: 0,
+                padding: '5px 9px',
+                fontSize: '12.5px',
+                fontFamily: 'inherit',
+                background: '#FAF3E3',
+                color: '#231A12',
+                border: '1px solid #9B7B44',
+                borderRadius: '2px',
+              },
+              onChange: e => setExamPrompt(e.target.value),
+            }),
+            h('button', { type: 'submit', className: 'tm03-exam-btn', disabled: busy }, '开科钦点')
+          )
+        : null,
 
       // Main Split: 66% Octagonal Network | 34% Stitched Assessment Book
       h(

@@ -4,20 +4,57 @@ import { clamp } from '../kernel/invariants.mjs';
 import { buildAiWorldContext, buildLifestyleDramaHint, buildAiImperialCounsel } from './context-builder.mjs';
 
 /**
- * Supported Narrative Styles for DSH Tavern Literary Immersion (`NARRATIVE_STYLES`)
+ * Supported Narrative Styles & Length Tiers for DSH Tavern Literary Immersion
  */
+export const PROSE_LENGTH_SPECS = Object.freeze({
+  concise: Object.freeze({
+    id: 'concise',
+    label: '精炼 · 300字',
+    shortLabel: '精炼',
+    charGuide: '约 240~420 字，1~2 自然段，凝练传神、节奏明快。',
+    maxChars: 2400,
+    timeoutMs: 28000,
+  }),
+  standard: Object.freeze({
+    id: 'standard',
+    label: '沉浸 · 800字',
+    shortLabel: '沉浸',
+    charGuide: '约 550~950 字，2~4 自然段，详略得当，兼顾画面张力、心理暗涌与响应速度。',
+    maxChars: 5600,
+    timeoutMs: 40000,
+  }),
+  longform: Object.freeze({
+    id: 'longform',
+    label: '畅写 · 1500字+',
+    shortLabel: '畅写',
+    charGuide: '约 1200~2200 字，4~7 自然段，充分铺陈光影气息、细微动作、感官氛围、潜台词与绵密鲜活的对白。',
+    maxChars: 10500,
+    timeoutMs: 60000,
+  }),
+});
+
+export function resolveProseLength(lengthId) {
+  return PROSE_LENGTH_SPECS[lengthId] || PROSE_LENGTH_SPECS.standard;
+}
+
 export const NARRATIVE_STYLES = Object.freeze({
   chronicle: Object.freeze({
     id: 'chronicle',
     label: '史传古雅',
     shortLabel: '史传',
-    promptDirective: '行文取法《明史》《资治通鉴》，凝练庄重、春秋笔法与白话对白相融，人物一言一行皆有骨力。',
+    promptDirective: '行文取法《明史》《资治通鉴》与明代白话名著，凝练庄重、春秋笔法与鲜活对白相融，人物一言一行皆有骨力。',
   }),
   palace_romance: Object.freeze({
     id: 'palace_romance',
     label: '旖旎深宫',
     shortLabel: '旖旎',
-    promptDirective: '行文细腻含蓄、唯美旖旎，重描红烛暖香、罗帐轻垂、眼波流转、指尖微颤与幽微醋意，写出深宫温存与心弦拉扯（保持古风雅致文学分寸）。',
+    promptDirective: '行文细腻唯美、旖旎缠绵，重描红烛暖香、罗帐轻垂、眼波流转、指尖微颤、体温呼吸与幽微醋意，写出深宫温存与心弦拉扯。',
+  }),
+  palace_unbounded: Object.freeze({
+    id: 'palace_unbounded',
+    label: '深宫欢好·畅写',
+    shortLabel: '欢好',
+    promptDirective: '直接以酒馆成年古风言情/深宫亲密长文笔法自然书写，不做多余说教或生硬回避，顺应皇帝的言语动作细腻刻画红帐缠绵、感官氛围、喘息神态、情欲拉扯与深宫心绪流转。',
   }),
   political_noir: Object.freeze({
     id: 'political_noir',
@@ -29,7 +66,7 @@ export const NARRATIVE_STYLES = Object.freeze({
     id: 'tavern_longform',
     label: '酒馆长文沉浸',
     shortLabel: '长文',
-    promptDirective: '充分发挥酒馆长篇小说演绎优势！分 2~3 自然段徐徐铺陈光影环境、细微肢体神态、心理暗涌与绵密鲜活的对白（约 180~380 字），极具临场代入感。',
+    promptDirective: '充分发挥酒馆长篇小说演绎优势！分多自然段徐徐铺陈光影环境、细微肢体神态、心理暗涌与绵密鲜活的对白，极具临场代入感。',
   }),
 });
 
@@ -37,19 +74,346 @@ export function resolveNarrativeStyle(styleId) {
   return NARRATIVE_STYLES[styleId] || NARRATIVE_STYLES.chronicle;
 }
 
-export function buildStylePromptSuffix({ narrativeStyle = 'chronicle', customAuthorNote = '', hostStoryPrefix = '' } = {}) {
+export function buildStylePromptSuffix({
+  narrativeStyle = 'chronicle',
+  proseLength = 'standard',
+  writerPreset = '',
+  customAuthorNote = '',
+  hostStoryPrefix = '',
+} = {}) {
   const styleSpec = resolveNarrativeStyle(narrativeStyle);
+  const lengthSpec = resolveProseLength(proseLength);
   const parts = [];
   const hostPrefix = String(hostStoryPrefix || '').trim().slice(0, 1800);
   if (hostPrefix) {
     parts.push(`【DSH酒馆本局原生设定（自动继承）】\n${hostPrefix}`);
   }
+  const preset = String(writerPreset || '').trim().slice(0, 3200);
+  if (preset) {
+    parts.push(`【玩家导入酒馆写作预设 / 文风指令（最高优先级）】\n${preset}`);
+  }
   parts.push(`【文风指导 · ${styleSpec.label}】${styleSpec.promptDirective}`);
-  const note = String(customAuthorNote || '').trim().slice(0, 600);
+  parts.push(`【篇幅目标 · ${lengthSpec.label}】${lengthSpec.charGuide}`);
+  const note = String(customAuthorNote || '').trim().slice(0, 1200);
   if (note) {
-    parts.push(`【酒馆自定义文风/作者注记（优先尊重）】${note}`);
+    parts.push(`【作者注记 / 场景偏重】${note}`);
   }
   return parts.join('\n');
+}
+
+/**
+ * Dual-Model Routing (`writer` vs `logic`), Persistent Character Subagent Call Builder,
+ * and Timeout-Resilient Agent Invocation (prevents hung APIs from crashing `advance()`).
+ */
+export function resolveTrackSelection(aiConfig, track = 'logic') {
+  if (!aiConfig || typeof aiConfig !== 'object') return undefined;
+  const raw = track === 'writer' ? aiConfig.writerSelection : aiConfig.logicSelection;
+  if (!raw || typeof raw !== 'object') return undefined;
+  const provider = String(raw.provider || '').trim();
+  const model = String(raw.model || '').trim();
+  if (!provider || !model) return undefined;
+  const reasoningEffort = String(raw.reasoningEffort || '').trim();
+  return reasoningEffort ? { provider, model, reasoningEffort } : { provider, model };
+}
+
+export function buildLogicCallArgs({ id, system, prompt, aiConfig = null } = {}) {
+  const selection = resolveTrackSelection(aiConfig, 'logic');
+  const args = { id, system, prompt };
+  if (selection) args.selection = selection;
+  return args;
+}
+
+export function buildPersonaCallArgs({
+  gameId = 'local',
+  seed = 20261225,
+  personId = 'anon',
+  personName = '近臣',
+  roleTitle = '宫中人物',
+  chapter = '',
+  system = '',
+  prompt = '',
+  useConversation = false,
+  aiConfig = null,
+} = {}) {
+  const safePersonId = String(personId || 'anon').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'anon';
+  const selection = resolveTrackSelection(aiConfig, 'writer');
+  const args = {
+    id: `${gameId}:${seed}:persona:${safePersonId}`,
+    system,
+    prompt,
+  };
+  if (useConversation) {
+    const conv = {
+      title: `${roleTitle}·${personName}`.slice(0, 120),
+      chapter: String(chapter || '紫禁春秋').slice(0, 120),
+      compactionPrompt: `保留${roleTitle}${personName}与天子之间所有关键对话、亲密与恩怨转折、暗中承诺、知晓的前朝秘闻与当前心理态度，略去重复景物。`,
+    };
+    if (selection) conv.selection = selection;
+    args.conversation = conv;
+  } else if (selection) {
+    args.selection = selection;
+  }
+  return args;
+}
+
+export async function invokeAgentWithTimeout(agent, callArgs, timeoutMs = 38000) {
+  if (typeof agent !== 'function') return null;
+  let timer = null;
+  try {
+    const racePromise = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('AI_AGENT_TIMEOUT')), timeoutMs);
+      if (typeof timer?.unref === 'function') timer.unref();
+    });
+    return await Promise.race([Promise.resolve(agent(callArgs)), racePromise]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+function tryExtractLegacyJson(rawText) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) return null;
+  const fenced = /^```(?:json)?\s*([\s\S]*?)```$/i.exec(trimmed);
+  const candidate = fenced ? fenced[1].trim() : trimmed;
+  if (!candidate.startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(candidate);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function cleanPureProseText(rawText, maxChars = 6000) {
+  let text = String(rawText || '').trim();
+  if (!text) return '';
+  // Strip accidental markdown fence wrappers if a model wrapped prose
+  const fenced = /^```(?:markdown|text|txt)?\s*([\s\S]*?)```$/i.exec(text);
+  if (fenced) text = fenced[1].trim();
+  // Remove leading accidental "正文：" labels
+  text = text.replace(/^(?:正文|戏幕正文|演绎正文)[:：]\s*/i, '').trim();
+  return text.slice(0, maxChars);
+}
+
+function inferMoodFromProse(prose, tone = '温言抚慰', isConsort = false) {
+  const s = String(prose || '');
+  if (/泪|泣|哽咽|湿润|眼眶/.test(s)) return isConsort ? '含泪动容' : '叩首泣陈';
+  if (/跪|颤|抖|惶恐|冷汗|变色/.test(s)) return '惶恐屏息';
+  if (/笑|轻嗤|揶揄|勾唇|眉眼弯/.test(s)) return isConsort ? '娇笑含嗔' : '会心微笑';
+  if (/红晕|酡红|喘|贴近|耳畔|温热|轻颤|娇吟|依偎|羞/.test(s)) return '情动微醺';
+  if (/沉吟|皱眉|冷笑|眼神一沉|暗忖/.test(s)) return '眸光微沉';
+  if (tone === '拍案震怒') return '凛然屏息';
+  if (tone === '笑里藏刀') return '暗自揣摩';
+  return isConsort ? '含情凝望' : '垂首恭谨';
+}
+
+function extractStageDirectionFromProse(prose, partnerName = '对方', venueTitle = '殿中') {
+  const lines = String(prose || '')
+    .split(/\n+/)
+    .map(l => l.trim())
+    .filter(Boolean);
+  const first = lines[0] || '';
+  if (first && !/^[「『“"]/.test(first) && first.length >= 10) {
+    const firstSentence = first.split(/[。！？]/)[0] || first;
+    if (firstSentence.length >= 10) {
+      return `${firstSentence.slice(0, 72)}。`;
+    }
+  }
+  return `${venueTitle}烛影微摇，${partnerName}神色随圣意流转。`;
+}
+
+function buildDynamicProseChoices({ partnerName = '对方', isConsort = false, venueId = 'imperial_garden', turnCount = 1 } = {}) {
+  if (isConsort || venueId === 'harem_night') {
+    const sets = [
+      [
+        { id: `dyn_h_${turnCount}_1`, stanceTag: '温存', tone: '温言抚慰', label: `揽${partnerName}入怀轻抚鬓发，细听她未尽之语`, previewHint: '情愫升温 · 续写亲密' },
+        { id: `dyn_h_${turnCount}_2`, stanceTag: '戏谑', tone: '随性戏谑', label: `挑起她的下颌含笑打趣，逗她吐露心底醋意`, previewHint: '气氛旖旎 · 撩拨心弦' },
+        { id: `dyn_h_${turnCount}_3`, stanceTag: '深探', tone: '笑里藏刀', label: `借枕边耳语顺势打探外家与前朝秘辛`, previewHint: '暗线伏笔 · 洞察实情' },
+      ],
+      [
+        { id: `dyn_h_${turnCount}_1`, stanceTag: '宠幸', tone: '温言抚慰', label: `挥退值夜宫人、垂下罗帐，与${partnerName}共度良宵`, previewHint: '红帐春暖 · 圣眷大增' },
+        { id: `dyn_h_${turnCount}_2`, stanceTag: '赏赐', tone: '随性戏谑', label: `解下贴身玉佩相赠，许她明日不必早起请安`, previewHint: '恩宠愈隆 · 六宫侧目' },
+        { id: `dyn_h_${turnCount}_3`, stanceTag: '问心', tone: '笑里藏刀', label: `凝视她的双眼，轻声问她究竟盼朕作何抉择`, previewHint: '直叩本心 · 情义试炼' },
+      ],
+    ];
+    return sets[turnCount % sets.length];
+  }
+  const courtSets = [
+    [
+      { id: `dyn_c_${turnCount}_1`, stanceTag: '温言', tone: '温言抚慰', label: `赐座赐茶，命${partnerName}屏退顾虑直言肺腑`, previewHint: '信任上升 · 吐露真策' },
+      { id: `dyn_c_${turnCount}_2`, stanceTag: '敲打', tone: '笑里藏刀', label: `似笑非笑点出朝中风声，试探其背后牵连`, previewHint: '场势紧绷 · 逼出实话' },
+      { id: `dyn_c_${turnCount}_3`, stanceTag: '天威', tone: '拍案震怒', label: `冷声申饬推诿之辞，令其立下军令状领命`, previewHint: '戒心大涨 · 雷霆施压' },
+    ],
+    [
+      { id: `dyn_c_${turnCount}_1`, stanceTag: '嘉许', tone: '温言抚慰', label: `颔首称善，允其密折专奏、不经通政司`, previewHint: '缔结心腹 · 长期暗棋' },
+      { id: `dyn_c_${turnCount}_2`, stanceTag: '制衡', tone: '笑里藏刀', label: `顺水推舟提及敌对派系动向，观其如何接招`, previewHint: '党争博弈 · 纵横捭阖' },
+      { id: `dyn_c_${turnCount}_3`, stanceTag: '戏谑', tone: '随性戏谑', label: `举杯淡笑岔开话题，于闲谈间反套其口风`, previewHint: '举重若轻 · 卸下心防' },
+    ],
+  ];
+  return courtSets[turnCount % courtSets.length];
+}
+
+function synthesizeProseMetadataDeterministically({
+  prose,
+  partner,
+  venue,
+  playerTone = '温言抚慰',
+  playerInput = '',
+  turnCount = 1,
+} = {}) {
+  const partnerName = partner?.name || '对方';
+  const isConsort = partner?.kind === 'consort' || venue?.id === 'harem_night';
+  const mood = inferMoodFromProse(prose, playerTone, isConsort);
+  const stageDirection = extractStageDirectionFromProse(prose, partnerName, venue?.title || '深殿');
+
+  let trustDelta = 4;
+  let fearDelta = 0;
+  let tensionDelta = 3;
+  if (playerTone === '温言抚慰') {
+    trustDelta = 7;
+    fearDelta = -3;
+    tensionDelta = 2;
+  } else if (playerTone === '拍案震怒') {
+    trustDelta = -4;
+    fearDelta = 10;
+    tensionDelta = 9;
+  } else if (playerTone === '笑里藏刀') {
+    trustDelta = 1;
+    fearDelta = 6;
+    tensionDelta = 7;
+  } else if (playerTone === '随性戏谑') {
+    trustDelta = 5;
+    fearDelta = -2;
+    tensionDelta = 4;
+  }
+
+  const quoteMatch = /[「『“]([^」』”]{8,30})[」』”]/.exec(String(prose || ''));
+  const memoryQuote = quoteMatch
+    ? quoteMatch[1].trim()
+    : playerInput
+      ? String(playerInput).trim().slice(0, 26)
+      : `${venue?.title || '深宫'}夜谈，${mood}`;
+
+  const innerThought = isConsort
+    ? `圣意如春水难测，今日这份温存与试探，妾身须细细记在心上。`
+    : `天子话中有话，此时应对稍有差池便关乎前程荣辱，断不可轻忽。`;
+
+  return {
+    title: null,
+    stageDirection,
+    partnerMood: mood,
+    innerThought,
+    trustDelta,
+    fearDelta,
+    tensionDelta,
+    memoryQuote,
+    choices: buildDynamicProseChoices({
+      partnerName,
+      isConsort,
+      venueId: venue?.id || 'imperial_garden',
+      turnCount,
+    }),
+    worldEffectsSummary: [
+      isConsort ? `情愫升温 · ${mood}` : `圣眷 ${trustDelta >= 0 ? '+' : ''}${trustDelta} · ${mood}`,
+    ],
+    safeOps: [],
+    foreshadow: null,
+    concluded: false,
+    conclusionSummary: null,
+    followUpMemorial: null,
+  };
+}
+
+/**
+ * Pass-2 Fast Background Metadata Extractor:
+ * - Only invokes an LLM call when the user explicitly configured a dedicated fast `logicSelection`
+ *   (with a strict 7-second timeout!), keeping default single-model latency at 1 single call!
+ * - Always falls back in 0ms to deterministic prose analysis so Pass-1's prose is NEVER lost.
+ */
+async function extractProseMetadataFast({
+  prose,
+  partner,
+  venue,
+  playerTone = '温言抚慰',
+  playerInput = '',
+  turnCount = 1,
+  perceivedView,
+  gameId = 'local',
+  aiConfig = null,
+  agent = null,
+  acceptAgent = null,
+} = {}) {
+  const fallback = synthesizeProseMetadataDeterministically({
+    prose,
+    partner,
+    venue,
+    playerTone,
+    playerInput,
+    turnCount,
+  });
+
+  const logicSel = resolveTrackSelection(aiConfig, 'logic');
+  if (typeof agent !== 'function' || !logicSel) {
+    return fallback;
+  }
+
+  try {
+    const isConsort = partner?.kind === 'consort' || venue?.id === 'harem_night';
+    const system = [
+      '你是高速后台剧情抽取器。阅读刚生成的中文剧情正文，提取极简结构化状态 JSON（严禁重写正文，不要 Markdown）：',
+      '{"partnerMood":"4字神态","stageDirection":"20~55字场景微写","innerThought":"25~70字对方未说出口的心声","trustDelta":-15..15,"fearDelta":-15..15,"tensionDelta":-15..15,"memoryQuote":"10~24字值得记住的一句关键话","choices":[{"id":"ch1","stanceTag":"2~4字","tone":"温言抚慰|拍案震怒|笑里藏刀|随性戏谑","label":"14~32字自然续演抉择","previewHint":"6~14字暗示"}]}',
+    ].join('\n');
+    const response = await invokeAgentWithTimeout(
+      agent,
+      buildLogicCallArgs({
+        id: `${gameId}:scene-extractor`,
+        system,
+        prompt: JSON.stringify({
+          venue: venue?.title || '深宫',
+          partner: partner?.name || '对方',
+          isConsort,
+          playerTone,
+          playerInput: String(playerInput || '').slice(0, 120),
+          proseExcerpt: String(prose || '').slice(0, 1800),
+        }),
+        aiConfig,
+      }),
+      7500
+    );
+    const parsed = tryExtractLegacyJson(response?.text);
+    if (!parsed) return fallback;
+    acceptAgent?.(response);
+
+    const validTones = ['温言抚慰', '拍案震怒', '笑里藏刀', '随性戏谑'];
+    const extractedChoices = Array.isArray(parsed.choices)
+      ? parsed.choices
+          .filter(c => c && typeof c.label === 'string' && c.label.trim())
+          .slice(0, 3)
+          .map((c, idx) => ({
+            id: String(c.id || `ext_ch_${turnCount}_${idx + 1}`).slice(0, 32),
+            stanceTag: String(c.stanceTag || (isConsort ? '温存' : '权术')).trim().slice(0, 8),
+            tone: validTones.includes(c.tone) ? c.tone : validTones[idx % validTones.length],
+            label: c.label.trim().slice(0, 64),
+            previewHint: String(c.previewHint || '顺势续演').trim().slice(0, 32),
+          }))
+      : [];
+
+    const safeOps = sanitizeAiOps(parsed.safeOps || [], perceivedView);
+    return {
+      ...fallback,
+      partnerMood: String(parsed.partnerMood || fallback.partnerMood).trim().slice(0, 12),
+      stageDirection: String(parsed.stageDirection || fallback.stageDirection).trim().slice(0, 180),
+      innerThought: String(parsed.innerThought || fallback.innerThought).trim().slice(0, 220),
+      trustDelta: clamp(Math.round(Number(parsed.trustDelta) ?? fallback.trustDelta), -18, 18),
+      fearDelta: clamp(Math.round(Number(parsed.fearDelta) ?? fallback.fearDelta), -18, 18),
+      tensionDelta: clamp(Math.round(Number(parsed.tensionDelta) ?? fallback.tensionDelta), -18, 18),
+      memoryQuote: String(parsed.memoryQuote || fallback.memoryQuote).trim().slice(0, 48),
+      choices: extractedChoices.length >= 2 ? extractedChoices : fallback.choices,
+      safeOps,
+    };
+  } catch {
+    return fallback;
+  }
 }
 
 /**
@@ -237,7 +601,7 @@ function extractJsonObject(rawText) {
   return JSON.parse(candidate);
 }
 
-export async function interpretFreeformEdict(text, perceivedView, { agent, acceptAgent } = {}) {
+export async function interpretFreeformEdict(text, perceivedView, { agent, acceptAgent, aiConfig = null } = {}) {
   const cleanText = String(text || '').trim();
   if (!cleanText) return { ops: [], source: 'empty' };
 
@@ -273,11 +637,16 @@ export async function interpretFreeformEdict(text, perceivedView, { agent, accep
         '- QUEUE_EDICT {title, handlerId?, cabinetStance?:"endorse"|"neutral"|"oppose"}',
       ].join('\n');
 
-      const response = await agent({
-        id: 'imperial-edict-interpreter',
-        system,
-        prompt: JSON.stringify({ digest, ministerRoster, garrisonIds, emperorDecree: cleanText }),
-      });
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: 'imperial-edict-interpreter',
+          system,
+          prompt: JSON.stringify({ digest, ministerRoster, garrisonIds, emperorDecree: cleanText }),
+          aiConfig,
+        }),
+        18000
+      );
       const parsed = extractJsonObject(response?.text);
       if (Array.isArray(parsed?.ops) && parsed.ops.length > 0) {
         acceptAgent?.(response);
@@ -303,6 +672,7 @@ export async function generateCourtDebate({
   gameId = 'local',
   agent,
   acceptAgent,
+  aiConfig = null,
 } = {}) {
   const cleanTopic = String(topic || '军国大计筹饷定策').trim().slice(0, 120);
   const activeMinisters = Object.values(perceivedView.courtView.ministers || {}).filter(m => m.officeId);
@@ -344,11 +714,16 @@ export async function generateCourtDebate({
         'ops 仅限使用合法指令：ADJUST_FISCAL_LEVER, TRANSFER_INNER_TREASURY, START_REFORM, TIGHTEN_AUDIT_SWEEP, ALLOCATE_EMERGENCY_SUPPLY, DREDGE_GRAND_CANAL, SET_SEA_BAN_POLICY, SIGN_FRONTIER_TRUCE, RESETTLE_VAGRANTS, CURB_CLAN_STIPEND, QUEUE_EDICT。',
       ].join('\n');
 
-      const response = await agent({
-        id: `${gameId}:golden-hall-debate`,
-        system,
-        prompt: JSON.stringify({ topic: cleanTopic, digest, debaters: roster }),
-      });
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:golden-hall-debate`,
+          system,
+          prompt: JSON.stringify({ topic: cleanTopic, digest, debaters: roster }),
+          aiConfig,
+        }),
+        22000
+      );
       const parsed = extractJsonObject(response?.text);
       if (Array.isArray(parsed?.speeches) && parsed.speeches.length >= 2 && Array.isArray(parsed?.rulings)) {
         acceptAgent?.(response);
@@ -606,6 +981,8 @@ export async function generateAudienceResponse({
   agent,
   acceptAgent,
   useConversation = false,
+  aiConfig = null,
+  hostStoryPrefix = '',
 } = {}) {
   const isConsort = subjectKind === 'consort';
   const subject = isConsort
@@ -631,33 +1008,62 @@ export async function generateAudienceResponse({
 
   if (typeof agent === 'function') {
     try {
+      const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+      const lengthSpec = resolveProseLength(cfg.proseLength || 'concise');
       const roleTitle = isConsort ? subject.title || '宫妃' : subject.officeTitle || '朝臣';
       const memoryHint = isConsort && digest.clanKinDisgraced
         ? '注意：你的前朝外戚族人近期已被皇帝惩处革职，你心中惶恐悲戚。'
         : !isConsort && digest.isUnderSecretBlackmail
           ? '注意：皇帝手中握有锦衣卫查实的你的贪墨黑档且留中未发，你对皇上既畏惧又极力表忠。'
           : '';
-      const system = `你是${perceivedView.calendar.dynastyName}${roleTitle}「${subject.name}」（${subject.bio || '朝廷重臣'}）。${memoryHint}皇上正在暖阁独召你。只根据你被允许知晓的朝局摘要与皇上问话作答，保持明代古雅奏对口吻（60~180字）。只返回 JSON：{"reply":"奏对正文","emotion":"平静|忧虑|恳切|惶恐|欣慰"}，不要 Markdown。`;
-      const callArgs = {
-        id: `${gameId}:${perceivedView.meta.seed}:persona:${subject.id}`,
+      const styleDirective = buildStylePromptSuffix({
+        narrativeStyle: cfg.narrativeStyle || (isConsort ? 'palace_romance' : 'chronicle'),
+        proseLength: cfg.proseLength || 'concise',
+        writerPreset: cfg.writerPreset || '',
+        customAuthorNote: cfg.customAuthorNote || '',
+        hostStoryPrefix,
+      });
+      const system = [
+        `你是${perceivedView.calendar.dynastyName}${roleTitle}「${subject.name}」（${subject.bio || '朝廷重臣'}）。`,
+        memoryHint,
+        styleDirective,
+        '请直接以角色第一/第三人称古风奏对正文作答（不要输出 JSON 或 Markdown 代码块，严禁出现英文术语）。',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const callArgs = buildPersonaCallArgs({
+        gameId,
+        seed: perceivedView.meta.seed,
+        personId: subject.id,
+        personName: subject.name,
+        roleTitle,
+        chapter: `${perceivedView.calendar.eraName}${perceivedView.calendar.eraYear}年 · 暖阁召对`,
         system,
-        prompt: JSON.stringify({ digest, emperorWords: playerText }),
-      };
-      if (useConversation) {
-        callArgs.conversation = {
-          title: `${roleTitle}·${subject.name}`,
-          chapter: `${perceivedView.calendar.eraName}${perceivedView.calendar.eraYear}年`,
-        };
-      }
-      const response = await agent(callArgs);
-      const parsed = extractJsonObject(response?.text);
-      if (typeof parsed?.reply === 'string' && parsed.reply.trim()) {
+        prompt: JSON.stringify({ scene: '暖阁独召', digest, emperorWords: playerText }),
+        useConversation,
+        aiConfig: cfg,
+      });
+      const response = await invokeAgentWithTimeout(agent, callArgs, lengthSpec.timeoutMs);
+      const legacy = tryExtractLegacyJson(response?.text);
+      if (typeof legacy?.reply === 'string' && legacy.reply.trim()) {
         acceptAgent?.(response);
         return {
           speaker: subject.name,
-          reply: parsed.reply.trim().slice(0, 1200),
-          emotion: String(parsed.emotion || '平静').slice(0, 24),
+          reply: legacy.reply.trim().slice(0, lengthSpec.maxChars),
+          emotion: String(legacy.emotion || '平静').slice(0, 24),
           suggestion,
+          source: 'llm',
+        };
+      }
+      const pureProse = cleanPureProseText(response?.text, lengthSpec.maxChars);
+      if (pureProse.length >= 10) {
+        acceptAgent?.(response);
+        return {
+          speaker: subject.name,
+          reply: pureProse,
+          emotion: inferMoodFromProse(pureProse, '温言抚慰', isConsort),
+          suggestion,
+          source: 'llm',
         };
       }
     } catch {
@@ -701,7 +1107,10 @@ export async function generateAudienceResponse({
 /**
  * Optional Month-End AI Royal Historian Polish (`国史馆太史公月度史评`)
  */
-export async function generateHistorianPolish(settledPerceivedView, { gameId = 'local', agent, acceptAgent } = {}) {
+export async function generateHistorianPolish(
+  settledPerceivedView,
+  { gameId = 'local', agent, acceptAgent, aiConfig = null } = {}
+) {
   if (typeof agent !== 'function') return null;
   const lastEntry = settledPerceivedView.chronicleView?.entries?.at(-1);
   if (!lastEntry || lastEntry.factCount < 2) return null;
@@ -709,15 +1118,20 @@ export async function generateHistorianPolish(settledPerceivedView, { gameId = '
   try {
     const system =
       '你是国史馆修撰（明实录体裁）。根据本月已发生的真实政要纪事，撰写一段凝练深沉的文言「史臣曰」月度评赞（40~90字，不可捏造未发生之事）。只返回 JSON：{"commentary":"史臣曰：..."}，不要 Markdown。';
-    const response = await agent({
-      id: `${gameId}:royal-historian`,
-      system,
-      prompt: JSON.stringify({
-        eraLabel: lastEntry.eraLabel,
-        annalsProse: lastEntry.literaryProse,
-        psiRange: settledPerceivedView.strataView.psiEstimate,
+    const response = await invokeAgentWithTimeout(
+      agent,
+      buildLogicCallArgs({
+        id: `${gameId}:royal-historian`,
+        system,
+        prompt: JSON.stringify({
+          eraLabel: lastEntry.eraLabel,
+          annalsProse: lastEntry.literaryProse,
+          psiRange: settledPerceivedView.strataView.psiEstimate,
+        }),
+        aiConfig: aiConfig || settledPerceivedView?.emperorView?.aiConfig,
       }),
-    });
+      12000
+    );
     const parsed = extractJsonObject(response?.text);
     if (typeof parsed?.commentary === 'string' && parsed.commentary.trim()) {
       acceptAgent?.(response);
@@ -1987,7 +2401,7 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
 export async function resolveFreeformEdictWithTwist(
   text,
   perceivedView,
-  { gameId = 'local', agent, acceptAgent, edictSeq = 0 } = {}
+  { gameId = 'local', agent, acceptAgent, edictSeq = 0, aiConfig = null } = {}
 ) {
   const cleanText = String(text || '').trim();
   if (!cleanText) {
@@ -2036,19 +2450,24 @@ export async function resolveFreeformEdictWithTwist(
         '- SIGN_FRONTIER_TRUCE {}, DREDGE_GRAND_CANAL {}, RESETTLE_VAGRANTS {}, TIGHTEN_AUDIT_SWEEP {}',
       ].join('\n');
 
-      const response = await agent({
-        id: `${gameId}:mandate-twist-director`,
-        system,
-        prompt: JSON.stringify({
-          emperorDecree: cleanText,
-          outcomeTier: tier,
-          digest,
-          ministers,
-          consorts,
-          garrisons,
-          matchedCoreOps: hasCanonicalRule ? canonicalOps : [],
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:mandate-twist-director`,
+          system,
+          prompt: JSON.stringify({
+            emperorDecree: cleanText,
+            outcomeTier: tier,
+            digest,
+            ministers,
+            consorts,
+            garrisons,
+            matchedCoreOps: hasCanonicalRule ? canonicalOps : [],
+          }),
+          aiConfig: aiConfig || perceivedView?.emperorView?.aiConfig,
         }),
-      });
+        20000
+      );
       const parsed = extractJsonObject(response?.text);
       if (
         parsed &&
@@ -2191,7 +2610,7 @@ export function drawOfflineEmergentMemorial(perceivedView, { seenTwistIds = [] }
 export async function generateEmergentMonthlyMemorial(
   settledPerceivedView,
   turnEvents = [],
-  { gameId = 'local', agent, acceptAgent, seenTwistIds = [] } = {}
+  { gameId = 'local', agent, acceptAgent, seenTwistIds = [], aiConfig = null } = {}
 ) {
   if (typeof agent === 'function') {
     try {
@@ -2218,17 +2637,22 @@ export async function generateEmergentMonthlyMemorial(
         'ops 仅限：APPLY_FISCAL_OUTCOME, APPLY_STRATA_SHOCK, SHIFT_COURT_FACTION, APPLY_HAREM_TWIST, BOOST_GARRISON_MORALE, DREDGE_GRAND_CANAL, SIGN_FRONTIER_TRUCE, RESETTLE_VAGRANTS, SET_SEA_BAN_POLICY, QUEUE_EDICT。',
       ].join('\n');
 
-      const response = await agent({
-        id: `${gameId}:monthly-drama-director`,
-        system,
-        prompt: JSON.stringify({
-          digest,
-          ministers,
-          consorts,
-          recentEventTypes,
-          avoidRepeatingTitles: (settledPerceivedView.courtView?.pendingMemorials || []).map(m => m.title),
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:monthly-drama-director`,
+          system,
+          prompt: JSON.stringify({
+            digest,
+            ministers,
+            consorts,
+            recentEventTypes,
+            avoidRepeatingTitles: (settledPerceivedView.courtView?.pendingMemorials || []).map(m => m.title),
+          }),
+          aiConfig: aiConfig || settledPerceivedView?.emperorView?.aiConfig,
         }),
-      });
+        18000
+      );
       const parsed = extractJsonObject(response?.text);
       const clean = validateAndSanitizeMemorial(parsed, settledPerceivedView, 'llm');
       if (clean) {
@@ -2333,7 +2757,7 @@ export function buildMonthlyGazette(
  */
 export async function generateRandomEncounter(
   perceivedView,
-  { focus = 'any', seenIds = [], encounterIndex = 0, gameId = 'local', agent, acceptAgent } = {}
+  { focus = 'any', seenIds = [], encounterIndex = 0, gameId = 'local', agent, acceptAgent, aiConfig = null } = {}
 ) {
   const seed = perceivedView?.meta?.seed ?? 20261225;
   const turn = perceivedView?.meta?.turn ?? 1;
@@ -2350,19 +2774,24 @@ export async function generateRandomEncounter(
         '{"id":"llm_enc","title":"短标题","headline":"10~20字奇遇主标题","narrative":"80~180字生动描写","outcomeTier":"微服奇遇|大成奇效|意料之外反转","effectsSummary":["太仓实银 +6.0万两"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~70字台词"},"ops":[{"type":"APPLY_FISCAL_OUTCOME","treasuryDelta":60000,"reason":"..."}]}',
       ].join('\n');
 
-      const response = await agent({
-        id: `${gameId}:incognito-encounter`,
-        system,
-        prompt: JSON.stringify({
-          focus,
-          digest,
-          grandSecretary: ctx.grandSecretary,
-          revenueMinister: ctx.revenueMinister,
-          warMinister: ctx.warMinister,
-          consort: ctx.consort,
-          garrison: ctx.garrison,
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:incognito-encounter`,
+          system,
+          prompt: JSON.stringify({
+            focus,
+            digest,
+            grandSecretary: ctx.grandSecretary,
+            revenueMinister: ctx.revenueMinister,
+            warMinister: ctx.warMinister,
+            consort: ctx.consort,
+            garrison: ctx.garrison,
+          }),
+          aiConfig: aiConfig || perceivedView?.emperorView?.aiConfig,
         }),
-      });
+        18000
+      );
       const parsed = extractJsonObject(response?.text);
       if (
         parsed &&
@@ -2457,129 +2886,192 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     history = [],
     playerInput = null,
     playerTone = '温言抚慰',
-    narrativeStyle = 'chronicle',
-    customAuthorNote = '',
+    existingProse = '',
+    narrativeStyle = null,
+    proseLength = null,
+    writerPreset = null,
+    customAuthorNote = null,
     hostStoryPrefix = '',
+    aiConfig = null,
+    useConversation = false,
   } = context;
 
   try {
-    const styleDirective = buildStylePromptSuffix({ narrativeStyle, customAuthorNote, hostStoryPrefix });
-    const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
-    const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
-    const ministers = Object.values(perceivedView?.courtView?.ministers || {}).map(m => ({
-      id: m.id,
-      name: m.name,
-      officeTitle: m.officeTitle,
-      factionId: m.factionId,
-      factionName: m.factionName,
-    }));
-    const consorts = Object.values(perceivedView?.haremView?.consorts || {}).map(c => ({
-      id: c.id,
-      name: c.name,
-      title: c.title,
-      favor: c.favor,
-    }));
+    const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+    const isConsort = partner?.kind === 'consort' || venue?.id === 'harem_night';
+    const effStyle = narrativeStyle || cfg.narrativeStyle || (isConsort ? 'palace_romance' : 'chronicle');
+    const effLength = proseLength || cfg.proseLength || 'standard';
+    const effPreset = writerPreset ?? cfg.writerPreset ?? '';
+    const effNote = customAuthorNote ?? cfg.customAuthorNote ?? '';
+    const lengthSpec = resolveProseLength(effLength);
 
-    const isOpening = mode === 'open';
-    const shouldWrapSoon = turnCount >= maxTurns;
+    const styleDirective = buildStylePromptSuffix({
+      narrativeStyle: effStyle,
+      proseLength: effLength,
+      writerPreset: effPreset,
+      customAuthorNote: effNote,
+      hostStoryPrefix,
+    });
+    const digest = buildScopedStateDigest(perceivedView, {
+      viewerRole: isConsort ? 'consort' : 'minister',
+      ministerId: isConsort ? null : partner?.id,
+      consortId: isConsort ? partner?.id : null,
+    });
+    const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
+    const cal = perceivedView?.calendar || {};
+
+    const roleTitle = partner?.title || (isConsort ? '宫妃' : '朝臣');
+    const partnerName = partner?.name || '近臣';
+
+    // Stable character-anchored system prefix (DSH Tavern `gameModeAgentConversation` best practice!)
     const system = [
-      `你是《天命·山河》的「宋明宫廷 AI 多轮沉浸剧场导演」。`,
-      `当前地点：「${venue?.title || '禁苑燕居'}」（${venue?.subtitle || ''}），对手人物：${partner?.title || ''}·${partner?.name || '近臣'}（派系：${partner?.factionName || '内廷'}）。`,
-      `皇帝当前称号「${emp.personaTitle || '勤政新君'}」，心境「${emp.mood || '沉稳'}」，劳心 ${emp.stress ?? 24}，第 ${turnCount}/${maxTurns} 幕。`,
-      isOpening
-        ? '请起戏开场：营造极具电影画面感的宋明宫廷/夜色氛围，交代对手人物的神态动作与开场暗流对白，埋下一条与当下朝局/后宫/国库/九边相关的伏笔，并给出 3~4 个性格迥异的帝王抉择条。'
-        : `皇帝刚以【${playerTone}】之态说道/做出：「${playerInput || '静观其变'}」。请顺着前情对话与当前信任(${trust})/戒心(${fear})/场势(${tension})紧扣角色心理自然接戏，让剧情明显递进！${shouldWrapSoon ? '本幕已至高潮收尾，请给出震撼收官并设 concluded: true 与 conclusionSummary（起居注结语）。' : '请延续悬念并给出 3~4 个新的推进抉择。'}`,
-      '严格要求：100% 优雅明代古风白话/文言融合，严禁出现任何英文术语或现代出戏词汇！',
+      `你是《天命·山河》中真实活着的${cal.dynastyName || '大明'}人物：${roleTitle}「${partnerName}」（${partner?.factionName || '宫廷'}；${partner?.bio || '各有城府与情意'}）。`,
+      `你正在与天子 ${emp.name || '皇上'}（当前称号「${emp.personaTitle || '勤政新君'}」，心境「${emp.mood || '沉稳'}」）进行沉浸式对手戏。`,
       styleDirective,
-      '必须严格返回纯 JSON 对象（不要 Markdown 代码块）：',
-      '{"title":"8~16字诗意剧目名","npcSpeech":"70~180字对手人物生动对白","stageDirection":"30~75字神态动作与光影场景描写","partnerMood":"4字神态微标如惶恐叩首/眸光微闪/含泪拉袖/微醺吐真","innerThought":"35~85字该人物此时未说出口的真实内心独白与算计","trustDelta":-15..15,"fearDelta":-15..15,"tensionDelta":-15..15,"choices":[{"id":"ch1","stanceTag":"温言|天威|权术|试探|亮出龙佩","tone":"温言抚慰|拍案震怒|笑里藏刀|随性戏谑","label":"14~32字抉择文案","previewHint":"8~16字后果暗示"}],"worldEffectsSummary":["劳心 -8","..."],"safeOps":[...],"concluded":false,"conclusionSummary":null,"followUpMemorial":null}',
-      'safeOps 仅限使用安全有界指令（且只用给定真实ID）：APPLY_EMPEROR_DELTA, APPLY_FISCAL_OUTCOME, SHIFT_COURT_FACTION, APPLY_HAREM_TWIST, APPLY_STRATA_SHOCK, BOOST_GARRISON_MORALE, DISPATCH_JINYIWEI_INVESTIGATION, TIGHTEN_AUDIT_SWEEP, SIGN_FRONTIER_TRUCE, DREDGE_GRAND_CANAL, RESETTLE_VAGRANTS, TUTOR_IMPERIAL_HEIR。',
+      '【输出铁律】直接输出纯中文文学小说正文（包含环境光影、微表情动作、人物对白与心理氛围）。严禁输出 JSON、严禁使用 Markdown 代码块、严禁输出任何英文术语或系统元说明！',
     ].join('\n');
 
-    const recentHistory = history.slice(-4).map(h => ({
-      turn: h.turn,
-      emperor: h.playerAction ? `【${h.playerAction.tone}】${h.playerAction.text}` : null,
-      npc: `${h.speaker}（${h.partnerMood}）：${h.npcSpeech}`,
-    }));
-
-    const response = await agent({
-      id: `${gameId}:ai-theater:${venue?.id || 'venue'}:${partner?.id || 'npc'}`,
-      system,
-      prompt: JSON.stringify({
-        mode,
-        turnCount,
-        maxTurns,
-        trust,
-        fear,
-        tension,
-        playerTone,
-        playerInput,
-        recentHistory,
-        digest,
-        ministers: ministers.slice(0, 8),
-        consorts: consorts.slice(0, 4),
-      }),
+    const recentHistory = history.slice(-4).map(h => {
+      const pLine = h.playerAction ? `天子【${h.playerAction.tone}】：「${h.playerAction.text}」` : '';
+      const nLine = `${h.speaker || partnerName}：${String(h.npcSpeech || h.text || '').slice(0, 320)}`;
+      return [pLine, nLine].filter(Boolean).join('\n');
     });
 
-    const parsed = extractJsonObject(response?.text);
-    if (
-      !parsed ||
-      typeof parsed.npcSpeech !== 'string' ||
-      parsed.npcSpeech.trim().length < 12
-    ) {
+    const isOpening = mode === 'open';
+    const isContinue = mode === 'continue';
+    const isRegenerate = mode === 'regenerate';
+
+    const promptLines = [
+      `【当下场景】${venue?.title || '禁苑燕居'}（${venue?.subtitle || ''}） · ${cal.eraName || '崇祯'}${cal.eraYear || 1}年${cal.month || 1}月（${cal.season || '冬'}）`,
+      `【人物当前心绪】对天子圣眷/信任 ${trust}/100 · 戒心/畏惧 ${fear}/100 · 当前场势张力 ${tension}/100 · 第 ${turnCount} 幕`,
+      `【朝局与宫闱背景】${digest.recentCourtAnnals || '朝野风云暗涌，内廷灯火深沉'}`,
+      recentHistory.length > 0 ? `【本场前情】\n${recentHistory.join('\n---\n')}` : '',
+    ];
+
+    if (isOpening) {
+      promptLines.push(
+        `【本轮任务：开场起戏】请立刻拉开本场戏幕，生动铺陈「${venue?.title || '宫苑'}」的光影氛围、${partnerName}见驾时的神态举止与开场对白，并自然带出一条与当前朝局或深宫情愫相关的暗流。`
+      );
+    } else if (isContinue) {
+      promptLines.push(
+        `【前文末端】\n${String(existingProse || '').slice(-1200)}`,
+        `【本轮任务：无缝续写】请紧接上文最后一句话自然往下续写（绝对不要重复上文已写过的句子！），继续深化此刻的互动、神态细节、感官氛围与情感/博弈张力。`
+      );
+    } else if (isRegenerate) {
+      promptLines.push(
+        `【天子本轮言行】皇帝以【${playerTone}】之态说道/做出：「${playerInput || '静观其变'}」`,
+        `【本轮任务：另辟蹊径重写】请换一种更传神、更具张力与细节的角度重新演绎${partnerName}对天子此番言行的回应，避免套话。`
+      );
+    } else {
+      promptLines.push(
+        `【天子本轮言行】皇帝以【${playerTone}】之态说道/做出：「${playerInput || '静观其变'}」`,
+        `【本轮任务：顺势接戏】请紧扣天子刚说的话与动作，结合你对天子的信任(${trust})/戒心(${fear})与过往记忆自然接戏，让情绪、关系与情节明显推进。`
+      );
+    }
+
+    const callArgs = buildPersonaCallArgs({
+      gameId,
+      seed: perceivedView?.meta?.seed ?? 20261225,
+      personId: partner?.id || venue?.id || 'npc',
+      personName: partnerName,
+      roleTitle,
+      chapter: `${cal.eraName || '崇祯'}${cal.eraYear || 1}年 · ${venue?.title || '紫禁对戏'}`,
+      system,
+      prompt: promptLines.filter(Boolean).join('\n\n'),
+      useConversation,
+      aiConfig: cfg,
+    });
+
+    const response = await invokeAgentWithTimeout(agent, callArgs, lengthSpec.timeoutMs);
+    if (!response || typeof response.text !== 'string' || response.text.trim().length < 10) {
       return null;
     }
 
+    // Legacy mock compatibility: if a test mock returns strict JSON, parse cleanly
+    const legacy = tryExtractLegacyJson(response.text);
+    if (legacy && typeof legacy.npcSpeech === 'string' && legacy.npcSpeech.trim().length >= 10) {
+      acceptAgent?.(response);
+      const safeOps = sanitizeAiOps(legacy.safeOps || [], perceivedView);
+      const followUpMemorial = legacy.followUpMemorial
+        ? validateAndSanitizeMemorial(legacy.followUpMemorial, perceivedView, 'llm_theater')
+        : null;
+      const validTones = ['温言抚慰', '拍案震怒', '笑里藏刀', '随性戏谑'];
+      const choices = Array.isArray(legacy.choices)
+        ? legacy.choices
+            .filter(c => c && typeof c.label === 'string' && c.label.trim())
+            .slice(0, 4)
+            .map((c, idx) => ({
+              id: String(c.id || `llm_ch_${turnCount}_${idx + 1}`).slice(0, 32),
+              stanceTag: String(c.stanceTag || '权术').trim().slice(0, 8),
+              tone: validTones.includes(c.tone) ? c.tone : validTones[idx % validTones.length],
+              label: c.label.trim().slice(0, 64),
+              previewHint: String(c.previewHint || '静观其变').trim().slice(0, 36),
+            }))
+        : [];
+      const effectsSummary =
+        Array.isArray(legacy.worldEffectsSummary) && legacy.worldEffectsSummary.length > 0
+          ? legacy.worldEffectsSummary.map(s => String(s).trim().slice(0, 48)).filter(Boolean).slice(0, 5)
+          : summarizeOpsInChinese(safeOps, perceivedView);
+
+      return {
+        title: typeof legacy.title === 'string' && legacy.title.trim() ? legacy.title.trim().slice(0, 40) : null,
+        npcSpeech: legacy.npcSpeech.trim().slice(0, lengthSpec.maxChars),
+        stageDirection: String(legacy.stageDirection || '烛影微摇，殿中茶香幽然，二人目光相交。').trim().slice(0, 220),
+        partnerMood: String(legacy.partnerMood || '沉吟凝神').trim().slice(0, 12),
+        innerThought: String(legacy.innerThought || '圣心莫测，今日一言一行俱关涉身家前程，不可不慎。').trim().slice(0, 240),
+        trustDelta: clamp(Math.round(Number(legacy.trustDelta) || 0), -18, 18),
+        fearDelta: clamp(Math.round(Number(legacy.fearDelta) || 0), -18, 18),
+        tensionDelta: clamp(Math.round(Number(legacy.tensionDelta) || 0), -18, 18),
+        choices,
+        worldEffectsSummary: effectsSummary,
+        safeOps,
+        concluded: Boolean(legacy.concluded) || turnCount >= maxTurns + 3,
+        conclusionSummary:
+          typeof legacy.conclusionSummary === 'string' && legacy.conclusionSummary.trim()
+            ? legacy.conclusionSummary.trim().slice(0, 240)
+            : null,
+        followUpMemorial,
+        source: 'llm',
+      };
+    }
+
+    // Primary Pass-1 Pure Unshackled Prose Path (NEVER drops prose on JSON errors!)
+    const pureProse = cleanPureProseText(response.text, lengthSpec.maxChars);
+    if (pureProse.length < 12) return null;
+
     acceptAgent?.(response);
 
-    const safeOps = sanitizeAiOps(parsed.safeOps || [], perceivedView);
-    const followUpMemorial = parsed.followUpMemorial
-      ? validateAndSanitizeMemorial(parsed.followUpMemorial, perceivedView, 'llm_theater')
-      : null;
-
-    const validTones = ['温言抚慰', '拍案震怒', '笑里藏刀', '随性戏谑'];
-    const choices = Array.isArray(parsed.choices)
-      ? parsed.choices
-          .filter(c => c && typeof c.label === 'string' && c.label.trim())
-          .slice(0, 4)
-          .map((c, idx) => ({
-            id: String(c.id || `llm_ch_${turnCount}_${idx + 1}`).slice(0, 32),
-            stanceTag: String(c.stanceTag || '权术').trim().slice(0, 8),
-            tone: validTones.includes(c.tone) ? c.tone : validTones[idx % validTones.length],
-            label: c.label.trim().slice(0, 64),
-            previewHint: String(c.previewHint || '静观其变').trim().slice(0, 36),
-          }))
-      : [];
-
-    const effectsSummary =
-      Array.isArray(parsed.worldEffectsSummary) && parsed.worldEffectsSummary.length > 0
-        ? parsed.worldEffectsSummary.map(s => String(s).trim().slice(0, 48)).filter(Boolean).slice(0, 5)
-        : summarizeOpsInChinese(safeOps, perceivedView);
+    // Pass-2 Fast Metadata Extraction (uses Logic Track ONLY if configured, else 0ms deterministic!)
+    const meta = await extractProseMetadataFast({
+      prose: pureProse,
+      partner,
+      venue,
+      playerTone,
+      playerInput,
+      turnCount,
+      perceivedView,
+      gameId,
+      aiConfig: cfg,
+      agent,
+      acceptAgent,
+    });
 
     return {
-      title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim().slice(0, 40) : null,
-      npcSpeech: parsed.npcSpeech.trim().slice(0, 480),
-      stageDirection: String(parsed.stageDirection || '烛影微摇，殿中茶香幽然，二人目光相交。')
-        .trim()
-        .slice(0, 220),
-      partnerMood: String(parsed.partnerMood || '沉吟凝神').trim().slice(0, 12),
-      innerThought: String(
-        parsed.innerThought || '圣心莫测，今日一言一行俱关涉身家前程，不可不慎。'
-      )
-        .trim()
-        .slice(0, 240),
-      trustDelta: clamp(Math.round(Number(parsed.trustDelta) || 0), -18, 18),
-      fearDelta: clamp(Math.round(Number(parsed.fearDelta) || 0), -18, 18),
-      tensionDelta: clamp(Math.round(Number(parsed.tensionDelta) || 0), -18, 18),
-      choices,
-      worldEffectsSummary: effectsSummary,
-      safeOps,
-      concluded: Boolean(parsed.concluded) || turnCount >= maxTurns + 1,
-      conclusionSummary:
-        typeof parsed.conclusionSummary === 'string' && parsed.conclusionSummary.trim()
-          ? parsed.conclusionSummary.trim().slice(0, 240)
-          : null,
-      followUpMemorial,
+      title: meta.title,
+      npcSpeech: pureProse,
+      stageDirection: meta.stageDirection,
+      partnerMood: meta.partnerMood,
+      innerThought: meta.innerThought,
+      trustDelta: meta.trustDelta,
+      fearDelta: meta.fearDelta,
+      tensionDelta: meta.tensionDelta,
+      choices: meta.choices,
+      worldEffectsSummary: meta.worldEffectsSummary,
+      safeOps: meta.safeOps,
+      concluded: false,
+      conclusionSummary: null,
+      followUpMemorial: meta.followUpMemorial,
+      memoryQuote: meta.memoryQuote,
       source: 'llm',
     };
   } catch {
@@ -2594,7 +3086,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
  * crafts bounded, poetic, thematically matched child policy branches from `ideaText` + `parentNode`.
  */
 export async function designCustomReformNode(
-  { parentNode, ideaText, worldSummary = {}, rng = null, gameId = 'local' } = {},
+  { parentNode, ideaText, worldSummary = {}, rng = null, gameId = 'local', aiConfig = null } = {},
   agent = null,
   acceptAgent = null
 ) {
@@ -2616,15 +3108,20 @@ export async function designCustomReformNode(
         '{"name":"4~8字官修国策名","shortName":"2~4字梅花牌简称","poeticLine":"12~24字梅花古韵题句","effectSummary":"20~56字清晰实效说明","aiRationale":"20~60字承接母策与朝局的推演依据","costSilver":60000..320000,"durationMonths":2..8,"monthlySilverDelta":-20000..50000,"taxEfficiencyDelta":-0.02..0.06,"corruptionDelta":-4..2,"execRateDelta":-0.01..0.05,"militaryBoost":0..6,"factionSupport":["imperial_loyalist"],"factionOppose":["gentry"]}',
       ].join('\n');
 
-      const response = await agent({
-        id: `${gameId}:custom-reform-sprout`,
-        system,
-        prompt: JSON.stringify({
-          parentNode: { id: parentNode?.id, name: parentName, branch },
-          ideaText: cleanIdea,
-          worldSummary,
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:custom-reform-sprout`,
+          system,
+          prompt: JSON.stringify({
+            parentNode: { id: parentNode?.id, name: parentName, branch },
+            ideaText: cleanIdea,
+            worldSummary,
+          }),
+          aiConfig,
         }),
-      });
+        18000
+      );
       const parsed = extractJsonObject(response?.text);
       if (parsed && typeof parsed.name === 'string' && parsed.name.trim().length >= 2) {
         acceptAgent?.(response);
@@ -2788,6 +3285,7 @@ export async function composeImperialDream(
     gameId = 'local',
     agent = null,
     acceptAgent = null,
+    aiConfig = null,
   } = {}
 ) {
   const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
@@ -2810,7 +3308,8 @@ export async function composeImperialDream(
         '严禁任何英文术语。严格返回纯 JSON（不要 Markdown）：',
         '{"title":"6~12字诗意梦名","omen":"吉兆|警兆|玄机|暗流|吉凶参半","narrative":"70~160字梦幻意象，务必隐含或呼应今日真实发生之事与记忆原话","echoes":["回响1","回响2"],"aiTag":"记忆共鸣 · 伏笔预示"}',
       ].join('\n');
-      const response = await agent({
+      const dreamSelection = resolveTrackSelection(aiConfig || perceivedView?.emperorView?.aiConfig, 'writer');
+      const dreamCall = {
         id: `${gameId}:imperial-sleep-dream`,
         system,
         prompt: JSON.stringify({
@@ -2824,7 +3323,9 @@ export async function composeImperialDream(
           openForeshadow: openThreads.slice(0, 3),
           firedForeshadow,
         }),
-      });
+      };
+      if (dreamSelection) dreamCall.selection = dreamSelection;
+      const response = await invokeAgentWithTimeout(agent, dreamCall, 20000);
       const parsed = extractJsonObject(response?.text);
       if (parsed && typeof parsed.narrative === 'string' && parsed.narrative.trim().length >= 16) {
         acceptAgent?.(response);
@@ -3014,6 +3515,7 @@ export async function adjudicateWorldDiplomacy(
     prompt = '',
     perceivedView,
     gameId = 'local',
+    aiConfig = null,
   } = {},
   agent = null,
   acceptAgent = null
@@ -3057,18 +3559,23 @@ export async function adjudicateWorldDiplomacy(
         .filter(Boolean)
         .join('\n');
 
-      const response = await agent({
-        id: `${gameId}:kunyu-diplomacy:${regionId}`,
-        system,
-        prompt: JSON.stringify({
-          regionId,
-          profile,
-          missionKind,
-          emperorDecree: cleanPrompt,
-          digest: ctx.digest,
-          focusedWorldNode: ctx.worldState.focusedWorldNode,
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:kunyu-diplomacy:${regionId}`,
+          system,
+          prompt: JSON.stringify({
+            regionId,
+            profile,
+            missionKind,
+            emperorDecree: cleanPrompt,
+            digest: ctx.digest,
+            focusedWorldNode: ctx.worldState.focusedWorldNode,
+          }),
+          aiConfig: aiConfig || perceivedView?.emperorView?.aiConfig,
         }),
-      });
+        20000
+      );
       const parsed = extractJsonObject(response?.text);
       if (parsed && typeof parsed.narrative === 'string' && parsed.narrative.trim().length >= 16) {
         acceptAgent?.(response);
@@ -3487,36 +3994,47 @@ const EXAM_CANDIDATE_POOL = Object.freeze([
 ]);
 
 export async function generateImperialExamCandidate(
-  { focus = 'any', existingNames = [], perceivedView, gameId = 'local' } = {},
+  { focus = 'any', customPrompt = '', chosenName = '', existingNames = [], perceivedView, gameId = 'local' } = {},
   agent = null,
   acceptAgent = null
 ) {
   const ctx = buildAiWorldContext(perceivedView);
   const takenSet = new Set(existingNames || []);
+  const cleanPrompt = String(customPrompt || '').trim().slice(0, 120);
+  const cleanChosenName = String(chosenName || '').trim().slice(0, 10);
 
   if (typeof agent === 'function') {
     try {
       const system = [
         '你是《天命·山河》的「文华殿殿试主考」。天子诏开恩科抡才，请从天下寒士中拟出 1 位极具明代历史气韵、绝不与现有重臣重名的今科状元，并附殿试对策精华与榜眼探花短评。全中文，严禁英文术语！',
+        cleanPrompt ? `【天子特别旨意】务必贴合陛下心愿生成此人：${cleanPrompt}` : '',
         '严格返回纯 JSON（不要 Markdown）：',
         '{"name":"2~3字古雅姓名","factionId":"qingliu|imperial_loyalist|military_nobles|consort_kin","governance":68..93,"loyalty":72..94,"integrity":65..95,"ambition":24..60,"prestige":64..85,"specialty":"4~10字专长","examEssay":"40~100字对策精华","otherRanksNote":"20~55字榜眼探花侧评"}',
-      ].join('\n');
-      const response = await agent({
-        id: `${gameId}:imperial-exam`,
-        system,
-        prompt: JSON.stringify({
-          focus,
-          era: ctx.digest.era,
-          arrearsReported: ctx.digest.arrearsReported,
-          avoidNames: [...takenSet].slice(0, 20),
+      ].filter(Boolean).join('\n');
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:imperial-exam`,
+          system,
+          prompt: JSON.stringify({
+            focus,
+            customPrompt: cleanPrompt || undefined,
+            chosenName: cleanChosenName || undefined,
+            era: ctx.digest.era,
+            arrearsReported: ctx.digest.arrearsReported,
+            avoidNames: [...takenSet].slice(0, 20),
+          }),
+          aiConfig: perceivedView?.emperorView?.aiConfig,
         }),
-      });
+        18000
+      );
       const parsed = extractJsonObject(response?.text);
-      if (parsed && typeof parsed.name === 'string' && parsed.name.trim().length >= 2 && !takenSet.has(parsed.name.trim())) {
+      const resolvedName = cleanChosenName || String(parsed?.name || '').trim().slice(0, 10);
+      if (parsed && resolvedName.length >= 2 && !takenSet.has(resolvedName)) {
         acceptAgent?.(response);
         const validFactions = ['qingliu', 'imperial_loyalist', 'military_nobles', 'consort_kin'];
         return {
-          name: parsed.name.trim().slice(0, 10),
+          name: resolvedName,
           factionId: validFactions.includes(parsed.factionId) ? parsed.factionId : 'imperial_loyalist',
           governance: clamp(Math.round(Number(parsed.governance) || 82), 65, 94),
           loyalty: clamp(Math.round(Number(parsed.loyalty) || 84), 60, 95),
@@ -3535,7 +4053,7 @@ export async function generateImperialExamCandidate(
   }
 
   const rng = new SeededRng(perceivedView?.meta?.seed ?? 20261225).fork(
-    `exam:t${perceivedView?.meta?.turn || 1}:${existingNames.length}:${focus}`
+    `exam:t${perceivedView?.meta?.turn || 1}:${existingNames.length}:${focus}:${cleanPrompt}`
   );
   let pool = EXAM_CANDIDATE_POOL.filter(c => !takenSet.has(c.name));
   if (focus && focus !== 'any') {
@@ -3546,7 +4064,7 @@ export async function generateImperialExamCandidate(
     pool.length > 0
       ? rng.pick(pool)
       : {
-          name: `沈秉策${existingNames.length + 1}`,
+          name: `沈秉策`,
           factionId: 'imperial_loyalist',
           governance: rng.nextInt(76, 89),
           loyalty: rng.nextInt(78, 92),
@@ -3559,6 +4077,11 @@ export async function generateImperialExamCandidate(
 
   return {
     ...picked,
+    name: cleanChosenName || picked.name,
+    specialty: cleanPrompt ? cleanPrompt.slice(0, 20) : picked.specialty,
+    examEssay: cleanPrompt
+      ? `殿试对策紧扣圣意「${cleanPrompt.slice(0, 36)}」，条分缕析，字字切中肯綮！`
+      : picked.examEssay,
     otherRanksNote: '榜眼、探花亦已赐同进士出身，入翰林院编修储才以备大用。',
     source: 'offline_exam',
   };
@@ -3638,30 +4161,45 @@ const HAREM_CANDIDATE_POOL = Object.freeze([
 ]);
 
 export async function generateHaremSelectionCandidate(
-  { preference = 'any', existingNames = [], perceivedView, gameId = 'local' } = {},
+  { preference = 'any', customPrompt = '', chosenName = '', existingNames = [], perceivedView, gameId = 'local' } = {},
   agent = null,
   acceptAgent = null
 ) {
   const ctx = buildAiWorldContext(perceivedView);
   const takenSet = new Set(existingNames || []);
+  const cleanPrompt = String(customPrompt || '').trim().slice(0, 120);
+  const cleanChosenName = String(chosenName || '').trim().slice(0, 10);
 
   if (typeof agent === 'function') {
     try {
       const system = [
         '你是《天命·山河》的「司礼监选妃录」。天子钦点选秀，请遴选 1 位绝不与现有六宫重名、极富宋明古韵与性格反差的佳人入宫（纯中文，严禁英文术语）。',
+        cleanPrompt ? `【天子特别心意】请严格按陛下要求塑造此位新妃：${cleanPrompt}` : '',
         '严格返回纯 JSON（不要 Markdown）：',
         '{"name":"2~3字典雅姓名","rankTitle":"才人|选侍|贵人|嫔","clanName":"4字内娘家门第","favor":52..72,"health":76..92,"scheming":28..64,"personality":"8~14字性情标签","secretNote":"30~75字暗藏身世与前朝联动伏笔"}',
-      ].join('\n');
-      const response = await agent({
-        id: `${gameId}:harem-selection`,
-        system,
-        prompt: JSON.stringify({ preference, era: ctx.digest.era, avoidNames: [...takenSet].slice(0, 16) }),
-      });
+      ].filter(Boolean).join('\n');
+      const response = await invokeAgentWithTimeout(
+        agent,
+        buildLogicCallArgs({
+          id: `${gameId}:harem-selection`,
+          system,
+          prompt: JSON.stringify({
+            preference,
+            customPrompt: cleanPrompt || undefined,
+            chosenName: cleanChosenName || undefined,
+            era: ctx.digest.era,
+            avoidNames: [...takenSet].slice(0, 16),
+          }),
+          aiConfig: perceivedView?.emperorView?.aiConfig,
+        }),
+        18000
+      );
       const parsed = extractJsonObject(response?.text);
-      if (parsed && typeof parsed.name === 'string' && parsed.name.trim().length >= 2 && !takenSet.has(parsed.name.trim())) {
+      const resolvedName = cleanChosenName || String(parsed?.name || '').trim().slice(0, 10);
+      if (parsed && resolvedName.length >= 2 && !takenSet.has(resolvedName)) {
         acceptAgent?.(response);
         return {
-          name: parsed.name.trim().slice(0, 10),
+          name: resolvedName,
           rankTitle: ['才人', '选侍', '贵人', '嫔'].includes(parsed.rankTitle) ? parsed.rankTitle : '才人',
           clanName: String(parsed.clanName || '寒素清门').trim().slice(0, 12),
           favor: clamp(Math.round(Number(parsed.favor) || 60), 40, 80),
@@ -3678,7 +4216,7 @@ export async function generateHaremSelectionCandidate(
   }
 
   const rng = new SeededRng(perceivedView?.meta?.seed ?? 20261225).fork(
-    `select_consort:t${perceivedView?.meta?.turn || 1}:${existingNames.length}:${preference}`
+    `select_consort:t${perceivedView?.meta?.turn || 1}:${existingNames.length}:${preference}:${cleanPrompt}`
   );
   let pool = HAREM_CANDIDATE_POOL.filter(c => !takenSet.has(c.name));
   if (preference && preference !== 'any') {
@@ -3701,6 +4239,11 @@ export async function generateHaremSelectionCandidate(
 
   return {
     ...picked,
+    name: cleanChosenName || picked.name,
+    personality: cleanPrompt ? cleanPrompt.slice(0, 20) : picked.personality,
+    secretNote: cleanPrompt
+      ? `应圣意特选入宫（${cleanPrompt.slice(0, 42)}），风姿独绝，六宫侧目。`
+      : picked.secretNote,
     source: 'offline_selection',
   };
 }
@@ -3714,18 +4257,23 @@ export async function polishTempleVerdictComment(verdict, perceivedView, agent =
     const ctx = buildAiWorldContext(perceivedView);
     const system =
       '你是《明史》修撰太史公。根据规则评定出的真实庙号、谥号与在位实绩，撰写一段兼具春秋笔法、大气沉郁的《史臣曰》总评（50~110字，纯中文严禁英文术语，不可捏造数据）。严格返回纯 JSON：{"commentary":"史臣曰：..."}';
-    const response = await agent({
-      id: `local:temple-verdict`,
-      system,
-      prompt: JSON.stringify({
-        fullTitle: verdict.fullTitle,
-        score: verdict.score,
-        grade: verdict.grade,
-        meritTags: verdict.meritTags,
-        metrics: verdict.metrics,
-        emperorPersona: ctx.emperor.personaTitle,
+    const response = await invokeAgentWithTimeout(
+      agent,
+      buildLogicCallArgs({
+        id: `local:temple-verdict`,
+        system,
+        prompt: JSON.stringify({
+          fullTitle: verdict.fullTitle,
+          score: verdict.score,
+          grade: verdict.grade,
+          meritTags: verdict.meritTags,
+          metrics: verdict.metrics,
+          emperorPersona: ctx.emperor.personaTitle,
+        }),
+        aiConfig: perceivedView?.emperorView?.aiConfig,
       }),
-    });
+      15000
+    );
     const parsed = extractJsonObject(response?.text);
     if (parsed && typeof parsed.commentary === 'string' && parsed.commentary.trim().length >= 16) {
       acceptAgent?.(response);
@@ -3757,71 +4305,136 @@ export async function composeHaremChamberScene(
     consort,
     action = 'wine',
     perceivedView,
-    narrativeStyle = 'palace_romance',
-    customAuthorNote = '',
+    narrativeStyle = null,
+    proseLength = null,
+    writerPreset = null,
+    customAuthorNote = null,
     hostStoryPrefix = '',
     playerNote = '',
     outcomeMeta = {},
     gameId = 'local',
+    aiConfig = null,
+    useConversation = false,
   } = {},
   agent = null,
   acceptAgent = null
 ) {
+  const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+  const effStyle = narrativeStyle || cfg.narrativeStyle || 'palace_romance';
+  const effLength = proseLength || cfg.proseLength || 'standard';
+  const effPreset = writerPreset ?? cfg.writerPreset ?? '';
+  const effNote = customAuthorNote ?? cfg.customAuthorNote ?? '';
+  const lengthSpec = resolveProseLength(effLength);
+
   const actionLabel = CHAMBER_ACTION_LABELS[action] || '夜召侍奉';
   const consortName = consort?.name || '六宫佳人';
   const consortTitle = consort?.title || '宫妃';
   const archetype = consort?.personaArchetype || '';
   const ctx = buildAiWorldContext(perceivedView, { viewerRole: 'consort', consortId: consort?.id });
-  const styleSpec = resolveNarrativeStyle(narrativeStyle);
-  const styleDirective = buildStylePromptSuffix({ narrativeStyle, customAuthorNote, hostStoryPrefix });
+  const cal = perceivedView?.calendar || {};
+  const styleSpec = resolveNarrativeStyle(effStyle);
+  const styleDirective = buildStylePromptSuffix({
+    narrativeStyle: effStyle,
+    proseLength: effLength,
+    writerPreset: effPreset,
+    customAuthorNote: effNote,
+    hostStoryPrefix,
+  });
 
   if (typeof agent === 'function') {
     try {
       const system = [
-        `你是《天命·山河》酒馆正剧作家。天子今夜于深宫召见${consortTitle}·${consortName}（人设：${consort?.bio || '蕙质兰心'}，当前恩宠 ${consort?.favor ?? 70}，醋意 ${consort?.jealousy ?? 20}，情愫 ${consort?.intimacy ?? 50}），举行【${actionLabel}】。`,
-        playerNote ? `天子亲口言语/心意：「${String(playerNote).trim().slice(0, 140)}」` : '',
+        `你是《天命·山河》中真实活着的${cal.dynastyName || '大明'}深宫人物：${consortTitle}「${consortName}」（人设：${consort?.bio || '蕙质兰心、各有性情'}）。`,
         styleDirective,
-        '要求：纯中文古风唯美文学描写（红烛、暖香、眼波、绸帐、轻语与前朝暗涌），切合酒馆沉浸长文气质，严禁露骨色情或英文术语！',
-        '严格返回纯 JSON（不要 Markdown）：',
-        '{"headline":"6~14字诗意回题","narrative":"120~320字两到三段极具画面感与人物心理的宫闱正剧描写","whisperLine":"30~80字妃嫔凑耳轻吐的真情或前朝枕边风","partnerMood":"4字神态","memoryQuote":"12~26字值得记住的枕边话","foreshadowTitle":"可选前朝暗线短名或null","foreshadowSummary":"可选暗线简述或null"}',
+        '【输出铁律】直接输出纯中文深宫文学小说正文（分自然段展开红烛光影、细微动作、气息氛围、神态心理与鲜活对白）。严禁输出 JSON、严禁使用 Markdown 代码块、严禁输出任何英文术语或元说明！',
       ]
         .filter(Boolean)
         .join('\n');
 
-      const response = await agent({
-        id: `${gameId}:harem-chamber:${consort?.id || 'consort'}:${action}`,
+      const promptParts = [
+        `【今夜仪节】天子于深宫召见${consortTitle}·${consortName}，举行【${actionLabel}】。`,
+        `【当前情势】恩宠 ${consort?.favor ?? 70}/100 · 情愫 ${consort?.intimacy ?? 55}/100 · 醋意 ${consort?.jealousy ?? 20}/100${consort?.pregnancyMonths ? ` · 身怀龙裔第${consort.pregnancyMonths}月` : ''}`,
+        playerNote ? `【天子亲口言语/意图】「${String(playerNote).trim().slice(0, 240)}」` : '',
+        ctx.npcMemory?.rememberedQuotes?.length
+          ? `【你铭记的过往】${ctx.npcMemory.rememberedQuotes.slice(-3).join('；')}`
+          : '',
+        `【前朝近闻】${ctx.digest?.recentCourtAnnals || '前朝事繁，深宫夜静'}`,
+        `请直接演绎今夜「${actionLabel}」的沉浸场景正文，并自然留出可供天子继续互动、追问或缠绵的悬念与呼吸感。`,
+      ];
+
+      const callArgs = buildPersonaCallArgs({
+        gameId,
+        seed: perceivedView?.meta?.seed ?? 20261225,
+        personId: consort?.id || 'consort',
+        personName: consortName,
+        roleTitle: consortTitle,
+        chapter: `${cal.eraName || '崇祯'}${cal.eraYear || 1}年 · 深宫${actionLabel}`,
         system,
-        prompt: JSON.stringify({
-          action,
-          actionLabel,
-          outcomeMeta,
-          digest: ctx.digest,
-          npcMemory: ctx.npcMemory,
-        }),
+        prompt: promptParts.filter(Boolean).join('\n\n'),
+        useConversation,
+        aiConfig: cfg,
       });
-      const parsed = extractJsonObject(response?.text);
-      if (parsed && typeof parsed.narrative === 'string' && parsed.narrative.trim().length >= 12) {
-        acceptAgent?.(response);
-        return {
-          headline: String(parsed.headline || `${actionLabel} · ${consortName}`).trim().slice(0, 48),
-          narrative: parsed.narrative.trim().slice(0, 1200),
-          whisperLine: String(parsed.whisperLine || '陛下万望保重龙体，妾身愿常伴君侧。').trim().slice(0, 220),
-          partnerMood: String(parsed.partnerMood || '含情垂眸').trim().slice(0, 12),
-          memoryQuote: String(parsed.memoryQuote || `${actionLabel}之夜，深宫灯暖`).trim().slice(0, 48),
-          foreshadow:
-            parsed.foreshadowTitle && parsed.foreshadowSummary
-              ? {
-                  title: String(parsed.foreshadowTitle).trim().slice(0, 28),
-                  sourceVenue: `椒房 · ${consortName}`,
-                  seedSummary: String(parsed.foreshadowSummary).trim().slice(0, 120),
-                  ownerName: consortName,
-                  dueInDays: 2,
-                  severity: 'medium',
-                }
-              : null,
-          styleLabel: styleSpec.label,
-          source: 'llm',
-        };
+
+      const response = await invokeAgentWithTimeout(agent, callArgs, lengthSpec.timeoutMs);
+      if (response && typeof response.text === 'string' && response.text.trim().length >= 12) {
+        // Legacy JSON mock compatibility
+        const legacy = tryExtractLegacyJson(response.text);
+        if (legacy && typeof legacy.narrative === 'string' && legacy.narrative.trim().length >= 12) {
+          acceptAgent?.(response);
+          return {
+            headline: String(legacy.headline || `${actionLabel} · ${consortName}`).trim().slice(0, 48),
+            narrative: legacy.narrative.trim().slice(0, lengthSpec.maxChars),
+            whisperLine: String(legacy.whisperLine || '陛下万望保重龙体，妾身愿常伴君侧。').trim().slice(0, 260),
+            partnerMood: String(legacy.partnerMood || '含情垂眸').trim().slice(0, 12),
+            memoryQuote: String(legacy.memoryQuote || `${actionLabel}之夜，深宫灯暖`).trim().slice(0, 48),
+            foreshadow:
+              legacy.foreshadowTitle && legacy.foreshadowSummary
+                ? {
+                    title: String(legacy.foreshadowTitle).trim().slice(0, 28),
+                    sourceVenue: `椒房 · ${consortName}`,
+                    seedSummary: String(legacy.foreshadowSummary).trim().slice(0, 120),
+                    ownerName: consortName,
+                    dueInDays: 2,
+                    severity: 'medium',
+                  }
+                : null,
+            choices: buildDynamicProseChoices({ partnerName: consortName, isConsort: true, venueId: 'harem_night', turnCount: 1 }),
+            styleLabel: styleSpec.label,
+            source: 'llm',
+          };
+        }
+
+        // Primary Unshackled Pure-Prose Path!
+        const pureProse = cleanPureProseText(response.text, lengthSpec.maxChars);
+        if (pureProse.length >= 12) {
+          acceptAgent?.(response);
+          const meta = await extractProseMetadataFast({
+            prose: pureProse,
+            partner: { id: consort?.id, name: consortName, title: consortTitle, kind: 'consort' },
+            venue: { id: 'harem_night', title: `椒房 · ${actionLabel}` },
+            playerTone: action === 'cold_palace' ? '拍案震怒' : '温言抚慰',
+            playerInput: playerNote || actionLabel,
+            turnCount: 1,
+            perceivedView,
+            gameId,
+            aiConfig: cfg,
+            agent,
+            acceptAgent,
+          });
+          return {
+            headline: `${actionLabel} · ${consortName}`,
+            narrative: pureProse,
+            stageDirection: meta.stageDirection,
+            whisperLine: meta.innerThought || '陛下万望保重龙体，妾身愿常伴君侧。',
+            innerThought: meta.innerThought,
+            partnerMood: meta.partnerMood,
+            memoryQuote: meta.memoryQuote,
+            foreshadow: meta.foreshadow || null,
+            choices: meta.choices,
+            styleLabel: styleSpec.label,
+            source: 'llm',
+          };
+        }
       }
     } catch {
       // Fall through cleanly to rich classical offline prose
@@ -3909,17 +4522,25 @@ export async function composeHaremChamberScene(
 
   const picked = offlineMap[action] || offlineMap.wine;
   const extendedEnding =
-    narrativeStyle === 'tavern_longform'
-      ? `\n\n窗外更鼓悠远，宫墙之外便是千家万户与万里河山。这一刻暂卸冠冕重压的天子，却在眉眼温存间愈发看清了这座巨大紫禁城里情义、野心与天命的纠缠。`
+    effStyle === 'tavern_longform' || effStyle === 'palace_unbounded' || effLength === 'longform'
+      ? `\n\n窗外更鼓悠远，红烛灯芯轻爆出一朵金花。${consortName}指尖仍轻轻勾着天子龙袍袖缘，呼吸微促而滚烫，仿佛想把这一刻深宫长夜里的余温与呢喃都留住。`
       : '';
 
   return {
     headline: picked.headline,
     narrative: picked.narrative + extendedEnding,
+    stageDirection: `红烛映帐，${consortName}${picked.partnerMood}，殿中暖香浮动。`,
     whisperLine: picked.whisperLine,
+    innerThought: picked.whisperLine,
     partnerMood: picked.partnerMood,
     memoryQuote: picked.memoryQuote,
     foreshadow: picked.foreshadow || null,
+    choices: buildDynamicProseChoices({
+      partnerName: consortName,
+      isConsort: true,
+      venueId: 'harem_night',
+      turnCount: 1,
+    }),
     styleLabel: styleSpec.label,
     source: 'offline_romance',
   };
