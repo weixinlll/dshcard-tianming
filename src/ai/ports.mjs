@@ -2746,58 +2746,465 @@ export async function generateEmergentMonthlyMemorial(
 }
 
 /**
- * Builds the Month-End《大明邸报》Gazette Summary (100% Chinese, zero English jargon)
+ * Deterministic Monthly Macro Realm Pulse Simulation (`simulateMonthlyRealmPulse`)
+ * Runs on every `END_MONTH` so each passing month genuinely simulates agricultural, commercial,
+ * frontier, scholarly, diplomatic, and court developments across the empire.
+ */
+export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedView, turnEvents = []) {
+  const cal = settledPerceivedView?.calendar || {};
+  const month = Number(cal.month || 1);
+  const season = String(cal.season || '春');
+  const seed = settledPerceivedView?.meta?.seed ?? 20261225;
+  const turn = settledPerceivedView?.meta?.turn ?? 1;
+  const rng = new SeededRng(seed).fork(`monthly-pulse:t${turn}:m${month}`);
+  const dynasty = cal.dynastyName || '大明';
+  const seaOpen = settledPerceivedView?.diplomacyView?.seaBanPolicy === 'licensed_trade';
+  const garrisons = Object.values(settledPerceivedView?.militaryView?.garrisons || {});
+  const worstG = garrisons.sort((a, b) => (a.morale ?? 50) - (b.morale ?? 50))[0] || null;
+
+  const pool = [
+    {
+      id: 'pulse_jiangnan_silk',
+      category: '江南商贸',
+      seasons: ['春', '夏', '秋', '冬'],
+      title: '苏杭机户丝绸大销，钞关商税骤增',
+      summary: `本月苏松杭嘉湖织造兴旺，商船络绎北上通州，沿途钞关实征商税较常月大增，东南商帮市气一振。`,
+      effectText: '太仓库银 +5.5万两 · 商帮民意 +4',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 55000, reason: '苏杭丝绸旺销增收钞关税银' },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 4 },
+      ],
+    },
+    {
+      id: 'pulse_huguang_harvest',
+      category: '农桑丰稔',
+      seasons: ['夏', '秋'],
+      title: '湖广早稻丰收，漕运粮船连樯北抵',
+      summary: `「湖广熟，天下足。」本月两湖风调雨顺、早稻归仓，京师与运河沿线米价小幅回落，自耕农与流民稍得喘息。`,
+      effectText: '粮仓存粮 +18万石 · 自耕农 +4 · 流民 +3',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', granaryDelta: 180000, reason: '湖广丰收增调漕粮入仓' },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 4 },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'vagrant', satisfactionDelta: 3 },
+      ],
+    },
+    {
+      id: 'pulse_shaanxi_drought',
+      category: '地方灾祥',
+      seasons: ['春', '夏', '冬'],
+      title: '关中陕北旱寒交加，州县急请平粜赈粮',
+      summary: `本月延安、凤翔一带雨雪稀少，冬麦返青艰难，乡间粮价暗涨，地方府县紧急开仓平粜以防饥民南流。`,
+      effectText: '粮仓存粮 -10万石 · 流民民意 -4 · 圣望 +1',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', granaryDelta: -100000, reason: '陕北关中开仓平粜赈荒' },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'vagrant', satisfactionDelta: -4 },
+        { type: 'APPLY_EMPEROR_DELTA', prestigeDelta: 1, reason: '州县及时平粜安民' },
+      ],
+    },
+    {
+      id: 'pulse_frontier_horse_market',
+      category: '边关互市',
+      seasons: ['春', '秋', '冬'],
+      title: '宣大边关茶马互市通畅，军屯稍见起色',
+      summary: `本月边镇哨探未见大股敌骑南下，茶马互市与沿边军屯运转如常，${worstG ? worstG.name : '各边镇'}士卒领得冬夏衣料与加菜钱，军心微振。`,
+      effectText: '太仓库银 +3.5万两 · 三军军心 +4 · 军户 +3',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 35000, reason: '边关茶马互市抽分银两' },
+        { type: 'BOOST_GARRISON_MORALE', bonus: 4 },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'military', satisfactionDelta: 3 },
+      ],
+    },
+    {
+      id: 'pulse_yellow_river_dike',
+      category: '河工水利',
+      seasons: ['夏', '秋'],
+      title: '黄河徐淮段汛涨渗水，工部连夜抢筑埽坝',
+      summary: `本月伏秋大汛将至，总河衙门急调银料抢筑徐淮堤防，虽耗去一笔河工款项，却保住了运河漕道免遭决口之患。`,
+      effectText: '太仓库银 -4.5万两 · 自耕农 +3 · 帝王圣望 +2',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -45000, reason: '工部拨银抢修徐淮黄河堤防' },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 3 },
+        { type: 'APPLY_EMPEROR_DELTA', prestigeDelta: 2, reason: '河防稳固漕道无虞' },
+      ],
+    },
+    {
+      id: 'pulse_maritime_silver',
+      category: seaOpen ? '海外商舶' : '海禁缉私',
+      seasons: ['春', '夏', '秋', '冬'],
+      title: seaOpen
+        ? '月港洋船满载番银抵岸，市舶关税丰盈'
+        : '东南海防查获私贩番货，充入内帑库藏',
+      summary: seaOpen
+        ? `本月南洋与吕宋商船趁季风入港，以生丝瓷器换回大批美洲白银，市舶司按例抽分，国库与商民皆受其利。`
+        : `海禁之下东南沿海仍有豪强私通番舶，水师本月截获两艘走私货船，查没白银与香料悉数折银解京。`,
+      effectText: seaOpen ? '太仓库银 +7.5万两 · 商帮 +4' : '内帑私银 +5.0万两 · 贪腐 -1',
+      ops: seaOpen
+        ? [
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 75000, reason: '市舶司征收海外商舶白银关税' },
+            { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 4 },
+          ]
+        : [
+            { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 50000, corruptionDelta: -1, reason: '东南缉私充实内帑' },
+          ],
+    },
+    {
+      id: 'pulse_academy_shuyuan',
+      category: '文教士林',
+      seasons: ['春', '秋', '冬'],
+      title: '各地书院传颂新朝政声，士林清议渐趋平和',
+      summary: `本月南北两直隶与江南书院士子聚议时政，刊刻经世实学文集，朝野对${dynasty}中兴气象多有赞许。`,
+      effectText: '士绅民意 +4 · 帝王圣望 +2 · 圣学文采 +1',
+      ops: [
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'gentry', satisfactionDelta: 4 },
+        { type: 'APPLY_EMPEROR_DELTA', prestigeDelta: 2, talentKey: 'learning', talentDelta: 1, reason: '书院清议赞颂新政气象' },
+      ],
+    },
+    {
+      id: 'pulse_winter_snow_relief',
+      category: '京畿民生',
+      seasons: ['冬', '春'],
+      title: '京师设粥厂济寒，顺天府市井安靖',
+      summary: `本月京畿寒气逼人，五城兵马司依例增设暖棚粥厂，耗用官仓米粮却稳住了京城民心，街头盗警大减。`,
+      effectText: '粮仓存粮 -6万石 · 流民 +5 · 圣望 +2',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', granaryDelta: -60000, reason: '京师五城设粥厂赈济寒民' },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'vagrant', satisfactionDelta: 5 },
+        { type: 'APPLY_EMPEROR_DELTA', prestigeDelta: 2, reason: '京畿设粥济寒民心感戴' },
+      ],
+    },
+    {
+      id: 'pulse_frontier_skirmish',
+      category: '边塞风云',
+      seasons: ['春', '秋', '冬'],
+      title: '塞外游骑小股袭扰屯堡，边军凭坚击退',
+      summary: `本月${worstG ? worstG.name : '北疆边镇'}外围遭遇小股敌骑掠马，幸赖墩台烽火及时示警、守军以火铳击退，然粮械耗费颇多。`,
+      effectText: '太仓库银 -3.0万两 · 三军军心 +3 · 军户 +2',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -30000, reason: '补发边镇迎击游骑赏银药弹' },
+        { type: 'BOOST_GARRISON_MORALE', bonus: 3 },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'military', satisfactionDelta: 2 },
+      ],
+    },
+    {
+      id: 'pulse_clan_donation',
+      category: '宗室动向',
+      seasons: ['春', '夏', '秋', '冬'],
+      title: '亲藩宗室感怀国艰，自愿输银助饷',
+      summary: `本月数位远支亲王与京中勋戚见圣上勤政节俭，联名具表捐献庄田租银助充国用，宗室观感亦随之一稳。`,
+      effectText: '内帑私银 +4.0万两 · 宗室民意 +3 · 圣望 +1',
+      ops: [
+        { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 40000, reason: '宗室勋戚助饷献银' },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'clan', satisfactionDelta: 3 },
+        { type: 'APPLY_EMPEROR_DELTA', prestigeDelta: 1, reason: '宗室感德助饷' },
+      ],
+    },
+  ];
+
+  const seasonal = pool.filter(item => item.seasons.includes(season));
+  const picked = rng.pick(seasonal.length > 0 ? seasonal : pool);
+  return {
+    id: picked.id,
+    category: picked.category,
+    title: picked.title,
+    summary: picked.summary,
+    effectText: picked.effectText,
+    ops: picked.ops,
+  };
+}
+
+/**
+ * Builds the Comprehensive Month-End《大明月度大朝结报》Gazette Summary (100% Chinese, zero English jargon)
  */
 export function buildMonthlyGazette(
   settledPerceivedView,
   turnEvents = [],
-  { emergentMemorial = null, source = 'offline_deck' } = {}
+  { beforePerceivedView = null, emergentMemorial = null, realmPulse = null, source = 'offline_deck' } = {}
 ) {
   const cal = settledPerceivedView.calendar || {};
   const lastEntry = settledPerceivedView.chronicleView?.entries?.at(-1);
   const eraLabel = lastEntry?.eraLabel || `${cal.eraName}${cal.eraYear}年${cal.month}月`;
-  const psiEst = settledPerceivedView.strataView?.psiEstimate || { low: 45, high: 55 };
-  const realmMorale = Math.max(0, Math.min(100, 100 - Math.round((psiEst.low + psiEst.high) / 2)));
+
+  const calcMorale = view => {
+    const est = view?.strataView?.psiEstimate || { low: 45, high: 55 };
+    return Math.max(0, Math.min(100, 100 - Math.round((est.low + est.high) / 2)));
+  };
+  const calcArmyAvg = view => {
+    const gs = Object.values(view?.militaryView?.garrisons || {});
+    if (gs.length === 0) return 55;
+    return Math.round(gs.reduce((acc, g) => acc + (g.morale ?? 55), 0) / gs.length);
+  };
+
+  const realmMorale = calcMorale(settledPerceivedView);
+  const prevMorale = beforePerceivedView ? calcMorale(beforePerceivedView) : realmMorale;
+  const moraleDiff = realmMorale - prevMorale;
+
+  const treasuryNow = settledPerceivedView.fiscalView?.treasuryReported ?? 0;
+  const treasuryPrev = beforePerceivedView?.fiscalView?.treasuryReported ?? treasuryNow;
+  const treasuryDiff = treasuryNow - treasuryPrev;
+
+  const granaryNow = settledPerceivedView.fiscalView?.granaryReported ?? 0;
+  const granaryPrev = beforePerceivedView?.fiscalView?.granaryReported ?? granaryNow;
+  const granaryDiff = granaryNow - granaryPrev;
+
+  const innerNow = settledPerceivedView.fiscalView?.innerTreasury ?? 0;
+  const innerPrev = beforePerceivedView?.fiscalView?.innerTreasury ?? innerNow;
+  const innerDiff = innerNow - innerPrev;
+
   const arrears = settledPerceivedView.fiscalView?.arrearsReported ?? 0;
 
-  const bullets = [];
+  const armyAvg = calcArmyAvg(settledPerceivedView);
+  const prevArmyAvg = beforePerceivedView ? calcArmyAvg(beforePerceivedView) : armyAvg;
+  const armyDiff = armyAvg - prevArmyAvg;
+
+  const empNow = settledPerceivedView.emperorView || {};
+  const empPrev = beforePerceivedView?.emperorView || empNow;
+  const healthNow = empNow.health ?? 85;
+  const healthDiff = healthNow - (empPrev.health ?? healthNow);
+  const energyNow = empNow.energy ?? 6;
+  const maxEnergyNow = empNow.maxEnergy ?? 6;
+
+  const pendingNow = settledPerceivedView.courtView?.pendingMemorials?.length ?? 0;
+  const pendingPrev = beforePerceivedView?.courtView?.pendingMemorials?.length ?? 0;
+  const newMemorialCount = Math.max(0, pendingNow - pendingPrev);
+
+  const fmtSigned = (n, unit = '', decimals = 0) => {
+    const val = decimals > 0 ? Number(n).toFixed(decimals) : Math.round(n);
+    if (Number(val) > 0) return `+${val}${unit}`;
+    if (Number(val) < 0) return `${val}${unit}`;
+    return `持平`;
+  };
+
+  const kpis = [
+    {
+      label: '太仓库银',
+      value: `${(treasuryNow / 10000).toFixed(1)}万两`,
+      delta: fmtSigned(treasuryDiff / 10000, '万两', 1),
+      tone: treasuryDiff > 0 ? 'good' : treasuryDiff < -50000 ? 'bad' : treasuryDiff < 0 ? 'warn' : 'neutral',
+    },
+    {
+      label: '官仓存粮',
+      value: `${Math.round(granaryNow / 10000)}万石`,
+      delta: fmtSigned(granaryDiff / 10000, '万石', 0),
+      tone: granaryDiff > 0 ? 'good' : granaryDiff < -100000 ? 'bad' : granaryDiff < 0 ? 'warn' : 'neutral',
+    },
+    {
+      label: '四海民心',
+      value: `${realmMorale}`,
+      delta: fmtSigned(moraleDiff, ''),
+      tone: moraleDiff > 0 ? 'good' : moraleDiff < 0 ? 'bad' : realmMorale < 45 ? 'warn' : 'neutral',
+    },
+    {
+      label: '三军军心',
+      value: `${armyAvg}`,
+      delta: fmtSigned(armyDiff, ''),
+      tone: armyDiff > 0 ? 'good' : armyDiff < 0 ? 'bad' : armyAvg < 45 ? 'warn' : 'neutral',
+    },
+    {
+      label: '龙体安康',
+      value: `${healthNow}`,
+      delta: `精力 ${energyNow}/${maxEnergyNow}`,
+      tone: healthDiff < -4 || healthNow < 55 ? 'bad' : healthDiff > 0 ? 'good' : 'neutral',
+    },
+    {
+      label: '御案章奏',
+      value: `${pendingNow} 折`,
+      delta: newMemorialCount > 0 ? `新呈 +${newMemorialCount} 折` : '待圣裁',
+      tone: pendingNow >= 5 ? 'warn' : 'neutral',
+    },
+  ];
+
+  // 1. Fiscal & Policy Tech Tree Section
+  const fiscalItems = [];
   const revEvt = turnEvents.find(e => e.type === 'MONTHLY_REVENUE_COLLECTED');
   const expEvt = turnEvents.find(e => e.type === 'MONTHLY_EXPENDITURE_SETTLED');
   if (revEvt || expEvt) {
     const netIn = ((revEvt?.payload?.netSilver || 0) / 10000).toFixed(1);
     const totalOut = ((expEvt?.payload?.totalBill || 0) / 10000).toFixed(1);
     const unpaid = expEvt?.payload?.unpaid || 0;
-    bullets.push(
+    fiscalItems.push(
       unpaid > 0
-        ? `太仓月入 ${netIn}万两、岁出 ${totalOut}万两，新添欠饷 ${(unpaid / 10000).toFixed(1)}万两`
-        : `太仓月入 ${netIn}万两、足额支应 ${totalOut}万两，库银收支安稳`
+        ? `本月赋税实收 ${netIn}万两，岁出 ${totalOut}万两，新添欠饷 ${(unpaid / 10000).toFixed(1)}万两（累计积欠 ${(arrears / 10000).toFixed(1)}万两）`
+        : `本月赋税实收 ${netIn}万两，足额支应岁出 ${totalOut}万两，库银收支安稳`
+    );
+  } else {
+    fiscalItems.push(`太仓库银 ${(treasuryNow / 10000).toFixed(1)}万两 · 累计欠饷 ${(arrears / 10000).toFixed(1)}万两`);
+  }
+  if (Math.abs(innerDiff) >= 1000) {
+    fiscalItems.push(`皇帝内帑本月变动 ${fmtSigned(innerDiff / 10000, '万两', 1)}，现存 ${(innerNow / 10000).toFixed(1)}万两`);
+  }
+  const worldTradeEvts = turnEvents.filter(e => e.type === 'WORLD_TRADE_PROFIT');
+  if (worldTradeEvts.length > 0) {
+    const sumSilver = worldTradeEvts.reduce((s, e) => s + Number(e.payload?.silver || e.payload?.treasuryDelta || 0), 0);
+    fiscalItems.push(
+      sumSilver > 0
+        ? `海外邦交与商贸航线本月汇入关税红利 ${(sumSilver / 10000).toFixed(1)}万两`
+        : `海外海贸商队按月返航结账，东南市舶活跃`
+    );
+  }
+  for (const evt of turnEvents.filter(e => e.type === 'REFORM_COMPLETED')) {
+    fiscalItems.push(`【国策大成】《${evt.payload?.reformName || '新政'}》功成定鼎，永著祖制！`);
+  }
+  const activeReforms = Object.values(settledPerceivedView.fiscalView?.reforms || {}).filter(r => r.status === 'active');
+  if (activeReforms.length > 0) {
+    fiscalItems.push(
+      `正在推行新政：${activeReforms.slice(0, 2).map(r => `《${r.name}》（余 ${r.remainingMonths ?? 1} 月）`).join('、')}`
     );
   }
 
-  for (const evt of turnEvents) {
-    const p = evt.payload || {};
-    if (evt.type === 'REFORM_COMPLETED') {
-      bullets.push(`【红梅大成】《${p.reformName}》新政功成，永著祖制！`);
-    } else if (evt.type === 'GARRISON_MUTINY_ERUPTED') {
-      bullets.push(`【九边军变】${p.garrisonName}久欠月饷爆发哗变，军心大震！`);
-    } else if (evt.type === 'FRONTIER_RAID_SIGNALED') {
-      bullets.push(`【边塞烽燧】${p.polityName}游骑叩关犯边，诸镇戒备！`);
-    } else if (evt.type === 'MINISTER_INTRIGUE_ERUPTED') {
-      bullets.push(`【朝堂暗流】${p.ministerName}暗结${p.factionName}串联党羽，图谋制衡同僚！`);
-    } else if (evt.type === 'HOOK_ACQUIRED') {
-      bullets.push(`【北镇抚司密报】已查实${p.targetMinisterName}阴私把柄，秘折已呈御案！`);
-    } else if (evt.type === 'TRIBUTE_ENVOY_ARRIVED') {
-      bullets.push(`【四夷来朝】${p.polityName}遣使献表朝贡，天威远播！`);
+  // 2. Realm & Six Strata Section
+  const realmItems = [];
+  if (realmPulse) {
+    realmItems.push(`【${realmPulse.category}】${realmPulse.title}（${realmPulse.effectText}）`);
+  }
+  const groupsNow = settledPerceivedView.strataView?.groups || {};
+  const groupsPrev = beforePerceivedView?.strataView?.groups || {};
+  const strataShifts = Object.values(groupsNow)
+    .map(g => ({
+      name: g.name || g.id,
+      val: Math.round(g.satisfaction ?? 50),
+      diff: Math.round((g.satisfaction ?? 50) - (groupsPrev[g.id]?.satisfaction ?? g.satisfaction ?? 50)),
+    }))
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
+  const movedStrata = strataShifts.filter(s => s.diff !== 0).slice(0, 3);
+  if (movedStrata.length > 0) {
+    realmItems.push(
+      `六阶民意消长：${movedStrata.map(s => `${s.name} ${s.val}（${fmtSigned(s.diff)}）`).join(' · ')}`
+    );
+  } else {
+    const lowest = [...strataShifts].sort((a, b) => a.val - b.val)[0];
+    if (lowest) {
+      realmItems.push(`天下六阶尚称平稳，唯「${lowest.name}」满意度偏低（${lowest.val}），宜多加体恤`);
     }
+  }
+  if (turnEvents.some(e => e.type === 'DYNASTIC_STRESS_CRITICAL')) {
+    realmItems.push('【社稷警讯】民间怨气逼近临界线，流民聚啸风险剧增，亟须轻徭赈恤！');
   }
 
-  if (bullets.length < 3) {
-    const garrisons = Object.values(settledPerceivedView.militaryView?.garrisons || {});
-    if (garrisons[0]) {
-      bullets.push(`${garrisons[0].name}存粮 ${garrisons[0].supplyDays} 日、军心 ${garrisons[0].morale}`);
+  // 3. Military & Foreign Diplomacy Section
+  const militaryItems = [];
+  for (const evt of turnEvents) {
+    const p = evt.payload || {};
+    if (evt.type === 'GARRISON_MUTINY_ERUPTED') {
+      militaryItems.push(`【边镇哗变】${p.garrisonName || '边关守军'}久欠月饷爆发军变，三军震动！`);
+    } else if (evt.type === 'FRONTIER_RAID_SIGNALED') {
+      militaryItems.push(`【边塞烽火】${p.polityName || '关外敌骑'}游骑叩关犯边，诸镇戒备！`);
+    } else if (evt.type === 'TRIBUTE_ENVOY_ARRIVED') {
+      militaryItems.push(`【万国来朝】${p.polityName || '远邦使节'}遣使献表朝贡，礼部已妥善款待！`);
     }
-    bullets.push(`四海民心 ${realmMorale} · 九边累计积欠 ${(arrears / 10000).toFixed(1)}万两`);
   }
+  const garrisons = Object.values(settledPerceivedView.militaryView?.garrisons || {});
+  if (garrisons.length > 0) {
+    const worstG = [...garrisons].sort((a, b) => (a.supplyDays ?? 60) - (b.supplyDays ?? 60) || (a.morale ?? 50) - (b.morale ?? 50))[0];
+    militaryItems.push(
+      `战区最急：${worstG.name} 存粮 ${worstG.supplyDays} 日、军心 ${worstG.morale}、敌压 ${worstG.enemyPressure ?? 0}`
+    );
+  }
+  const worldRegions = Object.values(settledPerceivedView.diplomacyView?.worldRegions || {});
+  const exploredCount = worldRegions.filter(r => r.discovered || r.stance === 'vassal' || r.stance === 'allied').length;
+  const vassalCount = worldRegions.filter(r => r.stance === 'vassal' || r.stance === 'tributary').length;
+  if (worldRegions.length > 0) {
+    militaryItems.push(`坤舆邦交：已探明海外地域 ${exploredCount}/${worldRegions.length} 处 · 藩属/朝贡邦国 ${vassalCount} 处`);
+  }
+
+  // 4. Court Bureaucracy & Jinyiwei Shadow Web Section
+  const courtItems = [];
+  for (const evt of turnEvents) {
+    const p = evt.payload || {};
+    if (evt.type === 'MINISTER_INTRIGUE_ERUPTED') {
+      courtItems.push(`【朝堂暗流】${p.ministerName || '重臣'}暗结${p.factionName || '党羽'}串联攻讦，党争升温！`);
+    } else if (evt.type === 'HOOK_ACQUIRED') {
+      courtItems.push(`【锦衣卫密报】北镇抚司查获${p.targetMinisterName || '官员'}私弊实据，秘档已呈！`);
+    } else if (evt.type === 'EDICT_EXECUTED') {
+      courtItems.push(`【政令落实】前月颁行圣旨已由六科督办落案`);
+    } else if (evt.type === 'DELEGATE_GOVERNANCE_REPORT') {
+      courtItems.push(
+        `【${p.roleLabel || '首辅'}代政】${p.delegateName || '重臣'}代行批红（累计委政第 ${p.delegatedMonths || 1} 月，代决常折 ${p.resolvedCount || 0} 份，其党羽权势渐增）`
+      );
+    }
+  }
+  const factions = Object.values(settledPerceivedView.courtView?.factions || {});
+  if (factions.length > 0) {
+    const topF = [...factions].sort((a, b) => (b.power ?? 0) - (a.power ?? 0))[0];
+    courtItems.push(`当前朝堂权势最盛派系：${topF.name}（势力 ${topF.power} · 忠诚 ${topF.loyalty}）`);
+  }
+  const activeThreads = (empNow.foreshadowThreads || []).filter(t => !t.resolved);
+  if (activeThreads.length > 0) {
+    courtItems.push(`暗线伏笔发酵中（${activeThreads.length} 条）：「${activeThreads[0].title}」`);
+  }
+  if (newMemorialCount > 0 || pendingNow > 0) {
+    courtItems.push(`本月六部与地方新呈奏折已置御案，现共 ${pendingNow} 折待陛下批红`);
+  }
+
+  // 5. Harem & Emperor's Daily Life Section
+  const palaceItems = [];
+  for (const evt of turnEvents) {
+    const p = evt.payload || {};
+    if (evt.type === 'HEIR_BORN') {
+      palaceItems.push(`【天家大喜】后宫喜诞皇嗣${p.heirName ? `「${p.heirName}」` : ''}，六宫同庆！`);
+    } else if (evt.type === 'HAREM_RIVALRY_EVENT') {
+      palaceItems.push(`【六宫风波】${p.summary || '后宫妃嫔争宠生隙，内廷传言微起'}`);
+    } else if (evt.type === 'HAREM_CLAN_RESENTMENT') {
+      palaceItems.push(`【外戚动向】${p.summary || '外戚宗族因后宫位分变动心生怨望'}`);
+    }
+  }
+  const consorts = Object.values(settledPerceivedView.haremView?.consorts || {});
+  const pregnantList = consorts.filter(c => (c.pregnancyMonths || 0) > 0);
+  if (pregnantList.length > 0) {
+    palaceItems.push(
+      `六宫孕喜：${pregnantList.map(c => `${c.name}（已怀胎 ${c.pregnancyMonths} 月）`).join('、')}`
+    );
+  }
+  const heirs = settledPerceivedView.haremView?.heirs || [];
+  palaceItems.push(
+    `六宫现存妃嫔 ${consorts.length} 位、皇嗣 ${heirs.length} 位；圣躬龙体 ${healthNow}、劳心 ${empNow.stress ?? 10}，新月精力已复满至 ${energyNow}/${maxEnergyNow}`
+  );
+
+  const sections = [
+    {
+      id: 'fiscal',
+      icon: '💰',
+      title: '户部钱粮与新政',
+      badge: treasuryDiff >= 0 ? '收支稳健' : '国库吃紧',
+      items: fiscalItems.slice(0, 4),
+    },
+    {
+      id: 'realm',
+      icon: '🌾',
+      title: '天下百姓与灾祥',
+      badge: `民心 ${realmMorale}`,
+      items: realmItems.slice(0, 4),
+    },
+    {
+      id: 'military',
+      icon: '⚔️',
+      title: '兵部战事与邦交',
+      badge: `军心 ${armyAvg}`,
+      items: militaryItems.slice(0, 4),
+    },
+    {
+      id: 'court',
+      icon: '🏛️',
+      title: '朝堂人事与厂卫',
+      badge: `待批 ${pendingNow} 折`,
+      items: courtItems.slice(0, 4),
+    },
+    {
+      id: 'palace',
+      icon: '🏮',
+      title: '后宫玉牒与起居',
+      badge: `龙体 ${healthNow}`,
+      items: palaceItems.slice(0, 4),
+    },
+  ];
+
+  // Legacy flat bullets preserved cleanly for backward compatibility & tests
+  const bullets = [
+    fiscalItems[0],
+    realmItems[0],
+    militaryItems[0],
+    courtItems[0],
+    palaceItems[0],
+  ].filter(Boolean);
 
   let mandateStatus = '危局待挽';
   if (realmMorale >= 65 && arrears === 0) mandateStatus = '中兴气象';
@@ -2806,24 +3213,36 @@ export function buildMonthlyGazette(
 
   const hasMutiny = turnEvents.some(e => e.type === 'GARRISON_MUTINY_ERUPTED');
   const hasReformDone = turnEvents.some(e => e.type === 'REFORM_COMPLETED');
+  const hasHeirBorn = turnEvents.some(e => e.type === 'HEIR_BORN');
   const hasIntrigue = turnEvents.some(e => e.type === 'MINISTER_INTRIGUE_ERUPTED');
 
   let headline;
-  if (hasMutiny) headline = `${cal.dynastyName}邸报：边镇哗变震动京师，朝野急盼圣裁！`;
-  else if (hasReformDone) headline = `${cal.dynastyName}邸报：红梅新政大成，中兴气象初显！`;
-  else if (hasIntrigue) headline = `${cal.dynastyName}邸报：党争暗流骤起，急奏新呈御案！`;
-  else if (arrears === 0) headline = `${cal.dynastyName}邸报：太仓宿逋一清，四境军民渐安`;
-  else headline = `${cal.dynastyName}邸报：${eraLabel}风云变幻，新呈急奏候批`;
+  if (hasMutiny) headline = `${cal.dynastyName}月报：边镇哗变震动京师，朝野急盼圣裁！`;
+  else if (hasHeirBorn) headline = `${cal.dynastyName}月报：六宫喜诞皇嗣，紫禁同庆国本弥坚！`;
+  else if (hasReformDone) headline = `${cal.dynastyName}月报：国策新政大成，中兴气象初显！`;
+  else if (hasIntrigue) headline = `${cal.dynastyName}月报：党争暗流骤起，急奏新呈御案！`;
+  else if (arrears === 0) headline = `${cal.dynastyName}月报：太仓宿逋一清，四境军民渐安`;
+  else headline = `${cal.dynastyName}月报：${eraLabel}月终结报毕功，天下万象新呈`;
 
   const twistSummary = emergentMemorial
-    ? `【本月突发风云】${emergentMemorial.title} 已置顶呈上御案，请陛下速往批红！`
-    : '本月宫府平顺，请审阅御案本章以定下月方略。';
+    ? `【本月突发急奏】${emergentMemorial.title} 已置顶呈上御案，请陛下速往批红！`
+    : '本月宫府运转如常，请审阅御案新折并筹划下月方略。';
 
   return {
     eraLabel,
     headline,
     twistSummary,
-    bullets: bullets.slice(0, 5),
+    bullets,
+    kpis,
+    realmPulse: realmPulse
+      ? {
+          category: realmPulse.category,
+          title: realmPulse.title,
+          summary: realmPulse.summary,
+          effectText: realmPulse.effectText,
+        }
+      : null,
+    sections,
     mandateStatus,
     emergentTitle: emergentMemorial?.title || null,
     source,

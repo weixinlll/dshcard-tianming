@@ -81,12 +81,12 @@ const PALACE_WAR_CSS = `
 .tm07-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: #1B1510;
   color: #F4E9D5;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
 }
 .tm07-top-left {
   position: absolute;
@@ -265,7 +265,7 @@ const PALACE_WAR_CSS = `
   background: rgba(244, 234, 214, 0.14);
   border: 1px solid rgba(198, 162, 92, 0.65);
   color: #FAF1DF;
-  font-family: var(--tm-kaiti, "STKaiti", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
   font-size: 14px;
   padding: 5px 10px;
   outline: none;
@@ -332,11 +332,11 @@ const PALACE_WAR_CSS = `
 .tm08-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: linear-gradient(180deg, #16212C 0%, #243342 100%);
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
 }
 /* Frameless Full-Height Stage Consort Sprite (08 Kunning Palace Snow Night) */
 .tm08-consort-figure {
@@ -763,56 +763,138 @@ const PALACE_WAR_CSS = `
   cursor: default;
 }
 
-/* ========== 09 九边烽火·狂草焦墨战卷与漕运金脉 ========== */
+/* ========== 09 兵部战事·可缩放天下军情沙盘 ========== */
 .tm09-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
+  touch-action: none;
+  cursor: grab;
   background: #171513;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+}
+.tm09-root.panning {
+  cursor: grabbing;
+}
+.tm09-viewport {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: 1;
+}
+.tm09-panzoom-layer {
+  position: absolute;
+  inset: 0;
+  transform-origin: center center;
+  will-change: transform;
+}
+.tm09-panzoom-layer.smooth {
+  transition: transform 240ms cubic-bezier(0.22, 0.85, 0.3, 1);
 }
 .tm09-header-plaque {
   position: absolute;
-  left: 42px;
-  top: 14px;
-  z-index: 22;
-  padding: 7px 15px;
-  background: rgba(24, 19, 14, 0.78);
-  backdrop-filter: blur(5px);
-  border: 1.3px solid rgba(197, 160, 85, 0.78);
-  box-shadow: inset 0 0 0 1.8px rgba(24, 19, 14, 0.75), 0 5px 14px rgba(0, 0, 0, 0.38);
-  color: #F2E3C2;
-  opacity: 0.88;
+  left: 38px;
+  top: 12px;
+  z-index: 24;
+  padding: 7px 14px;
+  background: rgba(20, 16, 12, 0.88);
+  backdrop-filter: blur(6px);
+  border: 1.3px solid rgba(204, 168, 92, 0.82);
+  border-radius: 5px;
+  box-shadow: inset 0 0 0 1px rgba(240, 212, 152, 0.16), 0 6px 16px rgba(0, 0, 0, 0.44);
+  color: #F4E7C9;
   transition: opacity 0.18s ease, background 0.18s ease;
 }
 .tm09-header-plaque:hover {
-  opacity: 1;
-  background: rgba(24, 19, 14, 0.94);
+  background: rgba(20, 16, 12, 0.96);
 }
 .tm09-header-title {
-  font-size: clamp(15px, 1.45vw, 19px);
+  font-size: clamp(14.5px, 1.35vw, 17.5px);
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.08em;
 }
 .tm09-header-sub {
   margin-top: 2px;
-  font-size: 11.5px;
-  color: #D8BE87;
-  letter-spacing: 0.08em;
+  font-size: 12px;
+  color: #E2CA96;
+  letter-spacing: 0.04em;
 }
 
-/* Hanging Charred-Wood Commander Plaque on Red Cord (Tucked Flush Under Top-Left Header) */
+/* Top Clickable Theater Quick-Switch Bar (战区快速切换条) */
+.tm09-zone-bar {
+  position: absolute;
+  left: 38px;
+  top: 72px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 4px 8px;
+  background: rgba(20, 16, 12, 0.84);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(196, 160, 88, 0.56);
+  border-radius: 5px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
+}
+.tm09-zone-prefix {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #D6BC88;
+  letter-spacing: 0.04em;
+  margin-right: 2px;
+}
+.tm09-zone-pill {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  padding: 4px 10px;
+  background: rgba(44, 36, 28, 0.88);
+  color: #EBDAC0;
+  border: 1px solid rgba(186, 152, 86, 0.45);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, transform 0.12s ease;
+}
+.tm09-zone-pill:hover {
+  background: rgba(68, 54, 40, 0.94);
+  border-color: #ECC97A;
+  color: #FFF8E8;
+  transform: translateY(-1px);
+}
+.tm09-zone-pill.active {
+  background: linear-gradient(180deg, #B32B21 0%, #801912 100%);
+  border-color: #F2D082;
+  color: #FFF6E6;
+  box-shadow: 0 2px 10px rgba(158, 34, 27, 0.48);
+}
+.tm09-zone-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #FF4838;
+  box-shadow: 0 0 8px #FF5848;
+  flex: none;
+}
+
+/* Hanging Charred-Wood Commander Plaque on Red Cord (Tucked Cleanly Below Zone Switcher) */
 .tm09-commander-cord {
   position: absolute;
-  left: 102px;
-  top: 68px;
+  left: 96px;
+  top: 108px;
   width: 2.5px;
-  height: 20px;
+  height: 14px;
   background: linear-gradient(180deg, #B52A21, #68140E);
   box-shadow: 1px 0 3px rgba(0, 0, 0, 0.30);
   z-index: 20;
+  pointer-events: none;
 }
 .tm09-commander-cord::before {
   content: "";
@@ -828,22 +910,22 @@ const PALACE_WAR_CSS = `
 }
 .tm09-commander-plaque {
   position: absolute;
-  left: 42px;
-  top: 88px;
-  width: clamp(118px, 10vw, 140px);
+  left: 38px;
+  top: 122px;
+  width: clamp(114px, 9.6vw, 134px);
   z-index: 22;
-  padding: 9px 8px 11px;
-  background: linear-gradient(180deg, rgba(58, 43, 32, 0.84) 0%, rgba(36, 25, 18, 0.88) 60%, rgba(25, 17, 12, 0.90) 100%);
+  padding: 8px 8px 10px;
+  background: linear-gradient(180deg, rgba(58, 43, 32, 0.88) 0%, rgba(36, 25, 18, 0.92) 60%, rgba(25, 17, 12, 0.94) 100%);
   backdrop-filter: blur(5px);
-  border: 1.3px solid rgba(138, 107, 63, 0.82);
+  border: 1.3px solid rgba(156, 122, 72, 0.85);
   border-radius: 5px;
   box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 0 0 1.8px rgba(20, 14, 10, 0.68);
   color: #EFE1C4;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 6px;
-  opacity: 0.84;
+  gap: 5px;
+  opacity: 0.90;
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
 .tm09-commander-plaque:hover {
@@ -851,7 +933,7 @@ const PALACE_WAR_CSS = `
 }
 .tm09-cmd-portrait {
   width: 100%;
-  height: clamp(102px, 9.5vw, 126px);
+  height: clamp(92px, 8.8vw, 114px);
   border: 1px solid #8F7248;
   overflow: hidden;
   background: #2C2119;
@@ -861,16 +943,16 @@ const PALACE_WAR_CSS = `
   height: 100%;
   object-fit: cover;
   object-position: center top;
-  filter: sepia(0.32) contrast(1.06);
+  filter: sepia(0.28) contrast(1.06);
 }
 .tm09-cmd-stats {
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 2px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.06em;
   text-align: center;
 }
 
@@ -888,10 +970,11 @@ const PALACE_WAR_CSS = `
   align-items: center;
   gap: 3px;
   font-family: inherit;
-  transition: transform 0.16s ease;
+  transition: filter 0.16s ease;
 }
 .tm09-garrison-pin:hover {
-  transform: translate(-50%, -50%) scale(1.1);
+  filter: brightness(1.08);
+  z-index: 24;
 }
 .tm09-chess-piece {
   width: 34px;
@@ -900,55 +983,55 @@ const PALACE_WAR_CSS = `
 }
 .tm09-pin-label {
   padding: 1px 6px;
-  background: transparent;
-  border: none;
+  background: rgba(246, 238, 218, 0.72);
+  border: 1px solid rgba(112, 86, 52, 0.35);
+  border-radius: 3px;
   color: #211810;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.06em;
   white-space: nowrap;
-  text-shadow:
-    0 0 4px rgba(244, 234, 212, 0.98),
-    0 0 8px rgba(238, 224, 194, 0.92),
-    0 1px 1px rgba(248, 240, 222, 1);
+  text-shadow: 0 1px 1px rgba(255, 250, 238, 0.9);
 }
 .tm09-garrison-pin.selected .tm09-pin-label {
-  background: rgba(142, 32, 24, 0.88);
-  color: #FAF0DC;
-  border: 1px solid #DFB968;
-  border-radius: 2px;
+  background: rgba(148, 32, 24, 0.94);
+  color: #FFF4E2;
+  border: 1px solid #EBC472;
+  border-radius: 3px;
   text-shadow: none;
-  box-shadow: 0 2px 8px rgba(132, 28, 20, 0.45);
+  box-shadow: 0 2px 10px rgba(132, 28, 20, 0.5);
 }
 
 /* Northern Frontier Foreign Polities Strip & Canal Label (Flush Top Margin — Clear Map!) */
 .tm09-polity-strip {
   position: absolute;
   top: 16px;
-  right: 98px;
-  z-index: 22;
+  right: 92px;
+  z-index: 24;
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
-  opacity: 0.80;
+  opacity: 0.92;
   transition: opacity 0.18s ease;
 }
 .tm09-polity-strip:hover {
   opacity: 1;
 }
 .tm09-polity-tag {
-  padding: 4px 9px;
-  background: rgba(24, 19, 14, 0.74);
-  backdrop-filter: blur(4px);
-  border: 1px solid rgba(184, 149, 79, 0.54);
-  color: #EAD8B4;
-  font-size: 11.5px;
-  letter-spacing: 0.06em;
-  border-radius: 2px;
+  font-family: inherit;
+  padding: 5px 10px;
+  background: rgba(20, 16, 12, 0.86);
+  backdrop-filter: blur(5px);
+  border: 1px solid rgba(196, 160, 88, 0.62);
+  color: #EFE0BE;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  border-radius: 4px;
 }
 .tm09-polity-tag.hostile {
-  border-color: rgba(201, 58, 43, 0.85);
-  color: #FFC6BE;
+  border-color: rgba(214, 62, 46, 0.9);
+  color: #FFCEC7;
 }
 .tm09-canal-badge {
   position: absolute;
@@ -959,73 +1042,167 @@ const PALACE_WAR_CSS = `
   writing-mode: vertical-rl;
   text-orientation: upright;
   padding: 5px 4px;
-  background: rgba(245, 236, 214, 0.66);
+  background: rgba(246, 238, 218, 0.80);
   backdrop-filter: blur(2px);
-  border: 1px solid rgba(154, 118, 58, 0.50);
-  box-shadow: 0 2px 8px rgba(32, 22, 10, 0.14);
+  border: 1px solid rgba(154, 118, 58, 0.55);
+  box-shadow: 0 2px 8px rgba(32, 22, 10, 0.16);
   color: #3D2B14;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.1em;
   pointer-events: none;
 }
 
-/* Bottom 4 Vertical Engraved Dark-Gold Military Command Plaques (Compact Translucent Anchor) */
+/* Floating Crisp Zoom Control Bar (Bottom-Left Above Command Bar) */
+.tm09-zoom-bar {
+  position: absolute;
+  left: 38px;
+  bottom: 84px;
+  z-index: 26;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tm09-zoom-ctrl {
+  display: inline-flex;
+  align-items: center;
+  height: 30px;
+  background: rgba(18, 15, 12, 0.88);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(206, 170, 98, 0.62);
+  border-radius: 5px;
+  overflow: hidden;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.42);
+}
+.tm09-zoom-btn {
+  min-width: 28px;
+  height: 28px;
+  border: none;
+  background: transparent;
+  color: #F3E2BA;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+.tm09-zoom-btn:hover {
+  background: rgba(206, 170, 98, 0.24);
+  color: #FFF8E8;
+}
+.tm09-zoom-btn.reset {
+  width: auto;
+  padding: 0 9px;
+  font-size: 11.5px;
+  border-left: 1px solid rgba(196, 162, 92, 0.28);
+}
+.tm09-zoom-readout {
+  min-width: 46px;
+  text-align: center;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #EFE0BE;
+  padding: 0 4px;
+  border-left: 1px solid rgba(196, 162, 92, 0.22);
+  border-right: 1px solid rgba(196, 162, 92, 0.22);
+  user-select: none;
+}
+.tm09-zoom-hint {
+  padding: 5px 10px;
+  background: rgba(20, 16, 12, 0.78);
+  backdrop-filter: blur(5px);
+  border: 1px solid rgba(196, 160, 88, 0.42);
+  border-radius: 5px;
+  color: #E2CCA0;
+  font-size: 11.5px;
+  letter-spacing: 0.03em;
+  pointer-events: none;
+}
+
+/* Bottom Crisp Horizontal Military Command Bar (Plain-Chinese Title + 1-Line Effect Subtitle) */
 .tm09-command-bar {
   position: absolute;
   left: 50%;
-  bottom: 12px;
+  bottom: 14px;
   transform: translateX(-50%);
   z-index: 26;
   display: flex;
-  align-items: flex-end;
-  gap: 12px;
+  align-items: stretch;
+  gap: 8px;
+  max-width: calc(100% - 76px);
+  padding: 6px 8px;
+  background: rgba(18, 14, 10, 0.88);
+  backdrop-filter: blur(8px);
+  border: 1.4px solid rgba(206, 170, 98, 0.68);
+  border-radius: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 240, 206, 0.14);
 }
-.tm09-cmd-tile {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
+.tm09-cmd-btn {
   font-family: inherit;
-  font-size: 14.5px;
-  font-weight: 700;
-  letter-spacing: 0.2em;
-  padding: 11px 9px;
-  background: linear-gradient(180deg, rgba(45, 38, 31, 0.86) 0%, rgba(21, 18, 14, 0.90) 100%);
-  backdrop-filter: blur(4px);
-  color: #EED8A8;
-  border: 1.6px solid rgba(184, 149, 79, 0.84);
-  border-radius: 14px;
-  box-shadow: inset 0 0 0 1.8px rgba(20, 17, 14, 0.78), 0 6px 18px rgba(0, 0, 0, 0.54);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 2px;
+  min-width: 122px;
+  padding: 7px 12px;
+  background: linear-gradient(180deg, rgba(50, 41, 32, 0.94) 0%, rgba(26, 21, 16, 0.97) 100%);
+  color: #F4E6C8;
+  border: 1.2px solid rgba(196, 160, 88, 0.65);
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.14), 0 3px 10px rgba(0, 0, 0, 0.36);
   cursor: pointer;
-  opacity: 0.84;
-  transition: transform 0.15s ease, filter 0.15s ease, opacity 0.16s ease;
+  text-align: left;
+  transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
 }
-.tm09-cmd-tile:hover:enabled {
-  opacity: 1;
-  transform: translateY(-4px);
-  filter: brightness(1.14);
+.tm09-cmd-btn:hover:enabled {
+  transform: translateY(-2px);
+  filter: brightness(1.12);
   border-color: #F2D186;
 }
-.tm09-cmd-tile.primary {
-  background: linear-gradient(180deg, rgba(143, 34, 26, 0.88) 0%, rgba(87, 18, 13, 0.92) 100%);
-  border-color: #E7C374;
-  color: #FFF5E5;
-  opacity: 0.90;
+.tm09-cmd-btn:active:enabled {
+  transform: translateY(0) scale(0.985);
 }
-.tm09-cmd-tile:disabled {
+.tm09-cmd-btn.primary {
+  background: linear-gradient(180deg, #B22D22 0%, #7C1811 100%);
+  border-color: #F0CB7B;
+  color: #FFF7E8;
+}
+.tm09-cmd-btn.world {
+  background: linear-gradient(180deg, #2E5B55 0%, #1C3C39 100%);
+  border-color: #A8CEBC;
+  color: #EFF9F4;
+}
+.tm09-cmd-btn:disabled {
   opacity: 0.42;
   cursor: default;
+}
+.tm09-cmd-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+.tm09-cmd-sub {
+  font-size: 11px;
+  color: rgba(240, 224, 192, 0.86);
+  letter-spacing: 0.02em;
+  line-height: 1.25;
+  white-space: nowrap;
 }
 
 /* ========== 10 大明实录·传世善本与泥金浑天仪轨 ========== */
 .tm10-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 45%, #231D17 0%, #100D0B 100%);
   color: #1D1712;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
 }
 
 /* Book Spread aligned directly onto bg_10_chronicle_desk.jpg painted pages */
@@ -1047,56 +1224,80 @@ const PALACE_WAR_CSS = `
   box-shadow: 0 22px 46px rgba(0, 0, 0, 0.72);
 }
 
-/* Left Page: Vertical-RL Ming Woodblock Veritable Record (strictly inside ink border) */
+/* Left Page: Crisp Horizontal Classical Folio strictly inside painted ink borders */
 .tm10-left-page {
   position: relative;
   height: 100%;
   min-height: 0;
-  padding: 32px 14px 44px 28px;
+  padding: 46px 24px 48px 34px;
+  box-sizing: border-box;
   display: flex;
-  justify-content: flex-end;
+  flex-direction: column;
   overflow: hidden;
 }
 .tm10-vchronicle {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  height: 100%;
-  max-height: 100%;
+  writing-mode: horizontal-tb;
+  flex: 1;
+  min-height: 0;
   width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
+  overflow-y: auto;
+  overflow-x: hidden;
   scrollbar-width: none;
   -ms-overflow-style: none;
-  font-size: clamp(11.5px, 0.98vw, 14px);
-  line-height: 1.76;
-  letter-spacing: 0.1em;
-  color: #1B1612;
-  padding-bottom: 4px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 13.5px;
+  line-height: 1.85;
+  letter-spacing: 0.04em;
+  color: #1D1712;
+  padding: 2px 4px 8px 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 .tm10-vsection-head {
   font-weight: 700;
-  font-size: clamp(12.5px, 1.08vw, 15.5px);
-  color: #17120E;
-  margin-left: 6px;
+  font-size: 15.5px;
+  color: #8E1E16;
+  letter-spacing: 0.08em;
+  padding-bottom: 5px;
+  border-bottom: 1.5px solid rgba(158, 34, 27, 0.36);
+}
+.tm10-vprose {
+  margin: 0;
+  text-indent: 2em;
+  color: #1F1913;
 }
 .tm10-vhistorian {
-  color: #42261C;
-  margin-left: 8px;
+  margin: 2px 0 0;
+  padding: 8px 11px;
+  background: rgba(158, 34, 27, 0.06);
+  border-left: 3px solid #9E221B;
+  border-radius: 0 3px 3px 0;
+  color: #3D2419;
+  font-size: 13px;
+  line-height: 1.78;
+}
+.tm10-vhistorian-label {
+  font-weight: 700;
+  color: #962018;
+  margin-right: 4px;
 }
 .tm10-spine-title {
   position: absolute;
-  left: 8px;
-  top: 22%;
+  left: 9px;
+  top: 50%;
+  transform: translateY(-50%);
   writing-mode: vertical-rl;
   text-orientation: upright;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.2em;
-  color: #4D4032;
+  letter-spacing: 0.18em;
+  color: #544535;
+  pointer-events: none;
 }
 .tm10-collector-seals {
   position: absolute;
-  left: 10px;
+  left: 14px;
   bottom: 12px;
   display: flex;
   gap: 4px;
@@ -1116,7 +1317,7 @@ const PALACE_WAR_CSS = `
 }
 .tm10-folio-pager {
   position: absolute;
-  right: 12px;
+  right: 16px;
   bottom: 12px;
   display: flex;
   align-items: center;
@@ -1125,10 +1326,12 @@ const PALACE_WAR_CSS = `
 }
 .tm10-page-btn {
   font-family: inherit;
-  font-size: 11px;
-  padding: 2px 7px;
-  background: rgba(242, 232, 212, 0.92);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+  background: rgba(242, 232, 212, 0.94);
   border: 1px solid #6E593F;
+  border-radius: 2px;
   color: #2A2118;
   cursor: pointer;
 }
@@ -1142,7 +1345,8 @@ const PALACE_WAR_CSS = `
   position: relative;
   height: 100%;
   min-height: 0;
-  padding: 12px 14px;
+  padding: 20px 16px 18px 14px;
+  box-sizing: border-box;
   display: grid;
   grid-template-rows: 52% 48%;
   overflow: hidden;
@@ -1353,7 +1557,7 @@ export function createPalaceWarChronicleScreens({
       return;
     }
     sound('scroll', props?.playSfx);
-    props?.onNavigate?.(V4_SCREENS.INK_MAP);
+    props?.onNavigate?.(V4_SCREENS.AFTER_COURT || V4_SCREENS.INK_MAP);
   }
 
   function formatYearCn(y) {
@@ -1490,7 +1694,7 @@ export function createPalaceWarChronicleScreens({
       ),
 
       // Top-Right Carved Return Seal
-      renderReturnSeal({ label: '返回舆图', variant: 'square', onClick: () => goBackMap(props) }),
+      renderReturnSeal({ label: '回紫禁城', variant: 'square', onClick: () => goBackMap(props) }),
 
       // Optional Floating Green-Headed Bamboo Slips Drawer (hidden by default!)
       drawerOpen
@@ -1685,7 +1889,7 @@ export function createPalaceWarChronicleScreens({
                       style: { padding: '2px 9px' },
                       onClick: () => props.onOpenAiDispatch(),
                     },
-                    '灵枢'
+                    'AI设置'
                   )
                 : null,
               h(
@@ -1865,7 +2069,7 @@ export function createPalaceWarChronicleScreens({
       ),
 
       // Top-Right Carved Return Seal
-      renderReturnSeal({ label: '返回舆图', variant: 'square', onClick: () => goBackMap(props) }),
+      renderReturnSeal({ label: '回紫禁城', variant: 'square', onClick: () => goBackMap(props) }),
 
       // Left Half: Frameless Full-Height Transparent Stage Sprite standing in the snow courtyard!
       selected
@@ -2182,7 +2386,7 @@ export function createPalaceWarChronicleScreens({
                           },
                           onClick: () => props.onOpenAiDispatch(),
                         },
-                        '灵枢文风'
+                        'AI设置'
                       )
                     : null
                 )
@@ -2195,7 +2399,7 @@ export function createPalaceWarChronicleScreens({
   }
 
   // =========================================================================
-  // 09 九边烽火·狂草焦墨战卷与漕运金脉
+  // 09 兵部战事 · 可缩放天下军情沙盘
   // =========================================================================
   function FrontierWarScreen(props) {
     const { data, busy, onIntent } = props;
@@ -2209,11 +2413,162 @@ export function createPalaceWarChronicleScreens({
       focus?.garrisonId || garrisons[0]?.id || 'liaodong'
     );
 
+    // Smooth Pan & Zoom state + refs for the War Map
+    const warViewportRef = React.useRef(null);
+    const warZoomRef = React.useRef(1);
+    const warPanRef = React.useRef({ x: 0, y: 0 });
+    const warDragRef = React.useRef({
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      originX: 0,
+      originY: 0,
+      moved: 0,
+    });
+    const [warZoom, setWarZoom] = React.useState(1);
+    const [warPan, setWarPan] = React.useState({ x: 0, y: 0 });
+    const [isPanning, setIsPanning] = React.useState(false);
+    const [smoothZoom, setSmoothZoom] = React.useState(false);
+
+    warZoomRef.current = warZoom;
+    warPanRef.current = warPan;
+
     React.useEffect(() => {
       if (focus?.garrisonId && mil.garrisons?.[focus.garrisonId]) {
         setSelectedGarrisonId(focus.garrisonId);
       }
     }, [focus?.garrisonId]);
+
+    const computeWarBounds = z => {
+      const rect = warViewportRef.current?.getBoundingClientRect?.();
+      const w = rect?.width || 1280;
+      const hPx = rect?.height || 720;
+      const excess = Math.max(0, z - 1);
+      const slackX = z <= 1.02 ? 64 : 48;
+      const slackY = z <= 1.02 ? 40 : 34;
+      return {
+        maxX: (w * excess) / 2 + slackX,
+        maxY: (hPx * excess) / 2 + slackY,
+      };
+    };
+
+    const applyWarZoomAt = (nextZoomRaw, clientX, clientY, smooth = false) => {
+      const prevZoom = warZoomRef.current;
+      const nextZoom = Math.max(0.85, Math.min(3.5, Number(nextZoomRaw.toFixed(3))));
+      const rect = warViewportRef.current?.getBoundingClientRect?.();
+      const cx = rect ? rect.left + rect.width / 2 : 0;
+      const cy = rect ? rect.top + rect.height / 2 : 0;
+      const px = typeof clientX === 'number' ? clientX - cx : 0;
+      const py = typeof clientY === 'number' ? clientY - cy : 0;
+      const ratio = nextZoom / prevZoom;
+      const rawX = px - (px - warPanRef.current.x) * ratio;
+      const rawY = py - (py - warPanRef.current.y) * ratio;
+      const bounds = computeWarBounds(nextZoom);
+      const nextPan = {
+        x: Math.max(-bounds.maxX, Math.min(bounds.maxX, rawX)),
+        y: Math.max(-bounds.maxY, Math.min(bounds.maxY, rawY)),
+      };
+      warZoomRef.current = nextZoom;
+      warPanRef.current = nextPan;
+      setSmoothZoom(smooth);
+      setWarZoom(nextZoom);
+      setWarPan(nextPan);
+    };
+
+    const resetWarView = () => {
+      sound('click', props.playSfx);
+      warZoomRef.current = 1;
+      warPanRef.current = { x: 0, y: 0 };
+      setSmoothZoom(true);
+      setWarZoom(1);
+      setWarPan({ x: 0, y: 0 });
+    };
+
+    const focusGarrisonCamera = garrisonId => {
+      setSelectedGarrisonId(garrisonId);
+      const pin = WAR_V4_GARRISON_PINS[garrisonId];
+      if (!pin) return;
+      const rect = warViewportRef.current?.getBoundingClientRect?.();
+      const w = rect?.width || 1280;
+      const hPx = rect?.height || 720;
+      const targetZoom = Math.max(warZoomRef.current, 1.35);
+      const dx = (pin.x / 100 - 0.5) * w;
+      const dy = (pin.y / 100 - 0.5) * hPx;
+      const bounds = computeWarBounds(targetZoom);
+      const nextPan = {
+        x: Math.max(-bounds.maxX, Math.min(bounds.maxX, -dx * targetZoom)),
+        y: Math.max(-bounds.maxY, Math.min(bounds.maxY, -dy * targetZoom)),
+      };
+      warZoomRef.current = targetZoom;
+      warPanRef.current = nextPan;
+      setSmoothZoom(true);
+      setWarZoom(targetZoom);
+      setWarPan(nextPan);
+    };
+
+    // Non-passive wheel listener anchored around cursor on warViewportRef
+    React.useEffect(() => {
+      const el = warViewportRef.current;
+      if (!el || typeof el.addEventListener !== 'function') return undefined;
+      const onWheel = e => {
+        if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+        e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        applyWarZoomAt(warZoomRef.current * factor, e.clientX, e.clientY, false);
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, []);
+
+    const handleWarPointerDown = e => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+      warDragRef.current = {
+        active: true,
+        pointerId: e.pointerId ?? 1,
+        startX: e.clientX ?? 0,
+        startY: e.clientY ?? 0,
+        originX: warPanRef.current.x,
+        originY: warPanRef.current.y,
+        moved: 0,
+      };
+      setSmoothZoom(false);
+    };
+
+    const handleWarPointerMove = e => {
+      const d = warDragRef.current;
+      if (!d.active) return;
+      const dx = (e.clientX ?? 0) - d.startX;
+      const dy = (e.clientY ?? 0) - d.startY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > d.moved) d.moved = dist;
+      if (dist >= 6 && !isPanning) setIsPanning(true);
+      const bounds = computeWarBounds(warZoomRef.current);
+      const nextPan = {
+        x: Math.max(-bounds.maxX, Math.min(bounds.maxX, d.originX + dx)),
+        y: Math.max(-bounds.maxY, Math.min(bounds.maxY, d.originY + dy)),
+      };
+      warPanRef.current = nextPan;
+      setWarPan(nextPan);
+    };
+
+    const finishWarDrag = () => {
+      if (!warDragRef.current.active) return;
+      warDragRef.current.active = false;
+      warDragRef.current.pointerId = null;
+      setIsPanning(false);
+    };
+
+    const handleWarDoubleClick = e => {
+      if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+      if (warZoomRef.current > 1.18) {
+        resetWarView();
+      } else {
+        sound('scroll', props.playSfx);
+        applyWarZoomAt(1.7, e.clientX, e.clientY, true);
+      }
+    };
 
     const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
     const generalPortraitUrl = assetUrl('portrait_war_general.jpg', props.resolveAssetUrl);
@@ -2278,10 +2633,10 @@ export function createPalaceWarChronicleScreens({
             y: 14.3,
             textAnchor: 'middle',
             dominantBaseline: 'central',
-            fontSize: 9.2,
+            fontSize: 9.5,
             fontWeight: 700,
             fill: active ? '#FCECC2' : '#E2CCA0',
-            fontFamily: '"Noto Serif SC", "Songti SC", serif',
+            fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
           },
           active ? '帅' : '镇'
         )
@@ -2302,11 +2657,10 @@ export function createPalaceWarChronicleScreens({
             width: '26px',
             display: 'flex',
             flexDirection: isLeft ? 'row' : 'row-reverse',
-            zIndex: 4,
+            zIndex: 14,
             pointerEvents: 'none',
           },
         },
-        // Carved antique rosewood roller cylinder + jade/gilt end knobs (`玉轴头`)
         h(
           'div',
           {
@@ -2347,7 +2701,6 @@ export function createPalaceWarChronicleScreens({
             },
           })
         ),
-        // Subtle silk brocade mounting edge (`锦绫边`) bridging roller onto aged parchment
         h('div', {
           style: {
             width: '8px',
@@ -2361,20 +2714,174 @@ export function createPalaceWarChronicleScreens({
       );
     }
 
+    const pinInvScale = 1 / Math.pow(Math.max(1, warZoom), 0.55);
+
     return h(
       'section',
-      { className: 'tm09-root tm-scene-stage', 'aria-label': '九边烽火战卷与漕运金脉' },
+      {
+        ref: warViewportRef,
+        className: 'tm09-root tm-scene-stage' + (isPanning ? ' panning' : ''),
+        'aria-label': '兵部战事 · 天下军情沙盘',
+        onPointerDown: handleWarPointerDown,
+        onPointerMove: handleWarPointerMove,
+        onPointerUp: finishWarDrag,
+        onPointerCancel: finishWarDrag,
+        onPointerLeave: finishWarDrag,
+        onDoubleClick: handleWarDoubleClick,
+      },
       h('style', null, PALACE_WAR_CSS),
-      h('canvas', {
-        ref: frontierCanvasRef,
-        width: 1600,
-        height: 900,
-        className: 'tm-v4-bg-plate',
-        'data-wms-pure-code': 'true',
-        'data-wms-map-mode': 'frontier',
-        style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
-        'aria-hidden': 'true',
-      }),
+
+      // Full-bleed Smooth Pan & Zoom Transformed Layer (canvas + auras + arrows + canal badge + chess pieces in 100% pixel-perfect sync!)
+      h(
+        'div',
+        { className: 'tm09-viewport' },
+        h(
+          'div',
+          {
+            className: 'tm09-panzoom-layer' + (smoothZoom ? ' smooth' : ''),
+            style: {
+              transform: `translate3d(${warPan.x.toFixed(1)}px, ${warPan.y.toFixed(1)}px, 0) scale(${warZoom})`,
+              transformOrigin: 'center center',
+            },
+          },
+          h('canvas', {
+            ref: frontierCanvasRef,
+            width: 1600,
+            height: 900,
+            className: 'tm-v4-bg-plate',
+            'data-wms-pure-code': 'true',
+            'data-wms-map-mode': 'frontier',
+            style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
+            'aria-hidden': 'true',
+          }),
+
+          // Grand Canal Label right along the golden dotted supply line
+          h('div', { className: 'tm09-canal-badge' }, `漕运粮道 ${canalPct}%`),
+
+          // Live Dynamic Garrison Supply Aura + Animated Grand Canal Grain Fleet (100% pure code SVG!)
+          h(
+            'svg',
+            {
+              viewBox: '0 0 100 100',
+              preserveAspectRatio: 'none',
+              style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 7 },
+              'aria-hidden': 'true',
+            },
+            h(
+              'defs',
+              null,
+              h('radialGradient', { id: 'tm09-aura-red' }, h('stop', { offset: '0%', stopColor: '#A8261C', stopOpacity: '0.38' }), h('stop', { offset: '55%', stopColor: '#A8261C', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#A8261C', stopOpacity: '0' })),
+              h('radialGradient', { id: 'tm09-aura-amber' }, h('stop', { offset: '0%', stopColor: '#C49430', stopOpacity: '0.34' }), h('stop', { offset: '55%', stopColor: '#C49430', stopOpacity: '0.12' }), h('stop', { offset: '100%', stopColor: '#C49430', stopOpacity: '0' })),
+              h('radialGradient', { id: 'tm09-aura-jade' }, h('stop', { offset: '0%', stopColor: '#2A7260', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#2A7260', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#2A7260', stopOpacity: '0' }))
+            ),
+            garrisons.map(g => {
+              const pin = WAR_V4_GARRISON_PINS[g.id];
+              if (!pin) return null;
+              const critical = g.arrearsMonths >= 3 || g.morale < 50;
+              const low = !critical && g.supplyDays < 35;
+              const col = critical ? 'url(#tm09-aura-red)' : low ? 'url(#tm09-aura-amber)' : 'url(#tm09-aura-jade)';
+              return h(
+                'g',
+                { key: `aura-${g.id}` },
+                h('circle', { cx: pin.x, cy: pin.y, r: critical ? 11.5 : 9.2, fill: col }),
+                critical
+                  ? h(
+                      'circle',
+                      { cx: pin.x, cy: pin.y, r: 2.2, fill: 'none', stroke: 'rgba(176, 38, 28, 0.72)', strokeWidth: 0.35 },
+                      h('animate', { attributeName: 'r', values: '2.2;7.8', dur: '2.8s', repeatCount: 'indefinite' }),
+                      h('animate', { attributeName: 'opacity', values: '0.8;0', dur: '2.8s', repeatCount: 'indefinite' })
+                    )
+                  : null
+              );
+            }),
+            (() => {
+              const c0 = WAR_V4_FRONTIER_PROJ.project(116.4, 34.8);
+              const c1 = WAR_V4_FRONTIER_PROJ.project(116.6, 37.5);
+              const c2 = WAR_V4_FRONTIER_PROJ.project(117.2, 39.1);
+              const c3 = WAR_V4_FRONTIER_PROJ.project(116.4, 39.92);
+              const canalPath = `M ${c0[0].toFixed(2)} ${c0[1].toFixed(2)} L ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} L ${c3[0].toFixed(2)} ${c3[1].toFixed(2)}`;
+              return h(
+                'g',
+                null,
+                h('path', { d: 'M -1.1 0.3 L 1.2 0 L -1.1 -0.7 Z', fill: '#F4CE72', stroke: '#6E4612', strokeWidth: 0.16 }),
+                h('animateMotion', { dur: '9s', repeatCount: 'indefinite', rotate: 'auto', path: canalPath })
+              );
+            })()
+          ),
+
+          // Dynamic Live War-Front Arrows (drawn strictly when real hostility/active conflict exists)
+          (() => {
+            const hostilePolities = polities.filter(p => Number(p.hostility || 0) >= 80 && !Number(p.truceMonths || 0));
+            const activeGarrison = garrisons.find(g => g.id === 'liaodong');
+            const showLiaodongIncursion =
+              hostilePolities.some(p => String(p.id).includes('jin') || String(p.name).includes('后金') || Number(p.hostility) >= 88) &&
+              activeGarrison &&
+              activeGarrison.morale < 65;
+            if (!showLiaodongIncursion) return null;
+            const pFrom = WAR_V4_FRONTIER_PROJ.project(125.6, 42.9);
+            const pCtrl = WAR_V4_FRONTIER_PROJ.project(123.6, 43.3);
+            const pTo = WAR_V4_FRONTIER_PROJ.project(121.8, 41.5);
+            return h(
+              'svg',
+              {
+                viewBox: '0 0 100 100',
+                preserveAspectRatio: 'none',
+                style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 8 },
+                'aria-hidden': 'true',
+              },
+              h('path', {
+                d: `M ${pFrom[0]} ${pFrom[1]} Q ${pCtrl[0]} ${pCtrl[1]} ${pTo[0]} ${pTo[1]}`,
+                fill: 'none',
+                stroke: 'rgba(138, 30, 22, 0.34)',
+                strokeWidth: 0.56,
+                strokeDasharray: '1.8 1.2',
+              }),
+              h('circle', { cx: pTo[0], cy: pTo[1], r: 0.78, fill: 'rgba(154, 34, 24, 0.48)' })
+            );
+          })(),
+
+          // Clickable Garrison Chess Pieces + Live Beacon Fire Markers inside Transformed Layer
+          garrisons.map(g => {
+            const pin = WAR_V4_GARRISON_PINS[g.id] || { x: 55, y: 45, short: g.name };
+            const isSel = selected && selected.id === g.id;
+            const isAlert = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
+            return h(
+              React.Fragment,
+              { key: g.id },
+              BeaconFx && isAlert
+                ? h(BeaconFx, {
+                    x: pin.x + 3.2,
+                    y: pin.y - 4.5,
+                    active: true,
+                    severity: g.arrearsMonths >= 3 ? 'critical' : 'normal',
+                    size: 30,
+                  })
+                : null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm09-garrison-pin' + (isSel ? ' selected' : ''),
+                  style: {
+                    left: `${pin.x}%`,
+                    top: `${pin.y}%`,
+                    transform: `translate(-50%, -50%) scale(${pinInvScale.toFixed(3)})`,
+                  },
+                  onClick: e => {
+                    e.stopPropagation();
+                    if (warDragRef.current.moved >= 6) return;
+                    sound('click', props.playSfx);
+                    setSelectedGarrisonId(g.id);
+                  },
+                },
+                h(WoodChessSvg, { active: isSel }),
+                h('span', { className: 'tm09-pin-label' }, pin.short)
+              )
+            );
+          })
+        )
+      ),
+
       // Pure-CSS antique rosewood + celadon-jade end-knob scroll rollers with silk brocade edging
       renderScrollRoller('left'),
       renderScrollRoller('right'),
@@ -2383,29 +2890,60 @@ export function createPalaceWarChronicleScreens({
       selected
         ? h(
             'div',
-            { className: 'tm09-header-plaque' },
-            h(
-              'div',
-              { className: 'tm09-header-title' },
-              `九边军务 · ${selected.name}${selected.equippedCannons ? '（红夷火炮列装）' : ''}`
-            ),
+            { className: 'tm09-header-plaque', 'data-war-no-drag': 'true' },
+            h('div', { className: 'tm09-header-title' }, '兵部战事 · 天下军情沙盘'),
             h(
               'div',
               { className: 'tm09-header-sub' },
-              `欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
+              `战事 · ${selected.name}${selected.equippedCannons ? '（红夷火炮列装）' : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
                 (mil.courierQueue || []).length > 0 ? ` ｜ 在途军粮 ${mil.courierQueue.length} 批` : ''
               }`
             )
           )
         : null,
 
-      // Top-Right Carved Return Seal
-      renderReturnSeal({ label: '返回舆图', variant: 'square', onClick: () => goBackMap(props) }),
+      // Top Clickable Theater Quick-Switch Bar (战区快速切换条)
+      garrisons.length > 0
+        ? h(
+            'div',
+            { className: 'tm09-zone-bar', role: 'tablist', 'aria-label': '战区快速切换', 'data-war-no-drag': 'true' },
+            h('span', { className: 'tm09-zone-prefix' }, '战区'),
+            garrisons.map(g => {
+              const pin = WAR_V4_GARRISON_PINS[g.id];
+              const isSel = selected && selected.id === g.id;
+              const isCritical = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
+              return h(
+                'button',
+                {
+                  key: g.id,
+                  type: 'button',
+                  role: 'tab',
+                  'aria-selected': isSel,
+                  className: 'tm09-zone-pill' + (isSel ? ' active' : ''),
+                  title: `定位并查看${pin?.short || g.name}战区（欠饷${g.arrearsMonths}月 · 军心${g.morale}）`,
+                  onClick: () => {
+                    sound('click', props.playSfx);
+                    focusGarrisonCamera(g.id);
+                  },
+                },
+                isCritical ? h('span', { className: 'tm09-zone-dot', 'aria-hidden': 'true' }) : null,
+                h('span', null, pin?.short || g.name)
+              );
+            })
+          )
+        : null,
+
+      // Top-Right Carved Return Seal (`回紫禁城`)
+      h(
+        'div',
+        { 'data-war-no-drag': 'true' },
+        renderReturnSeal({ label: '回紫禁城', variant: 'square', onClick: () => goBackMap(props) })
+      ),
 
       // Northern Frontier Foreign Polities Tags + Sea Policy Toggle
       h(
         'div',
-        { className: 'tm09-polity-strip' },
+        { className: 'tm09-polity-strip', 'data-war-no-drag': 'true' },
         polities.slice(0, 2).map(p =>
           h(
             'span',
@@ -2441,18 +2979,18 @@ export function createPalaceWarChronicleScreens({
             h('div', { className: 'tm09-commander-cord', 'aria-hidden': 'true' }),
             h(
               'div',
-              { className: 'tm09-commander-plaque' },
+              { className: 'tm09-commander-plaque', 'data-war-no-drag': 'true' },
               h(
                 'div',
                 { className: 'tm09-cmd-portrait' },
                 generalPortraitUrl
-                  ? h('img', { src: generalPortraitUrl, alt: WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '九边总兵' })
+                  ? h('img', { src: generalPortraitUrl, alt: WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵' })
                   : null
               ),
               h(
                 'div',
-                { style: { fontSize: '12px', color: '#D7B97E', letterSpacing: '0.16em' } },
-                WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '九边总兵'
+                { style: { fontSize: '12px', color: '#E2C68A', fontWeight: 700, letterSpacing: '0.08em' } },
+                WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵'
               ),
               h(
                 'div',
@@ -2465,136 +3003,63 @@ export function createPalaceWarChronicleScreens({
           )
         : null,
 
-      // Grand Canal Label right along the golden dotted supply line
-      h('div', { className: 'tm09-canal-badge' }, `漕运粮道 ${canalPct}%`),
-
-      // Live Dynamic Garrison Supply Aura + Animated Grand Canal Grain Fleet (100% pure code SVG!)
+      // Floating Crisp Zoom Control Bar (Bottom-Left Above Command Bar)
       h(
-        'svg',
-        {
-          viewBox: '0 0 100 100',
-          preserveAspectRatio: 'none',
-          style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 7 },
-          'aria-hidden': 'true',
-        },
+        'div',
+        { className: 'tm09-zoom-bar', 'data-war-no-drag': 'true' },
         h(
-          'defs',
-          null,
-          h('radialGradient', { id: 'tm09-aura-red' }, h('stop', { offset: '0%', stopColor: '#A8261C', stopOpacity: '0.38' }), h('stop', { offset: '55%', stopColor: '#A8261C', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#A8261C', stopOpacity: '0' })),
-          h('radialGradient', { id: 'tm09-aura-amber' }, h('stop', { offset: '0%', stopColor: '#C49430', stopOpacity: '0.34' }), h('stop', { offset: '55%', stopColor: '#C49430', stopOpacity: '0.12' }), h('stop', { offset: '100%', stopColor: '#C49430', stopOpacity: '0' })),
-          h('radialGradient', { id: 'tm09-aura-jade' }, h('stop', { offset: '0%', stopColor: '#2A7260', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#2A7260', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#2A7260', stopOpacity: '0' }))
-        ),
-        // Live status feathered watercolor halo + pulsing ember ripple when garrison is in distress!
-        garrisons.map(g => {
-          const pin = WAR_V4_GARRISON_PINS[g.id];
-          if (!pin) return null;
-          const critical = g.arrearsMonths >= 3 || g.morale < 50;
-          const low = !critical && g.supplyDays < 35;
-          const col = critical ? 'url(#tm09-aura-red)' : low ? 'url(#tm09-aura-amber)' : 'url(#tm09-aura-jade)';
-          return h(
-            'g',
-            { key: `aura-${g.id}` },
-            h('circle', { cx: pin.x, cy: pin.y, r: critical ? 11.5 : 9.2, fill: col }),
-            critical
-              ? h(
-                  'circle',
-                  { cx: pin.x, cy: pin.y, r: 2.2, fill: 'none', stroke: 'rgba(176, 38, 28, 0.72)', strokeWidth: 0.35 },
-                  h('animate', { attributeName: 'r', values: '2.2;7.8', dur: '2.8s', repeatCount: 'indefinite' }),
-                  h('animate', { attributeName: 'opacity', values: '0.8;0', dur: '2.8s', repeatCount: 'indefinite' })
-                )
-              : null
-          );
-        }),
-        // Animated golden Ming grain barge gliding up the Grand Canal vein (`rotate="auto"`)!
-        (() => {
-          const c0 = WAR_V4_FRONTIER_PROJ.project(116.4, 34.8);
-          const c1 = WAR_V4_FRONTIER_PROJ.project(116.6, 37.5);
-          const c2 = WAR_V4_FRONTIER_PROJ.project(117.2, 39.1);
-          const c3 = WAR_V4_FRONTIER_PROJ.project(116.4, 39.92);
-          const canalPath = `M ${c0[0].toFixed(2)} ${c0[1].toFixed(2)} L ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} L ${c3[0].toFixed(2)} ${c3[1].toFixed(2)}`;
-          return h(
-            'g',
-            null,
-            h('path', { d: 'M -1.1 0.3 L 1.2 0 L -1.1 -0.7 Z', fill: '#F4CE72', stroke: '#6E4612', strokeWidth: 0.16 }),
-            h('animateMotion', { dur: '9s', repeatCount: 'indefinite', rotate: 'auto', path: canalPath })
-          );
-        })()
-      ),
-
-      // Dynamic Live War-Front Arrows (NEVER hardcoded! Drawn strictly when real hostility/active conflict exists!)
-      (() => {
-        const hostilePolities = polities.filter(p => Number(p.hostility || 0) >= 80 && !Number(p.truceMonths || 0));
-        const activeGarrison = garrisons.find(g => g.id === 'liaodong');
-        const showLiaodongIncursion =
-          hostilePolities.some(p => String(p.id).includes('jin') || String(p.name).includes('后金') || Number(p.hostility) >= 88) &&
-          activeGarrison &&
-          activeGarrison.morale < 65;
-        if (!showLiaodongIncursion) return null;
-        const pFrom = WAR_V4_FRONTIER_PROJ.project(125.6, 42.9);
-        const pCtrl = WAR_V4_FRONTIER_PROJ.project(123.6, 43.3);
-        const pTo = WAR_V4_FRONTIER_PROJ.project(121.8, 41.5);
-        return h(
-          'svg',
-          {
-            viewBox: '0 0 100 100',
-            preserveAspectRatio: 'none',
-            style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 8 },
-            'aria-hidden': 'true',
-          },
-          h('path', {
-            d: `M ${pFrom[0]} ${pFrom[1]} Q ${pCtrl[0]} ${pCtrl[1]} ${pTo[0]} ${pTo[1]}`,
-            fill: 'none',
-            stroke: 'rgba(138, 30, 22, 0.28)',
-            strokeWidth: 0.52,
-            strokeDasharray: '1.8 1.2',
-          }),
-          h('circle', { cx: pTo[0], cy: pTo[1], r: 0.72, fill: 'rgba(154, 34, 24, 0.40)' })
-        );
-      })(),
-
-      // Clickable Garrison Chess Pieces + Live Beacon Fire Markers on the Map
-      garrisons.map(g => {
-        const pin = WAR_V4_GARRISON_PINS[g.id] || { x: 55, y: 45, short: g.name };
-        const isSel = selected && selected.id === g.id;
-        const isAlert = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
-        return h(
-          React.Fragment,
-          { key: g.id },
-          BeaconFx && isAlert
-            ? h(BeaconFx, {
-                x: pin.x + 3.2,
-                y: pin.y - 4.5,
-                active: true,
-                severity: g.arrearsMonths >= 3 ? 'critical' : 'normal',
-                size: 32,
-              })
-            : null,
+          'div',
+          { className: 'tm09-zoom-ctrl', role: 'group', 'aria-label': '战事沙盘缩放控制' },
           h(
             'button',
             {
               type: 'button',
-              className: 'tm09-garrison-pin' + (isSel ? ' selected' : ''),
-              style: { left: `${pin.x}%`, top: `${pin.y}%` },
+              className: 'tm09-zoom-btn',
+              title: '缩小战区沙盘',
               onClick: () => {
                 sound('click', props.playSfx);
-                setSelectedGarrisonId(g.id);
+                applyWarZoomAt(warZoomRef.current / 1.2, undefined, undefined, true);
               },
             },
-            h(WoodChessSvg, { active: isSel }),
-            h('span', { className: 'tm09-pin-label' }, pin.short)
+            '−'
+          ),
+          h('span', { className: 'tm09-zoom-readout', 'aria-label': '当前缩放比例' }, `${Math.round(warZoom * 100)}%`),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm09-zoom-btn',
+              title: '放大战区沙盘',
+              onClick: () => {
+                sound('click', props.playSfx);
+                applyWarZoomAt(warZoomRef.current * 1.2, undefined, undefined, true);
+              },
+            },
+            '+'
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm09-zoom-btn reset',
+              title: '重置战区沙盘视角',
+              onClick: resetWarView,
+            },
+            '复位'
           )
-        );
-      }),
+        ),
+        h('span', { className: 'tm09-zoom-hint' }, '滚轮缩放 · 拖动查看战区')
+      ),
 
-      // Bottom Center: 4 Vertical Engraved Dark-Gold Military Command Plaques (1:1 vs Concept Art 09)
+      // Bottom Center: Crisp Horizontal Plain-Chinese Military Command Bar
       h(
         'div',
-        { className: 'tm09-command-bar' },
+        { className: 'tm09-command-bar', 'data-war-no-drag': 'true' },
         h(
           'button',
           {
             type: 'button',
-            className: 'tm09-cmd-tile primary',
+            className: 'tm09-cmd-btn primary',
             disabled: busy || !selected,
             title: '八百里加急拨漕粮二十五万石驰援当前军镇',
             onClick: () => {
@@ -2602,17 +3067,18 @@ export function createPalaceWarChronicleScreens({
                 createPlayerIntent('EXECUTE_OPS', {
                   ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: selected.id }],
                 }),
-                { sfx: 'drum', sealText: '急发粮饷' }
+                { sfx: 'drum', sealText: '紧急运粮' }
               );
             },
           },
-          '急发粮饷'
+          h('span', { className: 'tm09-cmd-title' }, '紧急运粮'),
+          h('span', { className: 'tm09-cmd-sub' }, '拨粮25万石 · 解欠饷')
         ),
         h(
           'button',
           {
             type: 'button',
-            className: 'tm09-cmd-tile',
+            className: 'tm09-cmd-btn',
             disabled: busy || !selected,
             title: '传旨犒赏当前军镇将士提振军心',
             onClick: () => {
@@ -2624,15 +3090,16 @@ export function createPalaceWarChronicleScreens({
               );
             },
           },
-          '犒军振心'
+          h('span', { className: 'tm09-cmd-title' }, '犒赏三军'),
+          h('span', { className: 'tm09-cmd-sub' }, '赏银振心 · 军心+6')
         ),
         h(
           'button',
           {
             type: 'button',
-            className: 'tm09-cmd-tile',
+            className: 'tm09-cmd-btn',
             disabled: busy || (mil.canalIntegrity || 0) >= 0.99,
-            title: '发夫挑浚京杭漕运水道 (+12% 漕脉)',
+            title: '发夫挑浚京杭漕运水道 (+12% 漕运粮道)',
             onClick: () => {
               onIntent(
                 createPlayerIntent('EXECUTE_OPS', {
@@ -2642,13 +3109,14 @@ export function createPalaceWarChronicleScreens({
               );
             },
           },
-          '浚通漕脉'
+          h('span', { className: 'tm09-cmd-title' }, '疏通粮道'),
+          h('span', { className: 'tm09-cmd-sub' }, '修复漕运 · 粮道+12%')
         ),
         h(
           'button',
           {
             type: 'button',
-            className: 'tm09-cmd-tile',
+            className: 'tm09-cmd-btn',
             disabled: busy,
             title: '遣使许开边关马市羁縻休兵半年',
             onClick: () => {
@@ -2656,11 +3124,27 @@ export function createPalaceWarChronicleScreens({
                 createPlayerIntent('EXECUTE_OPS', {
                   ops: [{ type: 'SIGN_FRONTIER_TRUCE' }],
                 }),
-                { sfx: 'bell', sealText: '羁縻休兵' }
+                { sfx: 'bell', sealText: '遣使议和' }
               );
             },
           },
-          '遣使羁縻'
+          h('span', { className: 'tm09-cmd-title' }, '遣使议和'),
+          h('span', { className: 'tm09-cmd-sub' }, '边市羁縻 · 休兵半年')
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tm09-cmd-btn world',
+            disabled: busy,
+            title: '展开坤舆万国舆图，派遣远洋水师与海外列强征伐交涉',
+            onClick: () => {
+              sound('scroll', props.playSfx);
+              props.onNavigate?.(V4_SCREENS.INK_MAP, { mapMode: 'world' });
+            },
+          },
+          h('span', { className: 'tm09-cmd-title' }, '海外战局 ▸'),
+          h('span', { className: 'tm09-cmd-sub' }, '前往世界舆图出征')
         )
       )
     );
@@ -2730,7 +3214,7 @@ export function createPalaceWarChronicleScreens({
           className: 'tm10-close-book-btn',
           onClick: () => goBackMap(props),
         },
-        '合卷归图'
+        '合卷回宫'
       ),
       h(
         'button',
@@ -2754,17 +3238,21 @@ export function createPalaceWarChronicleScreens({
       h(
         'div',
         { className: 'tm10-book-spread' + (bgUrl ? '' : ' fallback-paper') },
-        // Left Page: Genuine writing-mode: vertical-rl Classical Veritable Record
+        // Left Page: Crisp Horizontal Classical Folio strictly inside painted ink borders
         h(
           'div',
           { className: 'tm10-left-page' },
           h(
             'div',
             { className: 'tm10-vchronicle' },
-            h('span', { className: 'tm10-vsection-head' }, `本纪 · ${formatClassicalReignDate(currentEntry?.eraLabel, cal)}`),
-            h('span', null, proseText),
-            h('span', { className: 'tm10-vsection-head', style: { marginRight: '8px' } }, '史臣曰'),
-            h('span', { className: 'tm10-vhistorian' }, historianText)
+            h('div', { className: 'tm10-vsection-head' }, `本纪 · ${formatClassicalReignDate(currentEntry?.eraLabel, cal)}`),
+            h('p', { className: 'tm10-vprose' }, proseText),
+            h(
+              'div',
+              { className: 'tm10-vhistorian' },
+              h('span', { className: 'tm10-vhistorian-label' }, '【史臣曰】'),
+              h('span', null, historianText)
+            )
           ),
           h('div', { className: 'tm10-spine-title' }, `${cal.dynastyName}本纪`),
           h(
@@ -2855,7 +3343,12 @@ export function createPalaceWarChronicleScreens({
               'svg',
               {
                 viewBox: '0 0 260 176',
-                style: { width: '100%', height: '86%', display: 'block' },
+                style: {
+                  width: '100%',
+                  height: '86%',
+                  display: 'block',
+                  fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
+                },
                 role: 'img',
                 'aria-label': '天命仪轨泥金浑天仪',
               },
@@ -2876,30 +3369,30 @@ export function createPalaceWarChronicleScreens({
               h('circle', {
                 cx: 130,
                 cy: 88,
-                r: 23,
-                fill: 'rgba(244, 235, 215, 0.94)',
+                r: 25,
+                fill: 'rgba(244, 235, 215, 0.96)',
                 stroke: moraleScore < 38 ? '#9E221B' : '#9E7B3B',
                 strokeWidth: 2,
               }),
               h(
                 'text',
-                { x: 130, y: 85, textAnchor: 'middle', fill: moraleScore < 38 ? '#9E221B' : '#261C12', fontSize: '10.5', fontWeight: '700' },
+                { x: 130, y: 84, textAnchor: 'middle', fill: moraleScore < 38 ? '#9E221B' : '#261C12', fontSize: '11', fontWeight: '700' },
                 mandateLabel
               ),
               h(
                 'text',
-                { x: 130, y: 99, textAnchor: 'middle', fill: '#5B4935', fontSize: '9' },
+                { x: 130, y: 100, textAnchor: 'middle', fill: '#4E3E2B', fontSize: '10', fontWeight: '600' },
                 `民心 ${moraleScore}`
               ),
               // 4 Cardinal Court Faction Readouts tucked comfortably inward from spine & outer border
-              h('text', { x: 38, y: 38, textAnchor: 'middle', fill: '#2B2218', fontSize: '10.5', fontWeight: '700' }, '内阁清流'),
-              h('text', { x: 38, y: 52, textAnchor: 'middle', fill: '#6D542A', fontSize: '10' }, String(qingliuPow)),
-              h('text', { x: 222, y: 38, textAnchor: 'middle', fill: '#2B2218', fontSize: '10.5', fontWeight: '700' }, '司礼内廷'),
-              h('text', { x: 222, y: 52, textAnchor: 'middle', fill: '#6D542A', fontSize: '10' }, String(eunuchPow)),
-              h('text', { x: 38, y: 132, textAnchor: 'middle', fill: '#2B2218', fontSize: '10.5', fontWeight: '700' }, '九边勋贵'),
-              h('text', { x: 38, y: 146, textAnchor: 'middle', fill: '#6D542A', fontSize: '10' }, String(milPow)),
-              h('text', { x: 222, y: 132, textAnchor: 'middle', fill: '#2B2218', fontSize: '10.5', fontWeight: '700' }, '外戚宗室'),
-              h('text', { x: 222, y: 146, textAnchor: 'middle', fill: '#6D542A', fontSize: '10' }, String(kinPow))
+              h('text', { x: 38, y: 38, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '内阁清流'),
+              h('text', { x: 38, y: 54, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(qingliuPow)),
+              h('text', { x: 222, y: 38, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '司礼内廷'),
+              h('text', { x: 222, y: 54, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(eunuchPow)),
+              h('text', { x: 38, y: 132, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '边镇勋贵'),
+              h('text', { x: 38, y: 148, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(milPow)),
+              h('text', { x: 222, y: 132, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '外戚宗室'),
+              h('text', { x: 222, y: 148, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(kinPow))
             )
           ),
 
@@ -2932,7 +3425,12 @@ export function createPalaceWarChronicleScreens({
               'svg',
               {
                 viewBox: '0 0 260 128',
-                style: { width: '100%', height: '84%', display: 'block' },
+                style: {
+                  width: '100%',
+                  height: '84%',
+                  display: 'block',
+                  fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
+                },
                 role: 'img',
                 'aria-label': '天下六民水墨山峦周期势',
               },
@@ -2977,10 +3475,10 @@ export function createPalaceWarChronicleScreens({
                     'text',
                     {
                       x: pk.baseX,
-                      y: 117,
+                      y: 118,
                       textAnchor: 'middle',
-                      fill: stressed ? '#8E1D15' : '#261E16',
-                      fontSize: '10.5',
+                      fill: stressed ? '#8E1D15' : '#221A12',
+                      fontSize: '11',
                       fontWeight: '700',
                     },
                     pk.label
@@ -2991,8 +3489,9 @@ export function createPalaceWarChronicleScreens({
                       x: pk.baseX,
                       y: Math.max(12, tipY - 4),
                       textAnchor: 'middle',
-                      fill: stressed ? '#9E221B' : '#4C4338',
-                      fontSize: '8.5',
+                      fill: stressed ? '#9E221B' : '#3E362C',
+                      fontSize: '10',
+                      fontWeight: '700',
                     },
                     `${g.satisfaction ?? 50}`
                   )

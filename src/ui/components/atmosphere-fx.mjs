@@ -110,10 +110,10 @@ export const ATMOSPHERE_FX_CSS = `
 .tm-fx-seal-subtext {
   margin-top: 6px;
   text-align: center;
-  font-family: "LXGW WenKai", "STKaiti", "KaiTi", serif;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
   font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.22em;
+  letter-spacing: 0.18em;
   color: #8D1C16;
   text-shadow: 0 1px 6px rgba(246, 237, 222, 0.92);
 }
@@ -131,7 +131,7 @@ export const ATMOSPHERE_FX_CSS = `
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm-fx-abacus-title {
   font-size: 13.5px;
@@ -262,7 +262,7 @@ export const ATMOSPHERE_FX_CSS = `
   display: flex;
   align-items: center;
   gap: 10px;
-  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm-fx-brush-label {
   min-width: 44px;
@@ -910,7 +910,7 @@ export function createAtmosphereFx({ React } = {}) {
               fill: '#F9EFE1',
               fontSize: rows > 2 ? '19' : '29',
               fontWeight: '700',
-              style: { fontFamily: '"STKaiti", "KaiTi", "Noto Serif SC", serif' },
+              style: { fontFamily: 'var(--tm-display, "KaiTi", "STKaiti", serif)' },
             },
             rawChars[idx]
           )

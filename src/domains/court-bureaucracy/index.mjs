@@ -799,6 +799,137 @@ export const CourtBureaucracyModule = Object.freeze({
         };
       },
     },
+
+    SET_GOVERNANCE_MODE: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SYSTEM],
+      validate(_state, op) {
+        const valid = ['personal', 'chancellor', 'eunuch'];
+        if (!valid.includes(op.mode)) {
+          return { ok: false, code: 'INVALID_GOVERNANCE_MODE', reason: '无效的治国理政模式' };
+        }
+        return { ok: true, summary: `调整治国方式为 ${op.mode}` };
+      },
+      apply(state, op) {
+        const court = structuredClone(state.court);
+        const prevMode = court.governanceMode || 'personal';
+        court.governanceMode = op.mode;
+        if (op.mode === 'personal') {
+          court.delegatedMonths = 0;
+        } else if (prevMode === 'personal') {
+          court.delegatedMonths = Math.max(1, Number(court.delegatedMonths || 0));
+        }
+        if (op.mode === 'chancellor') {
+          court.cabinetVsEunuchBalance = clamp100((court.cabinetVsEunuchBalance ?? 50) + 8);
+        } else if (op.mode === 'eunuch') {
+          court.cabinetVsEunuchBalance = clamp100((court.cabinetVsEunuchBalance ?? 50) - 10);
+        }
+        const modeLabel =
+          op.mode === 'chancellor' ? '全权委政内阁首辅' : op.mode === 'eunuch' ? '司礼监秉笔代批' : '乾纲独断 · 皇帝亲政';
+        return {
+          slicePatches: { court },
+          summary: `朝政模式切换：${modeLabel}`,
+          previewImpact: { governanceMode: op.mode, delegatedMonths: court.delegatedMonths },
+          events: [
+            {
+              type: 'GOVERNANCE_MODE_CHANGED',
+              visibility: VISIBILITY_LEVELS.COURT,
+              payload: { prevMode, mode: op.mode, modeLabel },
+            },
+          ],
+        };
+      },
+    },
+
+    DELEGATE_RESOLVE_MEMORIALS: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SYSTEM],
+      validate(_state, op) {
+        if (!['chancellor', 'eunuch'].includes(op.delegateRole)) {
+          return { ok: false, code: 'INVALID_DELEGATE_ROLE', reason: '须指定首辅或司礼监代为批阅' };
+        }
+        return { ok: true, summary: '委任重臣代批御案积压奏折' };
+      },
+      apply(state, op) {
+        const court = structuredClone(state.court);
+        const isEunuch = op.delegateRole === 'eunuch';
+        const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
+        const holderId = court.offices?.[officeKey];
+        const delegate = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
+        const pending = Array.isArray(court.pendingMemorials) ? court.pendingMemorials : [];
+        const resolvedTitles = pending.map(m => m.title);
+        court.pendingMemorials = [];
+        court.delegatedMonths = Number(court.delegatedMonths || 0) + 1;
+
+        if (delegate) {
+          const faction = court.factions?.[delegate.factionId];
+          if (faction) {
+            faction.power = clamp100(faction.power + (isEunuch ? 6 : 5));
+          }
+          delegate.ambition = clamp100((delegate.ambition ?? 40) + 3);
+          delegate.prestige = clamp100((delegate.prestige ?? 60) + 4);
+        }
+        court.cabinetVsEunuchBalance = clamp100((court.cabinetVsEunuchBalance ?? 50) + (isEunuch ? -6 : 6));
+
+        const roleLabel = isEunuch ? '司礼监掌印' : '内阁首辅';
+        const holderName = delegate?.name || roleLabel;
+        return {
+          slicePatches: { court },
+          summary: `${roleLabel}·${holderName}已代批御案奏折 ${resolvedTitles.length} 份`,
+          previewImpact: {
+            delegateRole: op.delegateRole,
+            delegateName: holderName,
+            resolvedCount: resolvedTitles.length,
+            resolvedTitles,
+          },
+          events: [
+            {
+              type: 'DELEGATE_GOVERNANCE_REPORT',
+              visibility: VISIBILITY_LEVELS.COURT,
+              payload: {
+                delegateRole: op.delegateRole,
+                roleLabel,
+                delegateName: holderName,
+                resolvedCount: resolvedTitles.length,
+                resolvedTitles,
+                delegatedMonths: court.delegatedMonths,
+              },
+            },
+          ],
+        };
+      },
+    },
+
+    DISMISS_MEMORIAL_BY_RESCRIPT: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SYSTEM],
+      validate(state, op) {
+        const idx = (state.court.pendingMemorials || []).findIndex(m => m.id === op.memorialId);
+        if (idx < 0) {
+          return { ok: false, code: 'MEMORIAL_NOT_FOUND', reason: '该奏折已批结归档' };
+        }
+        return { ok: true, summary: '御笔手写朱批归档' };
+      },
+      apply(state, op) {
+        const court = structuredClone(state.court);
+        const idx = court.pendingMemorials.findIndex(m => m.id === op.memorialId);
+        const [mem] = court.pendingMemorials.splice(idx, 1);
+        return {
+          slicePatches: { court },
+          summary: `御笔亲批《${mem.title}》已用印颁行`,
+          previewImpact: { memorialId: mem.id, title: mem.title },
+          events: [
+            {
+              type: 'MEMORIAL_RESCRIPTED',
+              visibility: VISIBILITY_LEVELS.COURT,
+              payload: {
+                memorialId: mem.id,
+                title: mem.title,
+                rescriptText: String(op.rescriptText || '钦此').slice(0, 180),
+                handwritten: true,
+              },
+            },
+          ],
+        };
+      },
+    },
   },
 
   phases: {
@@ -828,6 +959,43 @@ export const CourtBureaucracyModule = Object.freeze({
         });
       }
       court.queuedEdicts = [];
+      // If Emperor has delegated court governance (全权委政首辅 / 司礼监代批), simulate monthly regent drift!
+      const govMode = court.governanceMode || 'personal';
+      if (govMode === 'chancellor' || govMode === 'eunuch') {
+        const isEunuch = govMode === 'eunuch';
+        const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
+        const holderId = court.offices?.[officeKey];
+        const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
+        court.delegatedMonths = Number(court.delegatedMonths || 0) + 1;
+        const autoHandledCount = Math.min(2, court.pendingMemorials.length);
+        const autoTitles = [];
+        for (let i = 0; i < autoHandledCount; i++) {
+          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent');
+          if (dropIdx >= 0) {
+            const [removed] = court.pendingMemorials.splice(dropIdx, 1);
+            if (removed?.title) autoTitles.push(removed.title);
+          }
+        }
+        if (holder) {
+          const f = court.factions?.[holder.factionId];
+          if (f) f.power = clamp100(f.power + 3);
+          holder.ambition = clamp100((holder.ambition ?? 40) + 2);
+          holder.prestige = clamp100((holder.prestige ?? 60) + 2);
+        }
+        events.push({
+          type: 'DELEGATE_GOVERNANCE_REPORT',
+          visibility: VISIBILITY_LEVELS.COURT,
+          payload: {
+            delegateRole: govMode,
+            roleLabel: isEunuch ? '司礼监掌印' : '内阁首辅',
+            delegateName: holder?.name || (isEunuch ? '司礼监' : '首辅'),
+            resolvedCount: autoTitles.length,
+            resolvedTitles: autoTitles,
+            delegatedMonths: court.delegatedMonths,
+          },
+        });
+      }
+
       return { slicePatches: { court }, events };
     },
 
@@ -949,6 +1117,43 @@ export const CourtBureaucracyModule = Object.freeze({
             },
           });
         }
+      }
+
+      // If Emperor has delegated court governance (全权委政首辅 / 司礼监代批), simulate monthly regent drift!
+      const govMode = court.governanceMode || 'personal';
+      if (govMode === 'chancellor' || govMode === 'eunuch') {
+        const isEunuch = govMode === 'eunuch';
+        const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
+        const holderId = court.offices?.[officeKey];
+        const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
+        court.delegatedMonths = Number(court.delegatedMonths || 0) + 1;
+        const autoHandledCount = Math.min(2, court.pendingMemorials.length);
+        const autoTitles = [];
+        for (let i = 0; i < autoHandledCount; i++) {
+          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent');
+          if (dropIdx >= 0) {
+            const [removed] = court.pendingMemorials.splice(dropIdx, 1);
+            if (removed?.title) autoTitles.push(removed.title);
+          }
+        }
+        if (holder) {
+          const f = court.factions?.[holder.factionId];
+          if (f) f.power = clamp100(f.power + 3);
+          holder.ambition = clamp100((holder.ambition ?? 40) + 2);
+          holder.prestige = clamp100((holder.prestige ?? 60) + 2);
+        }
+        events.push({
+          type: 'DELEGATE_GOVERNANCE_REPORT',
+          visibility: VISIBILITY_LEVELS.COURT,
+          payload: {
+            delegateRole: govMode,
+            roleLabel: isEunuch ? '司礼监掌印' : '内阁首辅',
+            delegateName: holder?.name || (isEunuch ? '司礼监' : '首辅'),
+            resolvedCount: autoTitles.length,
+            resolvedTitles: autoTitles,
+            delegatedMonths: court.delegatedMonths,
+          },
+        });
       }
 
       return { slicePatches: { court }, events };

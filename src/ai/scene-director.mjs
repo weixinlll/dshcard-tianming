@@ -213,6 +213,147 @@ export const THEATER_VENUE_SPECS = Object.freeze({
       mood: '机警',
     },
   }),
+  imperial_clinic: Object.freeze({
+    id: 'imperial_clinic',
+    title: '太医院请脉调理',
+    subtitle: '养心暖阁 · 调摄龙体',
+    backdropKey: 'bg_14_imperial_morning_chamber.jpg',
+    atmosphereKind: 'incense',
+    targetDayPhase: 'midday_rest',
+    partnerKindDefault: 'physician',
+    maxTurns: 3,
+    activityDelta: {
+      energyCost: 0,
+      energyRecover: 1,
+      healthDelta: 10,
+      stressDelta: -16,
+      prestigeDelta: 0,
+      dreadDelta: 0,
+      talentKey: null,
+      talentDelta: 0,
+      mood: '清朗',
+    },
+  }),
+  grand_hunt: Object.freeze({
+    id: 'grand_hunt',
+    title: '皇家秋狝围猎',
+    subtitle: '南海子猎苑 · 驰马校猎',
+    backdropKey: 'bg_15_leopard_house_archery.jpg',
+    atmosphereKind: 'lantern',
+    targetDayPhase: 'after_court',
+    partnerKindDefault: 'minister_war',
+    maxTurns: 4,
+    activityDelta: {
+      energyCost: 1,
+      healthDelta: 6,
+      stressDelta: -12,
+      prestigeDelta: 4,
+      dreadDelta: 2,
+      talentKey: 'martial',
+      talentDelta: 5,
+      mood: '豪迈',
+    },
+  }),
+  imperial_academy: Object.freeze({
+    id: 'imperial_academy',
+    title: '国子监临雍讲学',
+    subtitle: '彝伦堂 · 考校举子',
+    backdropKey: 'bg_20_wenhua_study.jpg',
+    atmosphereKind: 'incense',
+    targetDayPhase: 'midday_rest',
+    partnerKindDefault: 'minister_scholar',
+    maxTurns: 4,
+    activityDelta: {
+      energyCost: 1,
+      healthDelta: 0,
+      stressDelta: -4,
+      prestigeDelta: 5,
+      dreadDelta: 0,
+      talentKey: 'learning',
+      talentDelta: 6,
+      mood: '清朗',
+    },
+  }),
+  court_banquet: Object.freeze({
+    id: 'court_banquet',
+    title: '奉天殿赐宴群臣',
+    subtitle: '丹陛飞觞 · 笼络百官',
+    backdropKey: 'bg_21_midday_banquet.jpg',
+    atmosphereKind: 'lantern',
+    targetDayPhase: 'after_court',
+    partnerKindDefault: 'minister_any',
+    maxTurns: 4,
+    activityDelta: {
+      energyCost: 1,
+      healthDelta: 0,
+      stressDelta: -8,
+      prestigeDelta: 6,
+      dreadDelta: 0,
+      talentKey: 'statecraft',
+      talentDelta: 4,
+      mood: '愉悦',
+    },
+  }),
+  capital_market: Object.freeze({
+    id: 'capital_market',
+    title: '京师东市微服',
+    subtitle: '出宫逛市 · 奇珍茶肆',
+    backdropKey: 'bg_12_night_market_beijing.jpg',
+    atmosphereKind: 'lantern',
+    targetDayPhase: 'after_court',
+    partnerKindDefault: 'market_folk',
+    maxTurns: 4,
+    activityDelta: {
+      energyCost: 1,
+      healthDelta: 0,
+      stressDelta: -10,
+      prestigeDelta: 2,
+      dreadDelta: 0,
+      talentKey: 'statecraft',
+      talentDelta: 4,
+      mood: '明察',
+    },
+  }),
+  royal_temple: Object.freeze({
+    id: 'royal_temple',
+    title: '天坛郊外祈福',
+    subtitle: '圜丘松柏 · 祭天安民',
+    backdropKey: 'bg_19_observatory_night.jpg',
+    atmosphereKind: 'incense',
+    targetDayPhase: 'dawn_wake',
+    partnerKindDefault: 'temple_officer',
+    maxTurns: 4,
+    activityDelta: {
+      energyCost: 1,
+      healthDelta: 4,
+      stressDelta: -14,
+      prestigeDelta: 5,
+      dreadDelta: 0,
+      talentKey: 'mysticism',
+      talentDelta: 5,
+      mood: '玄静',
+    },
+  }),
+  foreign_embassy: Object.freeze({
+    id: 'foreign_embassy',
+    title: '鸿胪寺会番使',
+    subtitle: '四夷馆 · 万国邦交',
+    backdropKey: 'bg_07_warm_pavilion.jpg',
+    atmosphereKind: 'incense',
+    targetDayPhase: 'midday_rest',
+    partnerKindDefault: 'foreign_envoy',
+    maxTurns: 4,
+    activityDelta: {
+      energyCost: 1,
+      healthDelta: 0,
+      stressDelta: -2,
+      prestigeDelta: 6,
+      dreadDelta: 3,
+      talentKey: 'statecraft',
+      talentDelta: 5,
+      mood: '深沉',
+    },
+  }),
 });
 
 function pickPortraitForMinister(m) {
@@ -332,6 +473,59 @@ function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceivedView,
   }
 
   // Venue-driven dynamic casting
+  if (venueId === 'imperial_clinic') {
+    return {
+      kind: 'citizen',
+      id: 'imperial_physician',
+      name: '太医院院判',
+      title: '太医院院判 · 御医',
+      factionName: '太医院',
+      portraitFile: 'portrait_elder_cabinet.jpg',
+      spriteKey: 'sprite_elder_cabinet.webp',
+      archetype: 'imperial_physician',
+      bio: '太医院资深院判，精研岐黄养生与安神调理之道。',
+    };
+  }
+  if (venueId === 'capital_market') {
+    return {
+      kind: 'citizen',
+      id: 'folk_merchant',
+      name: '汪伯年',
+      title: '通州商帮执耳',
+      factionName: '江南商帮',
+      portraitFile: 'portrait_merchant_salt.jpg',
+      spriteKey: 'sprite_merchant_salt.webp',
+      archetype: 'salt_merchant',
+      bio: '徽州大盐商，常驻京师东市茶肆，通晓盐引海贸与市井行情。',
+    };
+  }
+  if (venueId === 'royal_temple') {
+    return {
+      kind: 'citizen',
+      id: 'astrologer_chief',
+      name: '钦天监监正',
+      title: '钦天监监正 · 礼官',
+      factionName: '太常礼官',
+      portraitFile: 'portrait_elder_cabinet.jpg',
+      spriteKey: 'sprite_elder_cabinet.webp',
+      archetype: 'mystic_scholar',
+      bio: '掌观云气节气与南郊圜丘祭天大典，素以清正稳重闻名。',
+    };
+  }
+  if (venueId === 'foreign_embassy') {
+    return {
+      kind: 'citizen',
+      id: 'foreign_envoy',
+      name: '鸿胪寺礼官与泰西番使',
+      title: '鸿胪寺序班 · 四夷馆译官',
+      factionName: '万国使团',
+      portraitFile: 'portrait_revenue_scholar.jpg',
+      spriteKey: 'sprite_revenue_scholar.webp',
+      archetype: 'foreign_envoy',
+      bio: '引领泰西商使与朝鲜、南洋贡使候见，携海图火炮样本议定通商结盟。',
+    };
+  }
+
   if (venueId === 'incognito_beijing') {
     const citizenArchetypes = [
       {
@@ -879,6 +1073,258 @@ function buildOpeningOfflineDrama(venueId, partner, snap, perceivedView) {
     };
   }
 
+  if (venueId === 'imperial_clinic') {
+    return {
+      title: `养心暖阁 · 太医院请脉调理`,
+      stageDirection: `养心殿东暖阁药香温润，艾草清气氤氲。${partner.name}轻置紫檀脉枕于榻侧，三指搭脉凝神静候片刻，躬身奉上一盏刚煎好的辽东老参安神汤。`,
+      npcSpeech: `微臣恭请圣安！观陛下脉象虽因连日批红略见弦紧，幸而元气深厚、根基尚固。微臣已配好人参茯神归脾汤，再辅以舒筋导引，定可令圣躬舒泰、精力复振——不知陛下近日是想温补静养，还是顺便问一问宫中丹药忌讳？`,
+      partnerMood: '恭谨关切',
+      innerThought: `（圣上日理万机，若能劝得陛下静心休养片刻，远胜百副奇药！）`,
+      trust: 76,
+      fear: 20,
+      tension: 18,
+      choices: [
+        {
+          id: 'ic_tonic',
+          stanceTag: '温补',
+          tone: '温言抚慰',
+          label: `接过药盏饮尽：「有劳院判费心，朕确实觉察眉间郁结，今番且依方静养」`,
+          previewHint: '大增龙体安康、大幅减压并复振精力',
+        },
+        {
+          id: 'ic_elixir_warn',
+          stanceTag: '辨伪',
+          tone: '笑里藏刀',
+          label: `拂袖轻问：「外间方士常献金石长生丹，卿实话告诉朕，那些方子有几分毒？」`,
+          previewHint: '增长玄修格物与帝王心术',
+        },
+        {
+          id: 'ic_court_care',
+          stanceTag: '体恤',
+          tone: '随性戏谑',
+          label: `舒眉微笑：「也替朕配几副温补汤药，赏赐坤宁宫与几位老阁臣」`,
+          previewHint: '舒缓劳心并广布圣恩',
+        },
+      ],
+    };
+  }
+
+  if (venueId === 'grand_hunt') {
+    return {
+      title: `南海子秋狝 · 驰马围猎耀天威`,
+      stageDirection: `京南南海子皇家猎苑秋草连天，三千禁军虎贲张开羽翼合围林麓。号角齐鸣间，一头雪白梅花鹿跃出灌木！${partner.name}勒马指向东坡，眸光炽热。`,
+      npcSpeech: `万岁请看！那头白鹿正往东坡疾驰！陛下亲御龙驹行秋狝大礼，三军将士无不振奋！如今${snap.worstGarrison.name}尚需整军经武，不知陛下是欲亲发鸣镝一箭定乾坤，还是趁猎苑行营与臣等议一议京营军纪？`,
+      partnerMood: '豪情激昂',
+      innerThought: `（天子亲临校猎，正可让满朝文武看看什么叫尚武英主！）`,
+      trust: 64,
+      fear: 28,
+      tension: 44,
+      choices: [
+        {
+          id: 'gh_shoot',
+          stanceTag: '神射',
+          tone: '随性戏谑',
+          label: `拍马挽弓长笑：「看朕一箭贯云！赏三军酒肉，今日猎苑不醉不归！」`,
+          previewHint: '大涨弓马武略、龙体与军心',
+        },
+        {
+          id: 'gh_inspect',
+          stanceTag: '整军',
+          tone: '拍案震怒',
+          label: `勒马凝视行阵：「射鹿易，肃贪难！趁今番秋狝，把京营吃空饷的蠹虫给朕揪出来！」`,
+          previewHint: '振扬帝威并震慑军中积弊',
+        },
+        {
+          id: 'gh_talk',
+          stanceTag: '论兵',
+          tone: '温言抚慰',
+          label: `行营篝火旁并坐：「且慢追猎，卿把关外最新敌情与练兵实策细细道来」`,
+          previewHint: '融洽将心并稳固边防筹谋',
+        },
+      ],
+    };
+  }
+
+  if (venueId === 'imperial_academy') {
+    return {
+      title: `国子监彝伦堂 · 临雍讲学拔英才`,
+      stageDirection: `国子监古柏森森，彝伦堂内外数百名监生与寒门举子青衫肃立。御案前摊开三份锋芒毕露的治国策论，${partner.name}双手捧呈，眼中满含期许。`,
+      npcSpeech: `陛下亲行临雍大典，京师士林无不感奋！这三份策论里，一论均赋清丈、一论水利实学、一论守边筹饷（目下太仓积欠约 ${snap.arrearsWan} 万两），皆非空谈八股之作。伏请陛下亲定策题，明示朝廷取士所向！`,
+      partnerMood: '欣然期许',
+      innerThought: `（若天子力倡经世实学、不拘一格拔寒门，天下俊才必归心紫禁！）`,
+      trust: 66,
+      fear: 20,
+      tension: 34,
+      choices: [
+        {
+          id: 'ia_practical',
+          stanceTag: '实学',
+          tone: '温言抚慰',
+          label: `提笔御题策问：「空谈误国，实干兴邦！凡精于农政、火器、算学者，皆可破格录用！」`,
+          previewHint: '大涨圣学文采与清流贤望',
+        },
+        {
+          id: 'ia_debate',
+          stanceTag: '考校',
+          tone: '笑里藏刀',
+          label: `目光扫过诸生：「若有人问你们，民心（${snap.morale}）与国库银两孰重，你们敢说真话么？」`,
+          previewHint: '增长帝王心术并激出奇策',
+        },
+        {
+          id: 'ia_praise',
+          stanceTag: '雅赏',
+          tone: '随性戏谑',
+          label: `朗声笑赞：「这几位寒门举子笔锋犀利，今日一律赐宴翰林院，记名待擢！」`,
+          previewHint: '舒缓劳心并广收士林人心',
+        },
+      ],
+    };
+  }
+
+  if (venueId === 'court_banquet') {
+    return {
+      title: `奉天殿恩荣御宴 · 赐酒群臣探丹心`,
+      stageDirection: `奉天殿丹陛上下红漆食案林立，教坊丝竹悠扬。文武勋贵按品就座，酒过三巡微醺渐起，白日朝会剑拔弩张的气氛悄然化为杯觥交错间的暗流。${partner.name}离席捧杯伏拜。`,
+      npcSpeech: `陛下大宴百官，文武同欢，臣等感戴天恩！酒酣耳热之际，臣敢冒死奏一句白日殿上不便明说的实话：如今各部不是缺人手，而是互相掣肘怕担骂名——陛下今日特赐微臣御酒，可是有肺腑密旨要托付？`,
+      partnerMood: '微醺恳挚',
+      innerThought: `（御宴赐酒乃天大恩宠，既能借酒表忠，也能趁机看看圣上真正倚重哪一派！）`,
+      trust: 62,
+      fear: 28,
+      tension: 42,
+      choices: [
+        {
+          id: 'cb_trust',
+          stanceTag: '恩宠',
+          tone: '温言抚慰',
+          label: `亲扶起身赐金爵：「满饮此杯！放手替朕把实事办成，流言蜚语朕替你挡着」`,
+          previewHint: '大增群臣归心与皇威',
+        },
+        {
+          id: 'cb_probe',
+          stanceTag: '权衡',
+          tone: '笑里藏刀',
+          label: `微笑举杯望向席间：「酒席上人人称忠，卿且悄悄告诉朕，谁的杯中酒最难咽？」`,
+          previewHint: '增长心术，摸清派系暗流',
+        },
+        {
+          id: 'cb_warn',
+          stanceTag: '警醒',
+          tone: '拍案震怒',
+          label: `举樽环视百官：「此酒虽醇，莫忘关外将士饮雪！今岁政绩不佳者，莫怪朕不讲情面」`,
+          previewHint: '席间立威，提振圣望',
+        },
+      ],
+    };
+  }
+
+  if (venueId === 'capital_market') {
+    return {
+      title: `京师东市聚珍坊 · 微服逛市察民商`,
+      stageDirection: `换下龙袍出东华门数里，京师东市商坊车水马龙，古玩阁、绸缎庄与茶肆幌子招展。二楼雅间里，${partner.name}正拨着紫檀算盘查点江南船货，见你青衫落座含笑拱手。`,
+      npcSpeech: `哎呀，看公子气度非凡！眼下东市里生丝、西洋自鸣钟与两淮盐引一日三价，百姓米粮也紧得很。在下走南闯北二十年，敢问公子今日出宫——呃，今日出游，是想淘些奇珍异宝，还是打听京城银粮行情背后真正的门道？`,
+      partnerMood: '精明热络',
+      innerThought: `（这位年轻贵公子举止沉稳、随从皆带铁血气，绝非寻常富户，须得机灵应对！）`,
+      trust: 50,
+      fear: 20,
+      tension: 40,
+      choices: [
+        {
+          id: 'cm_trade',
+          stanceTag: '察商',
+          tone: '笑里藏刀',
+          label: `轻摇折扇含笑：「少绕弯子，把京城米盐囤积居奇与海贸白银流向说透，少不了你的好处」`,
+          previewHint: '暗察商情漏税，大增帝王心术',
+        },
+        {
+          id: 'cm_folk',
+          stanceTag: '体民',
+          tone: '温言抚慰',
+          label: `斟茶相询：「且讲讲寻常百姓今年米价炭价过得如何，官府税吏可有苛索？」`,
+          previewHint: '体察真实民意，安抚坊市并减压',
+        },
+        {
+          id: 'cm_reveal',
+          stanceTag: '亮出龙佩',
+          tone: '拍案震怒',
+          label: `拍出腰间盘龙御玉佩冷笑：「你方才差点说漏嘴的两个字，朕听得清清楚楚！」`,
+          previewHint: '当场震慑豪商，逼出暗账现银',
+        },
+      ],
+    };
+  }
+
+  if (venueId === 'royal_temple') {
+    return {
+      title: `南郊天坛圜丘 · 焚香祭天祈丰年`,
+      stageDirection: `御驾出正阳门抵南郊天坛，古柏参天、钟磬清越。白玉圜丘之上青烟直上云霄，${partner.name}捧着新绘节气星象表侍立阶前，神色澄明肃穆。`,
+      npcSpeech: `微臣恭迎圣驾！今日南郊风清气朗、瑞云环日，正宜陛下焚香告天、为四海苍生祈求风调雨顺。宫墙之内万机劳神，偶出郊野听松风清钟，最能涵养圣心——不知陛下此番祭天祈福，最愿为社稷祈求何种祥瑞？`,
+      partnerMood: '肃穆澄明',
+      innerThought: `（天子虔诚祭天、心系苍生，既可安定民心，也能趁郊外清静一解连日劳顿。）`,
+      trust: 72,
+      fear: 18,
+      tension: 20,
+      choices: [
+        {
+          id: 'rt_pray',
+          stanceTag: '祈民',
+          tone: '温言抚慰',
+          label: `亲拈三炷心香肃立：「不为朕一人求长生，只愿四海丰稔、兵戈早息、百姓安居！」`,
+          previewHint: '大幅减压并提振天命威望与玄修',
+        },
+        {
+          id: 'rt_omen',
+          stanceTag: '问象',
+          tone: '笑里藏刀',
+          label: `负手望云低声问：「来年各省水旱丰歉，钦天监推演的实话究竟怎样？」`,
+          previewHint: '洞察灾祥预兆，增长玄修与心术',
+        },
+        {
+          id: 'rt_rest',
+          stanceTag: '听钟',
+          tone: '随性戏谑',
+          label: `松下烹泉静坐：「今日暂忘案头折子，陪朕听半个时辰松涛古钟」`,
+          previewHint: '极大舒缓劳心并恢复龙体安康',
+        },
+      ],
+    };
+  }
+
+  if (venueId === 'foreign_embassy') {
+    return {
+      title: `鸿胪寺四夷馆 · 会见番使议邦交`,
+      stageDirection: `鸿胪寺四夷馆朱柱高悬坤舆万国全图，红案上摆着西洋望远镜、自鸣钟与红夷炮缩样，一旁朝鲜与南洋藩属贡使捧表候见。${partner.name}趋前施礼，满堂屏息。`,
+      npcSpeech: `启禀大明皇帝陛下！泰西商使携红夷重炮铸法与美洲白银，求准于东南口岸开市通商；藩属使节亦献方物并密报海上与塞外风声。敢问陛下欲准其互市引进火器、厚赐结盟，还是先振天朝国威再议岁贡海税？`,
+      partnerMood: '敬畏试探',
+      innerThought: `（大明新君气度非凡，今日一言将定东南海贸与万国朝贡格局！）`,
+      trust: 56,
+      fear: 34,
+      tension: 48,
+      choices: [
+        {
+          id: 'fe_trade',
+          stanceTag: '互市',
+          tone: '笑里藏刀',
+          label: `端详红夷炮图含笑：「通商可以谈，但须以西洋新式火器铸法与足额海税为先！」`,
+          previewHint: '外交折冲谋实利，大增心术与国威',
+        },
+        {
+          id: 'fe_ally',
+          stanceTag: '怀柔',
+          tone: '温言抚慰',
+          label: `赐茶回礼：「四海皆兄弟，厚赐朝鲜南洋贡使以固藩篱，传旨礼部优待远人」`,
+          previewHint: '提升天朝圣望与外邦好感',
+        },
+        {
+          id: 'fe_awe',
+          stanceTag: '宣威',
+          tone: '拍案震怒',
+          label: `按案朗声：「天朝岂缺区区奇技淫巧！凡入我海域者，必守大明律法、岁纳正贡！」`,
+          previewHint: '大扬帝威震慑番使，掌握谈判主动',
+        },
+      ],
+    };
+  }
+
   // Default: imperial_garden (御花园听琴)
   return {
     title: `太液秋波 · 御花园听${partner.name}抚琴`,
@@ -1067,9 +1513,10 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
       ],
     };
   }
+  const venueTitle = THEATER_VENUE_SPECS[venueId]?.title || '宫中私晤';
   return {
-    title: `《夜宴秘议成案：${partner.name}连夜条陈军国急务密折》`,
-    excerpt: `昨夜「${venueId === 'leopard_house' ? '西苑校场' : '乾清夜宴'}」君臣深谈后，${partner.name}连夜秉烛起草密折，详列清核九边军饷、肃清部院积弊之实策，赶在早朝前亲呈御案！`,
+    title: `《${venueTitle}密议成案：${partner.name}连夜条陈军国急务密折》`,
+    excerpt: `昨番「${venueTitle}」君臣深谈后，${partner.name}连夜秉烛起草密折，详列清核九边军饷、肃清部院积弊之实策，赶在早朝前亲呈御案！`,
     cabinetDraft: `内阁票拟：君臣既已密商定调，若即刻颁行，六部势必雷厉风行。`,
     secretWhisper: `厂卫密夹签：${partner.name}昨夜回去后便遣散了门下几名可疑清客，显然已彻底倒向圣上！`,
     urgency: 'high',
@@ -1132,11 +1579,12 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
   if (intent === 'royal_reveal') {
     fearDelta = 24;
     tensionDelta = 22;
-    trustDelta = venueId === 'incognito_beijing' && partner.archetype === 'prodigy_scholar' ? 12 : -4;
+    const isStreetVenue = venueId === 'incognito_beijing' || venueId === 'capital_market';
+    trustDelta = isStreetVenue && partner.archetype === 'prodigy_scholar' ? 12 : -4;
     partnerMood = '骇然跪伏';
     stageDirection = `话音未落，满室空气骤然凝结！${partner.name}望见天子寒芒慑人的眼神，手中茶盏哐当落地，双膝一软轰然叩伏在地，额头冷汗涔涔。`;
     npcSpeech =
-      venueId === 'incognito_beijing'
+      isStreetVenue
         ? `草民有眼不识泰山，竟敢在圣驾面前妄言！罪该万死！陛下息怒，小人这就把私藏的账簿与京中勾连名单双手奉上，只求饶过一家老小性命！`
         : `陛下息雷霆之怒！臣/妾闻听圣谕「${snippet}」，肝胆俱裂！微臣不敢再有半字隐瞒，这就将暗中听闻的实情和盘托出！`;
     innerThought = `（完了！天子今日根本不是来消遣的，早已胸有成竹布下天罗地网，唯有立刻交出底牌方能保命！）`;
@@ -1150,7 +1598,7 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
       reason: '亮出天威震慑对手',
     });
     effectsSummary.push('帝威 +5', '圣望 +3', '心术 +3');
-    if (venueId === 'incognito_beijing') {
+    if (isStreetVenue) {
       safeOps.push({
         type: 'APPLY_FISCAL_OUTCOME',
         treasuryDelta: 85000,

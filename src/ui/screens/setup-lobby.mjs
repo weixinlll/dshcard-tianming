@@ -11,7 +11,16 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
   const { CinnabarSeal, ReturnToMapSeal, HuiwenCorners, SilkPortraitMount } = primitives;
   const LanternEmbersOverlay = atmosphereFx?.LanternEmbersOverlay || null;
 
-  return function SetupLobbyScreen({ busy = false, onInaugurate, onCancel, canCancel = false }) {
+  return function SetupLobbyScreen({
+    busy = false,
+    onInaugurate,
+    onCancel,
+    canCancel = false,
+    isImmersed = false,
+    onToggleImmersed = null,
+    isOsFullscreen = false,
+    onToggleOsFullscreen = null,
+  }) {
     const [dynastyName, setDynastyName] = React.useState('大宸');
     const [eraName, setEraName] = React.useState('永昌');
     const [emperorName, setEmperorName] = React.useState('萧景琰');
@@ -72,12 +81,42 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
       h('div', { className: 'tm-lobby-veil', 'aria-hidden': 'true' }),
       LanternEmbersOverlay ? h(LanternEmbersOverlay, { mode: 'embers', density: 18, intensity: 0.75 }) : null,
 
-      canCancel
-        ? h(ReturnToMapSeal, {
-            label: '返回舆图',
-            playSfx,
-            onClick: onCancel,
-          })
+      canCancel || typeof onToggleOsFullscreen === 'function' || typeof onToggleImmersed === 'function'
+        ? h(
+            'div',
+            { className: 'tm-lobby-win-controls' },
+            typeof onToggleOsFullscreen === 'function'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm-ribbon-mini-btn',
+                    title: isOsFullscreen ? '退出系统全屏' : '进入系统全屏',
+                    onClick: onToggleOsFullscreen,
+                  },
+                  isOsFullscreen ? '⛶ 退出全屏' : '⛶ 全屏'
+                )
+              : null,
+            typeof onToggleImmersed === 'function'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm-ribbon-mini-btn',
+                    title: isImmersed ? '显露酒馆顶栏以返回酒馆' : '恢复全屏沉浸模式',
+                    onClick: onToggleImmersed,
+                  },
+                  isImmersed ? '返回酒馆' : '沉浸全屏'
+                )
+              : null,
+            canCancel
+              ? h(ReturnToMapSeal, {
+                  label: '回紫禁城',
+                  playSfx,
+                  onClick: onCancel,
+                })
+              : null
+          )
         : null,
 
       h(
@@ -136,12 +175,12 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
                 h(
                   'p',
                   { style: { fontSize: '14px', lineHeight: 1.85, color: 'var(--tm-ink-sub)', margin: '14px 0 10px' } },
-                  '信王朱由检初登大宝，晨起乾清宫听政、早朝朱批九边欠饷与陕北旱荒、午后退朝燕居、夜访前门与椒房对戏。韩爌、毕自严、袁崇焕、王承恩与周皇后皆怀活人心思。'
+                  '信王朱由检初登大宝，晨起乾清宫听政、早朝朱批边关欠饷与陕北旱荒、午后退朝燕居、夜访前门与椒房对戏。韩爌、毕自严、袁崇焕、王承恩与周皇后皆怀活人心思。'
                 ),
                 h(
                   'div',
                   { className: 'tm-rescript-quote', style: { fontSize: '13.5px' } },
-                  '展卷直入千里泼墨山河舆图，早朝理政与退朝私行随时无缝往来。'
+                  '御驾直入紫禁皇城，上朝批奏、内政钱粮、天下战事、后宫选秀与微服出宫皆由圣意自定。'
                 )
               ),
               h(

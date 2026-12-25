@@ -16,6 +16,15 @@ export const CHRONICLE_CSS = `
   height: 100%;
   color-scheme: dark;
 }
+:host(:fullscreen),
+:host(:-webkit-full-screen),
+[data-tianming-shadow-host]:fullscreen,
+[data-tianming-shadow-host]:-webkit-full-screen,
+[data-tianming-lobby-host]:fullscreen,
+[data-tianming-lobby-host]:-webkit-full-screen {
+  width: 100vw !important;
+  height: 100vh !important;
+}
 *, *::before, *::after {
   box-sizing: border-box;
 }
@@ -64,23 +73,29 @@ export const CHRONICLE_CSS = `
   --tm-ink: #1A1612;
   --tm-ink-sub: #4B4237;
   --tm-ink-muted: #736657;
-  --tm-serif: "Huiwen-mincho", "Zhuque Fangsong", "Noto Serif SC", "Songti SC", "STSong", "SimSun", serif;
-  --tm-kaiti: "LXGW WenKai", "STKaiti", "Kaiti SC", "KaiTi", serif;
+  --tm-ui-font: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", sans-serif;
+  --tm-serif: "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif;
+  --tm-display: "KaiTi", "STKaiti", "LXGW WenKai", "Noto Serif SC", serif;
+  --tm-kaiti: "KaiTi", "STKaiti", "LXGW WenKai", "Microsoft YaHei UI", serif;
 
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 620px;
+  height: 100%;
+  min-height: 0;
   background: #0D0B09;
   color: var(--tm-ink);
-  font-family: var(--tm-serif);
+  font-family: var(--tm-ui-font);
+  font-size: 14px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
 .tm-shell.tm-fullscreen {
-  height: 100vh;
-  min-height: 620px;
+  height: 100%;
+  min-height: 0;
 }
 
 /* =====================================================================
@@ -288,7 +303,8 @@ export const CHRONICLE_CSS = `
 }
 .tm-scene-plaque-title {
   margin: 0;
-  font-size: clamp(16px, 1.55vw, 22px);
+  font-family: var(--tm-display);
+  font-size: clamp(18px, 1.65vw, 23px);
   font-weight: 700;
   line-height: 1.25;
 }
@@ -1570,7 +1586,7 @@ export const CHRONICLE_CSS = `
 .tm-modal-scroll {
   position: relative;
   width: min(568px, 94vw);
-  max-height: 86vh;
+  max-height: 88vh;
   overflow-y: auto;
   background:
     repeating-linear-gradient(0deg, rgba(114, 86, 50, 0.025) 0 1px, transparent 1px 4px),
@@ -1585,7 +1601,104 @@ export const CHRONICLE_CSS = `
     inset 0 0 0 3px #EFE5D1,
     inset 0 0 0 4.5px #4A3D2F,
     0 24px 64px rgba(0, 0, 0, 0.74);
-  padding: 24px 28px;
+  padding: 22px 26px;
+}
+.tm-modal-scroll.wide {
+  width: min(860px, 95vw);
+}
+.tm-gazette-kpis {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 760px) {
+  .tm-gazette-kpis {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.tm-gazette-kpi {
+  background: rgba(255, 250, 240, 0.76);
+  border: 1px solid rgba(124, 96, 58, 0.34);
+  border-radius: 5px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.tm-gazette-kpi-label {
+  font-size: 11.5px;
+  color: #6B563E;
+}
+.tm-gazette-kpi-val {
+  font-size: 15px;
+  font-weight: 700;
+  color: #211810;
+}
+.tm-gazette-kpi-delta {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #6A5844;
+}
+.tm-gazette-kpi-delta.good { color: #246840; }
+.tm-gazette-kpi-delta.warn { color: #A65A16; }
+.tm-gazette-kpi-delta.bad { color: #A62118; }
+.tm-gazette-pulse {
+  background: linear-gradient(90deg, rgba(164, 42, 30, 0.1), rgba(188, 146, 76, 0.12));
+  border: 1px solid rgba(154, 44, 34, 0.34);
+  border-left: 4px solid #9E241C;
+  border-radius: 4px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tm-gazette-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+@media (max-width: 700px) {
+  .tm-gazette-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.tm-gazette-sec {
+  background: rgba(255, 251, 242, 0.66);
+  border: 1px solid rgba(128, 100, 62, 0.32);
+  border-radius: 5px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tm-gazette-sec-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px dashed rgba(128, 100, 62, 0.32);
+  padding-bottom: 5px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #2E2014;
+}
+.tm-gazette-sec-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 1px 7px;
+  border-radius: 10px;
+  background: rgba(138, 104, 52, 0.14);
+  color: #6B4922;
+}
+.tm-gazette-sec ul {
+  margin: 0;
+  padding-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #2B2118;
 }
 .tm-modal-header {
   display: flex;
@@ -1598,37 +1711,39 @@ export const CHRONICLE_CSS = `
 }
 .tm-modal-title {
   margin: 0;
-  font-size: 21px;
-  letter-spacing: 0.16em;
+  font-family: var(--tm-display);
+  font-size: 22px;
+  letter-spacing: 0.14em;
   color: var(--tm-ink);
 }
 .tm-modal-sub {
   font-size: 12.5px;
   color: var(--tm-ink-sub);
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   margin-top: 4px;
 }
 
-/* Floating non-blocking Toast / Error Pills (bottom-left whisper pill — zero overlap with titles/headers) */
+/* Floating non-blocking Toast / Error Pills (bottom-left whisper pill — zero overlap with titlebar/headers) */
 .tm-toast-float {
   position: fixed;
-  bottom: 68px;
+  bottom: 18px;
   left: 20px;
   z-index: 95;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 14px;
-  background: rgba(18, 15, 12, 0.88);
+  padding: 7px 14px;
+  background: rgba(18, 15, 12, 0.90);
   backdrop-filter: blur(6px);
   color: #F4E8D0;
   border: 1px solid rgba(206, 170, 98, 0.62);
   border-left: 3px solid var(--tm-gold);
   border-radius: 3px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.48);
-  font-size: 12.5px;
-  line-height: 1.3;
-  letter-spacing: 0.06em;
+  font-family: var(--tm-ui-font);
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
   max-width: min(520px, 78vw);
   white-space: nowrap;
   overflow: hidden;
@@ -1636,7 +1751,7 @@ export const CHRONICLE_CSS = `
   pointer-events: none;
 }
 .tm-toast-float.error {
-  top: 14px;
+  top: 62px;
   bottom: auto;
   left: 50%;
   transform: translateX(-50%);
@@ -1659,6 +1774,23 @@ export const CHRONICLE_CSS = `
   justify-content: center;
   padding: 26px 24px;
   overflow-y: auto;
+}
+.tm-lobby-win-controls {
+  position: absolute;
+  top: 14px;
+  right: 18px;
+  z-index: 32;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tm-lobby-win-controls .tm-return-seal {
+  position: relative;
+  top: auto;
+  right: auto;
+  padding: 4px 12px;
+  font-size: 12.5px;
+  letter-spacing: 0.12em;
 }
 .tm-lobby-veil {
   position: absolute;
@@ -1684,6 +1816,7 @@ export const CHRONICLE_CSS = `
 }
 .tm-lobby-title {
   margin: 0;
+  font-family: var(--tm-display);
   font-size: clamp(34px, 4vw, 48px);
   letter-spacing: 0.36em;
   text-shadow: 0 4px 24px rgba(0, 0, 0, 0.85), 0 0 28px rgba(212, 170, 96, 0.25);
@@ -1749,6 +1882,7 @@ export const CHRONICLE_CSS = `
 }
 .tm-lobby-card-h3 {
   margin: 4px 0 0;
+  font-family: var(--tm-display);
   font-size: 22px;
   letter-spacing: 0.14em;
 }
@@ -1937,8 +2071,8 @@ export const CHRONICLE_CSS = `
 @media (max-width: 860px) {
   .tm-shell,
   .tm-shell.tm-fullscreen {
-    height: auto;
-    min-height: 100vh;
+    height: 100%;
+    min-height: 0;
     overflow-y: auto;
   }
   .tm-lobby-scrolls {

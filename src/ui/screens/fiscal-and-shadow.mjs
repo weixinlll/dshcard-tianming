@@ -48,7 +48,7 @@ const PLUM_V4_COORDS = Object.freeze({
   kaocheng: { x: 28.5, y: 20, labelPos: 'right', desc: '六科立限销号，逐月肃贪并提振执行度' },
   land_survey: { x: 48.0, y: 29, labelPos: 'top', desc: '清丈豪右隐田，大幅缩减江南赋税渗漏' },
   maritime_trade: { x: 51.5, y: 54, labelPos: 'bottom', desc: '月港颁引通商，番银源源充盈太仓' },
-  red_barbarian_cannon: { x: 41.0, y: 72, labelPos: 'bottom', desc: '铸造西洋红夷火炮，大幅提振九边军心' },
+  red_barbarian_cannon: { x: 41.0, y: 72, labelPos: 'bottom', desc: '铸造西洋红夷火炮，大幅提振三军军心' },
 });
 
 const SHADOW_WEB_SLOTS = Object.freeze([
@@ -64,12 +64,12 @@ const FISCAL_SHADOW_CSS = `
 .tm05-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: radial-gradient(ellipse at 35% 45%, #EFE6D4 0%, #D9C9AE 100%);
   color: #1D1712;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm05-title-stamp {
   position: absolute;
@@ -85,9 +85,10 @@ const FISCAL_SHADOW_CSS = `
 }
 .tm05-title-h1 {
   margin: 0;
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
   font-size: clamp(24px, 2.4vw, 33px);
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: #1A1612;
   text-shadow: 0 1px 0 rgba(255, 250, 238, 0.85);
 }
@@ -258,9 +259,10 @@ const FISCAL_SHADOW_CSS = `
   padding: 4px 10px;
   border: 2px solid #2E251C;
   box-shadow: inset 0 0 0 2px #EFE5D0, inset 0 0 0 3px rgba(46, 37, 28, 0.55);
-  font-size: clamp(16px, 1.45vw, 20px);
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
+  font-size: clamp(18px, 1.55vw, 21px);
   font-weight: 700;
-  letter-spacing: 0.2em;
+  letter-spacing: 0.18em;
   color: #1E1813;
 }
 .tm05-dual-box {
@@ -353,14 +355,14 @@ const FISCAL_SHADOW_CSS = `
 .tm06-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   background: #100F0D;
   color: #E7DAC4;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm06-header {
   position: relative;
@@ -380,9 +382,10 @@ const FISCAL_SHADOW_CSS = `
   gap: 10px;
 }
 .tm06-title {
-  font-size: clamp(18px, 1.85vw, 24px);
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
+  font-size: clamp(20px, 1.9vw, 25px);
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: #DFC383;
 }
 .tm06-header-right {
@@ -952,8 +955,8 @@ export function createFiscalAndShadowScreens({
         h('span', { className: 'tm05-title-seal' }, '度支考成')
       ),
 
-      // Top-right carved square red seal 返回舆图
-      renderReturnSeal({ label: '返回舆图', variant: 'square', onClick: () => goBackMap(props) }),
+      // Top-right carved square red seal 回紫禁城
+      renderReturnSeal({ label: '回紫禁城', variant: 'square', onClick: () => goBackMap(props) }),
 
       // Left 59%: Living 29+ Node Song-Ming Ink Plum Policy Tech Tree (with legacy fallback)
       PlumPolicyTree
@@ -1122,7 +1125,7 @@ export function createFiscalAndShadowScreens({
               hint: '逾六十五则民流，低于四十五配赈可归农',
             }),
             renderAbacusRow({
-              label: '九边军饷',
+              label: '战事军饷',
               lever: 'frontierStipendRate',
               value: fis.levers.frontierStipendRate,
               hint: '足额支放消弭哗变之虞',
@@ -1294,7 +1297,7 @@ export function createFiscalAndShadowScreens({
             },
             '✦ 突击查账'
           ),
-          renderReturnSeal({ label: '返回舆图', variant: 'inline', onClick: () => goBackMap(props) })
+          renderReturnSeal({ label: '回紫禁城', variant: 'inline', onClick: () => goBackMap(props) })
         )
       ),
 

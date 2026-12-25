@@ -828,8 +828,8 @@ function WMP_drawGraticule(ctx, proj) {
     ctx.lineWidth = 0.85;
     ctx.stroke();
     if (rose.showNorth) {
-      ctx.fillStyle = 'rgba(148, 34, 24, 0.62)';
-      ctx.font = '700 11px "Noto Serif SC", "Songti SC", serif';
+      ctx.fillStyle = 'rgba(148, 34, 24, 0.68)';
+      ctx.font = '700 13px "Microsoft YaHei", "Noto Sans SC", "KaiTi", sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'bottom';
       ctx.fillText('北', cx, cy - rose.r * 1.42);
@@ -1426,7 +1426,7 @@ function WMP_drawClassicalLabels(ctx, proj) {
   ctx.textBaseline = 'middle';
   for (const lb of labels) {
     const [x, y] = proj.project(lb.lon, lb.lat);
-    ctx.font = `600 ${lb.size}px "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif`;
+    ctx.font = `700 ${lb.size}px "KaiTi", "STKaiti", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
     // Soft parchment breathing halo
     ctx.strokeStyle = 'rgba(242, 232, 206, 0.45)';
     ctx.lineWidth = 3.2;
@@ -1473,14 +1473,14 @@ function WMP_drawNotchedCartouche(ctx, cx, cy, halfW, halfH, title, subtitle) {
   ctx.stroke();
 
   // Title & classical subtitle
-  ctx.fillStyle = 'rgba(54, 38, 22, 0.72)';
-  ctx.font = `700 ${subtitle ? 18.5 : 16}px "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif`;
+  ctx.fillStyle = 'rgba(54, 38, 22, 0.78)';
+  ctx.font = `700 ${subtitle ? 19 : 16.5}px "KaiTi", "STKaiti", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.fillText(title, cx - 8, subtitle ? cy - 6 : cy);
   if (subtitle) {
-    ctx.font = '500 10.5px "Noto Serif SC", "Songti SC", serif';
-    ctx.fillStyle = 'rgba(104, 76, 40, 0.62)';
+    ctx.font = '600 12px "Microsoft YaHei", "Noto Sans SC", "KaiTi", sans-serif';
+    ctx.fillStyle = 'rgba(94, 68, 34, 0.72)';
     ctx.fillText(subtitle, cx - 8, cy + 13);
   }
 
@@ -1493,7 +1493,7 @@ function WMP_drawNotchedCartouche(ctx, cx, cy, halfW, halfH, title, subtitle) {
   ctx.lineWidth = 0.7;
   ctx.strokeRect(sx + 1.5, sy + 1.5, 11, 15);
   ctx.fillStyle = 'rgba(248, 238, 218, 0.92)';
-  ctx.font = '700 7.5px "Noto Serif SC", "Songti SC", serif';
+  ctx.font = '700 8.5px "Microsoft YaHei", "Noto Sans SC", "KaiTi", sans-serif';
   ctx.fillText('御', sx + 7, sy + 5.8);
   ctx.fillText('览', sx + 7, sy + 13.2);
   ctx.restore();
@@ -1591,12 +1591,12 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
         ctx.stroke();
       }
       ctx.font = p.kind === 'capital'
-        ? '700 13.5px "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif'
-        : '700 11.5px "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif';
-      ctx.strokeStyle = 'rgba(244, 234, 212, 0.90)';
-      ctx.lineWidth = 3.2;
+        ? '700 15px "Microsoft YaHei", "Noto Sans SC", "KaiTi", sans-serif'
+        : '700 13px "Microsoft YaHei", "Noto Sans SC", "KaiTi", sans-serif';
+      ctx.strokeStyle = 'rgba(244, 234, 212, 0.92)';
+      ctx.lineWidth = 3.6;
       ctx.strokeText(p.name, px + p.dx, py + p.dy);
-      ctx.fillStyle = p.kind === 'capital' ? '#7E1A12' : p.kind === 'rival' ? '#78221A' : '#35281A';
+      ctx.fillStyle = p.kind === 'capital' ? '#7E1A12' : p.kind === 'rival' ? '#78221A' : '#2E2216';
       ctx.fillText(p.name, px + p.dx, py + p.dy);
     }
     ctx.restore();
@@ -1623,11 +1623,11 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
       ctx.arc(mx, my, 3.0, 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
-      ctx.font = '600 10.5px "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif';
-      ctx.strokeStyle = 'rgba(242, 232, 206, 0.85)';
-      ctx.lineWidth = 2.6;
+      ctx.font = '600 12.5px "Microsoft YaHei", "Noto Sans SC", "KaiTi", sans-serif';
+      ctx.strokeStyle = 'rgba(242, 232, 206, 0.88)';
+      ctx.lineWidth = 3.0;
       ctx.strokeText(m.name, mx + m.dx, my + m.dy);
-      ctx.fillStyle = 'rgba(66, 50, 32, 0.74)';
+      ctx.fillStyle = 'rgba(58, 44, 28, 0.80)';
       ctx.fillText(m.name, mx + m.dx, my + m.dy);
     }
     ctx.restore();
@@ -1639,7 +1639,7 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
   } else if (proj.mode === 'china') {
     WMP_drawNotchedCartouche(ctx, proj.width * 0.87, proj.height * 0.745, 96, 28, '大 明 山 河 舆 图', '九州一统 · 锦绣皇舆');
   } else if (proj.mode === 'frontier') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 94, 27, '九 边 关 防 舆 图', '山海宁锦 · 烽燧关山');
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, '兵 部 战 事 舆 图', '天下军情 · 调兵运粮');
   }
 
   // Delicate outer parchment hairline halo frame + vintage copperplate latitude/longitude degree ticks!

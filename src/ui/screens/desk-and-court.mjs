@@ -25,12 +25,12 @@ const DESK_COURT_CSS = `
 .tm02-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   background: radial-gradient(ellipse at 50% 45%, #241F1A 0%, #100E0C 100%);
   color: #1A1714;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm02-topbar-meta {
   position: absolute;
@@ -109,222 +109,342 @@ const DESK_COURT_CSS = `
   transform: translateY(1px) scale(0.98);
 }
 
-/* Open concertina memorial aligned directly to bg_02_imperial_desk.jpg painted pages */
+/* ========== 02 乾清宫 · 御案批红（清爽横排奏折 + AI 自由手写朱批） ========== */
 .tm02-book-frame {
   position: absolute;
-  left: 27.6%;
-  right: 27.6%;
-  top: 30.8%;
-  bottom: 20.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(1160px, calc(100% - 48px));
+  top: 66px;
+  bottom: 76px;
   z-index: 12;
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2.2%;
-}
-.tm02-book-frame.fallback-book {
-  left: 17.5%;
-  right: 17.5%;
-  top: 25.5%;
-  bottom: 19%;
-  padding: 12px 20px;
-  gap: 0;
-  background: linear-gradient(180deg, #242A3E 0%, #1C2132 100%);
-  border: 1px solid rgba(184, 149, 79, 0.42);
-  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.68);
-  border-radius: 3px;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 16px;
 }
 .tm02-page {
   position: relative;
   height: 100%;
   min-height: 0;
-  padding: 10px 12px;
-  overflow: hidden;
-  display: flex;
-}
-.tm02-book-frame.fallback-book .tm02-page {
-  background:
-    repeating-linear-gradient(
-      to left,
-      transparent 0 36px,
-      rgba(96, 62, 46, 0.24) 36px 37px
-    ),
-    radial-gradient(ellipse at 50% 45%, #F2E9D6 0%, #E3D4B8 75%, #D3C1A0 100%);
-  border: 2px solid #3C3228;
-}
-.tm02-page-left {
-  justify-content: space-between;
-  align-items: stretch;
-  gap: 8px;
-}
-.tm02-page-right {
-  flex-direction: column;
-  justify-content: space-between;
-  cursor: pointer;
-}
-.tm02-slip-rail {
-  flex: 0 0 36%;
-  min-width: 0;
-  height: 100%;
+  padding: 18px 20px;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 2px 2px 4px 0;
-  z-index: 4;
-}
-.tm02-vtext-memorial {
-  flex: 1 1 62%;
-  min-width: 0;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  height: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
-  font-size: clamp(12.5px, 1.05vw, 15.5px);
-  line-height: 1.72;
-  letter-spacing: 0.1em;
-  color: #1D1814;
-  padding-right: 4px;
-}
-.tm02-vtext-memorial::-webkit-scrollbar,
-.tm02-vtext-rescript::-webkit-scrollbar,
-.tm03-stitched-book::-webkit-scrollbar,
-.tm04-scroll-summary::-webkit-scrollbar,
-.tm04-edict-scroll::-webkit-scrollbar {
-  display: none;
-}
-.tm02-vtext-author {
-  font-weight: 700;
-  color: #2B2118;
-  margin-left: 6px;
-}
-.tm02-vtext-title {
-  font-weight: 700;
-  color: #6B231B;
-  margin-left: 5px;
-}
-
-/* Tilted Cabinet Ticket Slip (内阁票拟贴签 — aged Xuan paper fiber grain, zero text overlap) */
-.tm02-cabinet-slip {
-  position: relative;
-  width: 100%;
-  max-height: 55%;
-  padding: 7px 6px;
+  gap: 12px;
   background:
-    repeating-linear-gradient(0deg, rgba(110, 86, 56, 0.045) 0 1px, transparent 1px 4px),
-    radial-gradient(circle at 25% 20%, rgba(255, 250, 236, 0.5), transparent 65%),
-    linear-gradient(170deg, #F4E9D2 0%, #E0CFAF 100%);
-  border: 1px solid #8A7454;
-  box-shadow: inset 0 0 14px rgba(102, 74, 42, 0.18), 2px 5px 12px rgba(18, 12, 8, 0.34);
-  transform: rotate(-3.2deg);
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font-size: 11px;
-  line-height: 1.42;
-  letter-spacing: 0.06em;
-  color: #2C241B;
-  overflow: hidden;
-  z-index: 4;
+    radial-gradient(ellipse at 30% 18%, rgba(255, 252, 244, 0.85) 0%, rgba(240, 229, 206, 0.96) 65%, rgba(224, 208, 178, 0.98) 100%);
+  border: 2px solid #4A3927;
+  border-top: 6px solid #2A2017;
+  border-bottom: 6px solid #2A2017;
+  border-radius: 6px;
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.62), inset 0 0 26px rgba(114, 84, 46, 0.16);
+  color: #1F1812;
 }
-.tm02-cabinet-slip strong {
-  color: #6E241C;
-  font-weight: 700;
+.tm02-mem-head {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-bottom: 1.5px solid rgba(118, 92, 58, 0.34);
+  padding-bottom: 10px;
 }
-
-/* Black-gold Jinyiwei Secret Whisper Slip (厂卫密签 — stacked cleanly below cabinet slip) */
-.tm02-whisper-tag {
-  position: relative;
-  width: 100%;
-  max-height: 44%;
-  padding: 6px 5px;
-  background: linear-gradient(175deg, #211C17 0%, #14110E 100%);
-  border: 1px solid #C6A055;
-  box-shadow: 2px 4px 10px rgba(0, 0, 0, 0.48);
-  transform: rotate(2deg);
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  font-size: 10.5px;
-  line-height: 1.4;
-  letter-spacing: 0.04em;
-  color: #EDD9AE;
-  z-index: 5;
-  overflow: hidden;
+.tm02-mem-title-row {
   display: flex;
   align-items: center;
-  justify-content: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.tm02-whisper-tag.locked {
-  background: rgba(34, 28, 22, 0.88);
-  color: #E2D1AE;
-  border-style: dashed;
-  white-space: nowrap;
-  cursor: pointer;
+.tm02-mem-title {
+  margin: 0;
+  font-size: 17.5px;
+  font-weight: 700;
+  color: #6B1A14;
+  line-height: 1.35;
 }
-
-/* Right Page Bold Cinnabar Vertical Brush */
-.tm02-right-brush-area {
+.tm02-mem-author {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5A4630;
+}
+.tm02-mem-body {
   flex: 1;
   min-height: 0;
+  font-size: 14.5px;
+  line-height: 1.85;
+  color: #211912;
+  white-space: pre-line;
+}
+.tm02-note-stack {
   display: flex;
-  justify-content: flex-end;
-  align-items: flex-start;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+}
+.tm02-cabinet-card {
+  padding: 10px 12px;
+  background: rgba(255, 250, 238, 0.78);
+  border: 1px solid rgba(138, 110, 68, 0.45);
+  border-left: 3.5px solid #96723B;
+  border-radius: 4px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: #2C2218;
+}
+.tm02-whisper-card {
+  padding: 10px 12px;
+  background: linear-gradient(135deg, #211B15 0%, #16120E 100%);
+  border: 1px solid #C6A055;
+  border-radius: 4px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #EFE0BC;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
-  position: relative;
 }
-.tm02-vtext-rescript {
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  max-height: 100%;
-  max-width: 100%;
-  font-family: var(--tm-kaiti, "LXGW WenKai", "STKaiti", "KaiTi", serif);
-  font-size: clamp(16.5px, 1.65vw, 23px);
-  font-weight: 700;
-  line-height: 1.55;
-  letter-spacing: 0.12em;
-  color: #A22018;
-  text-shadow: 0 1px 0 rgba(255, 235, 220, 0.45);
-  padding: 2px 4px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+.tm02-ai-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  background: rgba(255, 250, 240, 0.85);
+  border: 1.5px solid rgba(158, 34, 27, 0.45);
+  border-radius: 6px;
 }
-.tm02-seal-spot {
-  position: absolute;
-  left: 14px;
-  bottom: 8px;
-  opacity: 0.92;
-  pointer-events: none;
+.tm02-ai-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.tm02-opt-pills {
+.tm02-ai-textarea {
+  width: 100%;
+  min-height: 106px;
+  resize: vertical;
+  padding: 10px 12px;
+  background: #FFFBF2;
+  border: 1px solid rgba(148, 96, 54, 0.48);
+  border-radius: 4px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
+  font-size: 14.5px;
+  line-height: 1.72;
+  color: #8C1A13;
+  font-weight: 600;
+  outline: none;
+  box-sizing: border-box;
+}
+.tm02-ai-textarea:focus {
+  border-color: #A6221A;
+  box-shadow: 0 0 0 2px rgba(166, 34, 26, 0.16);
+}
+.tm02-ai-textarea::placeholder {
+  color: #8B7358;
+  font-weight: 400;
+}
+.tm02-chip-row {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
-  padding-top: 8px;
-  border-top: 1px dashed rgba(110, 62, 46, 0.34);
-  z-index: 3;
 }
-.tm02-opt-pill {
+.tm02-chip {
   font-family: inherit;
   font-size: 11.5px;
-  padding: 4px 9px;
-  background: rgba(242, 233, 214, 0.92);
-  color: #3B2D22;
-  border: 1px solid rgba(98, 76, 52, 0.65);
+  padding: 3px 9px;
+  border-radius: 12px;
+  background: rgba(158, 34, 27, 0.08);
+  border: 1px solid rgba(158, 34, 27, 0.32);
+  color: #7D1B14;
   cursor: pointer;
-  letter-spacing: 0.05em;
-  max-width: 100%;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.tm02-opt-pill.active {
+.tm02-chip:hover {
   background: #9E221B;
-  color: #FBF1E3;
-  border-color: #6B130E;
+  color: #FFF5E6;
+}
+.tm02-opt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tm02-opt-card {
+  text-align: left;
+  font-family: inherit;
+  padding: 9px 12px;
+  background: rgba(255, 250, 238, 0.78);
+  border: 1px solid rgba(114, 88, 56, 0.42);
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  color: #261C14;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.tm02-opt-card:hover {
+  border-color: #9E221B;
+  background: #FFF9EC;
+}
+.tm02-opt-card.active {
+  background: rgba(158, 34, 27, 0.11);
+  border: 1.5px solid #9E221B;
+}
+.tm02-opt-card-title {
+  font-size: 13px;
   font-weight: 700;
+  color: #2A1D13;
+}
+.tm02-opt-card.active .tm02-opt-card-title {
+  color: #8E1A13;
+}
+.tm02-opt-card-sub {
+  font-size: 12px;
+  color: #6B563E;
+  line-height: 1.45;
+}
+
+/* ========== 04 奉天殿早朝 · 全功能上朝大厅新增样式 ========== */
+.tm04-mode-strip {
+  position: relative;
+  z-index: 22;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 22px;
+  background: rgba(18, 15, 11, 0.92);
+  border-bottom: 1px solid rgba(196, 160, 90, 0.36);
+}
+.tm04-tab-group {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.tm04-tab-btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 14px;
+  border-radius: 5px;
+  background: rgba(42, 34, 25, 0.86);
+  color: #E7D5B0;
+  border: 1px solid rgba(196, 160, 90, 0.42);
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.tm04-tab-btn:hover {
+  border-color: #EBC878;
+  color: #FFF7E8;
+}
+.tm04-tab-btn.active {
+  background: linear-gradient(180deg, #B52C22 0%, #801811 100%);
+  border-color: #F0CE82;
+  color: #FFF6E8;
+}
+.tm04-gov-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 11px;
+  border-radius: 14px;
+  font-size: 12px;
+  font-weight: 700;
+  background: rgba(198, 156, 78, 0.18);
+  border: 1px solid rgba(226, 186, 106, 0.56);
+  color: #F6DFAD;
+}
+.tm04-gov-badge.delegated {
+  background: rgba(168, 42, 30, 0.32);
+  border-color: #E89E68;
+  color: #FFE4C8;
+}
+.tm04-panel-wrap {
+  position: relative;
+  z-index: 10;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 16px 24px 20px;
+}
+.tm04-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+}
+.tm04-cards-grid.two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+@media (max-width: 960px) {
+  .tm04-cards-grid,
+  .tm04-cards-grid.two-col {
+    grid-template-columns: 1fr;
+  }
+}
+.tm04-xuan-card {
+  background: linear-gradient(180deg, rgba(246, 238, 222, 0.96) 0%, rgba(232, 218, 192, 0.96) 100%);
+  border: 1.5px solid #6E5636;
+  border-radius: 6px;
+  padding: 15px 16px;
+  color: #211810;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+.tm04-xuan-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px dashed rgba(118, 92, 56, 0.38);
+  padding-bottom: 8px;
+}
+.tm04-xuan-card-title {
+  margin: 0;
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #6B1A14;
+}
+.tm04-order-btn {
+  width: 100%;
+  text-align: left;
+  font-family: inherit;
+  padding: 9px 11px;
+  background: rgba(255, 251, 242, 0.85);
+  border: 1px solid rgba(128, 98, 60, 0.44);
+  border-radius: 5px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: #231910;
+  transition: border-color 0.14s ease, transform 0.12s ease;
+}
+.tm04-order-btn:hover:enabled {
+  border-color: #9E221B;
+  background: #FFFDF8;
+  transform: translateY(-1px);
+}
+.tm04-order-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tm04-order-btn.primary {
+  background: linear-gradient(180deg, #AA2920 0%, #7C1710 100%);
+  border-color: #E8C577;
+  color: #FFF7EB;
+}
+.tm04-order-btn.primary small {
+  color: #F7DEC0;
+}
+.tm04-order-btn strong {
+  font-size: 13.5px;
+}
+.tm04-order-btn small {
+  font-size: 11.5px;
+  color: #67523A;
 }
 
 /* Bottom Minimal Lacquer Bar (1:1 vs concept 02 bottom) */
@@ -398,8 +518,8 @@ const DESK_COURT_CSS = `
   border: 0;
   background: transparent;
   color: #231912;
-  font-family: var(--tm-kaiti, "STKaiti", serif);
-  font-size: 14.5px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
+  font-size: 14px;
   padding: 6px 4px;
   outline: none;
 }
@@ -413,8 +533,8 @@ const DESK_COURT_CSS = `
   gap: 12px;
 }
 .tm02-lacquer-btn {
-  font-family: var(--tm-serif, serif);
-  font-size: 15px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
+  font-size: 14.5px;
   letter-spacing: 0.16em;
   padding: 10px 22px;
   color: #EFE2C6;
@@ -466,13 +586,13 @@ const DESK_COURT_CSS = `
 .tm03-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   background: #DDD0B8;
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm03-header {
   position: relative;
@@ -492,9 +612,10 @@ const DESK_COURT_CSS = `
   border: 1.5px solid #967740;
   border-radius: 18px;
   color: #1E1813;
-  font-size: 19px;
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
+  font-size: 20px;
   font-weight: 700;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
 }
 .tm03-header-right {
@@ -710,9 +831,10 @@ const DESK_COURT_CSS = `
 }
 .tm03-book-head {
   text-align: center;
-  font-size: 20px;
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
+  font-size: 21px;
   font-weight: 700;
-  letter-spacing: 0.24em;
+  letter-spacing: 0.22em;
   color: #1D1712;
   padding-bottom: 6px;
   border-bottom: 2px solid #2A221A;
@@ -863,13 +985,13 @@ const DESK_COURT_CSS = `
 .tm04-root {
   position: relative;
   width: 100%;
-  height: 100vh;
-  min-height: 640px;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
   display: flex;
   flex-direction: column;
   background: radial-gradient(ellipse at 50% 35%, #2B1F16 0%, #110C09 100%);
-  font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
 }
 .tm04-header {
   position: relative;
@@ -885,9 +1007,10 @@ const DESK_COURT_CSS = `
   border-bottom: 1.5px solid rgba(196, 159, 86, 0.65);
 }
 .tm04-title {
-  font-size: clamp(18px, 1.8vw, 24px);
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
+  font-size: clamp(20px, 1.9vw, 25px);
   font-weight: 700;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   color: #E8CE90;
   text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
   white-space: nowrap;
@@ -1142,8 +1265,8 @@ const DESK_COURT_CSS = `
   background: rgba(252, 246, 232, 0.86);
   border: 1px solid #8A6934;
   color: #261B10;
-  font-family: var(--tm-kaiti, "STKaiti", serif);
-  font-size: 14px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", sans-serif);
+  font-size: 13.5px;
   outline: none;
 }
 .tm04-preview-line {
@@ -1166,7 +1289,7 @@ const DESK_COURT_CSS = `
   border: 2px solid #590E0A;
   box-shadow: 0 0 0 3px rgba(20, 14, 10, 0.24), 0 8px 20px rgba(0, 0, 0, 0.42);
   border-radius: 5px;
-  font-family: var(--tm-kaiti, "STKaiti", serif);
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
   font-size: 24px;
   font-weight: 700;
   line-height: 1.15;
@@ -1295,14 +1418,29 @@ export function createDeskAndCourtScreens({
     const authorHooked = Boolean(authorId && esp.hooks?.[authorId]?.investigated);
     const authorInFlight = Boolean(authorId && (esp.missions || []).some(m => m.targetMinisterId === authorId));
 
+    const [decreePreview, setDecreePreview] = React.useState('');
+
+    const handleHandwriteSubmit = async () => {
+      if (busy || !decreeText.trim()) return;
+      const ok = await onIntent(
+        createPlayerIntent('FREEFORM_EDICT', {
+          text: decreeText.trim(),
+          memorialId: currentMem?.id || null,
+        }),
+        { sfx: 'seal', sealText: currentMem ? '御笔亲批' : '钦此颁旨' }
+      );
+      if (ok !== false) {
+        setDecreeText('');
+        setDecreePreview('');
+        setOptIdx(0);
+        setMemIdx(0);
+      }
+    };
+
     const handleApprove = async () => {
       if (busy) return;
       if (decreeText.trim()) {
-        const ok = await onIntent(createPlayerIntent('FREEFORM_EDICT', { text: decreeText.trim() }), {
-          sfx: 'seal',
-          sealText: '钦此准行',
-        });
-        if (ok !== false) setDecreeText('');
+        await handleHandwriteSubmit();
         return;
       }
       if (!currentMem || !activeOpt) return;
@@ -1447,107 +1585,271 @@ export function createDeskAndCourtScreens({
       ),
 
       // Top-right return seal
-      renderReturnSeal({ label: '返回舆图', variant: 'plaque', onClick: () => goBackMap(props) }),
+      renderReturnSeal({ label: '回紫禁城', variant: 'plaque', onClick: () => goBackMap(props) }),
 
-      // Center Concertina Memorial Spread aligned directly onto bg_02_imperial_desk.jpg
+      // Center Crisp Horizontal Xuan-Paper Folio (Zero vertical text, zero messy lines, AI Hand-Written Rescript first!)
       h(
         'div',
-        { className: 'tm02-book-frame' + (bgUrl ? '' : ' fallback-book') },
-        // Left Page: Non-overlapping Left Slip Rail + Right Vertical-RL Memorial Text
+        { className: 'tm02-book-frame' },
+        // Left Page: Readable Horizontal Memorial + Cabinet Draft + Secret Whisper
         h(
           'div',
-          { className: 'tm02-page tm02-page-left' },
+          { className: 'tm02-page' },
           currentMem
             ? h(
                 React.Fragment,
                 null,
                 h(
                   'div',
-                  { className: 'tm02-slip-rail' },
+                  { className: 'tm02-mem-head' },
                   h(
                     'div',
-                    { className: 'tm02-cabinet-slip', title: currentMem.cabinetDraft || '' },
-                    h('strong', null, '内阁票拟：'),
-                    h('span', null, cleanedCabinetDraft || '拟准该部议处。')
+                    { className: 'tm02-mem-title-row' },
+                    currentMem.urgency === 'urgent'
+                      ? h('span', { className: 'tm02-urgent-dot' }, '八百里火牌')
+                      : currentMem.urgency === 'high'
+                        ? h('span', { className: 'tm02-urgent-dot', style: { background: '#945B1B' } }, '加急本章')
+                        : null,
+                    h('h2', { className: 'tm02-mem-title' }, currentMem.title || '臣工奏折')
+                  ),
+                  h(
+                    'div',
+                    { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                    h('span', { className: 'tm02-mem-author' }, `奏臣：${currentMem.authorName || '廷臣'} 谨奏`),
+                    authorId
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm02-chip',
+                            disabled: busy,
+                            onClick: () => {
+                              sound('scroll', props.playSfx);
+                              onNavigate?.(V4_SCREENS.STAGE_AUDIENCE, { subjectKind: 'minister', subjectId: authorId });
+                            },
+                          },
+                          '💬 召此臣暖阁对谈'
+                        )
+                      : null
+                  )
+                ),
+                h('div', { className: 'tm02-mem-body' }, currentMem.excerpt || '（奏折正文空白）'),
+                h(
+                  'div',
+                  { className: 'tm02-note-stack' },
+                  h(
+                    'div',
+                    { className: 'tm02-cabinet-card' },
+                    h('strong', { style: { color: '#7A251B' } }, '内阁票拟建议：'),
+                    h('span', null, cleanedCabinetDraft || '拟准该部议处，伏候圣裁。')
                   ),
                   currentMem.secretWhisper
                     ? h(
                         'div',
-                        { className: 'tm02-whisper-tag', title: currentMem.secretWhisper },
-                        h('strong', { style: { color: '#E8C574' } }, '厂卫密签：'),
-                        h('span', null, currentMem.secretWhisper)
+                        { className: 'tm02-whisper-card' },
+                        h(
+                          'div',
+                          null,
+                          h('strong', { style: { color: '#E8C574' } }, '厂卫暗签密报：'),
+                          h('span', null, currentMem.secretWhisper)
+                        )
                       )
                     : currentMem.whisperLocked
                       ? h(
                           'div',
-                          {
-                            className: 'tm02-whisper-tag locked',
-                            title: '点此或下方「厂卫密查」揭破奏臣背后门户私心',
-                            onClick: handleSpyAuthor,
-                          },
-                          '厂卫密签 · 点查'
+                          { className: 'tm02-whisper-card' },
+                          h('span', null, '厂卫尚未查明奏臣私心与幕后派系关联。'),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm02-nav-arrow',
+                              disabled: busy,
+                              onClick: handleSpyAuthor,
+                            },
+                            spyButtonLabel
+                          )
                         )
                       : null
-                ),
-                h(
-                  'div',
-                  { className: 'tm02-vtext-memorial' },
-                  h('span', { className: 'tm02-vtext-author' }, `${currentMem.authorName || '廷臣'}谨奏：`),
-                  h('span', { className: 'tm02-vtext-title' }, `${currentMem.title || ''} `),
-                  h('span', null, currentMem.excerpt || '')
                 )
               )
             : h(
                 'div',
-                { className: 'tm02-vtext-memorial', style: { color: '#5D4E3D' } },
-                '本月案头紧要章奏俱已朱批用印，发交六科奉行。陛下可于下方御笔亲拟任意圣旨，或归舆图推进下月。'
+                { style: { display: 'flex', flexDirection: 'column', gap: '10px', padding: '12px 4px', color: '#4B3A28' } },
+                h('h2', { className: 'tm02-mem-title' }, '本月御案章奏已全部批红归档'),
+                h(
+                  'p',
+                  { style: { margin: 0, fontSize: '14.5px', lineHeight: 1.8 } },
+                  '案头暂无待批奏折。您仍可直接在右侧「御笔自由手写圣旨」区下达任何天子敕令（如：微服查税、离间外邦、减免赋役、提拔重臣等），AI 将结合当下国势即时推演后果，也可回紫禁城推进至下月！'
+                )
               )
         ),
 
-        // Right Page: Bold Cinnabar Vertical KaiTi Rescript Preview + 御览之宝 Seal + Option Pills
+        // Right Page: AI Hand-Written Rescript / Freeform Imperial Decree FIRST + Optional Preset Cards
         h(
           'div',
-          {
-            className: 'tm02-page tm02-page-right',
-            title: '点击纸面切换朱批拟案',
-            onClick: () => {
-              if (options.length > 1 && !decreeText.trim()) {
-                sound('brush', props.playSfx);
-                setOptIdx((safeOptIdx + 1) % options.length);
-              }
-            },
-          },
+          { className: 'tm02-page' },
           h(
             'div',
-            { className: 'tm02-right-brush-area' },
-            h('div', { className: 'tm02-vtext-rescript' }, rightBrushText),
+            { className: 'tm02-ai-box' },
             h(
               'div',
-              { className: 'tm02-seal-spot' },
-              CinnabarSeal ? h(CinnabarSeal, { text: '御览之宝', size: 52 }) : null
+              { className: 'tm02-ai-head' },
+              h(
+                'strong',
+                { style: { fontSize: '15px', color: '#8A1A13' } },
+                currentMem ? '✍ 御笔手写朱批（AI 自由裁决此折）' : '✍ 御笔亲拟圣旨（AI 自由颁诏）'
+              ),
+              CinnabarSeal ? h(CinnabarSeal, { text: '御览之宝', size: 38 }) : null
+            ),
+            h('textarea', {
+              className: 'tm02-ai-textarea',
+              value: decreeText,
+              maxLength: 320,
+              disabled: busy,
+              placeholder: currentMem
+                ? '在此直接手写你的朱批圣旨，AI 将按你所写的内容真实推演朝野与数值变化！例：准奏但减半拨银，另命锦衣卫彻查克扣军饷之徒；或：驳回！朕决意轻徭薄赋…'
+                : '在此自由手写任何圣旨，如：发内帑赈济陕北灾民、微服出宫察访盐商、遣使通商南洋…',
+              'aria-label': '御笔手写朱批或圣旨',
+              onChange: e => {
+                setDecreeText(e.target.value);
+                setDecreePreview('');
+              },
+            }),
+            h(
+              'div',
+              { className: 'tm02-chip-row' },
+              [
+                '准奏，但减半拨银并严核账目',
+                '驳回此议！先恤民力再谈加派',
+                '着锦衣卫暗中彻查背后隐情',
+                '发内帑补贴太仓，星夜驰援边关',
+              ].map((tip, idx) =>
+                h(
+                  'button',
+                  {
+                    key: idx,
+                    type: 'button',
+                    className: 'tm02-chip',
+                    disabled: busy,
+                    onClick: () => {
+                      sound('brush', props.playSfx);
+                      setDecreeText(tip);
+                    },
+                  },
+                  tip
+                )
+              )
+            ),
+            decreePreview
+              ? h('div', { style: { fontSize: '12px', color: '#5A4326', background: 'rgba(184,149,79,0.16)', padding: '6px 9px', borderRadius: '4px' } }, `六科预核：${decreePreview}`)
+              : null,
+            h(
+              'div',
+              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+              h(
+                'div',
+                { style: { display: 'flex', gap: '6px' } },
+                typeof props.onPreviewFreeform === 'function'
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm02-nav-arrow',
+                        disabled: busy || !decreeText.trim(),
+                        onClick: async () => {
+                          const prev = await props.onPreviewFreeform(decreeText.trim());
+                          const note = (prev?.receipts || []).map(r => r.summary || r.reason).filter(Boolean).join('；');
+                          setDecreePreview(note || '六科核准：AI 将依圣意动态裁决并触发朝局连锁反响');
+                        },
+                      },
+                      '六科预核'
+                    )
+                  : null,
+                decreeText.trim()
+                  ? h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm02-nav-arrow',
+                        disabled: busy,
+                        onClick: () => {
+                          setDecreeText('');
+                          setDecreePreview('');
+                        },
+                      },
+                      '清空'
+                    )
+                  : null
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm02-lacquer-btn crimson',
+                  style: { padding: '7px 16px', fontSize: '13.5px', letterSpacing: '0.08em' },
+                  disabled: busy || !decreeText.trim(),
+                  onClick: handleHandwriteSubmit,
+                },
+                busy ? 'AI 推演中…' : currentMem ? '🔴 钤印颁行 · AI 推演手写朱批' : '🔴 钤印颁行 · AI 颁布圣旨'
+              )
             )
           ),
+
           options.length > 0
             ? h(
                 'div',
-                {
-                  className: 'tm02-opt-pills',
-                  onClick: e => e.stopPropagation(),
-                },
-                options.map((opt, idx) =>
+                { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                h(
+                  'div',
+                  { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+                  h('strong', { style: { fontSize: '13px', color: '#4B3A26' } }, '或直接采纳内阁预设方案（快捷批红）'),
                   h(
                     'button',
                     {
-                      key: opt.id,
                       type: 'button',
-                      className: 'tm02-opt-pill' + (idx === safeOptIdx && !decreeText.trim() ? ' active' : ''),
-                      onClick: () => {
-                        sound('brush', props.playSfx);
-                        setDecreeText('');
-                        setOptIdx(idx);
+                      className: 'tm02-lacquer-btn',
+                      style: { padding: '5px 12px', fontSize: '12.5px', letterSpacing: '0.06em' },
+                      disabled: busy || !activeOpt,
+                      onClick: async () => {
+                        if (!currentMem || !activeOpt) return;
+                        const ok = await onIntent(
+                          createPlayerIntent('RESOLVE_MEMORIAL_OPTION', {
+                            memorialId: currentMem.id,
+                            optionId: activeOpt.id,
+                          }),
+                          { sfx: 'seal', sealText: '御览准奏' }
+                        );
+                        if (ok !== false) {
+                          setDecreeText('');
+                          setOptIdx(0);
+                          setMemIdx(0);
+                        }
                       },
                     },
-                    `${['案一', '案二', '案三'][idx] || `案${idx + 1}`} · ${trimOptionLabel(opt.label)}`
+                    '采纳所选方案批红'
+                  )
+                ),
+                h(
+                  'div',
+                  { className: 'tm02-opt-list' },
+                  options.map((opt, idx) =>
+                    h(
+                      'button',
+                      {
+                        key: opt.id,
+                        type: 'button',
+                        className: 'tm02-opt-card' + (idx === safeOptIdx ? ' active' : ''),
+                        onClick: () => {
+                          sound('brush', props.playSfx);
+                          setOptIdx(idx);
+                        },
+                      },
+                      h('div', { className: 'tm02-opt-card-title' }, `${['方案一', '方案二', '方案三'][idx] || `方案${idx + 1}`}：${String(opt.label || '').replace(/^朱批[:：]\s*/, '')}`),
+                      opt.rescriptText
+                        ? h('div', { className: 'tm02-opt-card-sub' }, `拟旨：「${opt.rescriptText}」`)
+                        : null
+                    )
                   )
                 )
               )
@@ -1555,7 +1857,7 @@ export function createDeskAndCourtScreens({
         )
       ),
 
-      // Bottom Minimal Lacquer Bar (Execution Gauge + Freeform Parchment Input + 3 Lacquer Buttons)
+      // Bottom Compact Bar (Execution Efficiency + Quick Navigation)
       h(
         'div',
         { className: 'tm02-bottom-bar' },
@@ -1569,32 +1871,15 @@ export function createDeskAndCourtScreens({
             h(
               'div',
               { className: 'tm02-exec-pillars' },
-              h('span', null, `内阁 ${cabBal}`),
-              h('span', null, `户部 ${kaochengOn ? '考成' : '常规'}`),
-              h('span', null, `厂卫 ${auditPct}%`)
+              h('span', null, `内阁平衡 ${cabBal}`),
+              h('span', null, `考成法 ${kaochengOn ? '已行' : '未启'}`),
+              h('span', null, `厂卫核账 ${auditPct}%`)
             )
           ),
           h(
             'div',
             { className: 'tm02-exec-track', role: 'progressbar', 'aria-valuenow': execRatePct, 'aria-valuemin': 0, 'aria-valuemax': 100 },
             h('div', { className: 'tm02-exec-fill', style: { width: `${execRatePct}%` } })
-          ),
-          h(
-            'div',
-            { className: 'tm02-scroll-input-wrap' },
-            h('input', {
-              type: 'text',
-              className: 'tm02-scroll-input',
-              value: decreeText,
-              maxLength: 240,
-              disabled: busy,
-              placeholder: '御笔亲拟任意圣旨：微服私访、离间后金、抄家筹饷皆可…',
-              'aria-label': '御笔亲拟圣旨',
-              onChange: e => setDecreeText(e.target.value),
-              onKeyDown: e => {
-                if (e.key === 'Enter') handleApprove();
-              },
-            })
           )
         ),
 
@@ -1605,21 +1890,24 @@ export function createDeskAndCourtScreens({
             'button',
             {
               type: 'button',
-              className: 'tm02-lacquer-btn crimson',
-              disabled: busy || (!decreeText.trim() && (!currentMem || !activeOpt)),
-              onClick: handleApprove,
+              className: 'tm02-lacquer-btn',
+              disabled: busy,
+              onClick: () => {
+                sound('scroll', props.playSfx);
+                onNavigate?.(V4_SCREENS.COURT_DEBATE);
+              },
             },
-            decreeText.trim() ? '用宝颁旨' : '朱批准奏'
+            '移驾早朝大厅'
           ),
           h(
             'button',
             {
               type: 'button',
               className: 'tm02-lacquer-btn',
-              disabled: busy || (!decreeText.trim() && memorials.length <= 1),
+              disabled: busy || memorials.length <= 1,
               onClick: handleDefer,
             },
-            decreeText.trim() ? '清空重写' : '驳回留中'
+            '暂搁看下折'
           ),
           h(
             'button',
@@ -1727,7 +2015,7 @@ export function createDeskAndCourtScreens({
             },
             examOpen ? '收起恩科' : '诏开恩科'
           ),
-          renderReturnSeal({ label: '返回舆图', variant: 'inline', onClick: () => goBackMap(props) })
+          renderReturnSeal({ label: '回紫禁城', variant: 'inline', onClick: () => goBackMap(props) })
         )
       ),
 
@@ -2217,29 +2505,41 @@ export function createDeskAndCourtScreens({
   }
 
   // =========================================================================
-  // 04 金銮廷议·三立轴争鸣与黄绫颁诏台
+  // 04 奉天殿早朝 · 全功能上朝模拟器（百官廷议 / 当廷批奏 / 六部奏事 / 委政丞相与罢朝）
   // =========================================================================
   function CourtDebateScreen(props) {
-    const { data, busy, onIntent, onPreviewFreeform } = props;
+    const { data, busy, onIntent, onNavigate, onPreviewFreeform } = props;
     const topics = data?.debateTopics || [];
     const activeDebate = data?.courtView?.activeDebate || null;
     const officesMap = data?.courtView?.offices || {};
     const ministersMap = data?.courtView?.ministers || {};
     const allMinisters = Object.values(ministersMap);
+    const pendingMemorials = data?.courtView?.pendingMemorials || [];
+    const governanceMode = data?.courtView?.governanceMode || 'personal';
+    const delegatedMonths = Number(data?.courtView?.delegatedMonths || 0);
 
+    const [courtTab, setCourtTab] = React.useState('ministries'); // 'ministries' | 'debate' | 'memorials' | 'delegate'
     const [selectedScrollIdx, setSelectedScrollIdx] = React.useState(1);
     const [selectedDispatchId, setSelectedDispatchId] = React.useState('inner_silver');
     const [customEdict, setCustomEdict] = React.useState('');
     const [customTopic, setCustomTopic] = React.useState('');
     const [showCustomTopic, setShowCustomTopic] = React.useState(false);
     const [previewNote, setPreviewNote] = React.useState('');
+    const [inlineMemIdx, setInlineMemIdx] = React.useState(0);
+    const [inlineHandwrite, setInlineHandwrite] = React.useState('');
 
     const bgUrl = assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
 
-    // Build 3 majestic hanging scrolls from live AI debate OR default 3 court pillars
     const pillarCabinet = ministersMap[officesMap.grand_secretary] || allMinisters[0];
     const pillarWar = ministersMap[officesMap.ministry_war] || ministersMap[officesMap.ministry_revenue] || allMinisters[1] || pillarCabinet;
     const pillarEunuch = ministersMap[officesMap.ceremonial_eunuch] || allMinisters[2] || pillarCabinet;
+
+    const govModeBadge =
+      governanceMode === 'chancellor'
+        ? `📜 全权委政首辅 · ${pillarCabinet?.name || '内阁首辅'}（第${Math.max(1, delegatedMonths)}月）`
+        : governanceMode === 'eunuch'
+          ? `🏮 司礼监代批 · ${pillarEunuch?.name || '司礼掌印'}（第${Math.max(1, delegatedMonths)}月）`
+          : '👑 皇帝亲政 · 乾纲独断';
 
     const fallbackScrolls = [
       {
@@ -2259,7 +2559,7 @@ export function createDeskAndCourtScreens({
         minister: pillarWar,
         officeTitle: pillarWar?.officeTitle || '兵部尚书',
         stance: '主战加饷',
-        text: '急拨辽饷 · 稳固九边，切莫坐失宁锦战机。',
+        text: '急拨军饷 · 稳固边关战事，切莫坐失宁锦战机。',
         ruling: {
           id: 'default_r1',
           label: '星夜拨粮驰援辽东宁锦镇',
@@ -2381,7 +2681,7 @@ export function createDeskAndCourtScreens({
 
     const headingTopic = activeDebate?.topic
       ? activeDebate.topic.slice(0, 16)
-      : '辽东加饷与国本之争';
+      : '奉天殿临朝理政';
 
     const formatTopicShort = rawTitle => {
       const clean = String(rawTitle || '')
@@ -2391,252 +2691,814 @@ export function createDeskAndCourtScreens({
       return clean || '廷议要政';
     };
 
+    const safeInlineMemIdx = pendingMemorials.length > 0 ? Math.min(inlineMemIdx, pendingMemorials.length - 1) : 0;
+    const inlineMem = pendingMemorials[safeInlineMemIdx] || null;
+
     return h(
       'section',
-      { className: 'tm04-root tm-scene-stage', 'aria-label': '金銮廷议与黄绫颁诏台' },
+      { className: 'tm04-root tm-scene-stage', 'aria-label': '奉天殿早朝大厅' },
       h('style', null, DESK_COURT_CSS),
       h('div', {
         className: 'tm-v4-bg-plate',
         style: bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined,
       }),
 
-      // Top Dark Lacquer Header + Compact Topic Switcher
+      // Top Dark Lacquer Header
       h(
         'header',
         { className: 'tm04-header' },
-        h('div', { className: 'tm04-title' }, `金銮廷议 · ${headingTopic}`),
-        h(
-          'div',
-          { className: 'tm04-topic-bar' },
-          topics.slice(0, 3).map(tp =>
-            h(
-              'button',
-              {
-                key: tp.id,
-                type: 'button',
-                className: 'tm04-topic-chip' + (activeDebate?.topic === tp.prompt ? ' active' : ''),
-                disabled: busy,
-                title: String(tp.title || '').replace(/海禁开[圈阖]/g, '海禁开关'),
-                onClick: () => conveneDebate(tp.prompt),
-              },
-              formatTopicShort(tp.title)
-            )
-          ),
-          showCustomTopic
-            ? h(
-                'span',
-                { style: { display: 'inline-flex', gap: '4px' } },
-                h('input', {
-                  type: 'text',
-                  value: customTopic,
-                  placeholder: '亲书廷议辩题…',
-                  onChange: e => setCustomTopic(e.target.value),
-                  onKeyDown: e => {
-                    if (e.key === 'Enter') conveneDebate(customTopic);
-                  },
-                  style: {
-                    width: '150px',
-                    padding: '3px 7px',
-                    background: '#F4EBDA',
-                    border: '1px solid #B8954F',
-                    fontFamily: 'inherit',
-                    fontSize: '12px',
-                  },
-                }),
+        h('div', { className: 'tm04-title' }, `奉天殿早朝 · ${courtTab === 'debate' ? headingTopic : '临朝听政大厅'}`),
+        courtTab === 'debate'
+          ? h(
+              'div',
+              { className: 'tm04-topic-bar' },
+              topics.slice(0, 3).map(tp =>
                 h(
                   'button',
                   {
+                    key: tp.id,
                     type: 'button',
-                    className: 'tm04-topic-chip active',
-                    disabled: busy || !customTopic.trim(),
-                    onClick: () => conveneDebate(customTopic),
+                    className: 'tm04-topic-chip' + (activeDebate?.topic === tp.prompt ? ' active' : ''),
+                    disabled: busy,
+                    title: String(tp.title || '').replace(/海禁开[圈阖]/g, '海禁开关'),
+                    onClick: () => conveneDebate(tp.prompt),
                   },
-                  '鸣鞭开议'
+                  formatTopicShort(tp.title)
                 )
-              )
-            : h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm04-topic-chip',
-                  disabled: busy,
-                  onClick: () => setShowCustomTopic(true),
-                },
-                '自拟辩题'
-              )
-        ),
-        renderReturnSeal({ label: '返回舆图', variant: 'inline', onClick: () => goBackMap(props) })
+              ),
+              showCustomTopic
+                ? h(
+                    'span',
+                    { style: { display: 'inline-flex', gap: '4px' } },
+                    h('input', {
+                      type: 'text',
+                      value: customTopic,
+                      placeholder: '亲书廷议辩题…',
+                      onChange: e => setCustomTopic(e.target.value),
+                      onKeyDown: e => {
+                        if (e.key === 'Enter') conveneDebate(customTopic);
+                      },
+                      style: {
+                        width: '150px',
+                        padding: '3px 7px',
+                        background: '#F4EBDA',
+                        border: '1px solid #B8954F',
+                        fontFamily: 'inherit',
+                        fontSize: '12px',
+                      },
+                    }),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm04-topic-chip active',
+                        disabled: busy || !customTopic.trim(),
+                        onClick: () => conveneDebate(customTopic),
+                      },
+                      '鸣鞭开议'
+                    )
+                  )
+                : h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm04-topic-chip',
+                      disabled: busy,
+                      onClick: () => setShowCustomTopic(true),
+                    },
+                    '自拟辩题'
+                  )
+            )
+          : h('span', { className: 'tm04-gov-badge' + (governanceMode !== 'personal' ? ' delegated' : '') }, govModeBadge),
+        renderReturnSeal({ label: '退朝回宫', variant: 'inline', onClick: () => goBackMap(props) })
       ),
 
-      // Main 64% Frameless Transparent Stage Sprites | 36% Yellow Silk Imperial Edict Scroll
+      // Morning Court 4-Mode Navigation Strip
       h(
         'div',
-        { className: 'tm04-body' },
+        { className: 'tm04-mode-strip' },
         h(
           'div',
-          { className: 'tm04-scrolls-trio' },
-          scrolls.map((sc, idx) => {
-            const isSel = idx === safeIdx;
-            const spriteFile = resolveSprite(sc.minister || { officeTitle: sc.officeTitle, id: sc.speaker });
-            const spriteUrl = assetUrl(spriteFile, props.resolveAssetUrl);
-            const actorNode = SpriteAura
-              ? h(SpriteAura, {
-                  src: spriteUrl,
-                  alt: `${sc.officeTitle} ${sc.speaker}`,
-                  mood: 'court',
-                  speaking: isSel,
-                  dim: !isSel,
-                  height: '100%',
-                  maxWidth: '100%',
-                })
-              : spriteUrl
-                ? h('img', {
-                    src: spriteUrl,
-                    alt: `${sc.officeTitle} ${sc.speaker}`,
-                    className: 'tm-stage-sprite-img ' + (isSel ? 'tm-sprite-speaking' : 'tm-sprite-dim'),
-                  })
-                : null;
-
-            return h(
-              'article',
-              {
-                key: `${sc.speaker}_${idx}`,
-                className: 'tm04-stage-actor' + (isSel ? ' selected' : ''),
-                onClick: () => {
-                  sound('click', props.playSfx);
-                  setSelectedScrollIdx(idx);
-                },
-              },
-              h(
-                'div',
-                { className: 'tm04-actor-vtags' },
-                h('div', { className: 'tm04-voffice' }, sc.officeTitle),
-                h('div', { className: 'tm04-vstance' }, sc.stance)
-              ),
-              h('div', { className: 'tm04-actor-sprite-slot' }, actorNode),
-              h(
-                'div',
-                { className: 'tm04-actor-plaque' },
-                h('div', { className: 'tm04-actor-name' }, sc.speaker),
-                h('div', { className: 'tm04-scroll-summary', title: sc.text }, sc.text),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-adopt-btn',
-                    disabled: busy,
-                    onClick: e => {
-                      e.stopPropagation();
-                      sound('click', props.playSfx);
-                      setSelectedScrollIdx(idx);
-                    },
-                  },
-                  isSel ? '已采此议' : '采纳此议'
-                )
-              )
-            );
-          })
-        ),
-
-        // Right 36%: Hanging Yellow Silk Edict Platform
-        h(
-          'aside',
-          { className: 'tm04-edict-scroll' },
-          h(
-            'div',
-            null,
-            h('div', { className: 'tm04-step-title' }, '壹 · 批答奏疏'),
-            h(
-              'div',
-              { className: 'tm04-step-box' },
-              h('div', { style: { fontWeight: 700, marginBottom: '2px' } }, chosenScroll?.ruling?.label || headingTopic),
-              h('div', { style: { fontSize: '12px', color: '#5A4326' } }, `主议：${chosenScroll?.speaker}（${chosenScroll?.stance}）`),
-              h('span', { className: 'tm04-red-stamp-tag' }, '已批红')
-            )
-          ),
-
-          h(
-            'div',
-            null,
-            h('div', { className: 'tm04-step-title' }, '贰 · 政令调度'),
-            h(
-              'div',
-              { className: 'tm04-dispatch-row' },
-              quickDispatches.map(d =>
-                h(
-                  'button',
-                  {
-                    key: d.id,
-                    type: 'button',
-                    className: 'tm04-dispatch-pill' + (selectedDispatchId === d.id ? ' active' : ''),
-                    disabled: busy,
-                    onClick: () => handleQuickDispatch(d),
-                  },
-                  d.label
-                )
-              )
-            )
-          ),
-
-          h(
-            'div',
-            null,
-            h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令'),
-            h('input', {
-              type: 'text',
-              className: 'tm04-edict-input',
-              value: customEdict,
-              disabled: busy,
-              placeholder: '御笔亲拟补充圣旨（留空则依所采廷议颁诏）…',
-              'aria-label': '御笔亲拟补充圣旨',
-              onChange: async e => {
-                const val = e.target.value;
-                setCustomEdict(val);
-                if (val.trim().length >= 4 && typeof onPreviewFreeform === 'function') {
-                  try {
-                    const prev = await onPreviewFreeform(val.trim());
-                    const firstR = prev?.receipts?.[0];
-                    if (firstR) {
-                      setPreviewNote(firstR.summary || firstR.reason || '');
-                    }
-                  } catch {
-                    setPreviewNote('');
-                  }
-                } else {
-                  setPreviewNote('');
-                }
-              },
-              onKeyDown: e => {
-                if (e.key === 'Enter') handlePromulgate();
-              },
-            }),
-            h(
-              'div',
-              { className: 'tm04-preview-line' },
-              previewNote
-                ? `预核回执：${previewNote} · 执行度 ${estExecPct}%`
-                : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(data?.fiscalView?.treasuryReported)} · 执行度 ${estExecPct}%`
-            )
-          ),
-
-          h(
-            'div',
-            { className: 'tm04-seal-submit-wrap' },
+          { className: 'tm04-tab-group' },
+          [
+            { id: 'ministries', label: '🏛 六部奏事（钱粮·战事·吏治）' },
+            { id: 'memorials', label: `📜 当廷批奏 (${pendingMemorials.length})` },
+            { id: 'debate', label: '⚖️ 百官廷议与颁诏' },
+            { id: 'delegate', label: '👑 委政丞相与罢朝' },
+          ].map(tab =>
             h(
               'button',
               {
+                key: tab.id,
                 type: 'button',
-                className: 'tm04-seal-submit',
-                disabled: busy,
-                onClick: handlePromulgate,
-                title: '钤盖御宝颁降圣旨',
+                className: 'tm04-tab-btn' + (courtTab === tab.id ? ' active' : ''),
+                onClick: () => {
+                  sound('click', props.playSfx);
+                  setCourtTab(tab.id);
+                },
               },
-              h('span', null, '用宝'),
-              h('span', null, '颁诏')
+              tab.label
             )
           )
+        ),
+        h(
+          'div',
+          { style: { display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12.5px', color: '#E8D6B2' } },
+          h('span', null, `国库 ${formatSilverWan(data?.fiscalView?.treasuryReported)}`),
+          h('span', null, `内帑 ${formatSilverWan(data?.fiscalView?.innerTreasury)}`),
+          h('span', null, `欠饷 ${formatSilverWan(data?.fiscalView?.arrearsReported)}`)
         )
-      )
+      ),
+
+      // TAB 1: 六部奏事（所有日常重大治国调整都在上朝时办！）
+      courtTab === 'ministries'
+        ? h(
+            'div',
+            { className: 'tm04-panel-wrap' },
+            h(
+              'div',
+              { className: 'tm04-cards-grid' },
+              // Card 1: 户部钱粮与国策
+              h(
+                'article',
+                { className: 'tm04-xuan-card' },
+                h(
+                  'div',
+                  { className: 'tm04-xuan-card-head' },
+                  h('h3', { className: 'tm04-xuan-card-title' }, '💰 户部奏事 · 钱粮与国策'),
+                  h('span', { style: { fontSize: '12px', color: '#6B5236' } }, `库银 ${formatSilverWan(data?.fiscalView?.treasuryReported)}`)
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'tax_relief' }), { sfx: 'seal', sealText: '减税赈荒' }),
+                  },
+                  h('strong', null, '当廷减税赈荒安民'),
+                  h('small', null, '拨银 4万两 · 自耕农+7 · 流民+6 · 圣望+5')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy || (data?.fiscalView?.innerTreasury || 0) < 50000,
+                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'inner_fund' }), { sfx: 'seal', sealText: '发帑济国' }),
+                  },
+                  h('strong', null, '发皇帝内帑补贴太仓'),
+                  h('small', null, `将大内私银转入国库太仓（内帑现存 ${formatSilverWan(data?.fiscalView?.innerTreasury)}）`)
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }] }), { sfx: 'seal', sealText: seaOpen ? '重申海禁' : '开海通商' }),
+                  },
+                  h('strong', null, seaOpen ? '重申海禁 · 整饬海防' : '弛禁开海 · 市舶抽税'),
+                  h('small', null, seaOpen ? '当前已开海，可收紧海禁稳固士绅' : '开放东南海贸赚取美洲白银与商税')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn primary',
+                    onClick: () => {
+                      sound('scroll', props.playSfx);
+                      onNavigate?.(V4_SCREENS.PLUM_REFORM);
+                    },
+                  },
+                  h('strong', null, '展开户部算珠账册与红梅国策树 →'),
+                  h('small', null, '细调田赋盐税、查看暗账，并在梅花枝头点亮/AI续枝国策')
+                )
+              ),
+
+              // Card 2: 兵部战事与边防
+              h(
+                'article',
+                { className: 'tm04-xuan-card' },
+                h(
+                  'div',
+                  { className: 'tm04-xuan-card-head' },
+                  h('h3', { className: 'tm04-xuan-card-title' }, '⚔️ 兵部奏事 · 战事与粮饷'),
+                  h('span', { style: { fontSize: '12px', color: '#6B5236' } }, `运河完好 ${data?.militaryView?.canalIntegrity ?? 78}%`)
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'military_aid' }), { sfx: 'drum', sealText: '犒赏三军' }),
+                  },
+                  h('strong', null, '当廷拨银犒赏三军'),
+                  h('small', null, '拨银 6万两 · 全军军心+10 · 军户+6，力防哗变')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }] }), { sfx: 'drum', sealText: '星夜援辽' }),
+                  },
+                  h('strong', null, '星夜调粮驰援辽东前线'),
+                  h('small', null, '紧急补足辽东宁锦镇军粮存日并稳住守军')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'DREDGE_GRAND_CANAL' }] }), { sfx: 'seal', sealText: '疏浚运河' }),
+                  },
+                  h('strong', null, '敕令工部疏浚京杭漕运'),
+                  h('small', null, '恢复南北粮道通畅，保障京师与边关补给')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn primary',
+                    onClick: () => {
+                      sound('drum', props.playSfx);
+                      onNavigate?.(V4_SCREENS.FRONTIER_WAR);
+                    },
+                  },
+                  h('strong', null, '展开兵部战事沙盘（可缩放查看全战区） →'),
+                  h('small', null, '逐镇督战、议和、犒军，或直赴海外战局')
+                )
+              ),
+
+              // Card 3: 吏部百官与厂卫考成
+              h(
+                'article',
+                { className: 'tm04-xuan-card' },
+                h(
+                  'div',
+                  { className: 'tm04-xuan-card-head' },
+                  h('h3', { className: 'tm04-xuan-card-title' }, '⚖️ 吏部与厂卫 · 官制肃贪'),
+                  h('span', { style: { fontSize: '12px', color: '#6B5236' } }, `在朝 ${allMinisters.length} 位重臣`)
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'crackdown' }), { sfx: 'seal', sealText: '考成肃贪' }),
+                  },
+                  h('strong', null, '奉天殿当廷考成 · 铁腕肃贪'),
+                  h('small', null, '追赃 +5万两 · 贪腐-5 · 帝威+6 · 劳心+6')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('HOLD_IMPERIAL_EXAM', {}), { sfx: 'bell', sealText: '金榜题名' }),
+                  },
+                  h('strong', null, '即刻开科取士 · 殿试拔才'),
+                  h('small', null, 'AI 现场生成寒门新科进士入朝任职，充实六部')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn',
+                    disabled: busy,
+                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }] }), { sfx: 'whisper', sealText: '厂卫核账' }),
+                  },
+                  h('strong', null, '遣锦衣卫全朝清核暗账'),
+                  h('small', null, '提升暗账核查覆盖率，揭露户部虚报与官员私心')
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-order-btn primary',
+                    onClick: () => {
+                      sound('scroll', props.playSfx);
+                      onNavigate?.(V4_SCREENS.COURT_SCROLL);
+                    },
+                  },
+                  h('strong', null, '展开内阁六部官制谱（任免 / 下狱 / 私晤） →'),
+                  h('small', null, '查看每位大臣忠奸政绩、调换官职或邀入乾清夜宴')
+                )
+              )
+            )
+          )
+        : // TAB 2: 当廷批奏（直接在早朝现场批折或 AI 手写批复）
+          courtTab === 'memorials'
+            ? h(
+                'div',
+                { className: 'tm04-panel-wrap' },
+                pendingMemorials.length === 0
+                  ? h(
+                      'div',
+                      { className: 'tm04-xuan-card', style: { maxWidth: '680px', margin: '18px auto' } },
+                      h('h3', { className: 'tm04-xuan-card-title' }, '今日朝堂已无积压奏折'),
+                      h('p', { style: { margin: 0, fontSize: '14px', lineHeight: 1.75 } }, '百官呈递的本章俱已批结！您可切至「百官廷议」或「六部奏事」颁行新政，或去「委政与罢朝」自由游玩，也可退朝推进下月。'),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tm04-order-btn primary',
+                          onClick: () => onNavigate?.(V4_SCREENS.MEMORIAL_DESK),
+                        },
+                        h('strong', null, '前往乾清宫御案 · 自由手写圣旨 →')
+                      )
+                    )
+                  : h(
+                      'div',
+                      { className: 'tm04-cards-grid two-col' },
+                      h(
+                        'div',
+                        { className: 'tm04-xuan-card' },
+                        h(
+                          'div',
+                          { className: 'tm04-xuan-card-head' },
+                          h('h3', { className: 'tm04-xuan-card-title' }, `待批奏折列表（共 ${pendingMemorials.length} 折）`),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm02-chip',
+                              onClick: () => onNavigate?.(V4_SCREENS.MEMORIAL_DESK),
+                            },
+                            '移驾御案全屏细阅 →'
+                          )
+                        ),
+                        pendingMemorials.map((m, idx) =>
+                          h(
+                            'button',
+                            {
+                              key: m.id,
+                              type: 'button',
+                              className: 'tm02-opt-card' + (idx === safeInlineMemIdx ? ' active' : ''),
+                              onClick: () => {
+                                setInlineMemIdx(idx);
+                                setInlineHandwrite('');
+                              },
+                            },
+                            h('div', { className: 'tm02-opt-card-title' }, `${m.urgency === 'urgent' ? '🔥 ' : ''}${m.title}`),
+                            h('div', { className: 'tm02-opt-card-sub' }, `${m.authorName || '廷臣'} · ${String(m.excerpt || '').slice(0, 44)}…`)
+                          )
+                        )
+                      ),
+                      inlineMem
+                        ? h(
+                            'div',
+                            { className: 'tm04-xuan-card' },
+                            h(
+                              'div',
+                              { className: 'tm04-xuan-card-head' },
+                              h('h3', { className: 'tm04-xuan-card-title' }, inlineMem.title),
+                              h('span', { style: { fontSize: '12px', color: '#6A5338' } }, inlineMem.authorName || '廷臣')
+                            ),
+                            h('div', { style: { fontSize: '13.5px', lineHeight: 1.78, color: '#241B12' } }, inlineMem.excerpt),
+                            h(
+                              'div',
+                              { className: 'tm02-cabinet-card' },
+                              h('strong', { style: { color: '#7A251B' } }, '内阁票拟：'),
+                              h('span', null, String(inlineMem.cabinetDraft || '').replace(/^内阁票拟[:：]\s*/, ''))
+                            ),
+                            h('textarea', {
+                              className: 'tm02-ai-textarea',
+                              style: { minHeight: '72px' },
+                              value: inlineHandwrite,
+                              disabled: busy,
+                              placeholder: '✍ 或直接手写朱批（AI 实时裁决并批结此折）…',
+                              onChange: e => setInlineHandwrite(e.target.value),
+                            }),
+                            inlineHandwrite.trim()
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tm04-order-btn primary',
+                                    disabled: busy,
+                                    onClick: async () => {
+                                      const ok = await onIntent(
+                                        createPlayerIntent('FREEFORM_EDICT', {
+                                          text: inlineHandwrite.trim(),
+                                          memorialId: inlineMem.id,
+                                        }),
+                                        { sfx: 'seal', sealText: '御笔亲批' }
+                                      );
+                                      if (ok !== false) setInlineHandwrite('');
+                                    },
+                                  },
+                                  h('strong', null, '🔴 钤印颁行 · AI 推演手写朱批')
+                                )
+                              : null,
+                            (inlineMem.options || []).map((opt, oIdx) =>
+                              h(
+                                'button',
+                                {
+                                  key: opt.id,
+                                  type: 'button',
+                                  className: 'tm04-order-btn',
+                                  disabled: busy,
+                                  onClick: () =>
+                                    onIntent(
+                                      createPlayerIntent('RESOLVE_MEMORIAL_OPTION', {
+                                        memorialId: inlineMem.id,
+                                        optionId: opt.id,
+                                      }),
+                                      { sfx: 'seal', sealText: '御览准奏' }
+                                    ),
+                                },
+                                h('strong', null, `快捷采纳方案 ${oIdx + 1}：${String(opt.label || '').replace(/^朱批[:：]\s*/, '')}`),
+                                opt.rescriptText ? h('small', null, `拟旨：「${opt.rescriptText}」`) : null
+                              )
+                            )
+                          )
+                        : null
+                    )
+              )
+            : // TAB 4: 委政丞相与罢朝（皇帝成长计划自由治国方式！）
+              courtTab === 'delegate'
+                ? h(
+                    'div',
+                    { className: 'tm04-panel-wrap' },
+                    governanceMode !== 'personal'
+                      ? h(
+                          'div',
+                          {
+                            className: 'tm04-xuan-card',
+                            style: {
+                              marginBottom: '14px',
+                              borderColor: '#A6221A',
+                              background: 'linear-gradient(90deg, rgba(168,38,28,0.16), rgba(246,236,216,0.96))',
+                              flexDirection: 'row',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              flexWrap: 'wrap',
+                            },
+                          },
+                          h(
+                            'div',
+                            null,
+                            h('strong', { style: { fontSize: '15px', color: '#8A1A13' } }, `当前处于「${govModeBadge}」状态`),
+                            h('div', { style: { fontSize: '12.5px', color: '#4B3926', marginTop: '3px' } }, '您随时可以收回大权恢复亲政，防止权臣或阉党尾大不掉！')
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm02-lacquer-btn crimson',
+                              style: { padding: '8px 18px', fontSize: '13.5px' },
+                              disabled: busy,
+                              onClick: () =>
+                                onIntent(createPlayerIntent('DELEGATE_COURT_GOVERNANCE', { mode: 'personal', permanent: true, handlePendingNow: false }), {
+                                  sfx: 'bell',
+                                  sealText: '收回亲政',
+                                }),
+                            },
+                            '👑 收回乾纲 · 恢复皇帝亲政'
+                          )
+                        )
+                      : null,
+                    h(
+                      'div',
+                      { className: 'tm04-cards-grid' },
+                      // Playstyle 1: 全权委政首辅（丞相代政）
+                      h(
+                        'article',
+                        { className: 'tm04-xuan-card' },
+                        h(
+                          'div',
+                          { className: 'tm04-xuan-card-head' },
+                          h('h3', { className: 'tm04-xuan-card-title' }, '📜 全权委政首辅（丞相代政）'),
+                          h('span', { style: { fontSize: '12px', color: '#6B4E2A', fontWeight: 700 } }, pillarCabinet?.name || '内阁首辅')
+                        ),
+                        h(
+                          'div',
+                          { style: { fontSize: '13px', lineHeight: 1.65, color: '#33261A' } },
+                          `将朝堂奏折与日常政务全权托付给内阁首辅「${pillarCabinet?.name || '首辅'}」（治政 ${pillarCabinet?.governance ?? 78} · 威望 ${pillarCabinet?.prestige ?? 75}）。贤相代政可保库银丰盈、为你大减劳心；但久委则首辅党羽坐大，小心变成权相专权！`
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn primary',
+                            disabled: busy,
+                            onClick: () =>
+                              onIntent(
+                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                  mode: 'chancellor',
+                                  permanent: false,
+                                  handlePendingNow: true,
+                                }),
+                                { sfx: 'seal', sealText: '首辅代政' }
+                              ),
+                          },
+                          h('strong', null, `本月交给首辅「${pillarCabinet?.name || '首辅'}」全权处理`),
+                          h('small', null, `立刻代批当前全部 ${pendingMemorials.length} 份奏折 · 劳心 -14 · 留出精力去后宫/出宫`)
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () =>
+                              onIntent(
+                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                  mode: 'chancellor',
+                                  permanent: true,
+                                  handlePendingNow: true,
+                                }),
+                                { sfx: 'seal', sealText: '垂拱委政' }
+                              ),
+                          },
+                          h('strong', null, '开启「长期委政首辅 · 垂拱而治」'),
+                          h('small', null, '今后每月自动由首辅代行常政（可随时收回亲政）')
+                        )
+                      ),
+
+                      // Playstyle 2: 司礼监代批（以阉制文）
+                      h(
+                        'article',
+                        { className: 'tm04-xuan-card' },
+                        h(
+                          'div',
+                          { className: 'tm04-xuan-card-head' },
+                          h('h3', { className: 'tm04-xuan-card-title' }, '🏮 司礼监秉笔代批（内廷制衡）'),
+                          h('span', { style: { fontSize: '12px', color: '#6B4E2A', fontWeight: 700 } }, pillarEunuch?.name || '司礼掌印')
+                        ),
+                        h(
+                          'div',
+                          { style: { fontSize: '13px', lineHeight: 1.65, color: '#33261A' } },
+                          `将朱笔批红权交予司礼监掌印「${pillarEunuch?.name || '王承恩'}」代行。内廷行事决断、可借矿税榷关替你搜罗大量内帑私银并压制东林清流，但贪腐与阉党权势亦会同步抬头。`
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () =>
+                              onIntent(
+                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                  mode: 'eunuch',
+                                  permanent: false,
+                                  handlePendingNow: true,
+                                }),
+                                { sfx: 'seal', sealText: '司礼代批' }
+                              ),
+                          },
+                          h('strong', null, `本月交司礼监「${pillarEunuch?.name || '掌印'}」代批`),
+                          h('small', null, `立刻代决全部 ${pendingMemorials.length} 份奏折 · 内帑 +6.5万两 · 压制清流`)
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () =>
+                              onIntent(
+                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                  mode: 'eunuch',
+                                  permanent: true,
+                                  handlePendingNow: true,
+                                }),
+                                { sfx: 'seal', sealText: '内廷秉笔' }
+                              ),
+                          },
+                          h('strong', null, '开启「长期司礼监秉笔代政」'),
+                          h('small', null, '效仿深宫垂拱之制，以内廷压制外朝文官')
+                        )
+                      ),
+
+                      // Playstyle 3: 今日罢朝 · 逍遥皇帝
+                      h(
+                        'article',
+                        { className: 'tm04-xuan-card' },
+                        h(
+                          'div',
+                          { className: 'tm04-xuan-card-head' },
+                          h('h3', { className: 'tm04-xuan-card-title' }, '🥂 今日罢朝 · 逍遥享乐'),
+                          h('span', { style: { fontSize: '12px', color: '#6B4E2A', fontWeight: 700 } }, '万历/正德风范')
+                        ),
+                        h(
+                          'div',
+                          { style: { fontSize: '13px', lineHeight: 1.65, color: '#33261A' } },
+                          '不想听百官在金銮殿上争吵？直接传旨今日免朝，令午门外候驾群臣散去！你是皇帝，想沉迷后宫、西苑围猎还是微服出宫，全凭圣心做主。'
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: async () => {
+                              await onIntent(createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'harem' }), {
+                                sfx: 'goblet',
+                                sealText: '罢朝入宫',
+                              });
+                              onNavigate?.(V4_SCREENS.HAREM_JADE);
+                            },
+                          },
+                          h('strong', null, '🏮 今日免朝 · 径入后宫寻欢'),
+                          h('small', null, '直奔坤宁宫翻牌侍寝与 AI 互动，大幅舒压')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: async () => {
+                              await onIntent(createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'incognito' }), {
+                                sfx: 'lantern',
+                                sealText: '罢朝微服',
+                              });
+                              onNavigate?.(V4_SCREENS.AFTER_COURT);
+                            },
+                          },
+                          h('strong', null, '🐎 今日免朝 · 出宫巡游微服'),
+                          h('small', null, '换上常服出宫逛京师东市、秋狝围猎或访奇才')
+                        )
+                      )
+                    )
+                  )
+                : // TAB 3: 百官廷议与颁诏（Original 3-pillar stage debate + Yellow Silk Edict Platform）
+                  h(
+                    'div',
+                    { className: 'tm04-body' },
+                    h(
+                      'div',
+                      { className: 'tm04-scrolls-trio' },
+                      scrolls.map((sc, idx) => {
+                        const isSel = idx === safeIdx;
+                        const spriteFile = resolveSprite(sc.minister || { officeTitle: sc.officeTitle, id: sc.speaker });
+                        const spriteUrl = assetUrl(spriteFile, props.resolveAssetUrl);
+                        const actorNode = SpriteAura
+                          ? h(SpriteAura, {
+                              src: spriteUrl,
+                              alt: `${sc.officeTitle} ${sc.speaker}`,
+                              mood: 'court',
+                              speaking: isSel,
+                              dim: !isSel,
+                              height: '100%',
+                              maxWidth: '100%',
+                            })
+                          : spriteUrl
+                            ? h('img', {
+                                src: spriteUrl,
+                                alt: `${sc.officeTitle} ${sc.speaker}`,
+                                className: 'tm-stage-sprite-img ' + (isSel ? 'tm-sprite-speaking' : 'tm-sprite-dim'),
+                              })
+                            : null;
+
+                        return h(
+                          'article',
+                          {
+                            key: `${sc.speaker}_${idx}`,
+                            className: 'tm04-stage-actor' + (isSel ? ' selected' : ''),
+                            onClick: () => {
+                              sound('click', props.playSfx);
+                              setSelectedScrollIdx(idx);
+                            },
+                          },
+                          h(
+                            'div',
+                            { className: 'tm04-actor-vtags' },
+                            h('div', { className: 'tm04-voffice' }, sc.officeTitle),
+                            h('div', { className: 'tm04-vstance' }, sc.stance)
+                          ),
+                          h('div', { className: 'tm04-actor-sprite-slot' }, actorNode),
+                          h(
+                            'div',
+                            { className: 'tm04-actor-plaque' },
+                            h('div', { className: 'tm04-actor-name' }, sc.speaker),
+                            h('div', { className: 'tm04-scroll-summary', title: sc.text }, sc.text),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-adopt-btn',
+                                disabled: busy,
+                                onClick: e => {
+                                  e.stopPropagation();
+                                  sound('click', props.playSfx);
+                                  setSelectedScrollIdx(idx);
+                                },
+                              },
+                              isSel ? '已采此议' : '采纳此议'
+                            )
+                          )
+                        );
+                      })
+                    ),
+
+                    // Right 36%: Hanging Yellow Silk Edict Platform
+                    h(
+                      'aside',
+                      { className: 'tm04-edict-scroll' },
+                      h(
+                        'div',
+                        null,
+                        h('div', { className: 'tm04-step-title' }, '壹 · 批答奏疏'),
+                        h(
+                          'div',
+                          { className: 'tm04-step-box' },
+                          h('div', { style: { fontWeight: 700, marginBottom: '2px' } }, chosenScroll?.ruling?.label || headingTopic),
+                          h('div', { style: { fontSize: '12px', color: '#5A4326' } }, `主议：${chosenScroll?.speaker}（${chosenScroll?.stance}）`),
+                          h('span', { className: 'tm04-red-stamp-tag' }, '已批红')
+                        )
+                      ),
+
+                      h(
+                        'div',
+                        null,
+                        h('div', { className: 'tm04-step-title' }, '贰 · 政令调度'),
+                        h(
+                          'div',
+                          { className: 'tm04-dispatch-row' },
+                          quickDispatches.map(d =>
+                            h(
+                              'button',
+                              {
+                                key: d.id,
+                                type: 'button',
+                                className: 'tm04-dispatch-pill' + (selectedDispatchId === d.id ? ' active' : ''),
+                                disabled: busy,
+                                onClick: () => handleQuickDispatch(d),
+                              },
+                              d.label
+                            )
+                          )
+                        )
+                      ),
+
+                      h(
+                        'div',
+                        null,
+                        h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令（AI 自由手写圣旨）'),
+                        h('input', {
+                          type: 'text',
+                          className: 'tm04-edict-input',
+                          value: customEdict,
+                          disabled: busy,
+                          placeholder: '御笔亲拟任意圣旨（留空则依所采廷议颁诏）…',
+                          'aria-label': '御笔亲拟补充圣旨',
+                          onChange: async e => {
+                            const val = e.target.value;
+                            setCustomEdict(val);
+                            if (val.trim().length >= 4 && typeof onPreviewFreeform === 'function') {
+                              try {
+                                const prev = await onPreviewFreeform(val.trim());
+                                const firstR = prev?.receipts?.[0];
+                                if (firstR) {
+                                  setPreviewNote(firstR.summary || firstR.reason || '');
+                                }
+                              } catch {
+                                setPreviewNote('');
+                              }
+                            } else {
+                              setPreviewNote('');
+                            }
+                          },
+                          onKeyDown: e => {
+                            if (e.key === 'Enter') handlePromulgate();
+                          },
+                        }),
+                        h(
+                          'div',
+                          { className: 'tm04-preview-line' },
+                          previewNote
+                            ? `预核回执：${previewNote} · 执行度 ${estExecPct}%`
+                            : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(data?.fiscalView?.treasuryReported)} · 执行度 ${estExecPct}%`
+                        )
+                      ),
+
+                      h(
+                        'div',
+                        { className: 'tm04-seal-submit-wrap' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-seal-submit',
+                            disabled: busy,
+                            onClick: handlePromulgate,
+                            title: '钤盖御宝颁降圣旨',
+                          },
+                          h('span', null, '用宝'),
+                          h('span', null, '颁诏')
+                        )
+                      )
+                    )
+                  )
     );
   }
 

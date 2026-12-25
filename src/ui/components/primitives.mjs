@@ -155,9 +155,9 @@ export function createChroniclePrimitives({ React }) {
   }
 
   /**
-   * V4 Upper-Right Carved Cinnabar Return-To-Map Seal (`返回舆图` / `合卷归图`)
+   * V4 Upper-Right Carved Cinnabar Return-To-Palace Seal (`回紫禁城`)
    */
-  function ReturnToMapSeal({ label = '返回舆图', square = false, onClick, playSfx }) {
+  function ReturnToMapSeal({ label = '回紫禁城', square = false, onClick, playSfx }) {
     return h(
       'button',
       {
@@ -326,7 +326,7 @@ export function createChroniclePrimitives({ React }) {
   /**
    * V4.5 Imperial Xuan-Silk Overlay Scroll Modal (`《大明邸报》 / 御旨回响 / AI 梦兆`)
    */
-  function ImperialScrollModal({ open, title, subtitle, sealText = '御览之宝', badgeText = '', children, primaryLabel = '阅毕收卷', extraAction = null, onClose }) {
+  function ImperialScrollModal({ open, title, subtitle, sealText = '御览之宝', badgeText = '', wide = false, children, primaryLabel = '阅毕收卷', extraAction = null, onClose }) {
     if (!open) return null;
     return h(
       'div',
@@ -341,7 +341,7 @@ export function createChroniclePrimitives({ React }) {
       },
       h(
         'div',
-        { className: 'tm-modal-scroll' },
+        { className: 'tm-modal-scroll' + (wide ? ' wide' : '') },
         h(HuiwenCorners, { color: '#9E7D3F', size: 20, inset: 8, opacity: 0.65 }),
         h(
           'div',

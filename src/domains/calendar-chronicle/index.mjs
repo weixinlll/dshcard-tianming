@@ -490,7 +490,35 @@ export const CalendarChronicleModule = Object.freeze({
           headline: String(raw.headline).trim().slice(0, 80),
           twistSummary: String(raw.twistSummary || '').trim().slice(0, 260),
           bullets: Array.isArray(raw.bullets)
-            ? raw.bullets.map(b => String(b).trim().slice(0, 120)).filter(Boolean).slice(0, 6)
+            ? raw.bullets.map(b => String(b).trim().slice(0, 140)).filter(Boolean).slice(0, 6)
+            : [],
+          kpis: Array.isArray(raw.kpis)
+            ? raw.kpis.slice(0, 8).map(k => ({
+                label: String(k?.label || '').slice(0, 20),
+                value: String(k?.value || '').slice(0, 28),
+                delta: String(k?.delta || '').slice(0, 28),
+                tone: ['good', 'bad', 'warn', 'neutral'].includes(k?.tone) ? k.tone : 'neutral',
+              }))
+            : [],
+          realmPulse:
+            raw.realmPulse && typeof raw.realmPulse === 'object'
+              ? {
+                  category: String(raw.realmPulse.category || '').slice(0, 24),
+                  title: String(raw.realmPulse.title || '').slice(0, 64),
+                  summary: String(raw.realmPulse.summary || '').slice(0, 220),
+                  effectText: String(raw.realmPulse.effectText || '').slice(0, 120),
+                }
+              : null,
+          sections: Array.isArray(raw.sections)
+            ? raw.sections.slice(0, 6).map(sec => ({
+                id: String(sec?.id || '').slice(0, 24),
+                icon: String(sec?.icon || '').slice(0, 8),
+                title: String(sec?.title || '').slice(0, 32),
+                badge: String(sec?.badge || '').slice(0, 24),
+                items: Array.isArray(sec?.items)
+                  ? sec.items.map(item => String(item).trim().slice(0, 180)).filter(Boolean).slice(0, 5)
+                  : [],
+              }))
             : [],
           mandateStatus: String(raw.mandateStatus || '危局待挽').slice(0, 24),
           emergentTitle: raw.emergentTitle ? String(raw.emergentTitle).trim().slice(0, 96) : null,

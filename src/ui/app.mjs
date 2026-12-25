@@ -30,6 +30,8 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   RESOLVE_MEMORIAL_OPTION: '司礼监已遵旨朱批用印，发交六科奉行。',
   FREEFORM_EDICT: '黄绫圣旨已钤宝颁行。',
   CONVENE_COURT_DEBATE: '皇极门鸣鞭开议，三方重臣已呈奏争鸣。',
+  DELEGATE_COURT_GOVERNANCE: '朝政托付圣旨已颁，百司各遵新制。',
+  MORNING_COURT_ACTION: '奉天殿当廷裁断已下发六部遵办。',
   AUDIENCE_SPEAK: '暖阁召对已录起居注。',
   END_MONTH: '新月颁朔毕功，国史馆已呈递本月邸报。',
   TRIGGER_RANDOM_ENCOUNTER: '微服听风归来，京师市井密闻已入御案。',
@@ -63,6 +65,81 @@ function tianmingAppNormalizeArtRel(rel) {
   return String(rel || '').replace(/^\/?(?:assets\/)?(?:art\/)+/i, '');
 }
 
+function tianmingAppDetectWinTitlebar() {
+  return typeof document !== 'undefined' && Boolean(document.querySelector?.('[data-windows-titlebar]'));
+}
+
+function tianmingAppIsFullscreenNow() {
+  return typeof document !== 'undefined' && Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function tianmingAppHostStyle(isImmersed, isOsFullscreen) {
+  if (isOsFullscreen) {
+    return {
+      position: 'fixed',
+      inset: 0,
+      width: '100vw',
+      height: '100vh',
+      zIndex: 10050,
+      background: '#0D0B09',
+      overflow: 'hidden',
+    };
+  }
+  if (isImmersed) {
+    const hasWinTitlebar = tianmingAppDetectWinTitlebar();
+    return {
+      position: 'fixed',
+      left: 0,
+      right: 0,
+      bottom: 0,
+      top: hasWinTitlebar ? 'var(--dsh-windows-titlebar-height, 40px)' : 0,
+      width: '100vw',
+      height: hasWinTitlebar ? 'calc(100vh - var(--dsh-windows-titlebar-height, 40px))' : '100vh',
+      zIndex: 10050,
+      background: '#0D0B09',
+      overflow: 'hidden',
+    };
+  }
+  return {
+    position: 'relative',
+    width: '100%',
+    height: '100%',
+    flex: '1 1 auto',
+    minHeight: 0,
+    background: '#0D0B09',
+    overflow: 'hidden',
+  };
+}
+
+function tianmingAppToggleOsFullscreen(hostEl) {
+  try {
+    if (typeof document === 'undefined') return;
+    if (document.fullscreenElement || document.webkitFullscreenElement) {
+      const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exitFn === 'function') {
+        const exitPromise = exitFn.call(document);
+        if (exitPromise && typeof exitPromise.catch === 'function') {
+          exitPromise.catch(() => {});
+        }
+      }
+      return;
+    }
+    const candidates = [hostEl, document.documentElement];
+    for (const target of candidates) {
+      const req = target?.requestFullscreen || target?.webkitRequestFullscreen;
+      if (typeof req === 'function') {
+        const reqPromise = req.call(target);
+        if (reqPromise && typeof reqPromise.catch === 'function') {
+          reqPromise.catch(() => {});
+        }
+        return;
+      }
+    }
+  } catch {
+    // Gracefully ignore fullscreen denial in restricted hosts
+  }
+}
+
 function tianmingAppResolveMood(activeScreen, data) {
   const empView = data?.emperorView || null;
   if (activeScreen === V4_SCREENS.AI_THEATER) {
@@ -85,6 +162,8 @@ function tianmingAppInferFeedback(intent) {
   if (kind === 'RESOLVE_MEMORIAL_OPTION') return { sfx: 'seal', sealText: '御览准奏' };
   if (kind === 'FREEFORM_EDICT') return { sfx: 'seal', sealText: '钦此颁旨' };
   if (kind === 'CONVENE_COURT_DEBATE') return { sfx: 'bell', sealText: '' };
+  if (kind === 'DELEGATE_COURT_GOVERNANCE') return { sfx: 'seal', sealText: '敕旨委政' };
+  if (kind === 'MORNING_COURT_ACTION') return { sfx: 'seal', sealText: '奉天圣裁' };
   if (kind === 'END_MONTH') return { sfx: 'bell', sealText: '颁朔新月' };
   if (kind === 'SELECT_SCENARIO') return { sfx: 'bell', sealText: '奉天登极' };
   if (kind === 'TRIGGER_RANDOM_ENCOUNTER') return { sfx: 'whisper', sealText: '' };
@@ -209,6 +288,10 @@ export function createTianmingUi({
       hostPanels = null,
       openHostPanel = null,
       onEnterNativeStage,
+      isImmersed = false,
+      onToggleImmersed = null,
+      isOsFullscreen = false,
+      onToggleOsFullscreen = null,
     } = props;
 
     const [activeScreen, setActiveScreen] = React.useState(
@@ -420,6 +503,8 @@ export function createTianmingUi({
 
       if (
         finalIntent?.kind === 'FREEFORM_EDICT' ||
+        finalIntent?.kind === 'DELEGATE_COURT_GOVERNANCE' ||
+        finalIntent?.kind === 'MORNING_COURT_ACTION' ||
         finalIntent?.kind === 'TRIGGER_RANDOM_ENCOUNTER' ||
         finalIntent?.kind === 'WORLD_REGION_ACTION' ||
         (finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' && !isDirectHaremTheater) ||
@@ -481,6 +566,14 @@ export function createTianmingUi({
       onEndMonth: () => sendIntent(createPlayerIntent('END_MONTH')),
       onOpenSetup: () => setShowSetupModal(true),
       onOpenAiDispatch: openAiDispatchDrawer,
+      onTriggerEncounter: () => sendIntent(createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', {})),
+      audioMuted,
+      onToggleAudio: handleToggleAudio,
+      GameControls,
+      isImmersed,
+      onToggleImmersed,
+      isOsFullscreen,
+      onToggleOsFullscreen,
     };
 
     return h(
@@ -507,23 +600,20 @@ export function createTianmingUi({
               busy,
               canCancel: data.meta?.turnPhase !== 'setup' && showSetupModal,
               onCancel: () => setShowSetupModal(false),
+              isImmersed,
+              onToggleImmersed,
+              isOsFullscreen,
+              onToggleOsFullscreen,
               onInaugurate: async intent => {
                 const ok = await sendIntent(intent);
                 if (ok !== false) {
                   setShowSetupModal(false);
-                  setActiveScreen(V4_SCREENS.INK_MAP);
+                  setActiveScreen(WORKSPACES[V4_SCREENS.AFTER_COURT] ? V4_SCREENS.AFTER_COURT : V4_SCREENS.INK_MAP);
                 }
               },
             })
           : isMapScreen
-            ? h(InkEmpireMap, {
-                ...sharedScreenProps,
-                onTriggerEncounter: () => sendIntent(createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', {})),
-                audioMuted,
-                onToggleAudio: handleToggleAudio,
-                onOpenAiDispatch: openAiDispatchDrawer,
-                GameControls,
-              })
+            ? h(InkEmpireMap, sharedScreenProps)
             : h(ActiveWorkspaceComponent, sharedScreenProps),
 
       // 5-Phase Imperial Day-Time Atmospheric Veil
@@ -622,16 +712,17 @@ export function createTianmingUi({
           : null
       ),
 
-      // Monthly Imperial Gazette Modal
+      // Comprehensive Monthly Imperial Settlement Report Modal (《月度大朝结报》)
       h(
         ImperialScrollModal,
         {
           open: Boolean(activeGazetteModal),
-          title: `《${data?.calendar?.dynastyName || '大明'}邸报》· ${activeGazetteModal?.eraLabel || '月终新卷'}`,
-          subtitle: activeGazetteModal?.headline || '天下月度风云录',
+          wide: true,
+          title: `《${data?.calendar?.dynastyName || '大明'}月度大朝结报》· ${activeGazetteModal?.eraLabel || '月终新卷'}`,
+          subtitle: activeGazetteModal?.headline || '天下月度风云总览',
           badgeText: activeGazetteModal?.mandateStatus || '国运新朔',
           sealText: data?.meta?.sealText || '受命于天',
-          primaryLabel: '阅毕临朝',
+          primaryLabel: '开启新月理政',
           extraAction:
             (data?.courtView?.pendingMemorials?.length || 0) > 0
               ? h(
@@ -656,19 +747,83 @@ export function createTianmingUi({
         activeGazetteModal
           ? h(
               'div',
-              { style: { display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '14px', lineHeight: 1.75 } },
-              Array.isArray(activeGazetteModal.bullets) && activeGazetteModal.bullets.length > 0
+              { style: { display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13.5px', lineHeight: 1.65 } },
+              Array.isArray(activeGazetteModal.kpis) && activeGazetteModal.kpis.length > 0
                 ? h(
-                    'ul',
-                    { style: { margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px' } },
-                    activeGazetteModal.bullets.slice(0, 4).map((b, i) => h('li', { key: i }, b))
+                    'div',
+                    { className: 'tm-gazette-kpis' },
+                    activeGazetteModal.kpis.map((kpi, idx) =>
+                      h(
+                        'div',
+                        { key: idx, className: 'tm-gazette-kpi' },
+                        h('span', { className: 'tm-gazette-kpi-label' }, kpi.label),
+                        h('span', { className: 'tm-gazette-kpi-val' }, kpi.value),
+                        h('span', { className: 'tm-gazette-kpi-delta ' + (kpi.tone || 'neutral') }, kpi.delta)
+                      )
+                    )
                   )
                 : null,
+              activeGazetteModal.realmPulse
+                ? h(
+                    'div',
+                    { className: 'tm-gazette-pulse' },
+                    h(
+                      'div',
+                      { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
+                      h(
+                        'strong',
+                        { style: { fontSize: '13.5px', color: '#7E1A14' } },
+                        `【本月天下风物 · ${activeGazetteModal.realmPulse.category}】${activeGazetteModal.realmPulse.title}`
+                      ),
+                      h(
+                        'span',
+                        { style: { fontSize: '12px', fontWeight: 700, color: '#6E4518' } },
+                        activeGazetteModal.realmPulse.effectText
+                      )
+                    ),
+                    h('div', { style: { fontSize: '12.5px', color: '#33261A' } }, activeGazetteModal.realmPulse.summary)
+                  )
+                : null,
+              Array.isArray(activeGazetteModal.sections) && activeGazetteModal.sections.length > 0
+                ? h(
+                    'div',
+                    { className: 'tm-gazette-grid' },
+                    activeGazetteModal.sections.map((sec, sIdx) =>
+                      h(
+                        'div',
+                        {
+                          key: sec.id || sIdx,
+                          className: 'tm-gazette-sec',
+                          style: sIdx === activeGazetteModal.sections.length - 1 && activeGazetteModal.sections.length % 2 === 1
+                            ? { gridColumn: '1 / -1' }
+                            : null,
+                        },
+                        h(
+                          'div',
+                          { className: 'tm-gazette-sec-head' },
+                          h('span', null, `${sec.icon || '•'} ${sec.title}`),
+                          sec.badge ? h('span', { className: 'tm-gazette-sec-badge' }, sec.badge) : null
+                        ),
+                        h(
+                          'ul',
+                          null,
+                          (sec.items || []).map((item, i) => h('li', { key: i }, item))
+                        )
+                      )
+                    )
+                  )
+                : Array.isArray(activeGazetteModal.bullets) && activeGazetteModal.bullets.length > 0
+                  ? h(
+                      'ul',
+                      { style: { margin: 0, paddingLeft: '20px', display: 'flex', flexDirection: 'column', gap: '6px' } },
+                      activeGazetteModal.bullets.map((b, i) => h('li', { key: i }, b))
+                    )
+                  : null,
               activeGazetteModal.twistSummary
                 ? h(
                     'div',
-                    { className: 'tm-whisper-slip', style: { margin: '4px 0 0' } },
-                    `【本月奇遇密报】${activeGazetteModal.twistSummary}`
+                    { className: 'tm-whisper-slip', style: { margin: '2px 0 0' } },
+                    activeGazetteModal.twistSummary
                   )
                 : null
             )
@@ -711,8 +866,8 @@ export function createTianmingUi({
         ImperialScrollModal,
         {
           open: aiDispatchOpen,
-          title: '灵枢 · AI 调度台',
-          subtitle: '文风篇幅、双模型分轨、酒馆预设与常驻角色子代理记忆',
+          title: 'AI 调度设置 · 文风与酒馆模型预设',
+          subtitle: '文风篇幅、写作/逻辑双模型分轨、酒馆预设直连与常驻角色记忆',
           badgeText:
             aiDraft.writerProvider && aiDraft.writerModel
               ? '双轨分模型'
@@ -1099,6 +1254,8 @@ export function createTianmingUi({
   function ShadowPageView(props) {
     const hostRef = React.useRef(null);
     const [shadowRoot, setShadowRoot] = React.useState(null);
+    const [isImmersed, setIsImmersed] = React.useState(() => props.page !== false);
+    const [isOsFullscreen, setIsOsFullscreen] = React.useState(() => tianmingAppIsFullscreenNow());
 
     React.useLayoutEffect(() => {
       if (hostRef.current && typeof createPortal === 'function') {
@@ -1106,29 +1263,124 @@ export function createTianmingUi({
       }
     }, []);
 
+    React.useEffect(() => {
+      if (typeof document === 'undefined') return undefined;
+      const onFsChange = () => setIsOsFullscreen(tianmingAppIsFullscreenNow());
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+      return () => {
+        document.removeEventListener('fullscreenchange', onFsChange);
+        document.removeEventListener('webkitfullscreenchange', onFsChange);
+      };
+    }, []);
+
+    const onToggleOsFullscreen = () => {
+      tianmingAppToggleOsFullscreen(hostRef.current);
+    };
+
+    const onToggleImmersed = () => {
+      setIsImmersed(prev => {
+        const next = !prev;
+        if (!next && tianmingAppIsFullscreenNow()) {
+          try {
+            const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+            if (typeof exitFn === 'function') {
+              const exitPromise = exitFn.call(document);
+              if (exitPromise && typeof exitPromise.catch === 'function') {
+                exitPromise.catch(() => {});
+              }
+            }
+          } catch {
+            // Safe ignore
+          }
+        }
+        return next;
+      });
+    };
+
+    const hostStyle = tianmingAppHostStyle(isImmersed, isOsFullscreen);
+    const surfaceProps = {
+      ...props,
+      isImmersed,
+      onToggleImmersed,
+      isOsFullscreen,
+      onToggleOsFullscreen,
+    };
+
     if (typeof createPortal !== 'function') {
-      return h(ChronicleMainSurface, props);
+      return h(
+        'div',
+        { ref: hostRef, 'data-tianming-shadow-host': '', style: hostStyle },
+        h(ChronicleMainSurface, surfaceProps)
+      );
     }
 
     return h(
       'div',
-      { ref: hostRef, 'data-tianming-shadow-host': '' },
-      shadowRoot ? createPortal(h(ChronicleMainSurface, props), shadowRoot) : null
+      { ref: hostRef, 'data-tianming-shadow-host': '', style: hostStyle },
+      shadowRoot ? createPortal(h(ChronicleMainSurface, surfaceProps), shadowRoot) : null
     );
   }
 
-  function LobbyView({ start, busy }) {
+  function LobbyView({ start, busy, page = true }) {
+    const lobbyHostRef = React.useRef(null);
+    const [isImmersed, setIsImmersed] = React.useState(() => page !== false);
+    const [isOsFullscreen, setIsOsFullscreen] = React.useState(() => tianmingAppIsFullscreenNow());
+
+    React.useEffect(() => {
+      if (typeof document === 'undefined') return undefined;
+      const onFsChange = () => setIsOsFullscreen(tianmingAppIsFullscreenNow());
+      document.addEventListener('fullscreenchange', onFsChange);
+      document.addEventListener('webkitfullscreenchange', onFsChange);
+      return () => {
+        document.removeEventListener('fullscreenchange', onFsChange);
+        document.removeEventListener('webkitfullscreenchange', onFsChange);
+      };
+    }, []);
+
+    const onToggleOsFullscreen = () => {
+      tianmingAppToggleOsFullscreen(lobbyHostRef.current);
+    };
+
+    const onToggleImmersed = () => {
+      setIsImmersed(prev => {
+        const next = !prev;
+        if (!next && tianmingAppIsFullscreenNow()) {
+          try {
+            const exitFn = document.exitFullscreen || document.webkitExitFullscreen;
+            if (typeof exitFn === 'function') {
+              const exitPromise = exitFn.call(document);
+              if (exitPromise && typeof exitPromise.catch === 'function') {
+                exitPromise.catch(() => {});
+              }
+            }
+          } catch {
+            // Safe ignore
+          }
+        }
+        return next;
+      });
+    };
+
     return h(
       'div',
-      { className: 'tm-shell tm-fullscreen' },
-      h('style', null, CHRONICLE_CSS),
-      h(AtmosphereFxStyles),
-      h(ChronicleSvgDefs),
-      h(SetupLobbyScreen, {
-        busy,
-        canCancel: false,
-        onInaugurate: intent => start(intent.payload),
-      })
+      { ref: lobbyHostRef, 'data-tianming-lobby-host': '', style: tianmingAppHostStyle(isImmersed, isOsFullscreen) },
+      h(
+        'div',
+        { className: 'tm-shell tm-fullscreen' },
+        h('style', null, CHRONICLE_CSS),
+        h(AtmosphereFxStyles),
+        h(ChronicleSvgDefs),
+        h(SetupLobbyScreen, {
+          busy,
+          canCancel: false,
+          isImmersed,
+          onToggleImmersed,
+          isOsFullscreen,
+          onToggleOsFullscreen,
+          onInaugurate: intent => start(intent.payload),
+        })
+      )
     );
   }
 

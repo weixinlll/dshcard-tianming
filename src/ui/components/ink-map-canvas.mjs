@@ -29,13 +29,205 @@ import { WMP_createProjection, WMP_projectNode } from '../map-engine/parchment-r
  */
 
 const INK_MAP_RIGHT_PLAQUES = Object.freeze([
-  { id: V4_SCREENS.COURT_SCROLL, label: '布政', hint: '奉天殿 · 内阁六部官制谱' },
-  { id: V4_SCREENS.PLUM_REFORM, label: '钱粮', hint: '王冕渗墨国策树与户部算珠双账' },
-  { id: V4_SCREENS.FRONTIER_WAR, label: '九边', hint: '九边烽火战卷与漕运金脉', alertKey: 'frontier' },
-  { id: V4_SCREENS.JINYIWEI_WEB, label: '厂卫', hint: '锦衣卫北镇抚司 · 京师密网' },
+  { id: V4_SCREENS.COURT_SCROLL, label: '官员', hint: '奉天殿 · 内阁六部官制谱' },
+  { id: V4_SCREENS.PLUM_REFORM, label: '国策', hint: '王冕渗墨国策树与户部算珠双账' },
+  { id: V4_SCREENS.FRONTIER_WAR, label: '战事', hint: '兵部战事沙盘 · 军情、粮饷与征讨', alertKey: 'frontier' },
+  { id: V4_SCREENS.JINYIWEI_WEB, label: '情报', hint: '锦衣卫北镇抚司 · 京师密网' },
   { id: V4_SCREENS.HAREM_JADE, label: '后宫', hint: '坤宁宫雪夜 · 玉牒与外戚' },
-  { id: V4_SCREENS.COURT_DEBATE, label: '廷议', hint: '金銮廷议 · 三立轴争鸣与邦交' },
+  { id: V4_SCREENS.COURT_DEBATE, label: '上朝', hint: '金銮廷议 · 三立轴争鸣与邦交' },
 ]);
+
+const INK_MAP_HUD_CSS = `
+.tm-map-hub {
+  height: 100%;
+  min-height: 0;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+}
+.tm-map-hub .tm-map-top-ribbon-wrap {
+  top: 8px;
+  left: 12px;
+  max-width: calc(100% - 148px);
+  opacity: 0.94;
+}
+.tm-map-hub .tm-ink-ribbon-bar {
+  padding: 4px 16px 4px 22px;
+  min-height: 36px;
+  flex-wrap: nowrap;
+  gap: 6px;
+  background: linear-gradient(
+    90deg,
+    rgba(16, 14, 12, 0.88) 0%,
+    rgba(22, 19, 15, 0.86) 88%,
+    rgba(22, 19, 15, 0.72) 100%
+  );
+  border-right: 1px solid rgba(212, 178, 112, 0.34);
+  border-radius: 0 5px 5px 0;
+}
+.tm-map-hub .tm-ribbon-stats {
+  flex-wrap: nowrap;
+  white-space: nowrap;
+  font-size: clamp(11.5px, 0.92vw, 13px);
+  gap: 5px;
+}
+.tm-map-hub .tm-ribbon-controls {
+  flex: none;
+  gap: 5px;
+  margin-left: 6px;
+}
+.tm-map-hub .tm-ribbon-mini-btn {
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  padding: 4px 8px;
+  white-space: nowrap;
+  border-radius: 4px;
+}
+.tm-map-return-palace-btn {
+  position: absolute;
+  top: 10px;
+  right: 16px;
+  z-index: 30;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 14px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: #FFF6E6;
+  background: linear-gradient(180deg, #C03025 0%, #861A12 100%);
+  border: 1.5px solid #EECA7A;
+  border-radius: 5px;
+  box-shadow: inset 0 1px 0 rgba(255, 236, 200, 0.36), 0 6px 18px rgba(0, 0, 0, 0.48);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.tm-map-return-palace-btn:hover {
+  transform: translateY(-1px);
+  filter: brightness(1.1);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 210, 0.45), 0 8px 22px rgba(158, 34, 27, 0.56);
+}
+.tm-map-return-palace-btn:active {
+  transform: translateY(1px) scale(0.985);
+}
+.tm-map-sys-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.tm-map-sys-popover {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 44;
+  min-width: 198px;
+  padding: 8px;
+  background: rgba(18, 15, 11, 0.96);
+  backdrop-filter: blur(8px);
+  border: 1.4px solid rgba(208, 172, 100, 0.72);
+  border-radius: 6px;
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.68);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.tm-map-sys-item {
+  width: 100%;
+  text-align: left;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  color: #EFE0BE;
+  background: rgba(42, 34, 26, 0.82);
+  border: 1px solid rgba(196, 160, 88, 0.36);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background 0.14s ease, border-color 0.14s ease;
+}
+.tm-map-sys-item:hover {
+  background: rgba(74, 56, 38, 0.94);
+  border-color: #EBC878;
+  color: #FFF8E8;
+}
+.tm-map-sys-host {
+  padding-top: 5px;
+  margin-top: 2px;
+  border-top: 1px dashed rgba(196, 160, 88, 0.35);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.tm-map-sys-host button {
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 11.5px;
+  padding: 4px 8px;
+  color: #EFE0BE;
+  background: rgba(42, 34, 26, 0.86);
+  border: 1px solid rgba(196, 160, 88, 0.44);
+  border-radius: 4px;
+  cursor: pointer;
+}
+.tm-map-hub .tm-jade-plaque-rack {
+  top: 48px;
+  right: 16px;
+  gap: 6px;
+}
+.tm-map-hub .tm-jade-plaque {
+  opacity: 0.88;
+}
+.tm-map-hub .tm-jade-cord {
+  height: 7px;
+}
+.tm-map-hub .tm-jade-tablet {
+  width: 29px;
+  min-height: 58px;
+  padding: 6px 2px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+}
+.tm-map-hub .tm-map-scroll-pair {
+  bottom: 12px;
+  left: 16px;
+  gap: 8px;
+}
+.tm-map-hub .tm-handscroll-btn {
+  opacity: 0.90;
+}
+.tm-map-hub .tm-handscroll-body {
+  width: 31px;
+  min-height: 78px;
+  padding: 8px 3px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 13.5px;
+  letter-spacing: 0.14em;
+}
+.tm-map-hub .tm-map-urgent-wrap {
+  bottom: 12px;
+  max-width: min(640px, calc(100% - 360px));
+  opacity: 0.90;
+}
+.tm-map-hub .tm-urgent-ink-banner,
+.tm-map-hub .tm-encounter-seal-btn,
+.tm-map-hub .tm-pin-label,
+.tm-map-hub .tm-next-month-seal,
+.tm-map-hub .tm-emperor-life-seal {
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+}
+.tm-map-hub .tm-map-bottom-seals {
+  bottom: 12px;
+  right: 16px;
+}
+.tm-map-hub .tm-quick-edict-popover {
+  bottom: 88px;
+  max-width: calc(100% - 36px);
+}
+`;
 
 const INK_MAP_CHINA_NODE_ALIAS = Object.freeze({
   beizhili: 'beijing',
@@ -356,6 +548,9 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
       onNavigate,
       navigate: propNavigate,
       onJumpScreen,
+      onReturnMap,
+      navContext,
+      screenFocus,
       onDispatchSupply,
       onDredgeCanal,
       onEndMonth,
@@ -365,6 +560,10 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
       audioMuted = false,
       onToggleAudio,
       onOpenAiDispatch,
+      osFullscreen = false,
+      onToggleOsFullscreen,
+      immersed = false,
+      onToggleImmersed,
       GameControls,
       resolveAssetUrl: propResolveAssetUrl,
       playSfx: propPlaySfx,
@@ -378,16 +577,27 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     const worldBgUrl = assetFn(V4_ART_ASSETS.backgrounds.kunyuWorldMap);
     const emperorAvatarUrl = assetFn(V4_ART_ASSETS.portraits.emperorYoung);
 
+    const requestedMapMode = navContext?.mapMode || screenFocus?.mapMode || null;
     const [bgFailed, setBgFailed] = React.useState(false);
     const [avatarFailed, setAvatarFailed] = React.useState(false);
-    const [mapMode, setMapMode] = React.useState('china'); // 'china' | 'world'
+    const [mapMode, setMapMode] = React.useState(requestedMapMode === 'world' ? 'world' : 'china'); // 'china' | 'world'
     const [activeWorldRegionId, setActiveWorldRegionId] = React.useState(null);
     const [selectedLandmarkId, setSelectedLandmarkId] = React.useState(null);
     const [showRibbonSlip, setShowRibbonSlip] = React.useState(false);
+    const [showSysMenu, setShowSysMenu] = React.useState(false);
     const [showQuickEdict, setShowQuickEdict] = React.useState(false);
     const [quickEdictText, setQuickEdictText] = React.useState('');
     const [quickPreview, setQuickPreview] = React.useState(null);
     const lastHoverSoundRef = React.useRef(0);
+
+    React.useEffect(() => {
+      if (requestedMapMode === 'world' || requestedMapMode === 'china') {
+        setMapMode(requestedMapMode);
+        setSelectedLandmarkId(null);
+        setShowQuickEdict(false);
+        if (requestedMapMode === 'china') setActiveWorldRegionId(null);
+      }
+    }, [requestedMapMode]);
 
     React.useEffect(() => {
       setBgFailed(false);
@@ -396,6 +606,33 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     React.useEffect(() => {
       setAvatarFailed(false);
     }, [emperorAvatarUrl]);
+
+    const handleReturnPalace = () => {
+      sfx('scroll');
+      setShowSysMenu(false);
+      setShowRibbonSlip(false);
+      setShowQuickEdict(false);
+      if (typeof onReturnMap === 'function') {
+        onReturnMap();
+        return;
+      }
+      navigate(V4_SCREENS.AFTER_COURT);
+    };
+
+    const handleToggleFullscreen = () => {
+      sfx('click');
+      if (typeof onToggleOsFullscreen === 'function') {
+        onToggleOsFullscreen();
+        return;
+      }
+      if (typeof document !== 'undefined') {
+        if (document.fullscreenElement) {
+          document.exitFullscreen?.().catch?.(() => {});
+        } else {
+          document.documentElement?.requestFullscreen?.().catch?.(() => {});
+        }
+      }
+    };
 
     const playHoverTick = () => {
       const now = Date.now();
@@ -443,7 +680,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
         ? data.dynastyGoals
         : [
             {
-              title: '清偿九边积欠',
+              title: '清偿边镇积欠',
               progressText: hasFrontierCrisis ? '边饷告急' : '边防渐稳',
               done: !hasFrontierCrisis,
               targetScreen: V4_SCREENS.FRONTIER_WAR,
@@ -751,11 +988,13 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
           if (e.target === e.currentTarget) {
             setSelectedLandmarkId(null);
             setShowRibbonSlip(false);
+            setShowSysMenu(false);
             setShowQuickEdict(false);
           }
         },
       },
-      // Interactive Pan/Zoom Stage wrapping `九州山河` & `坤舆四海`
+      h('style', { 'data-ink-map-hud': '1' }, INK_MAP_HUD_CSS),
+      // Interactive Pan/Zoom Stage wrapping `九州山河` & `坤舆世界`
       WorldMapStage
         ? h(WorldMapStage, {
             mode: mapMode,
@@ -878,25 +1117,109 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
                   {
                     type: 'button',
                     className: 'tm-ribbon-mini-btn',
-                    title: '灵枢 · AI 文风、速度、双模型分轨与酒馆预设调度',
-                    onClick: () => onOpenAiDispatch(),
+                    title: 'AI设置 · 文风、篇幅、双模型分轨与预设调度',
+                    onClick: () => {
+                      setShowSysMenu(false);
+                      onOpenAiDispatch();
+                    },
                   },
-                  '灵枢'
+                  'AI设置'
                 )
               : null,
-            typeof onToggleAudio === 'function'
-              ? h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm-ribbon-mini-btn',
-                    title: audioMuted ? '开启宋明古琴雅乐与音效' : '静音',
-                    onClick: () => onToggleAudio(),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm-ribbon-mini-btn',
+                title: osFullscreen ? '退出全屏显示' : '切换全屏视图',
+                onClick: handleToggleFullscreen,
+              },
+              osFullscreen ? '⛶ 退全屏' : '⛶ 全屏'
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm-ribbon-mini-btn',
+                title: immersed ? '显示酒馆顶栏与宿主导航' : '返回酒馆对话界面',
+                onClick: () => {
+                  sfx('click');
+                  onToggleImmersed?.();
+                },
+              },
+              '返回酒馆'
+            ),
+            h(
+              'div',
+              { className: 'tm-map-sys-wrap' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm-ribbon-mini-btn',
+                  title: '系统选项、雅乐、新开/换朝与宿主菜单',
+                  'aria-expanded': showSysMenu,
+                  onClick: e => {
+                    e.stopPropagation();
+                    sfx('click');
+                    setShowRibbonSlip(false);
+                    setShowSysMenu(v => !v);
                   },
-                  audioMuted ? '静音' : '♫ 雅乐'
-                )
-              : null,
-            typeof GameControls === 'function' ? h(GameControls) : null
+                },
+                showSysMenu ? '系统 ▴' : '系统 ▾'
+              ),
+              showSysMenu
+                ? h(
+                    'div',
+                    {
+                      className: 'tm-map-sys-popover',
+                      onClick: e => e.stopPropagation(),
+                    },
+                    typeof onToggleAudio === 'function'
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm-map-sys-item',
+                            onClick: () => onToggleAudio(),
+                          },
+                          audioMuted ? '🔇 静音中（点击开启雅乐）' : '♫ 雅乐播放中（点击静音）'
+                        )
+                      : null,
+                    typeof onOpenSetup === 'function'
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm-map-sys-item',
+                            onClick: () => {
+                              sfx('scroll');
+                              setShowSysMenu(false);
+                              onOpenSetup();
+                            },
+                          },
+                          '新开 / 换朝'
+                        )
+                      : null,
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm-map-sys-item',
+                        onClick: () => {
+                          sfx('click');
+                          setShowSysMenu(false);
+                          onToggleImmersed?.();
+                        },
+                      },
+                      '切换酒馆顶栏'
+                    ),
+                    typeof GameControls === 'function'
+                      ? h('div', { className: 'tm-map-sys-host' }, h(GameControls))
+                      : null
+                  )
+                : null
+            )
           )
         ),
         showRibbonSlip
@@ -992,276 +1315,18 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
           : null
       ),
 
-      // 2. UPPER-RIGHT: Six Hanging Celadon-Jade Tassel Wooden Plaques (1:1 Concept Art 01)
+      // 1B. UPPER-RIGHT: Prominent Crimson-Gold Return to Palace Hub Button (Pure, Clean Map — zero bureaucracy clutter!)
       h(
-        'nav',
-        { className: 'tm-jade-plaque-rack', 'aria-label': '朝政六司挂签', 'data-wms-no-drag': 'true' },
-        INK_MAP_RIGHT_PLAQUES.map(item =>
-          h(
-            'button',
-            {
-              key: item.id,
-              type: 'button',
-              className: 'tm-jade-plaque',
-              title: item.hint,
-              onMouseEnter: playHoverTick,
-              onClick: () => {
-                sfx('scroll');
-                navigate(item.id);
-              },
-            },
-            h('span', { className: 'tm-jade-cord', 'aria-hidden': 'true' }),
-            h(
-              'span',
-              { className: 'tm-jade-tablet' },
-              item.label,
-              item.alertKey === 'frontier' && hasFrontierCrisis
-                ? h('span', { className: 'tm-jade-alert-dot', 'aria-hidden': 'true' })
-                : null
-            ),
-            h('span', { className: 'tm-jade-bead', 'aria-hidden': 'true' }),
-            h('span', { className: 'tm-jade-pendant', 'aria-hidden': 'true' })
-          )
-        )
-      ),
-
-      // 3. LOWER-LEFT: Two Rolled Celadon-Jade Handscrolls (`条陈奏疏` & `本纪史册`)
-      h(
-        'div',
-        { className: 'tm-map-scroll-pair', role: 'group', 'aria-label': '奏疏与史册画卷', 'data-wms-no-drag': 'true' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-handscroll-btn' + (pendingCount > 0 ? ' has-urgent' : ''),
-            title: pendingCount > 0 ? `御案尚有 ${pendingCount} 道奏折待朱批` : '入乾清宫御案批红',
-            onMouseEnter: playHoverTick,
-            onClick: () => {
-              sfx('scroll');
-              navigate(V4_SCREENS.MEMORIAL_DESK);
-            },
-          },
-          pendingCount > 0 ? h('span', { className: 'tm-scroll-count-seal' }, String(pendingCount)) : null,
-          h('span', { className: 'tm-handscroll-knob', 'aria-hidden': 'true' }),
-          h('span', { className: 'tm-handscroll-roller', 'aria-hidden': 'true' }),
-          h('span', { className: 'tm-handscroll-body' }, '条陈奏疏'),
-          h('span', { className: 'tm-handscroll-roller', 'aria-hidden': 'true' }),
-          h('span', { className: 'tm-handscroll-knob', 'aria-hidden': 'true' })
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-handscroll-btn',
-            title: '展阅《大明实录》本纪善本与天命仪轨',
-            onMouseEnter: playHoverTick,
-            onClick: () => {
-              sfx('scroll');
-              navigate(V4_SCREENS.VERITABLE_RECORD);
-            },
-          },
-          h('span', { className: 'tm-handscroll-knob', 'aria-hidden': 'true' }),
-          h('span', { className: 'tm-handscroll-roller', 'aria-hidden': 'true' }),
-          h('span', { className: 'tm-handscroll-body' }, '本纪史册'),
-          h('span', { className: 'tm-handscroll-roller', 'aria-hidden': 'true' }),
-          h('span', { className: 'tm-handscroll-knob', 'aria-hidden': 'true' })
-        )
-      ),
-
-      // 4. BOTTOM-CENTER: Minimalist Pine-Soot Urgent Briefing Banner + `微服听风` Random Encounter Seal
-      h(
-        'div',
-        { className: 'tm-map-urgent-wrap', 'data-wms-no-drag': 'true' },
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-urgent-ink-banner',
-            title: '点击直达紧要衙署处置',
-            onClick: () => {
-              sfx('scroll');
-              navigate(briefing.targetScreen);
-            },
-          },
-          briefing.text
-        ),
-        typeof onTriggerEncounter === 'function'
-          ? h(
-              'button',
-              {
-                type: 'button',
-                className: 'tm-encounter-seal-btn',
-                disabled: busy || encounterRemaining === 0,
-                title:
-                  encounterRemaining === 0
-                    ? '本月微服听风次数已尽，下月颁朔后可再出宫访察'
-                    : '微服私访京师市井，触发天命奇遇与朝野暗流',
-                onClick: () => {
-                  sfx('whisper');
-                  onTriggerEncounter();
-                },
-              },
-              encounterRemaining !== null ? `微服听风 · 余${encounterRemaining}` : '微服听风'
-            )
-          : null
-      ),
-
-      // 5. LOWER-RIGHT: Splashed-Ink Seal Triad (`退朝燕居 / 皇帝一日` + `下月` + `御笔拟旨`)
-      h(
-        'div',
-        { className: 'tm-map-bottom-seals', 'data-wms-no-drag': 'true' },
-        h('div', { className: 'tm-map-ink-splash-base', 'aria-hidden': 'true' }),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-emperor-life-seal' + (activeScene ? ' has-scene' : ''),
-            disabled: busy,
-            title: activeScene
-              ? `续演未竟剧场：《${activeScene.title || activeScene.venueTitle || '紫禁对戏'}》`
-              : `进入「皇帝一日 · ${dayPhaseMeta.fullLabel}」（自由无拘：退朝、罢朝后宫与 AI 多轮对戏）`,
-            onMouseEnter: playHoverTick,
-            onClick: handleEnterEmperorDay,
-          },
-          h('span', null, activeScene ? '续演' : '返回'),
-          h('span', { className: 'tm-emperor-life-sub' }, activeScene ? '戏幕' : '皇宫')
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-next-month-seal',
-            disabled: busy,
-            title: '推进至下月，结算天下钱粮、九边战局与突发奇遇邸报',
-            onMouseEnter: playHoverTick,
-            onClick: () => {
-              sfx('bell');
-              if (typeof onEndMonth === 'function') {
-                onEndMonth();
-              } else if (typeof emitIntent === 'function') {
-                emitIntent(createPlayerIntent('END_MONTH'), { sfx: 'bell', sealText: '颁朔新月' });
-              }
-            },
-          },
-          h('span', null, busy ? '推演' : cal.month === 12 ? '岁末' : '下月'),
-          h('span', { className: 'tm-next-month-sub' }, busy ? '结算中' : cal.month === 12 ? '总核' : '颁朔')
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-imperial-square-seal',
-            disabled: busy,
-            title: '御笔自由拟旨或径入乾清宫御案批红',
-            onMouseEnter: playHoverTick,
-            onClick: e => {
-              e.stopPropagation();
-              sfx('brush');
-              setSelectedLandmarkId(null);
-              setShowQuickEdict(v => !v);
-            },
-          },
-          h('span', null, '御笔'),
-          h('span', null, '拟旨')
-        )
-      ),
-
-      // Optional Floating Quick Freeform Edict Slip above `御笔拟旨`
-      showQuickEdict
-        ? h(
-            'section',
-            {
-              className: 'tm-floating-popover tm-quick-edict-popover',
-              'data-wms-no-drag': 'true',
-              'aria-label': '御笔快拟圣旨',
-              onClick: e => e.stopPropagation(),
-            },
-            h(
-              'div',
-              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '7px' } },
-              h('strong', { style: { fontSize: '15px', letterSpacing: '0.12em' } }, '御笔亲拟圣旨 · 任意降诏'),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm-woodblock-btn',
-                  style: { padding: '2px 8px', fontSize: '11.5px' },
-                  onClick: () => {
-                    sfx('scroll');
-                    setShowQuickEdict(false);
-                    navigate(V4_SCREENS.MEMORIAL_DESK);
-                  },
-                },
-                '入御案批红 ▸'
-              )
-            ),
-            h('textarea', {
-              className: 'tm-brush-textarea',
-              value: quickEdictText,
-              maxLength: 300,
-              disabled: busy,
-              placeholder: '随心降旨，如：微服出宫察访京师米价、或派细作离间关外诸部…',
-              onChange: e => setQuickEdictText(e.target.value),
-            }),
-            h(
-              'div',
-              { style: { display: 'flex', gap: '5px', flexWrap: 'wrap', marginTop: '6px' } },
-              INK_MAP_QUICK_INSPIRATIONS.map((tip, idx) =>
-                h(
-                  'button',
-                  {
-                    key: idx,
-                    type: 'button',
-                    className: 'tm-btn',
-                    style: { padding: '3px 7px', fontSize: '11px' },
-                    onClick: () => setQuickEdictText(tip),
-                  },
-                  tip
-                )
-              )
-            ),
-            h(
-              'div',
-              { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '9px' } },
-              typeof onPreviewFreeform === 'function'
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm-woodblock-btn',
-                      style: { padding: '6px 10px', fontSize: '12px' },
-                      disabled: busy || !quickEdictText.trim(),
-                      onClick: async () => {
-                        const res = await onPreviewFreeform(quickEdictText);
-                        setQuickPreview(res);
-                      },
-                    },
-                    '六科预核'
-                  )
-                : null,
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm-crimson-btn',
-                  style: { padding: '6px 14px', fontSize: '13px' },
-                  disabled: busy || !quickEdictText.trim(),
-                  onClick: handleQuickEdictSubmit,
-                },
-                '用宝颁旨'
-              )
-            ),
-            quickPreview?.receipts?.length
-              ? h(
-                  'div',
-                  { className: 'tm-receipt-box' },
-                  quickPreview.receipts.map((r, i) =>
-                    h('div', { key: i }, `• ${r.summary || r.reason || '准行'}`)
-                  )
-                )
-              : null
-          )
-        : null
+        'button',
+        {
+          type: 'button',
+          className: 'tm-map-return-palace-btn',
+          'data-wms-no-drag': 'true',
+          title: '返回紫禁城主殿（理政、上朝、后宫、出宫均在紫禁城办理）',
+          onClick: handleReturnPalace,
+        },
+        '🏛 回紫禁城'
+      )
     );
   };
 }

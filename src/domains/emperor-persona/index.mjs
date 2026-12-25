@@ -111,7 +111,7 @@ const MORNING_BRIEF_LIST = AFTER_COURT_SCENES.morningBriefTemplates || [DEFAULT_
 const DREAM_TEMPLATE_LIST = AFTER_COURT_SCENES.dreamTemplates || [];
 
 function getPhaseLabel(phase) {
-  return DAY_PHASE_META_MAP[phase]?.label || '巳时·早朝理政';
+  return DAY_PHASE_META_MAP[phase]?.label || '上午 · 宣政临朝';
 }
 
 function stableHashId(seedText) {
@@ -178,9 +178,16 @@ function deriveLifestyleInfo(emp) {
   const skipToday = Boolean(emp.skipCourtToday);
   const acts = Array.isArray(emp.activitiesDoneThisMonth) ? emp.activitiesDoneThisMonth : [];
   const indulgeCount = acts.filter(a =>
-    ['harem_night', 'imperial_garden', 'leopard_house', 'incognito_beijing', 'private_banquet'].includes(
-      typeof a === 'string' ? a : a?.venueId
-    )
+    [
+      'harem_night',
+      'imperial_garden',
+      'leopard_house',
+      'grand_hunt',
+      'incognito_beijing',
+      'capital_market',
+      'private_banquet',
+      'court_banquet',
+    ].includes(typeof a === 'string' ? a : a?.venueId)
   ).length;
 
   let lifestyleStyle = 'balanced';
@@ -228,14 +235,14 @@ function deriveReputationTraits(emp) {
 
   if ((emp.absentCourtStreak || 0) >= 2) traits.push('深居垂拱');
   if ((emp.haremDaysStreak || 0) >= 2) traits.push('独宠椒房');
-  if ((counts.incognito_beijing || 0) >= 1) traits.push('微服察奸');
+  if ((counts.incognito_beijing || 0) + (counts.capital_market || 0) >= 1) traits.push('微服察奸');
   if (emp.dread >= 58 || avgFear >= 62) traits.push('威严如狱');
   if (avgFear >= 52 && avgTrust <= 44) traits.push('多疑阴沉');
   if (emp.prestige >= 66 && avgTrust >= 58) traits.push('爱民如子');
-  if (t.martial >= 54 || (counts.leopard_house || 0) >= 1) traits.push('尚武好骑');
-  if (t.learning >= 64 || (counts.study_arts || 0) >= 1) traits.push('风雅好文');
-  if (t.mysticism >= 40 || (counts.alchemy_stargaze || 0) >= 1) traits.push('敬天玄思');
-  if ((counts.harem_night || 0) >= 2 && (counts.study_arts || 0) === 0) traits.push('贪欢好乐');
+  if (t.martial >= 54 || (counts.leopard_house || 0) + (counts.grand_hunt || 0) >= 1) traits.push('尚武好骑');
+  if (t.learning >= 64 || (counts.study_arts || 0) + (counts.imperial_academy || 0) >= 1) traits.push('风雅好文');
+  if (t.mysticism >= 40 || (counts.alchemy_stargaze || 0) + (counts.royal_temple || 0) >= 1) traits.push('敬天玄思');
+  if ((counts.harem_night || 0) >= 2 && (counts.study_arts || 0) + (counts.imperial_academy || 0) === 0) traits.push('贪欢好乐');
   if (emp.skipCourtToday && traits.length < MAX_REPUTATION_TRAITS) traits.push('率性无拘');
   if (emp.prestige >= 58 && emp.dread >= 46 && traits.length < 2) traits.push('外柔内刚');
 
@@ -327,27 +334,34 @@ export function computeEmperorPersonaTitle(emp) {
     title = '万历垂拱';
   } else if (haremStreak >= 3) {
     title = '深宫眷主';
-  } else if (absent >= 2 && ((counts.incognito_beijing || 0) + (counts.leopard_house || 0) >= 1)) {
+  } else if (
+    absent >= 2 &&
+    ((counts.incognito_beijing || 0) + (counts.capital_market || 0) + (counts.leopard_house || 0) + (counts.grand_hunt || 0) >= 1)
+  ) {
     title = '怠政浪子';
   } else if (stress >= 80 && health <= 55) {
     title = '忧勤倦主';
   } else if (prestige >= 80 && t.statecraft >= 70 && t.learning >= 68 && stress <= 45) {
     title = '中兴明主';
-  } else if (t.martial >= 58 || (counts.leopard_house || 0) >= 2) {
+  } else if (t.martial >= 58 || (counts.leopard_house || 0) + (counts.grand_hunt || 0) >= 2) {
     title = '豹房武皇';
-  } else if (t.mysticism >= 45 || (counts.alchemy_stargaze || 0) >= 2) {
+  } else if (t.mysticism >= 45 || (counts.alchemy_stargaze || 0) + (counts.royal_temple || 0) >= 2) {
     title = '玄修道君';
   } else if (dread >= 60 || (dread >= 54 && dread >= prestige - 4)) {
     title = '铁腕雄主';
   } else if (
-    (counts.incognito_beijing || 0) >= 2 ||
-    ((counts.incognito_beijing || 0) >= 1 && prestige >= 60) ||
+    (counts.incognito_beijing || 0) + (counts.capital_market || 0) >= 2 ||
+    ((counts.incognito_beijing || 0) + (counts.capital_market || 0) >= 1 && prestige >= 60) ||
     (prestige >= 70 && t.statecraft >= 60)
   ) {
     title = '微服圣君';
   } else if (
     t.learning >= 66 ||
-    (counts.imperial_garden || 0) + (counts.harem_night || 0) + (counts.study_arts || 0) >= 2
+    (counts.imperial_garden || 0) +
+      (counts.harem_night || 0) +
+      (counts.study_arts || 0) +
+      (counts.imperial_academy || 0) >=
+      2
   ) {
     title = '风流雅帝';
   } else if (emp.skipCourtToday) {
@@ -493,7 +507,7 @@ export const EmperorPersonaModule = Object.freeze({
             {
               type: 'DAY_PHASE_CHANGED',
               visibility: VISIBILITY_LEVELS.COURT,
-              payload: { fromPhase, toPhase, fromLabel, toLabel, summary },
+              payload: { phase: toPhase, fromPhase, toPhase, fromLabel, toLabel, summary },
             },
           ],
         };
@@ -568,6 +582,24 @@ export const EmperorPersonaModule = Object.freeze({
           : 0;
 
         emperor.energy = clamp(emperor.energy - cost, 0, emperor.maxEnergy);
+
+        // Special rest/clinic recovery: allow imperial_clinic (or energyRecover > 0) to restore energy gently up to maxEnergy
+        const rawEnergyRecover =
+          op.energyRecover !== undefined
+            ? Number(op.energyRecover) || 0
+            : defaults.energyRecover !== undefined
+              ? Number(defaults.energyRecover) || 0
+              : venue.id === 'imperial_clinic'
+                ? 1
+                : 0;
+        const energyRecoverCap = clamp(Math.round(rawEnergyRecover), 0, 2);
+        let energyRecovered = 0;
+        if (energyRecoverCap > 0 && emperor.energy < emperor.maxEnergy) {
+          const prevEnergy = emperor.energy;
+          emperor.energy = clamp(emperor.energy + energyRecoverCap, 0, emperor.maxEnergy);
+          energyRecovered = emperor.energy - prevEnergy;
+        }
+
         emperor.health = clamp100(emperor.health + healthDelta);
         emperor.stress = clamp100(emperor.stress + stressDelta);
         emperor.prestige = clamp100(emperor.prestige + prestigeDelta);
@@ -576,7 +608,25 @@ export const EmperorPersonaModule = Object.freeze({
           emperor.talents[talentKey] = clamp100(emperor.talents[talentKey] + talentDelta);
         }
 
+        // Natural Time Auto-Advance (时刻自然推进): consuming cost > 0 smoothly advances 1 phase along VALID_DAY_PHASES, clamped at palace_night
+        const phaseBefore = emperor.dayPhase;
+        let phaseAfter = phaseBefore;
+        let phaseAdvanced = false;
+        if (cost > 0 && op.autoAdvancePhase !== false) {
+          const curPhaseIdx = VALID_DAY_PHASES.indexOf(phaseBefore);
+          if (curPhaseIdx >= 0 && curPhaseIdx < VALID_DAY_PHASES.length - 1) {
+            phaseAfter = VALID_DAY_PHASES[curPhaseIdx + 1];
+            emperor.dayPhase = phaseAfter;
+            phaseAdvanced = true;
+          } else if (curPhaseIdx === -1) {
+            phaseAfter = 'palace_night';
+            emperor.dayPhase = phaseAfter;
+            phaseAdvanced = phaseAfter !== phaseBefore;
+          }
+        }
+
         const noteParts = [];
+        if (energyRecovered > 0) noteParts.push(`精力 +${energyRecovered}`);
         if (healthDelta) noteParts.push(`龙体 ${healthDelta > 0 ? '+' : ''}${healthDelta}`);
         if (stressDelta) noteParts.push(`劳心 ${stressDelta > 0 ? '+' : ''}${stressDelta}`);
         if (prestigeDelta) noteParts.push(`威望 ${prestigeDelta > 0 ? '+' : ''}${prestigeDelta}`);
@@ -597,13 +647,13 @@ export const EmperorPersonaModule = Object.freeze({
           summary,
           turn: state.meta.turn,
           dayNumber: emperor.dayNumber,
-          phase: emperor.dayPhase,
+          phase: phaseBefore,
         });
         if (emperor.activitiesDoneThisMonth.length > 16) {
           emperor.activitiesDoneThisMonth = emperor.activitiesDoneThisMonth.slice(-16);
         }
 
-        pushDailyLogEntry(emperor, `${getPhaseLabel(emperor.dayPhase)}·${summary}`);
+        pushDailyLogEntry(emperor, `${getPhaseLabel(phaseBefore)}·${summary}`);
         if (venue.id === 'harem_night') {
           emperor.haremDaysStreak = Math.min(99, (emperor.haremDaysStreak || 0) + 1);
         }
@@ -620,12 +670,17 @@ export const EmperorPersonaModule = Object.freeze({
           previewImpact: {
             venueId: venue.id,
             energyAfter: emperor.energy,
+            energyRecovered,
             healthAfter: emperor.health,
             stressAfter: emperor.stress,
             prestigeAfter: emperor.prestige,
             dreadAfter: emperor.dread,
             talentKey,
             talentAfter: talentKey ? emperor.talents[talentKey] : null,
+            phaseBefore,
+            phaseAfter,
+            phaseAdvanced,
+            dayPhaseLabel: getPhaseLabel(phaseAfter),
             personaTitle: emperor.personaTitle,
             reputationTraits: emperor.reputationTraits,
           },
@@ -637,12 +692,16 @@ export const EmperorPersonaModule = Object.freeze({
                 venueId: venue.id,
                 venueTitle: venue.title,
                 energyCost: cost,
+                energyRecovered,
                 healthDelta,
                 stressDelta,
                 prestigeDelta,
                 dreadDelta,
                 talentKey,
                 talentDelta,
+                phaseBefore,
+                phaseAfter,
+                phaseAdvanced,
                 mood: emperor.mood,
                 personaTitle: emperor.personaTitle,
                 summary,
@@ -1143,7 +1202,7 @@ export const EmperorPersonaModule = Object.freeze({
         // 3.5 Track consecutive absent-court days naturally without double-counting days already marked skipCourtToday
         if (!emperor.skipCourtToday && emperor.dayPhase !== 'morning_court') {
           const workedCourt = (emperor.dailyLog || []).some(
-            l => l.includes('批红') || l.includes('早朝') || l.includes('廷议')
+            l => l.includes('批红') || l.includes('早朝') || l.includes('临朝') || l.includes('廷议')
           );
           if (!workedCourt) {
             emperor.absentCourtStreak = Math.min(99, (emperor.absentCourtStreak || 0) + 1);

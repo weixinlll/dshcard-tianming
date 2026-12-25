@@ -3,6 +3,7 @@ import { buildScenarioWorldState } from '../kernel/state-factory.mjs';
 import {
   resolveFreeformEdictWithTwist,
   generateEmergentMonthlyMemorial,
+  simulateMonthlyRealmPulse,
   buildMonthlyGazette,
   generateRandomEncounter,
   generateAudienceResponse,
@@ -121,6 +122,8 @@ export const INTENT_KINDS = Object.freeze({
   COMPILE_TEMPLE_VERDICT: 'COMPILE_TEMPLE_VERDICT',
   UPDATE_AI_CONFIG: 'UPDATE_AI_CONFIG',
   CONVENE_COURT_DEBATE: 'CONVENE_COURT_DEBATE',
+  DELEGATE_COURT_GOVERNANCE: 'DELEGATE_COURT_GOVERNANCE',
+  MORNING_COURT_ACTION: 'MORNING_COURT_ACTION',
   AUDIENCE_SPEAK: 'AUDIENCE_SPEAK',
   END_MONTH: 'END_MONTH',
 });
@@ -271,14 +274,21 @@ export async function dispatchPlayerIntent({
     };
   }
 
-  // 4. Imperial Freeform Edict (御笔亲拟圣旨 -> Mandate-Twist AI Director -> Safe Bounded Ops + Outcome Card)
+  // 4. Imperial Freeform Edict / Hand-Written Memorial Rescript (御笔亲拟圣旨 / AI 手写奏折朱批)
   if (kind === INTENT_KINDS.FREEFORM_EDICT) {
     const text = String(payload.text || '').trim();
-    if (!text) throw new Error('圣旨内容不可为空');
+    if (!text) throw new Error('圣旨或朱批内容不可为空');
+    const targetMemorialId = payload.memorialId ? String(payload.memorialId) : null;
+    const targetMemorial = targetMemorialId
+      ? (workingState.court?.pendingMemorials || []).find(m => m.id === targetMemorialId) || null
+      : null;
+    const contextualPrompt = targetMemorial
+      ? `针对奏折《${targetMemorial.title}》（${targetMemorial.authorName || '廷臣'}奏：${String(targetMemorial.excerpt || '').slice(0, 140)}），皇帝御笔亲批：${text}`
+      : text;
     const perceived = engine.project(workingState);
     const edictSeq = (workingState.chronicle?.recentOutcomes?.length || 0) + 1;
 
-    const resolved = await resolveFreeformEdictWithTwist(text, perceived, {
+    const resolved = await resolveFreeformEdictWithTwist(contextualPrompt, perceived, {
       gameId,
       agent,
       acceptAgent,
@@ -315,8 +325,15 @@ export async function dispatchPlayerIntent({
       }
     }
 
-    // 4c. Inject follow-up chain memorial (if rolled on twist) + record Decree Outcome + plant foreshadow
+    // 4c. Dismiss target memorial if handwritten reply, inject follow-up chain memorial + record outcome
     const systemOps = [];
+    if (targetMemorial) {
+      systemOps.push({
+        type: 'DISMISS_MEMORIAL_BY_RESCRIPT',
+        memorialId: targetMemorial.id,
+        rescriptText: text,
+      });
+    }
     let followUpMemorialTitle = null;
     if (resolved.followUpMemorial) {
       systemOps.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: resolved.followUpMemorial });
@@ -343,6 +360,7 @@ export async function dispatchPlayerIntent({
         type: 'RECORD_DECREE_OUTCOME',
         outcome: {
           ...resolved.outcome,
+          decreeText: text,
           followUpMemorialTitle,
         },
       });
@@ -1601,13 +1619,280 @@ export async function dispatchPlayerIntent({
     };
   }
 
-  // 7. Advance Monthly Turn (12-Step Settlement + AI Monthly Drama Director + Gazette + Royal Historian Polish)
+  // 6b. Imperial Delegation Governance Playstyle (全权委政首辅 / 司礼监代批 / 收回亲政)
+  if (kind === INTENT_KINDS.DELEGATE_COURT_GOVERNANCE) {
+    const mode = ['chancellor', 'eunuch', 'personal'].includes(payload.mode) ? payload.mode : 'chancellor';
+    const handlePendingNow = payload.handlePendingNow !== false;
+    const permanent = payload.permanent !== false;
+    const court = workingState.court || {};
+    const ops = [];
+
+    if (mode === 'personal') {
+      ops.push({ type: 'SET_GOVERNANCE_MODE', mode: 'personal' });
+      ops.push({
+        type: 'APPLY_EMPEROR_DELTA',
+        prestigeDelta: 5,
+        dreadDelta: 4,
+        stressDelta: 4,
+        mood: '威严',
+        reason: '收回乾纲亲御早朝',
+      });
+      ops.push({ type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 5 });
+      ops.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          id: `gov_personal_${workingState.meta.turn}_${(workingState.chronicle?.recentOutcomes?.length || 0) + 1}`,
+          headline: '乾纲独断 · 皇帝收回大权亲政！',
+          decreeText: '自今日起，天下章奏尽归朕亲览裁决，百司各守职分！',
+          outcomeTier: '天子亲政',
+          narrative: '午门钟鼓齐鸣，你重登奉天殿御座，下旨收回此前委托内阁与司礼监的代决之权。满朝文武俯伏听宣，不敢稍有懈怠。',
+          effectsSummary: '朝政模式切换为「皇帝亲政」 · 圣望 +5 · 帝威 +4 · 帝党势力 +5',
+          courtReaction: { speaker: '百官公卿', line: '陛下乾纲独断，实乃社稷之福！臣等敢不竭股肱之力！' },
+        },
+      });
+    } else {
+      const isEunuch = mode === 'eunuch';
+      const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
+      const holderId = court.offices?.[officeKey];
+      const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
+      const holderName = holder?.name || (isEunuch ? '司礼监掌印' : '内阁首辅');
+      const roleTitle = isEunuch ? '司礼监掌印' : '内阁首辅';
+      const pendingCount = Array.isArray(court.pendingMemorials) ? court.pendingMemorials.length : 0;
+
+      if (permanent) {
+        ops.push({ type: 'SET_GOVERNANCE_MODE', mode });
+      }
+      if (handlePendingNow) {
+        ops.push({ type: 'DELEGATE_RESOLVE_MEMORIALS', delegateRole: mode });
+      }
+
+      const gov = holder?.governance ?? 75;
+      const integ = holder?.integrity ?? 65;
+      const amb = holder?.ambition ?? 40;
+      const effectsParts = [];
+      let narrative = '';
+      let outcomeTier = isEunuch ? '司礼代批' : '委政首辅';
+
+      if (isEunuch) {
+        ops.push({
+          type: 'APPLY_FISCAL_OUTCOME',
+          innerTreasuryDelta: 65000,
+          corruptionDelta: 2,
+          reason: `${holderName}代行批红并催缴矿税充实内帑`,
+        });
+        ops.push({ type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: -4 });
+        ops.push({
+          type: 'APPLY_EMPEROR_DELTA',
+          stressDelta: -12,
+          healthDelta: 3,
+          mood: '舒泰',
+          reason: '委任司礼监代批得以歇息',
+        });
+        effectsParts.push(
+          `代决奏折 ${handlePendingNow ? pendingCount : 0} 份`,
+          '内帑 +6.5万两',
+          '劳心 -12',
+          '清流势力 -4',
+          '司礼势力上升',
+          '贪腐 +2'
+        );
+        narrative = `你将朱笔与批红之权暂托${roleTitle}·${holderName}。内廷办事雷厉风行，不仅代批了御案积折，更借矿税榷关替你搜罗了一笔内帑私银；然东林清流私下颇有微词，内廷权焰亦随之高涨。`;
+      } else if (gov >= 72 && integ >= 62) {
+        ops.push({
+          type: 'APPLY_FISCAL_OUTCOME',
+          treasuryDelta: 60000,
+          corruptionDelta: -2,
+          reason: `贤相${holderName}代行理政清核钱粮`,
+        });
+        ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 3 });
+        ops.push({
+          type: 'APPLY_EMPEROR_DELTA',
+          stressDelta: -14,
+          healthDelta: 4,
+          mood: '清朗',
+          reason: '委政贤相垂拱而治',
+        });
+        outcomeTier = '垂拱治平';
+        effectsParts.push(
+          `首辅代决奏折 ${handlePendingNow ? pendingCount : 0} 份`,
+          '太仓库银 +6.0万两',
+          '贪腐 -2',
+          '自耕农 +3',
+          '劳心 -14 · 龙体 +4',
+          `${holderName}权势渐增`
+        );
+        narrative = `你垂拱深宫，将朝堂一应常政全权委托${roleTitle}·${holderName}调度。幸而${holderName}老成持重、治政干练，条分缕析批完积折并督催钱粮入库，让你得以腾出全部精力游幸后宫或微服巡游——只是六部堂官如今遇事渐先请示首辅，内阁权势已悄然看涨。`;
+      } else {
+        ops.push({
+          type: 'APPLY_FISCAL_OUTCOME',
+          treasuryDelta: -35000,
+          corruptionDelta: 3,
+          reason: `${holderName}专权代政门生故吏趁机渔利`,
+        });
+        ops.push({
+          type: 'APPLY_EMPEROR_DELTA',
+          stressDelta: -12,
+          healthDelta: 3,
+          mood: '温润',
+          reason: '暂离案牍烦忧',
+        });
+        outcomeTier = '权相暗炽';
+        effectsParts.push(
+          `代决奏折 ${handlePendingNow ? pendingCount : 0} 份`,
+          '太仓库银 -3.5万两',
+          '贪腐 +3',
+          '劳心 -12',
+          `${holderName}野心与派系势力大增！`
+        );
+        narrative = `你将朝政全权托付给${roleTitle}·${holderName}。你固然清闲舒心，但${holderName}野心颇炽（野心 ${amb}），其门生党羽趁机大肆安插亲信、上下其手。若久不制衡或遣锦衣卫敲打，恐生权相专政之患！`;
+      }
+
+      ops.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          id: `gov_del_${workingState.meta.turn}_${(workingState.chronicle?.recentOutcomes?.length || 0) + 1}`,
+          headline: permanent
+            ? `【长期委政】${roleTitle}·${holderName}受命总揽常政！`
+            : `【本月代政】${roleTitle}·${holderName}已代毕本月章奏`,
+          decreeText: permanent
+            ? `着${roleTitle}${holderName}总领日常票拟批办，朕垂拱而治，紧要军国大事仍须密奏！`
+            : `本月常折着交${roleTitle}${holderName}妥为拟办，朕今日退朝休养。`,
+          outcomeTier,
+          narrative,
+          effectsSummary: effectsParts.join(' · '),
+          courtReaction: {
+            speaker: holderName,
+            line: isEunuch
+              ? '奴婢叩谢皇爷天恩！外朝那些酸儒只管交给奴婢应对，皇爷尽管回宫安心歇息！'
+              : '臣蒙圣上托付心腹重任，必当鞠躬尽瘁、不负陛下知遇之恩！',
+          },
+        },
+      });
+    }
+
+    const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.SYSTEM });
+    return {
+      state: res.state,
+      events: res.events,
+      receipts: res.receipts,
+      turnEnd: false,
+    };
+  }
+
+  // 6c. Morning Court Quick Statecraft Actions (当廷考成肃贪 / 当廷减税安民 / 当廷星夜援边)
+  if (kind === INTENT_KINDS.MORNING_COURT_ACTION) {
+    const action = String(payload.action || 'crackdown');
+    const ops = [];
+    if (action === 'crackdown') {
+      ops.push({ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 50000, corruptionDelta: -5, reason: '奉天殿当廷考成追赃肃贪' });
+      ops.push({
+        type: 'APPLY_EMPEROR_DELTA',
+        dreadDelta: 6,
+        prestigeDelta: 3,
+        stressDelta: 6,
+        mood: '威严',
+        reason: '当廷雷霆督责百官',
+      });
+      ops.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          id: `court_crack_${workingState.meta.turn}_${(workingState.chronicle?.recentOutcomes?.length || 0) + 1}`,
+          headline: '奉天殿雷霆考成 · 廷杖肃贪震百司！',
+          decreeText: '限期追缴六部亏空，凡敷衍塞责、贪墨克扣者严惩不贷！',
+          outcomeTier: '铁腕肃政',
+          narrative: '你在早朝殿上厉声拍案，责成六科与都察院严核部院账册。贪墨书吏闻风丧胆，当场补缴积年亏欠五万两，满朝风气为之一肃，只是圣躬亦耗费了几分心神。',
+          effectsSummary: '太仓库银 +5.0万两 · 贪腐 -5 · 帝威 +6 · 圣望 +3 · 劳心 +6',
+          courtReaction: { speaker: '都察院左都御史', line: '陛下雷霆震怒，百司莫不凛然！臣即刻核办各部滞案！' },
+        },
+      });
+    } else if (action === 'tax_relief') {
+      ops.push({ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -40000, reason: '奉天殿当廷降旨蠲免灾区钱粮' });
+      ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 7 });
+      ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'vagrant', satisfactionDelta: 6 });
+      ops.push({
+        type: 'APPLY_EMPEROR_DELTA',
+        prestigeDelta: 5,
+        stressDelta: -4,
+        mood: '清朗',
+        reason: '轻徭薄赋民心感戴',
+      });
+      ops.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          id: `court_relief_${workingState.meta.turn}_${(workingState.chronicle?.recentOutcomes?.length || 0) + 1}`,
+          headline: '当廷颁诏减税赈荒 · 天下苍生感戴！',
+          decreeText: '朕念黎民疾苦，着即拨银四万两蠲免重灾州县赋税！',
+          outcomeTier: '仁政安民',
+          narrative: '早朝之上你断然力排加派之议，当廷颁旨减免重灾州县赋税。消息传出午门，士林交口称赞，四方流民与自耕农怨气顿消大半。',
+          effectsSummary: '太仓库银 -4.0万两 · 自耕农 +7 · 流民 +6 · 帝王圣望 +5',
+          courtReaction: { speaker: '内阁首辅', line: '民为邦本，本固邦宁！陛下此举胜过十万雄兵！' },
+        },
+      });
+    } else if (action === 'military_aid') {
+      ops.push({ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -60000, reason: '当廷急拨犒军赏银驰援边关' });
+      ops.push({ type: 'BOOST_GARRISON_MORALE', bonus: 10 });
+      ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'military', satisfactionDelta: 6 });
+      ops.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          id: `court_mil_${workingState.meta.turn}_${(workingState.chronicle?.recentOutcomes?.length || 0) + 1}`,
+          headline: '兵部急递犒军赏银 · 三军士气大振！',
+          decreeText: '着户部即刻拨发犒军银六万两，星夜解送前线各镇！',
+          outcomeTier: '振军经武',
+          narrative: '你在奉天殿当廷敕令户部开库拨银犒赏各边将士。快马驿递传出京师，前线诸镇军心大振，将士人人思奋。',
+          effectsSummary: '太仓库银 -6.0万两 · 三军军心 +10 · 军户 +6',
+          courtReaction: { speaker: '兵部尚书', line: '皇上体恤边军，三军将士定当死战报国！' },
+        },
+      });
+    } else {
+      ops.push({ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, Math.max(50000, workingState.fiscal?.innerTreasury || 0)) });
+      ops.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          id: `court_inner_${workingState.meta.turn}_${(workingState.chronicle?.recentOutcomes?.length || 0) + 1}`,
+          headline: '御用内帑发银济国 · 百官感泣！',
+          decreeText: '着发大内私库银两充入太仓，以济军国急需！',
+          outcomeTier: '损上益下',
+          narrative: '你亲命司礼监打开大内库藏，拨出皇室私蓄补贴国库太仓。满朝文武无不动容，直称圣主克己奉公。',
+          effectsSummary: '内帑转入太仓 · 缓解燃眉欠饷',
+          courtReaction: { speaker: '户部尚书', line: '陛下不惜私帑以济天下，臣等唯有竭诚理财以报圣恩！' },
+        },
+      });
+    }
+
+    const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.SYSTEM });
+    return {
+      state: res.state,
+      events: res.events,
+      receipts: res.receipts,
+      turnEnd: false,
+    };
+  }
+
+  // 7. Advance Monthly Turn (12-Step Settlement + Monthly Realm Pulse + AI Drama Director + Comprehensive Monthly Report)
   if (kind === INTENT_KINDS.END_MONTH) {
+    const beforePerceived = engine.project(workingState);
     const { state: settledState, turnReport } = engine.endMonthlyTurn(workingState);
     let finalState = settledState;
     const extraEvents = [];
 
-    // 7a. Inject 1 fresh Emergent Twist Memorial (or detonate due Foreshadow Thread!) & Monthly Gazette
+    // 7a. Deterministic Monthly Macro Realm Pulse (agriculture/trade/river/frontier/scholarly monthly developments)
+    const realmPulse = simulateMonthlyRealmPulse(
+      beforePerceived,
+      engine.project(finalState),
+      turnReport.events
+    );
+    if (realmPulse && Array.isArray(realmPulse.ops) && realmPulse.ops.length > 0) {
+      const pulseRes = engine.executeOperations(finalState, realmPulse.ops, {
+        actorRole: ACTOR_ROLES.SYSTEM,
+      });
+      if (pulseRes.committed) {
+        finalState = pulseRes.state;
+        extraEvents.push(...pulseRes.events);
+      }
+    }
+
+    // 7b. Inject 1 fresh Emergent Twist Memorial (or detonate due Foreshadow Thread!) & Comprehensive Monthly Gazette
     const settledPerceived = engine.project(finalState);
     const seenTwistIds = Array.isArray(finalState.chronicle?.seenTwistIds)
       ? finalState.chronicle.seenTwistIds
@@ -1663,26 +1948,39 @@ export async function dispatchPlayerIntent({
       });
     }
 
-    const monthEndSysOps = [];
     if (emergent?.memorial) {
-      monthEndSysOps.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: emergent.memorial });
+      const memRes = engine.executeOperations(
+        finalState,
+        [{ type: 'INJECT_EMERGENT_MEMORIAL', memorial: emergent.memorial }],
+        { actorRole: ACTOR_ROLES.SYSTEM }
+      );
+      if (memRes.committed) {
+        finalState = memRes.state;
+        extraEvents.push(...memRes.events);
+      }
     }
-    const gazette = buildMonthlyGazette(settledPerceived, turnReport.events, {
+
+    const postMemoPerceived = engine.project(finalState);
+    const gazette = buildMonthlyGazette(postMemoPerceived, [...turnReport.events, ...extraEvents], {
+      beforePerceivedView: beforePerceived,
       emergentMemorial: emergent?.memorial || null,
+      realmPulse,
       source: emergent?.source || 'offline_deck',
     });
-    monthEndSysOps.push({
-      type: 'RECORD_MONTHLY_GAZETTE',
-      gazette,
-      seenTwistId: emergent?.twistId || null,
-    });
-
-    const dramaRes = engine.executeOperations(finalState, monthEndSysOps, {
-      actorRole: ACTOR_ROLES.SYSTEM,
-    });
-    if (dramaRes.committed) {
-      finalState = dramaRes.state;
-      extraEvents.push(...dramaRes.events);
+    const gazRes = engine.executeOperations(
+      finalState,
+      [
+        {
+          type: 'RECORD_MONTHLY_GAZETTE',
+          gazette,
+          seenTwistId: emergent?.twistId || null,
+        },
+      ],
+      { actorRole: ACTOR_ROLES.SYSTEM }
+    );
+    if (gazRes.committed) {
+      finalState = gazRes.state;
+      extraEvents.push(...gazRes.events);
     }
 
     if (polishedCommentary) {

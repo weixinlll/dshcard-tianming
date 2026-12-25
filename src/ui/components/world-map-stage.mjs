@@ -16,8 +16,10 @@ import {
 
 const WMS_VIEW_W = 1000;
 const WMS_VIEW_H = 562;
-const WMS_MIN_ZOOM = 0.8;
-const WMS_MAX_ZOOM = 4.5;
+const WMS_CHINA_MIN_ZOOM = 0.75;
+const WMS_CHINA_MAX_ZOOM = 3.6;
+const WMS_WORLD_MIN_ZOOM = 0.85;
+const WMS_WORLD_MAX_ZOOM = 4.0;
 const WMS_DRAG_THRESHOLD_PX = 6;
 const WMS_STYLE_ID = 'wms-kunyu-world-map-styles';
 
@@ -341,6 +343,7 @@ const WMS_CSS = `
   touch-action: none;
   cursor: grab;
   background: #D8C9AA;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
 }
 .wms-root.wms-dragging {
   cursor: grabbing;
@@ -524,16 +527,16 @@ const WMS_CSS = `
 .wms-node-label {
   position: absolute;
   white-space: nowrap;
-  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif;
-  font-size: 11px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 11.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   color: #2A2014;
   background: transparent;
   border: none;
   border-radius: 0;
   padding: 0 1px;
-  line-height: 1.2;
+  line-height: 1.25;
   pointer-events: none;
   box-shadow: none;
   text-shadow:
@@ -574,33 +577,33 @@ const WMS_CSS = `
   align-items: center;
   gap: 2px;
   padding: 2px;
-  background: rgba(24, 19, 14, 0.66);
-  border: 1px solid rgba(202, 168, 98, 0.44);
+  background: rgba(20, 16, 12, 0.86);
+  border: 1px solid rgba(206, 170, 98, 0.56);
   border-radius: 5px;
   backdrop-filter: blur(6px);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.22);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
 }
 .wms-layer-pill {
   border: none;
   background: transparent;
-  color: rgba(236, 220, 186, 0.84);
-  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif;
-  font-size: 11px;
+  color: rgba(240, 226, 196, 0.90);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  padding: 2.5px 7px;
+  letter-spacing: 0.05em;
+  padding: 3.5px 9px;
   border-radius: 3.5px;
   cursor: pointer;
   transition: background 0.16s ease, color 0.16s ease;
 }
 .wms-layer-pill:hover {
-  color: #FBF0D4;
-  background: rgba(202, 168, 98, 0.18);
+  color: #FFF6E0;
+  background: rgba(202, 168, 98, 0.22);
 }
 .wms-layer-pill.active {
-  background: linear-gradient(180deg, rgba(143, 36, 28, 0.92) 0%, rgba(104, 23, 17, 0.94) 100%);
-  color: #FAF0D8;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.30);
+  background: linear-gradient(180deg, rgba(154, 38, 28, 0.96) 0%, rgba(108, 22, 16, 0.98) 100%);
+  color: #FFF5DE;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.34);
 }
 @keyframes wms-fog-drift {
   0% { transform: translateX(-18px); opacity: 0.22; }
@@ -618,104 +621,128 @@ const WMS_CSS = `
 }
 .wms-controls-bar {
   position: absolute;
-  top: 56px;
-  left: 14px;
+  top: 60px;
+  left: 16px;
   z-index: 26;
   display: flex;
   align-items: center;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 7px;
+  max-width: calc(100% - 270px);
   pointer-events: auto;
-  opacity: 0.78;
+  opacity: 0.92;
   transition: opacity 0.18s ease;
 }
 .wms-controls-bar:hover {
   opacity: 1;
 }
-.wms-jade-switch {
+.wms-mode-seg {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  height: 28px;
-  padding: 0 10px;
-  border-radius: 4px;
-  border: 1px solid rgba(196, 162, 92, 0.64);
-  background: linear-gradient(180deg, rgba(32, 56, 54, 0.78), rgba(18, 34, 35, 0.82));
+  gap: 2px;
+  height: 30px;
+  padding: 2px;
+  border-radius: 5px;
+  border: 1px solid rgba(212, 176, 104, 0.72);
+  background: rgba(18, 15, 12, 0.88);
   backdrop-filter: blur(6px);
-  color: #EFE4CA;
-  font-family: "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif;
-  font-size: 11.8px;
-  letter-spacing: 0.08em;
+  box-shadow: 0 3px 10px rgba(10, 14, 12, 0.34);
+}
+.wms-mode-btn {
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  border-radius: 3.5px;
+  background: transparent;
+  color: rgba(238, 224, 194, 0.86);
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
   cursor: pointer;
-  box-shadow: 0 2px 8px rgba(10, 14, 12, 0.30), inset 0 0 0 1px rgba(154, 198, 184, 0.18);
-  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease;
+  white-space: nowrap;
+  transition: background 140ms ease, color 140ms ease, box-shadow 140ms ease;
 }
-.wms-jade-switch:hover {
-  border-color: #E8CB88;
-  transform: translateY(-1px);
+.wms-mode-btn:hover {
+  color: #FFF7E4;
+  background: rgba(206, 170, 98, 0.20);
 }
-.wms-jade-switch.wms-is-world {
-  background: linear-gradient(180deg, rgba(138, 34, 26, 0.80), rgba(90, 20, 15, 0.84));
-  border-color: rgba(235, 198, 118, 0.76);
+.wms-mode-btn.active {
+  background: linear-gradient(180deg, rgba(32, 64, 60, 0.96), rgba(18, 40, 39, 0.98));
+  color: #FFF6E0;
+  box-shadow: inset 0 0 0 1px rgba(176, 214, 198, 0.36), 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+.wms-mode-btn.wms-world-tab.active {
+  background: linear-gradient(180deg, rgba(154, 38, 28, 0.96), rgba(104, 22, 16, 0.98));
+  color: #FFF5DE;
+  box-shadow: inset 0 0 0 1px rgba(242, 206, 128, 0.45), 0 1px 4px rgba(0, 0, 0, 0.38);
 }
 .wms-compass-ctrl {
   display: inline-flex;
   align-items: center;
-  height: 28px;
-  border-radius: 4px;
+  height: 30px;
+  border-radius: 5px;
   overflow: hidden;
-  border: 1px solid rgba(196, 162, 92, 0.48);
-  background: rgba(18, 15, 12, 0.68);
+  border: 1px solid rgba(206, 170, 98, 0.58);
+  background: rgba(18, 15, 12, 0.86);
   backdrop-filter: blur(6px);
-  box-shadow: 0 2px 8px rgba(8, 8, 6, 0.24);
+  box-shadow: 0 2px 10px rgba(8, 8, 6, 0.30);
 }
 .wms-compass-btn {
-  width: 24px;
-  height: 26px;
+  min-width: 28px;
+  height: 28px;
   border: none;
   background: transparent;
-  color: #EBD5A5;
-  font-family: "Huiwen-mincho", "Noto Serif SC", serif;
-  font-size: 13px;
+  color: #F2DFB4;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 14px;
+  font-weight: 700;
   cursor: pointer;
-  transition: background 140ms ease;
+  transition: background 140ms ease, color 140ms ease;
 }
 .wms-compass-btn:hover {
-  background: rgba(198, 161, 90, 0.24);
+  background: rgba(206, 170, 98, 0.26);
+  color: #FFF8E6;
 }
 .wms-compass-btn.wms-reset {
   width: auto;
-  padding: 0 7px;
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  border-left: 1px solid rgba(196, 162, 92, 0.25);
+  padding: 0 9px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  border-left: 1px solid rgba(196, 162, 92, 0.28);
 }
 .wms-zoom-readout {
-  font-size: 10.5px;
-  color: #D7C297;
-  min-width: 34px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #EFE0BC;
+  min-width: 44px;
   text-align: center;
-  padding: 0 2px;
-  border-left: 1px solid rgba(196, 162, 92, 0.2);
-  border-right: 1px solid rgba(196, 162, 92, 0.2);
+  padding: 0 4px;
+  border-left: 1px solid rgba(196, 162, 92, 0.22);
+  border-right: 1px solid rgba(196, 162, 92, 0.22);
   user-select: none;
 }
 .wms-route-legend {
   position: absolute;
-  top: 89px;
-  left: 14px;
+  top: 98px;
+  left: 16px;
   z-index: 20;
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  padding: 3px 9px;
-  border-radius: 3px;
-  background: rgba(244, 235, 214, 0.62);
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(246, 238, 218, 0.84);
   backdrop-filter: blur(4px);
-  border: 1px solid rgba(154, 118, 64, 0.36);
-  box-shadow: 0 2px 6px rgba(32, 24, 14, 0.12);
-  color: #3A2E20;
-  font-size: 10.5px;
-  letter-spacing: 0.04em;
+  border: 1px solid rgba(154, 118, 64, 0.45);
+  box-shadow: 0 2px 8px rgba(32, 24, 14, 0.16);
+  color: #2E2418;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
   pointer-events: none;
 }
 .wms-legend-item {
@@ -736,8 +763,8 @@ const WMS_CSS = `
   z-index: 24;
   padding: 5px 12px;
   border-radius: 3px;
-  background: rgba(22, 18, 14, 0.84);
-  border: 1px solid rgba(204, 169, 98, 0.56);
+  background: rgba(22, 18, 14, 0.88);
+  border: 1px solid rgba(204, 169, 98, 0.62);
   color: #EFE0BC;
   font-family: "LXGW WenKai", "STKaiti", "KaiTi", serif;
   font-size: 12.5px;
@@ -757,17 +784,18 @@ const WMS_CSS = `
   top: 50%;
   transform: translateY(-48%);
   z-index: 36;
-  width: min(312px, calc(100vw - 36px));
-  max-height: calc(100vh - 170px);
+  width: min(316px, calc(100% - 36px));
+  max-height: calc(100% - 140px);
   overflow-y: auto;
   scrollbar-width: none;
   padding: 13px 15px 14px;
-  border-radius: 4px;
+  border-radius: 5px;
   color: #1C1712;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
   background:
     radial-gradient(ellipse at 18% 12%, rgba(248, 240, 224, 0.98), rgba(228, 213, 184, 0.98) 72%, rgba(207, 189, 155, 0.99));
   background-color: #EDE1C8;
-  border: 1.5px solid rgba(154, 114, 58, 0.7);
+  border: 1.5px solid rgba(154, 114, 58, 0.72);
   box-shadow: 0 12px 32px rgba(14, 10, 6, 0.45), inset 0 0 0 1px rgba(255, 248, 232, 0.55);
   pointer-events: auto;
 }
@@ -876,10 +904,10 @@ const WMS_CSS = `
   background: rgba(154, 30, 22, 0.92);
   border: 0.8px solid #F1CF84;
   color: #FFF4DC;
-  font-family: "Huiwen-mincho", "Noto Serif SC", serif;
-  font-size: 7.5px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 8px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 1.25;
   pointer-events: none;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
 }
@@ -890,12 +918,12 @@ const WMS_CSS = `
   margin-bottom: 9px;
 }
 .wms-action-btn {
-  padding: 5.5px 4px;
+  padding: 6px 4px;
   border-radius: 3px;
-  font-family: "Huiwen-mincho", "Noto Serif SC", serif;
-  font-size: 11.5px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 12px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.03em;
   cursor: pointer;
   border: 1px solid rgba(90, 68, 42, 0.42);
   background: rgba(250, 242, 224, 0.85);
@@ -915,10 +943,10 @@ const WMS_CSS = `
   padding-top: 8px;
 }
 .wms-freeform-title {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 700;
   color: #7D211A;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.04em;
   margin-bottom: 5px;
 }
 .wms-freeform-input {
@@ -927,12 +955,14 @@ const WMS_CSS = `
   resize: vertical;
   border-radius: 3px;
   border: 1px solid rgba(120, 90, 52, 0.46);
-  background: rgba(255, 250, 238, 0.9);
+  background: rgba(255, 250, 238, 0.92);
   color: #1C1610;
-  font-family: "LXGW WenKai", "STKaiti", "KaiTi", serif;
-  font-size: 12px;
-  padding: 5px 7px;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
+  font-size: 12.5px;
+  line-height: 1.5;
+  padding: 6px 8px;
   outline: none;
+  box-sizing: border-box;
 }
 .wms-freeform-input:focus {
   border-color: #9E221B;
@@ -941,14 +971,15 @@ const WMS_CSS = `
 .wms-freeform-send {
   margin-top: 6px;
   width: 100%;
-  padding: 6px 10px;
+  padding: 7px 10px;
   border-radius: 3px;
   border: 1px solid #C89B4D;
   background: linear-gradient(180deg, #A92820, #7E1B14);
   color: #F8EBD0;
-  font-family: "Huiwen-mincho", "Noto Serif SC", serif;
+  font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
   font-size: 12.5px;
-  letter-spacing: 0.1em;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   cursor: pointer;
 }
 .wms-freeform-send:disabled {
@@ -962,14 +993,8 @@ const WMS_CSS = `
 }
 `;
 
-function WMS_injectStylesOnce() {
-  if (typeof document === 'undefined' || !document.head) return;
-  if (document.getElementById(WMS_STYLE_ID)) return;
-  const el = document.createElement('style');
-  el.id = WMS_STYLE_ID;
-  el.textContent = WMS_CSS;
-  document.head.appendChild(el);
-}
+// Kept harmless for backwards compatibility: WorldMapStage now mounts inline <style data-wms-style="1"> inside its root so Shadow DOM always receives WMS_CSS!
+function WMS_injectStylesOnce() {}
 
 function WMS_clamp(value, min, max) {
   return Math.max(min, Math.min(max, value));
@@ -1292,18 +1317,11 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     const zoomRef = React.useRef(1);
     const panRef = React.useRef({ x: 0, y: 0 });
     const modeRef = React.useRef(mode);
-    const onModeChangeRef = React.useRef(onModeChange);
-    const playSfxRef = React.useRef(playSfx);
-    const seamlessCooldownRef = React.useRef(0);
-    const seamlessEntryRef = React.useRef(null);
-    const edgeTimerRef = React.useRef(null);
 
     const [pan, setPan] = React.useState({ x: 0, y: 0 });
     const [zoom, setZoom] = React.useState(1);
     const [isDragging, setIsDragging] = React.useState(false);
     const [smoothMove, setSmoothMove] = React.useState(false);
-    const [edgeHintVisible, setEdgeHintVisible] = React.useState(false);
-    const [edgeHintText, setEdgeHintText] = React.useState('滚轮缩小可无缝展阅《坤舆四海》');
     const [localSelectedId, setLocalSelectedId] = React.useState(activeRegionId || null);
     const [hoveredId, setHoveredId] = React.useState(null);
     const [hoveredRouteId, setHoveredRouteId] = React.useState(null);
@@ -1316,8 +1334,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     zoomRef.current = zoom;
     panRef.current = pan;
     modeRef.current = mode;
-    onModeChangeRef.current = onModeChange;
-    playSfxRef.current = playSfx;
 
     const effectiveSelectedId = activeRegionId !== null && activeRegionId !== undefined ? activeRegionId : localSelectedId;
 
@@ -1333,41 +1349,13 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       setChinaBgFailed(false);
     }, [chinaBackdropUrl]);
 
-    const flashEdgeHint = customMsg => {
-      if (customMsg) {
-        setEdgeHintText(customMsg);
-      } else if (modeRef.current === 'china') {
-        setEdgeHintText('滚轮缩小或点玉印可无缝展阅《坤舆四海》');
-      } else {
-        setEdgeHintText('滚轮放大中原可无缝切回《九州山河》');
-      }
-      setEdgeHintVisible(true);
-      if (edgeTimerRef.current) clearTimeout(edgeTimerRef.current);
-      edgeTimerRef.current = setTimeout(() => {
-        setEdgeHintVisible(false);
-      }, 2800);
-    };
-
     React.useEffect(() => {
       setModeAnimKey(k => k + 1);
       setSmoothMove(true);
-      const pending = seamlessEntryRef.current;
-      seamlessEntryRef.current = null;
-      if (pending && pending.targetMode === mode) {
-        zoomRef.current = pending.zoom;
-        panRef.current = pending.pan;
-        setZoom(pending.zoom);
-        setPan(pending.pan);
-        if (pending.hint) {
-          flashEdgeHint(pending.hint);
-        }
-      } else {
-        zoomRef.current = 1;
-        panRef.current = { x: 0, y: 0 };
-        setZoom(1);
-        setPan({ x: 0, y: 0 });
-        setEdgeHintVisible(false);
-      }
+      zoomRef.current = 1;
+      panRef.current = { x: 0, y: 0 };
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
       if (mode === 'china') {
         setLocalSelectedId(null);
       }
@@ -1378,7 +1366,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       const w = rect?.width || 1280;
       const hPx = rect?.height || 720;
       const scaleExcess = Math.max(0, z - 1);
-      // Allow subtle edge pan even at 1.0x so players feel the scroll breathe and can trigger the Kunyu hint.
       const slackX = z <= 1.02 ? 72 : 48;
       const slackY = z <= 1.02 ? 42 : 34;
       return {
@@ -1387,15 +1374,11 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       };
     };
 
-    React.useEffect(() => {
-      return () => {
-        if (edgeTimerRef.current) clearTimeout(edgeTimerRef.current);
-      };
-    }, []);
-
     const applyZoomAtPoint = (nextZoomRaw, clientX, clientY, smooth = false) => {
       const prevZoom = zoomRef.current;
-      const nextZoom = WMS_clamp(Number(nextZoomRaw.toFixed(3)), WMS_MIN_ZOOM, WMS_MAX_ZOOM);
+      const minZ = modeRef.current === 'world' ? WMS_WORLD_MIN_ZOOM : WMS_CHINA_MIN_ZOOM;
+      const maxZ = modeRef.current === 'world' ? WMS_WORLD_MAX_ZOOM : WMS_CHINA_MAX_ZOOM;
+      const nextZoom = WMS_clamp(Number(nextZoomRaw.toFixed(3)), minZ, maxZ);
       const rect = stageRef.current?.getBoundingClientRect?.();
       const cx = rect ? rect.left + rect.width / 2 : 0;
       const cy = rect ? rect.top + rect.height / 2 : 0;
@@ -1416,70 +1399,15 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       setPan(nextPan);
     };
 
-    // Native non-passive wheel listener with Google-Earth style seamless China <-> World scale switching!
+    // Pure mouse-wheel zoom on the active map ONLY — NEVER auto-switches between China and World!
     React.useEffect(() => {
       const el = stageRef.current;
       if (!el || typeof el.addEventListener !== 'function') return undefined;
       const onWheel = e => {
         if (e.target?.closest?.('[data-wms-no-drag="true"]')) return;
         e.preventDefault();
-        const zoomingIn = e.deltaY < 0;
-        const factor = zoomingIn ? 1.14 : 0.88;
-        const curZoom = zoomRef.current;
-        const nextRaw = curZoom * factor;
-        const now = Date.now();
-        const canSeamlessSwitch =
-          typeof onModeChangeRef.current === 'function' &&
-          now - seamlessCooldownRef.current > 650;
-
-        // 1. Zooming OUT past 0.82x on `九州山河` -> seamlessly pull out into `坤舆四海` centered cleanly over China!
-        if (modeRef.current === 'china' && !zoomingIn && nextRaw <= 0.82 && canSeamlessSwitch) {
-          const rect = el.getBoundingClientRect?.();
-          const w = rect?.width || 1280;
-          const hPx = rect?.height || 720;
-          const enterZoom = 2.1;
-          seamlessCooldownRef.current = now;
-          seamlessEntryRef.current = {
-            targetMode: 'world',
-            zoom: enterZoom,
-            pan: {
-              x: Math.round(0.105 * w * enterZoom),
-              y: Math.round(0.115 * hPx * enterZoom),
-            },
-            hint: '已无缝展阅《坤舆四海》· 滚轮放大中原可返《九州山河》',
-          };
-          playSfxRef.current?.('scroll');
-          onModeChangeRef.current('world');
-          return;
-        }
-
-        // 2. Zooming IN past 2.75x over China/East Asia on `坤舆四海` -> seamlessly dive into `九州山河`!
-        if (modeRef.current === 'world' && zoomingIn && nextRaw >= 2.75 && canSeamlessSwitch) {
-          const rect = el.getBoundingClientRect?.();
-          const w = rect?.width || 1280;
-          const hPx = rect?.height || 720;
-          const cx = rect ? rect.left + w / 2 : w / 2;
-          const cy = rect ? rect.top + hPx / 2 : hPx / 2;
-          const px = ((e.clientX ?? cx) - cx - panRef.current.x) / curZoom;
-          const py = ((e.clientY ?? cy) - cy - panRef.current.y) / curZoom;
-          const u = 0.5 + px / w;
-          const v = 0.5 + py / hPx;
-          // Only dive into China map when zooming into the Ming Empire / East Asia region!
-          if (u >= 0.27 && u <= 0.49 && v >= 0.20 && v <= 0.54) {
-            seamlessCooldownRef.current = now;
-            seamlessEntryRef.current = {
-              targetMode: 'china',
-              zoom: 1.0,
-              pan: { x: 0, y: 0 },
-              hint: '已无缝切入《九州山河》· 滚轮缩小可展《坤舆四海》',
-            };
-            playSfxRef.current?.('scroll');
-            onModeChangeRef.current('china');
-            return;
-          }
-        }
-
-        applyZoomAtPoint(nextRaw, e.clientX, e.clientY, false);
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        applyZoomAtPoint(zoomRef.current * factor, e.clientX, e.clientY, false);
       };
       el.addEventListener('wheel', onWheel, { passive: false });
       return () => el.removeEventListener('wheel', onWheel);
@@ -1518,13 +1446,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       const clampedX = WMS_clamp(rawX, -bounds.maxX, bounds.maxX);
       const clampedY = WMS_clamp(rawY, -bounds.maxY, bounds.maxY);
       setPan({ x: clampedX, y: clampedY });
-
-      if (
-        mode === 'china' &&
-        (Math.abs(rawX) > bounds.maxX * 0.78 || Math.abs(rawY) > bounds.maxY * 0.78)
-      ) {
-        flashEdgeHint();
-      }
     };
 
     const finishDrag = () => {
@@ -1547,11 +1468,11 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       }
     };
 
-    const handleToggleMode = () => {
-      const next = mode === 'world' ? 'china' : 'world';
+    const handleSetMode = nextMode => {
+      if (nextMode === mode) return;
       playSfx?.('scroll');
       if (typeof onModeChange === 'function') {
-        onModeChange(next);
+        onModeChange(nextMode);
       }
     };
 
@@ -1678,6 +1599,8 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
         onClick: handleStageBackgroundClick,
         'data-wms-mode': mode,
       },
+      // Inline <style> directly inside root so Shadow DOM (DSH Tavern) AND Light DOM both render WMS_CSS cleanly!
+      h('style', { 'data-wms-style': '1' }, WMS_CSS),
       // Pan/Zoom Inner Stage (moves artwork + seals/children smoothly; leaves fixed chrome unmoved)
       h(
         'div',
@@ -1774,7 +1697,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                                     stroke: 'rgba(246,238,218,0.95)',
                                     strokeWidth: 3,
                                     paintOrder: 'stroke',
-                                    fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                    fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
                                   },
                                   `安靖 ${s}`
                                 )
@@ -1801,7 +1724,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                                     stroke: 'rgba(246,238,218,0.94)',
                                     strokeWidth: 3,
                                     paintOrder: 'stroke',
-                                    fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                    fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
                                   },
                                   portTags[reg.id] || '通商港'
                                 )
@@ -1935,7 +1858,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                               stroke: 'rgba(248, 240, 224, 0.85)',
                               strokeWidth: 3.2 / invZ,
                               paintOrder: 'stroke',
-                              fontFamily: '"Huiwen-mincho", "Noto Serif SC", serif',
+                              fontFamily: '"KaiTi", "STKaiti", "Microsoft YaHei UI", serif',
                             },
                             '大明'
                           ),
@@ -1988,7 +1911,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                                         stroke: 'rgba(248, 240, 224, 0.90)',
                                         strokeWidth: 2.6 / invZ,
                                         paintOrder: 'stroke',
-                                        fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                        fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
                                       },
                                       realmText
                                     )
@@ -2051,7 +1974,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                                       stroke: 'rgba(246,238,218,0.95)',
                                       strokeWidth: (2.6 / Math.pow(Math.max(1, zoom), 0.65)).toFixed(2),
                                       paintOrder: 'stroke',
-                                      fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                      fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
                                     },
                                     `${Math.round(pot / 10000)}万`
                                   );
@@ -2169,8 +2092,8 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                     h('circle', { cx: 475, cy: 440, r: 135, fill: 'url(#wms-cloud-puff)' }),
                     h('circle', { cx: 790, cy: 205, r: 175, fill: 'url(#wms-cloud-puff)' }),
                     h('circle', { cx: 880, cy: 385, r: 155, fill: 'url(#wms-cloud-puff)' }),
-                    h('text', { x: 130, y: 248, textAnchor: 'middle', fontSize: 13, letterSpacing: '0.26em', fill: 'rgba(84, 66, 42, 0.42)', fontFamily: '"Huiwen-mincho", "Noto Serif SC", serif' }, '泰西云雾 · 遣舰探查'),
-                    h('text', { x: 845, y: 292, textAnchor: 'middle', fontSize: 13, letterSpacing: '0.26em', fill: 'rgba(84, 66, 42, 0.42)', fontFamily: '"Huiwen-mincho", "Noto Serif SC", serif' }, '东海沧溟 · 未知新洲')
+                    h('text', { x: 130, y: 248, textAnchor: 'middle', fontSize: 13, letterSpacing: '0.26em', fill: 'rgba(84, 66, 42, 0.42)', fontFamily: '"KaiTi", "STKaiti", "Microsoft YaHei UI", serif' }, '泰西云雾 · 遣舰探查'),
+                    h('text', { x: 845, y: 292, textAnchor: 'middle', fontSize: 13, letterSpacing: '0.26em', fill: 'rgba(84, 66, 42, 0.42)', fontFamily: '"KaiTi", "STKaiti", "Microsoft YaHei UI", serif' }, '东海沧溟 · 未知新洲')
                   )
                 ),
                 // 20 Interactive Ancient Seal Nodes
@@ -2250,63 +2173,39 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
         )
       ),
 
-      // Fixed Corner Control: Jade Mode Toggle (`九州山河 ⇄ 坤舆四海`) + Compass Scale Toolbar
+      // Fixed Corner Control: Explicit Mode Segmented Toggle (`大明九州` | `坤舆万国`) + Layer Pills + Zoom Toolbar (`− 100% + 复位`)
       h(
         'div',
         { className: 'wms-controls-bar', 'data-wms-no-drag': 'true' },
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'wms-jade-switch' + (mode === 'world' ? ' wms-is-world' : ''),
-            title: mode === 'world' ? '收卷返阅大明九州山河舆图' : '展阅利玛窦《坤舆万国全图》全球水墨天下',
-            onClick: handleToggleMode,
-          },
-          h('span', { 'aria-hidden': 'true' }, mode === 'world' ? '◈' : '◇'),
-          h('span', null, mode === 'world' ? '坤舆四海 ⇄ 九州山河' : '九州山河 ⇄ 坤舆四海')
-        ),
-        h(
           'div',
-          { className: 'wms-compass-ctrl', role: 'group', 'aria-label': '舆图比例尺罗盘' },
+          { className: 'wms-mode-seg', role: 'tablist', 'aria-label': '舆图视图切换' },
           h(
             'button',
             {
               type: 'button',
-              className: 'wms-compass-btn',
-              title: '放大舆图',
-              onClick: () => {
-                playSfx?.('click');
-                applyZoomAtPoint(zoomRef.current * 1.2, undefined, undefined, true);
-              },
+              role: 'tab',
+              'aria-selected': mode !== 'world',
+              className: 'wms-mode-btn' + (mode !== 'world' ? ' active' : ''),
+              title: '大明九州山河舆图（自由缩放不自动跳转）',
+              onClick: () => handleSetMode('china'),
             },
-            '＋'
-          ),
-          h('span', { className: 'wms-zoom-readout', 'aria-label': '当前缩放比例' }, `${zoom.toFixed(1)}×`),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'wms-compass-btn',
-              title: '缩小舆图',
-              onClick: () => {
-                playSfx?.('click');
-                applyZoomAtPoint(zoomRef.current / 1.2, undefined, undefined, true);
-              },
-            },
-            '－'
+            '大明九州'
           ),
           h(
             'button',
             {
               type: 'button',
-              className: 'wms-compass-btn wms-reset',
-              title: '双击或点击复原视界',
-              onClick: handleResetView,
+              role: 'tab',
+              'aria-selected': mode === 'world',
+              className: 'wms-mode-btn wms-world-tab' + (mode === 'world' ? ' active' : ''),
+              title: '坤舆万国世界舆图（自由缩放不自动跳转）',
+              onClick: () => handleSetMode('world'),
             },
-            '复原'
+            '坤舆万国'
           )
         ),
-        // Live pure-code cartographic overlay pills (`山水 / 民情 / 海贸`)
+        // Live pure-code cartographic overlay pills (`山水 / 势界 / 民情 / 海贸`)
         h(
           'div',
           { className: 'wms-layer-pills', role: 'group', 'aria-label': '舆图图层切换' },
@@ -2325,6 +2224,47 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
               },
               lm.label
             )
+          )
+        ),
+        h(
+          'div',
+          { className: 'wms-compass-ctrl', role: 'group', 'aria-label': '舆图比例尺罗盘' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'wms-compass-btn',
+              title: '缩小舆图',
+              onClick: () => {
+                playSfx?.('click');
+                applyZoomAtPoint(zoomRef.current / 1.2, undefined, undefined, true);
+              },
+            },
+            '−'
+          ),
+          h('span', { className: 'wms-zoom-readout', 'aria-label': '当前缩放比例' }, `${Math.round(zoom * 100)}%`),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'wms-compass-btn',
+              title: '放大舆图',
+              onClick: () => {
+                playSfx?.('click');
+                applyZoomAtPoint(zoomRef.current * 1.2, undefined, undefined, true);
+              },
+            },
+            '+'
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'wms-compass-btn wms-reset',
+              title: '双击或点击复位视界',
+              onClick: handleResetView,
+            },
+            '复位'
           )
         )
       ),
@@ -2368,16 +2308,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                   ]
           )
         : null,
-
-      // Soft edge-drag & seamless wheel zoom transition whisper hint (works in both China & World modes!)
-      h(
-        'div',
-        {
-          className: 'wms-edge-hint' + (edgeHintVisible ? ' wms-visible' : ''),
-          'aria-live': 'polite',
-        },
-        edgeHintText
-      ),
 
       // Featherweight Xuan-Paper Kunyu Diplomatic Letter-Slip (`坤舆国书签` — Fog-of-War & Intel Asymmetry Enforced!)
       selectedRegion
