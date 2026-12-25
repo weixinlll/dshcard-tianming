@@ -470,10 +470,12 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
   const isFrontier = proj.mode === 'frontier';
   const isWorld = proj.mode === 'world';
 
-  // Build elevation grid first so Sobel/central-difference NW hillshade is silky & razor-detailed!
+  // Build elevation + raw ridged-crest grids first so NW hillshade, cunfa brush grain & crystalline snow veins are razor-sharp!
   const elevGrid = new Float32Array(cw * ch);
+  const ridgeGrid = new Float32Array(cw * ch);
   const lonGrid = new Float32Array(cw * ch);
   const latGrid = new Float32Array(cw * ch);
+  const freq = isFrontier ? 0.56 : isChina ? 0.27 : 0.135;
   for (let y = 0; y < ch; y++) {
     const sy = (y + 0.5) * (proj.height / ch);
     for (let x = 0; x < cw; x++) {
@@ -484,6 +486,8 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
       lonGrid[i] = lon;
       latGrid[i] = lat;
       elevGrid[i] = WMP_sampleReliefField(lon, lat, proj.mode);
+      // High-frequency crisp fractal crest spine used for crystalline snow-veins & ink ridge accents
+      ridgeGrid[i] = WMP_ridgedFbm(lon * freq * 1.45 + 1.9, lat * freq * 1.45 - 2.3, 3, 6199);
     }
   }
 
@@ -501,38 +505,40 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
       const idx = i * 4;
       const landAlpha = maskData[idx + 3];
 
-      // Rich antique Xuan / cotton parchment paper grain + organic tea wash + folio crease
-      const broad = WMP_fbm(nx * 4.8, ny * 3.6, 3, 1627);
+      // Rich antique Xuan / cotton parchment paper grain + warm tea-stain glow + laid-paper lines + folio crease
+      const broad = WMP_fbm(nx * 4.4, ny * 3.4, 3, 1627);
+      const teaWash = WMP_fbm(nx * 2.1 + 4.3, ny * 1.9 + 2.1, 2, 2381);
       const mid = WMP_fbm(nx * 19.0, ny * 13.0, 3, 3089);
-      const fiber = WMP_valueNoise(nx * 110, ny * 14, 709) - 0.5;
+      const fiber = WMP_valueNoise(nx * 115, ny * 14, 709) - 0.5;
       const tooth = WMP_hash2(x, y, 911);
-      const chainLine = (x % 58 === 0) ? 0.02 : 0;
+      const chainLine = (x % 58 === 0) ? 0.018 : 0;
 
       const dxEdge = Math.abs(nx - 0.5) * 2;
       const dyEdge = Math.abs(ny - 0.5) * 2;
       const vig = WMP_clamp((dxEdge * dxEdge * 0.44 + dyEdge * dyEdge * 0.54) * 0.88, 0, 1);
       const foldDist = Math.abs(nx - 0.5);
       const foldShade = isWorld && foldDist < 0.015 ? Math.sin((foldDist / 0.015) * Math.PI * 0.5) : 1;
-      const creaseMul = isWorld ? 0.92 + foldShade * 0.08 : 1;
+      const creaseMul = isWorld ? 0.93 + foldShade * 0.07 : 1;
 
-      // UNIFIED Royal Atlas Parchment Ocean Base across ALL 3 maps (`world` / `china` / `frontier`)!
-      let r = 221 + (broad - 0.5) * 24 + (mid - 0.5) * 14 + fiber * 7 + (tooth - 0.5) * 6 - vig * 34 + (laidLine - 0.5) * 2.4;
-      let g = 204 + (broad - 0.5) * 22 + (mid - 0.5) * 13 + fiber * 6 + (tooth - 0.5) * 5 - vig * 36 + (laidLine - 0.5) * 2.0;
-      let b = 164 + (broad - 0.5) * 19 + (mid - 0.5) * 11 + fiber * 5 + (tooth - 0.5) * 5 - vig * 36 + (laidLine - 0.5) * 1.8;
+      // UNIFIED Luminous Royal Atlas Aged Honey-Parchment Ocean Base across ALL 3 maps!
+      let r = 225 + (broad - 0.5) * 22 + (teaWash - 0.5) * 14 + (mid - 0.5) * 13 + fiber * 7 + (tooth - 0.5) * 5.5 - vig * 34 + (laidLine - 0.5) * 2.3;
+      let g = 208 + (broad - 0.5) * 20 + (teaWash - 0.5) * 12 + (mid - 0.5) * 12 + fiber * 6 + (tooth - 0.5) * 4.8 - vig * 36 + (laidLine - 0.5) * 2.0;
+      let b = 169 + (broad - 0.5) * 18 + (teaWash - 0.5) * 9 + (mid - 0.5) * 10 + fiber * 5 + (tooth - 0.5) * 4.5 - vig * 36 + (laidLine - 0.5) * 1.7;
 
       if (isChina) {
-        // Barely lighter warm ivory-parchment nuance so East Asia breathes with elegance
-        r += 5;
-        g += 7;
-        b += 11;
+        // Subtle sunlit Song-Ming silk-ivory warmth
+        r += 4;
+        g += 6;
+        b += 10;
       }
 
       if (landAlpha > 30) {
         const lon = lonGrid[i];
         const lat = latGrid[i];
         const elev = elevGrid[i];
+        const ridgeSpine = ridgeGrid[i];
 
-        // Gentle, silky NW directional hillshade (soft watercolor relief — zero harsh black collars!)
+        // Painterly NW directional illumination + slope extraction (sunlit warm ochre NW, luminous mineral-sepia SE!)
         const xL = x > 0 ? x - 1 : x;
         const xR = x < cw - 1 ? x + 1 : x;
         const yU = y > 0 ? y - 1 : y;
@@ -543,83 +549,121 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
         const eD = elevGrid[yD * cw + x] || elev;
         const dx = eR - eL;
         const dy = eD - eU;
-        const slope = Math.min(1, Math.hypot(dx, dy) * (isWorld ? 5.6 : isChina ? 6.8 : 6.4));
-        const nwLight = WMP_clamp((-dx - dy) * (isWorld ? 4.8 : isChina ? 5.5 : 5.4), -0.46, 0.42);
+        const slope = Math.min(1, Math.hypot(dx, dy) * (isWorld ? 5.8 : isChina ? 7.0 : 6.6));
+        const nwLight = WMP_clamp((-dx - dy) * (isWorld ? 5.2 : isChina ? 5.8 : 5.6), -0.44, 0.48);
 
         const noiseVar = (mid - 0.5) * 0.24;
         const mtnElev = WMP_evalMountainElevation(lon, lat);
         const arid = WMP_clamp(WMP_evalAridWeight(lon, lat) + noiseVar * 0.55, 0, 1);
-        // Smooth organic snow-line mask — soft warm alabaster drifting down ridges
-        const peakSnow = WMP_smoothstep(WMP_clamp((mtnElev - 0.48) / 0.40, 0, 1)) * WMP_smoothstep(WMP_clamp((elev - 0.36) / 0.46, 0, 1));
-        const plateauSnow = WMP_evalSnowWeight(lon, lat) * WMP_clamp(0.42 + elev * 0.72 + (mid - 0.5) * 0.48, 0, 1);
-        const snow = WMP_clamp(Math.max(peakSnow, plateauSnow) + (broad - 0.5) * 0.14, 0, 1);
+
+        // Crystalline ridge-vein snow mask: snow clings sharply to fractal crests & NW faces (ZERO muddy grey blob!)
+        const peakSnow = WMP_smoothstep(WMP_clamp((mtnElev - 0.44) / 0.38, 0, 1)) * WMP_smoothstep(WMP_clamp((elev - 0.32) / 0.42, 0, 1));
+        const plateauSnow = WMP_evalSnowWeight(lon, lat) * WMP_clamp(0.28 + elev * 0.62 + (mid - 0.5) * 0.35, 0, 1);
+        const snowField = WMP_clamp(Math.max(peakSnow, plateauSnow), 0, 1);
+        const snowVein = Math.pow(WMP_clamp(ridgeSpine * 1.18 + Math.max(0, nwLight) * 0.42, 0, 1), 1.55);
+        const snow = WMP_clamp(snowField * (0.28 + snowVein * 0.92), 0, 1);
         const tundra = WMP_clamp((Math.abs(lat) - 56) / 14, 0, 1);
 
-        // Soft coastal pigment pooling (`watercolor wet-edge`)
-        const coastalHit =
-          (x > 2 && maskData[(y * cw + (x - 2)) * 4 + 3] < 30) ||
-          (x < cw - 3 && maskData[(y * cw + (x + 2)) * 4 + 3] < 30) ||
-          (y > 2 && maskData[((y - 2) * cw + x) * 4 + 3] < 30) ||
-          (y < ch - 3 && maskData[((y + 2) * cw + x) * 4 + 3] < 30);
+        // Two-ring coastal watercolor wet-edge pigment pooling
+        const coastInner =
+          (x > 1 && maskData[(y * cw + (x - 1)) * 4 + 3] < 30) ||
+          (x < cw - 2 && maskData[(y * cw + (x + 1)) * 4 + 3] < 30) ||
+          (y > 1 && maskData[((y - 1) * cw + x) * 4 + 3] < 30) ||
+          (y < ch - 2 && maskData[((y + 1) * cw + x) * 4 + 3] < 30);
+        const coastMid = !coastInner && (
+          (x > 3 && maskData[(y * cw + (x - 3)) * 4 + 3] < 30) ||
+          (x < cw - 4 && maskData[(y * cw + (x + 3)) * 4 + 3] < 30) ||
+          (y > 3 && maskData[((y - 3) * cw + x) * 4 + 3] < 30) ||
+          (y < ch - 4 && maskData[((y + 3) * cw + x) * 4 + 3] < 30)
+        );
 
-        // UNIFIED Kunyu × Song-Ming Sage-Celadon + Warm Ochre + Soft Sepia-Ink Mountain Wash across ALL 3 maps!
-        let lr = 148;
-        let lg = 168;
-        let lb = 138;
+        // UNIFIED Kunyu × Song-Ming 青绿山水 (Luminous Malachite-Celadon + Warm Raw-Umber Ochre!)
+        let lr = 146;
+        let lg = 171;
+        let lb = 136;
 
         if (isChina) {
-          // Slightly richer Song-Ming mineral celadon south of the Huai/Yangtze
+          // Lush Song-Ming mineral celadon south of the Huai/Yangtze, warm loess ochre in the northwest
           const lush = WMP_clamp((36 - lat) / 22, 0, 1) * WMP_clamp((lon - 96) / 18, 0, 1);
-          lr = WMP_lerp(lr, 108, lush * 0.48);
-          lg = WMP_lerp(lg, 148, lush * 0.48);
-          lb = WMP_lerp(lb, 134, lush * 0.48);
+          lr = WMP_lerp(lr, 102, lush * 0.54);
+          lg = WMP_lerp(lg, 152, lush * 0.54);
+          lb = WMP_lerp(lb, 134, lush * 0.54);
           const nwArid = WMP_clamp(Math.max(arid, WMP_smoothstep(WMP_clamp((lat - 31) / 12, 0, 1)) * WMP_smoothstep(WMP_clamp((116 - lon) / 22, 0, 1))), 0, 1);
-          lr = WMP_lerp(lr, 208, nwArid * 0.86);
-          lg = WMP_lerp(lg, 184, nwArid * 0.86);
-          lb = WMP_lerp(lb, 140, nwArid * 0.86);
+          lr = WMP_lerp(lr, 212, nwArid * 0.86);
+          lg = WMP_lerp(lg, 186, nwArid * 0.86);
+          lb = WMP_lerp(lb, 138, nwArid * 0.86);
         } else if (isFrontier) {
-          // Harmonized frontier lowlands: sage-green plains blended into warm northern loess ochre
-          const loessMix = WMP_smoothstep(WMP_clamp((lat - 36.2) / 6.0, 0, 1)) * 0.65 + (1 - WMP_smoothstep(WMP_clamp((lon - 115) / 8.0, 0, 1))) * 0.25;
-          lr = WMP_lerp(144, 205, WMP_clamp(loessMix, 0, 0.82));
-          lg = WMP_lerp(164, 182, WMP_clamp(loessMix, 0, 0.82));
-          lb = WMP_lerp(136, 138, WMP_clamp(loessMix, 0, 0.82));
+          // Harmonized frontier lowlands: verdant Hebei-Liaodong celadon warming into northern loess ochre
+          const loessMix = WMP_smoothstep(WMP_clamp((lat - 36.2) / 6.0, 0, 1)) * 0.64 + (1 - WMP_smoothstep(WMP_clamp((lon - 115) / 8.0, 0, 1))) * 0.24;
+          lr = WMP_lerp(138, 208, WMP_clamp(loessMix, 0, 0.82));
+          lg = WMP_lerp(166, 184, WMP_clamp(loessMix, 0, 0.82));
+          lb = WMP_lerp(134, 136, WMP_clamp(loessMix, 0, 0.82));
         } else {
-          // World: lush sage lowlands -> warm golden-ochre deserts -> pale gray-moss tundra
-          lr = WMP_lerp(lr, 210, arid * 0.92);
-          lg = WMP_lerp(lg, 182, arid * 0.92);
-          lb = WMP_lerp(lb, 130, arid * 0.92);
-          lr = WMP_lerp(lr, 186, tundra * 0.60);
-          lg = WMP_lerp(lg, 182, tundra * 0.60);
-          lb = WMP_lerp(lb, 160, tundra * 0.60);
+          // World: luminous sage-celadon lowlands -> warm sunlit Sahara/Gobi ochre -> pale mossy tundra
+          lr = WMP_lerp(lr, 214, arid * 0.90);
+          lg = WMP_lerp(lg, 184, arid * 0.90);
+          lb = WMP_lerp(lb, 128, arid * 0.90);
+          lr = WMP_lerp(lr, 188, tundra * 0.58);
+          lg = WMP_lerp(lg, 184, tundra * 0.58);
+          lb = WMP_lerp(lb, 160, tundra * 0.58);
         }
 
-        // Unified soft warm sepia-slate mountain ink wash (eliminates harsh charcoal ring around Tibet!)
-        const ridgeMix = WMP_clamp((elev - 0.26) * 1.0 + slope * 0.42, 0, 0.68);
-        const mR = isChina ? 68 : 104;
-        const mG = isChina ? 82 : 94;
-        const mB = isChina ? 74 : 74;
-        lr = WMP_lerp(lr, mR, ridgeMix * 0.68);
-        lg = WMP_lerp(lg, mG, ridgeMix * 0.68);
-        lb = WMP_lerp(lb, mB, ridgeMix * 0.68);
+        // Song-Ming `石青 / 赭石` Painterly Mountain Wash (warm sepia-pine shadows + sunlit golden-ochre flanks!)
+        const ridgeMix = WMP_clamp((elev - 0.24) * 0.95 + slope * 0.44, 0, 0.72);
+        const sunFace = WMP_clamp(nwLight * 1.4, 0, 1);
+        const mR = isChina ? WMP_lerp(66, 152, sunFace * 0.52) : WMP_lerp(106, 178, sunFace * 0.55);
+        const mG = isChina ? WMP_lerp(94, 146, sunFace * 0.46) : WMP_lerp(96, 152, sunFace * 0.50);
+        const mB = isChina ? WMP_lerp(86, 108, sunFace * 0.36) : WMP_lerp(72, 106, sunFace * 0.42);
+        lr = WMP_lerp(lr, mR, ridgeMix * 0.64);
+        lg = WMP_lerp(lg, mG, ridgeMix * 0.64);
+        lb = WMP_lerp(lb, mB, ridgeMix * 0.64);
 
-        // Warm parchment-ivory snow brushing (delicate & cohesive — zero harsh white blotch!)
-        if (snow > 0.20) {
-          const sm = WMP_smoothstep(WMP_clamp((snow - 0.20) / 0.72, 0, 1)) * 0.68;
-          const ridgeBright = WMP_clamp(0.84 + nwLight * 0.28, 0.68, 1.0);
-          lr = WMP_lerp(lr, 232 * ridgeBright, sm);
-          lg = WMP_lerp(lg, 224 * ridgeBright, sm);
-          lb = WMP_lerp(lb, 206 * ridgeBright, sm);
+        // Anisotropic Song-Ming `皴法` (cunfa dry-brush slope grain) on mountain ridges — authentic hand-inked texture!
+        if (slope > 0.14) {
+          const cunfaA = WMP_valueNoise(x * 0.34 + y * 0.16, y * 0.28 - x * 0.14, 5519);
+          const cunfaB = WMP_valueNoise(x * 0.68 - y * 0.24, y * 0.56 + x * 0.22, 8191);
+          const brushStroke = ((cunfaA * 0.62 + cunfaB * 0.38) - 0.5) * slope * 28;
+          lr += brushStroke * 0.85;
+          lg += brushStroke * 0.82;
+          lb += brushStroke * 0.72;
         }
 
-        const mod = (broad - 0.5) * 16 + (mid - 0.5) * 12 + fiber * 6 + (tooth - 0.5) * 6 + nwLight * 46 - slope * 18 - vig * 24;
-        lr += mod;
-        lg += mod * 0.96;
-        lb += mod * 0.88;
+        // Delicate `点苔` (dian-tai mineral pine/moss stipple) on verdant foothills!
+        if (elev > 0.18 && elev < 0.56 && arid < 0.36 && snow < 0.24) {
+          const mossDot = WMP_valueNoise(x * 0.72, y * 0.72, 3917);
+          if (mossDot > 0.73) {
+            const dm = WMP_clamp((mossDot - 0.73) * 3.4, 0, 0.38) * (1 - arid * 2.2);
+            lr = WMP_lerp(lr, 62, dm);
+            lg = WMP_lerp(lg, 104, dm);
+            lb = WMP_lerp(lb, 78, dm);
+          }
+        }
 
-        if (coastalHit) {
-          lr *= 0.86;
-          lg *= 0.88;
-          lb *= 0.85;
+        // Crisp Warm Parchment-Ivory Snow-Capped Ridge Veins (Himalayas, Tibetan ridges, Rockies, Andes!)
+        if (snow > 0.16) {
+          const sm = WMP_smoothstep(WMP_clamp((snow - 0.16) / 0.68, 0, 1)) * 0.84;
+          const ridgeBright = WMP_clamp(0.90 + nwLight * 0.24, 0.76, 1.04);
+          lr = WMP_lerp(lr, 244 * ridgeBright, sm);
+          lg = WMP_lerp(lg, 237 * ridgeBright, sm);
+          lb = WMP_lerp(lb, 220 * ridgeBright, sm);
+        }
+
+        // Warm directional sunlight (golden-amber NW highlights, cool mineral-sepia SE troughs)
+        const paperMod = (broad - 0.5) * 15 + (mid - 0.5) * 11 + fiber * 5.5 + (tooth - 0.5) * 5.5 - vig * 22;
+        lr += paperMod + nwLight * 52 - slope * 14;
+        lg += paperMod * 0.96 + nwLight * 44 - slope * 13;
+        lb += paperMod * 0.88 + nwLight * 30 - slope * 11;
+
+        if (coastInner) {
+          // Deep watercolor wet-edge pigment ring right inside shoreline
+          lr *= 0.84;
+          lg *= 0.87;
+          lb *= 0.84;
+        } else if (coastMid) {
+          // Subtle warm mineral transition just inland
+          lr *= 0.95;
+          lg *= 0.97;
+          lb *= 0.95;
         }
 
         const blend = landAlpha / 255;
@@ -627,17 +671,17 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
         g = WMP_lerp(g, lg, blend);
         b = WMP_lerp(b, lb, blend);
       } else if (isFrontier) {
-        // Unified antique shoal wash on Bohai Sea (soft pale celadon-mineral tint into warm parchment — matches world & china!)
-        const seaDepth = WMP_fbm(nx * 8, ny * 8, 3, 2131);
-        r = WMP_lerp(r, 154, 0.26 + seaDepth * 0.16);
-        g = WMP_lerp(g, 174, 0.28 + seaDepth * 0.16);
-        b = WMP_lerp(b, 162, 0.28 + seaDepth * 0.16);
+        // Unified antique shoal celadon wash on Bohai Sea (blends seamlessly with world & china!)
+        const seaDepth = WMP_fbm(nx * 7.5, ny * 7.5, 3, 2131);
+        r = WMP_lerp(r, 148, 0.24 + seaDepth * 0.16);
+        g = WMP_lerp(g, 174, 0.27 + seaDepth * 0.16);
+        b = WMP_lerp(b, 162, 0.27 + seaDepth * 0.16);
       }
 
       if (tooth > 0.9968 && vig > 0.22) {
-        r -= 24;
-        g -= 28;
-        b -= 30;
+        r -= 22;
+        g -= 26;
+        b -= 28;
       }
 
       px[idx] = WMP_clamp(Math.round((r - chainLine * 255) * creaseMul), 0, 255);
@@ -705,51 +749,97 @@ function WMP_drawGraticule(ctx, proj) {
     ctx.restore();
   }
 
-  // Vintage Compass Roses & Radiating Rhumb Rays (world & china subtle maritime touch)
-  if (isWorld) {
-    const roses = [
-      { lon: 170, lat: -10, r: 28, rayLen: 660 },
-      { lon: 78, lat: -24, r: 22, rayLen: 460 },
-    ];
-    for (const rose of roses) {
-      const [cx, cy] = proj.project(rose.lon, rose.lat);
-      ctx.save();
-      for (let k = 0; k < 16; k++) {
-        const ang = (k * Math.PI) / 8;
-        ctx.strokeStyle = k % 4 === 0 ? 'rgba(92, 68, 36, 0.16)' : 'rgba(92, 68, 36, 0.08)';
-        ctx.lineWidth = k % 4 === 0 ? 0.7 : 0.45;
-        ctx.beginPath();
-        ctx.moveTo(cx, cy);
-        ctx.lineTo(cx + Math.cos(ang) * rose.rayLen, cy + Math.sin(ang) * rose.rayLen);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = 'rgba(98, 70, 36, 0.42)';
-      ctx.lineWidth = 1.05;
+  // Vintage Ornate 16-Point Compass Roses & Radiating Rhumb Rays (world + delicate marine touch on china & frontier!)
+  const roses = isWorld
+    ? [
+        { lon: 170, lat: -10, r: 32, rayLen: 720, showNorth: true },
+        { lon: 78, lat: -24, r: 24, rayLen: 500, showNorth: false },
+      ]
+    : proj.mode === 'china'
+      ? [{ lon: 132.5, lat: 24.5, r: 24, rayLen: 380, showNorth: true }]
+      : [{ lon: 121.0, lat: 37.8, r: 18, rayLen: 260, showNorth: false }];
+
+  for (const rose of roses) {
+    const [cx, cy] = proj.project(rose.lon, rose.lat);
+    ctx.save();
+    for (let k = 0; k < 16; k++) {
+      const ang = (k * Math.PI) / 8;
+      ctx.strokeStyle = k % 4 === 0 ? 'rgba(92, 68, 36, 0.17)' : 'rgba(92, 68, 36, 0.08)';
+      ctx.lineWidth = k % 4 === 0 ? 0.72 : 0.42;
       ctx.beginPath();
-      ctx.arc(cx, cy, rose.r, 0, Math.PI * 2);
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + Math.cos(ang) * rose.rayLen, cy + Math.sin(ang) * rose.rayLen);
       ctx.stroke();
-      ctx.beginPath();
-      ctx.arc(cx, cy, rose.r * 0.58, 0, Math.PI * 2);
-      ctx.stroke();
-      for (let k = 0; k < 8; k++) {
-        const ang = (k * Math.PI) / 4 - Math.PI / 2;
-        const tipR = k % 2 === 0 ? rose.r * 1.24 : rose.r * 0.85;
-        const sideR = rose.r * 0.22;
-        ctx.fillStyle = k === 0 ? 'rgba(154, 38, 28, 0.55)' : k % 2 === 0 ? 'rgba(62, 48, 30, 0.42)' : 'rgba(168, 128, 66, 0.38)';
-        ctx.beginPath();
-        ctx.moveTo(cx + Math.cos(ang) * tipR, cy + Math.sin(ang) * tipR);
-        ctx.lineTo(cx + Math.cos(ang + 0.42) * sideR, cy + Math.sin(ang + 0.42) * sideR);
-        ctx.lineTo(cx, cy);
-        ctx.closePath();
-        ctx.fill();
-      }
-      ctx.restore();
     }
+    // Graduated double azimuth bezel rings
+    ctx.strokeStyle = 'rgba(98, 70, 36, 0.46)';
+    ctx.lineWidth = 1.15;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rose.r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = 'rgba(138, 102, 48, 0.36)';
+    ctx.lineWidth = 0.75;
+    ctx.beginPath();
+    ctx.arc(cx, cy, rose.r * 0.84, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(cx, cy, rose.r * 0.52, 0, Math.PI * 2);
+    ctx.stroke();
+    // 32 delicate azimuth ticks between outer rings
+    ctx.strokeStyle = 'rgba(96, 70, 36, 0.34)';
+    ctx.lineWidth = 0.6;
+    for (let t = 0; t < 32; t++) {
+      const ang = (t * Math.PI) / 16;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * rose.r * 0.84, cy + Math.sin(ang) * rose.r * 0.84);
+      ctx.lineTo(cx + Math.cos(ang) * rose.r, cy + Math.sin(ang) * rose.r);
+      ctx.stroke();
+    }
+    // 16-point faceted antique star petals (half dark sepia, half warm antique gold!)
+    for (let k = 0; k < 16; k++) {
+      const ang = (k * Math.PI) / 8 - Math.PI / 2;
+      const isCard = k % 4 === 0;
+      const isInter = k % 2 === 0 && !isCard;
+      const tipR = isCard ? rose.r * 1.32 : isInter ? rose.r * 0.96 : rose.r * 0.68;
+      const sideR = isCard ? rose.r * 0.24 : rose.r * 0.16;
+      // Right sunlit half-facet
+      ctx.fillStyle = k === 0 ? 'rgba(164, 38, 28, 0.72)' : isCard ? 'rgba(66, 48, 28, 0.56)' : 'rgba(168, 128, 62, 0.46)';
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * tipR, cy + Math.sin(ang) * tipR);
+      ctx.lineTo(cx + Math.cos(ang + 0.34) * sideR, cy + Math.sin(ang + 0.34) * sideR);
+      ctx.lineTo(cx, cy);
+      ctx.closePath();
+      ctx.fill();
+      // Left shaded half-facet
+      ctx.fillStyle = k === 0 ? 'rgba(122, 24, 18, 0.54)' : isCard ? 'rgba(184, 146, 82, 0.42)' : 'rgba(74, 56, 34, 0.28)';
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(ang) * tipR, cy + Math.sin(ang) * tipR);
+      ctx.lineTo(cx + Math.cos(ang - 0.34) * sideR, cy + Math.sin(ang - 0.34) * sideR);
+      ctx.lineTo(cx, cy);
+      ctx.closePath();
+      ctx.fill();
+    }
+    // Center gilded jewel rivet
+    ctx.fillStyle = '#EFE2C0';
+    ctx.beginPath();
+    ctx.arc(cx, cy, rose.r * 0.14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(98, 70, 36, 0.68)';
+    ctx.lineWidth = 0.85;
+    ctx.stroke();
+    if (rose.showNorth) {
+      ctx.fillStyle = 'rgba(148, 34, 24, 0.62)';
+      ctx.font = '700 11px "Noto Serif SC", "Songti SC", serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText('北', cx, cy - rose.r * 1.42);
+    }
+    ctx.restore();
   }
   ctx.restore();
 }
 
-// === Layer 4: Concentric Engraved Shoreline Ripples & Open-Ocean Wave Linework ===
+// === Layer 4: Luminous Turquoise-Shoal Coastal Ripples & Ming Braided `祥水纹` Ocean Waves ===
 function WMP_drawOceanWaves(ctx, proj) {
   ctx.save();
   // Build clipped ocean region using inverse land mask so waves NEVER cross over continents!
@@ -766,14 +856,17 @@ function WMP_drawOceanWaves(ctx, proj) {
   waveCanvas.height = proj.height;
   const wctx = waveCanvas.getContext('2d');
 
-  // 4A. Concentric hand-engraved coastal shoal ripples on ALL 3 maps (unified royal atlas craft!)
+  // 4A. Luminous multi-step coastal celadon shoal tint + 3 crisp copperplate concentric shore ripples!
   {
     const ripples = [
-      { width: 24, color: 'rgba(104, 124, 114, 0.14)' },
-      { width: 15, color: 'rgba(84, 64, 38, 0.25)' },
-      { width: 12, color: 'rgba(222, 204, 166, 0.86)' },
-      { width: 7.2, color: 'rgba(80, 60, 36, 0.32)' },
-      { width: 4.4, color: 'rgba(222, 202, 162, 0.90)' },
+      { width: 42, color: 'rgba(110, 144, 134, 0.13)' },
+      { width: 26, color: 'rgba(104, 138, 128, 0.15)' },
+      { width: 17, color: 'rgba(84, 64, 38, 0.24)' },
+      { width: 14, color: 'rgba(226, 209, 174, 0.86)' },
+      { width: 9.2, color: 'rgba(82, 62, 36, 0.30)' },
+      { width: 6.8, color: 'rgba(226, 209, 172, 0.88)' },
+      { width: 3.8, color: 'rgba(74, 54, 32, 0.36)' },
+      { width: 1.9, color: 'rgba(232, 218, 184, 0.90)' },
     ];
     for (const rp of ripples) {
       wctx.strokeStyle = rp.color;
@@ -784,30 +877,45 @@ function WMP_drawOceanWaves(ctx, proj) {
     }
   }
 
-  // 4B. Woodblock rolling wave linework across open oceans (classic Kunyu `xiangshui` crests!)
-  const wCount = proj.mode === 'world' ? 260 : proj.mode === 'china' ? 88 : 44;
+  // 4B. Classical Ming Woodblock `祥水纹` (flowing scalloped wave swells with delicate ivory foam glint!)
+  const wCount = proj.mode === 'world' ? 300 : proj.mode === 'china' ? 115 : 88;
   wctx.lineCap = 'round';
   for (let i = 0; i < wCount; i++) {
     const rx = WMP_hash2(i, 11, 2027);
     const ry = WMP_hash2(i, 29, 2027);
     const px = rx * proj.width;
-    const py = (0.06 + ry * 0.88) * proj.height;
+    const py = (0.05 + ry * 0.90) * proj.height;
     const segs = 3 + (i % 3);
-    const waveLen = (proj.mode === 'world' ? 24 : 30) + (i % 5) * 8;
-    const amp = 3.6 + (i % 4) * 1.25;
-
-    // Stacked copperplate engraved crest lines
+    const waveLen = (proj.mode === 'world' ? 22 : proj.mode === 'china' ? 28 : 26) + (i % 5) * 7;
+    const amp = (proj.mode === 'world' ? 3.2 : 3.9) + (i % 4) * 1.1;
     const rows = 3 + (i % 2);
+
     for (let row = 0; row < rows; row++) {
-      const yOff = row * 4.8;
-      wctx.strokeStyle = `rgba(82, 62, 36, ${0.30 - row * 0.06})`;
-      wctx.lineWidth = row === 0 ? 1.18 : 0.78;
-      wctx.beginPath();
-      let cx = px;
+      const stagger = (row % 2) * (waveLen * 0.42);
+      const yOff = row * 4.4;
+      const rowSegs = Math.max(2, segs - (row === rows - 1 ? 1 : 0));
       const cy = py + yOff;
+      // Subtle ivory sunlit crest highlight right above primary sepia ripple
+      if (row === 0) {
+        wctx.strokeStyle = 'rgba(248, 240, 218, 0.38)';
+        wctx.lineWidth = 1.05;
+        wctx.beginPath();
+        let hx = px + stagger;
+        wctx.moveTo(hx, cy - 1.1);
+        for (let s = 0; s < rowSegs; s++) {
+          wctx.bezierCurveTo(hx + waveLen * 0.28, cy - amp - 1.1, hx + waveLen * 0.72, cy - amp - 1.1, hx + waveLen, cy - 1.1);
+          hx += waveLen;
+        }
+        wctx.stroke();
+      }
+      // Fine sepia-copperplate engraved crest curve
+      wctx.strokeStyle = `rgba(80, 60, 34, ${0.30 - row * 0.058})`;
+      wctx.lineWidth = row === 0 ? 1.12 : 0.72;
+      wctx.beginPath();
+      let cx = px + stagger;
       wctx.moveTo(cx, cy);
-      for (let s = 0; s < segs; s++) {
-        wctx.quadraticCurveTo(cx + waveLen * 0.5, cy - amp, cx + waveLen, cy);
+      for (let s = 0; s < rowSegs; s++) {
+        wctx.bezierCurveTo(cx + waveLen * 0.28, cy - amp, cx + waveLen * 0.72, cy - amp, cx + waveLen, cy);
         cx += waveLen;
       }
       wctx.stroke();
@@ -823,15 +931,16 @@ function WMP_drawOceanWaves(ctx, proj) {
   ctx.restore();
 }
 
-// === Layer 5: Delicate Whispered Ink Ridge Crests (NO cartoon triangles, NO ruler stripes!) ===
-// The 3D sculpted volume comes purely from our domain-warped ridged-FBM pixel shader above!
-// This pass adds ONLY ultra-delicate antique copperplate ridge hairlines & soft snow sparkles along major crests.
+// === Layer 5: Ultra-Delicate Copperplate Shadow-Side Ridge Hachures (ZERO floating white eyebrow arcs!) ===
+// All 3D sculpted mass, Song-Ming `cunfa` brush texture, and crystalline snow-veins are synthesized directly
+// inside the pixel shader above. Here we add ONLY whisper-fine dry-brush valley strokes on non-snow ridges.
 function WMP_drawMountainRanges(ctx, proj) {
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   for (let i = 0; i < WMG_MOUNTAINS.length; i++) {
     const chain = WMG_MOUNTAINS[i];
+    if (chain.snow) continue; // Snow peaks are already razor-sculpted in the pixel shader!
     const pts = chain.pts;
     for (let j = 0; j < pts.length - 2; j += 2) {
       const lon1 = pts[j];
@@ -840,23 +949,22 @@ function WMP_drawMountainRanges(ctx, proj) {
       const lat2 = pts[j + 3];
       if (!proj.isVisible(lon1, lat1) && !proj.isVisible(lon2, lat2)) continue;
       const dist = Math.hypot(lon2 - lon1, lat2 - lat1);
-      const count = Math.max(2, Math.round(dist * (proj.mode === 'world' ? 0.65 : 0.9)));
+      const count = Math.max(2, Math.round(dist * (proj.mode === 'world' ? 0.45 : 0.7)));
       for (let k = 0; k < count; k++) {
-        const t = k / count;
-        const jx = (WMP_hash2(i * 31 + j, k, 613) - 0.5) * 1.1;
-        const jy = (WMP_hash2(i * 19 + j, k + 7, 733) - 0.5) * 0.85;
+        const t = (k + 0.5) / count;
+        const jx = (WMP_hash2(i * 31 + j, k, 613) - 0.5) * 0.9;
+        const jy = (WMP_hash2(i * 19 + j, k + 7, 733) - 0.5) * 0.75;
         const lon = WMP_lerp(lon1, lon2, t) + jx;
         const lat = WMP_lerp(lat1, lat2, t) + jy;
         if (!proj.isVisible(lon, lat)) continue;
         const [x, y] = proj.project(lon, lat);
         const hSeed = WMP_hash2(i + 5, j * 13 + k, 887);
-        const span = (proj.mode === 'world' ? 5.5 : 8.5) * (0.7 + hSeed * 0.6) * (0.65 + chain.height * 0.5);
-        // Subtle hand-inked ridge hairline accent
-        ctx.strokeStyle = chain.snow ? 'rgba(246, 240, 224, 0.52)' : 'rgba(54, 42, 28, 0.24)';
-        ctx.lineWidth = chain.snow ? 1.15 : 0.72;
+        const span = (proj.mode === 'world' ? 4.5 : 7.0) * (0.65 + hSeed * 0.55);
+        ctx.strokeStyle = 'rgba(62, 48, 30, 0.16)';
+        ctx.lineWidth = 0.62;
         ctx.beginPath();
-        ctx.moveTo(x - span, y + span * 0.22);
-        ctx.quadraticCurveTo(x - span * 0.15, y - span * 0.36, x + span, y + span * 0.16);
+        ctx.moveTo(x - span * 0.7, y + span * 0.25);
+        ctx.quadraticCurveTo(x, y - span * 0.22, x + span * 0.85, y + span * 0.18);
         ctx.stroke();
       }
     }
@@ -864,16 +972,13 @@ function WMP_drawMountainRanges(ctx, proj) {
   ctx.restore();
 }
 
-// === Layer 6: Smooth Quadratic-Spline Tapering Major Rivers & Lakes (Clipped to Land!) ===
-function WMP_drawSmoothRiver(ctx, flat, proj, opts = {}) {
-  if (!flat || flat.length < 4) return;
-  const { color = '#335B60', edgeColor = null, maxWidth = 2.4 } = opts;
+// === Layer 6: Progressive Source-to-Estuary Tapering Rivers + Organic Tributaries + Gilt Banks! ===
+function WMP_buildRiverSplinePoints(flat, proj, seedSalt = 0) {
   const pts = [];
   for (let i = 0; i < flat.length; i += 2) {
     pts.push(proj.project(flat[i], flat[i + 1]));
   }
-  if (pts.length < 2) return;
-  // Subdivide with subtle organic meander wobble for authentic hand-inked river bends
+  if (pts.length < 2) return pts;
   const smooth = [pts[0]];
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
@@ -885,36 +990,99 @@ function WMP_drawSmoothRiver(ctx, flat, proj, opts = {}) {
     const dy = b[1] - a[1];
     const len = Math.hypot(dx, dy);
     if (len > 14) {
-      const wob = (WMP_hash2(i * 13, Math.round(mx), 317) - 0.5) * Math.min(12, len * 0.16);
+      const wob = (WMP_hash2(i * 13 + seedSalt, Math.round(mx), 317) - 0.5) * Math.min(11, len * 0.16);
       smooth.push([mx - (dy / len) * wob, my + (dx / len) * wob]);
     }
     smooth.push(b);
   }
+  return smooth;
+}
+
+function WMP_drawSmoothRiver(ctx, flat, proj, opts = {}) {
+  if (!flat || flat.length < 4) return;
+  const {
+    color = '#325E64',
+    edgeColor = null,
+    gleamColor = null,
+    maxWidth = 2.4,
+    taper = true,
+    withTributaries = false,
+    seedSalt = 0,
+  } = opts;
+  const smooth = WMP_buildRiverSplinePoints(flat, proj, seedSalt);
+  if (smooth.length < 2) return;
 
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  const traceSpline = () => {
-    ctx.beginPath();
-    ctx.moveTo(smooth[0][0], smooth[0][1]);
-    for (let i = 1; i < smooth.length - 1; i++) {
-      const cx = (smooth[i][0] + smooth[i + 1][0]) * 0.5;
-      const cy = (smooth[i][1] + smooth[i + 1][1]) * 0.5;
-      ctx.quadraticCurveTo(smooth[i][0], smooth[i][1], cx, cy);
-    }
-    const last = smooth[smooth.length - 1];
-    ctx.lineTo(last[0], last[1]);
-  };
-  if (edgeColor) {
-    traceSpline();
-    ctx.strokeStyle = edgeColor;
-    ctx.lineWidth = maxWidth + 2.0;
-    ctx.stroke();
+
+  // Build list of quadratic curve segments `[p0, cp, p1]`
+  const segs = [];
+  for (let i = 0; i < smooth.length - 1; i++) {
+    const p0 = i === 0 ? smooth[0] : [(smooth[i - 1][0] + smooth[i][0]) * 0.5, (smooth[i - 1][1] + smooth[i][1]) * 0.5];
+    const cp = smooth[i];
+    const p1 = i === smooth.length - 2 ? smooth[i + 1] : [(smooth[i][0] + smooth[i + 1][0]) * 0.5, (smooth[i][1] + smooth[i + 1][1]) * 0.5];
+    if (Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) > proj.width * 0.4) continue;
+    segs.push([p0, cp, p1]);
   }
-  traceSpline();
-  ctx.strokeStyle = color;
-  ctx.lineWidth = maxWidth;
-  ctx.stroke();
+
+  // Organic delicate branching mountain tributaries feeding into major rivers!
+  if (withTributaries && segs.length >= 3) {
+    for (let s = 1; s < segs.length - 1; s++) {
+      const hVal = WMP_hash2(s * 17 + seedSalt, Math.round(segs[s][1][0]), 491);
+      if (hVal < 0.42) continue;
+      const [p0, , p1] = segs[s];
+      const dx = p1[0] - p0[0];
+      const dy = p1[1] - p0[1];
+      const len = Math.hypot(dx, dy) || 1;
+      const side = hVal > 0.71 ? 1 : -1;
+      const nx = (-dy / len) * side;
+      const ny = (dx / len) * side;
+      const tLen = Math.min(proj.mode === 'world' ? 18 : 38, Math.max(10, len * 0.72)) * (0.65 + (hVal % 0.35));
+      // Angle slightly upstream (`-dx, -dy`) like real watershed hydrology!
+      const tipX = p1[0] + nx * tLen - (dx / len) * tLen * 0.45;
+      const tipY = p1[1] + ny * tLen - (dy / len) * tLen * 0.45;
+      const cpx = (p1[0] + tipX) * 0.5 + ny * tLen * 0.16;
+      const cpy = (p1[1] + tipY) * 0.5 - nx * tLen * 0.16;
+      const tProg = s / segs.length;
+      const tw = Math.max(0.45, maxWidth * (0.28 + tProg * 0.24));
+      if (edgeColor) {
+        ctx.strokeStyle = edgeColor;
+        ctx.lineWidth = tw + 1.1;
+        ctx.beginPath();
+        ctx.moveTo(p1[0], p1[1]);
+        ctx.quadraticCurveTo(cpx, cpy, tipX, tipY);
+        ctx.stroke();
+      }
+      ctx.strokeStyle = color;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = tw;
+      ctx.beginPath();
+      ctx.moveTo(p1[0], p1[1]);
+      ctx.quadraticCurveTo(cpx, cpy, tipX, tipY);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  const drawPass = (strokeStyle, widthBoost, widthScale, minW = 0.45) => {
+    ctx.strokeStyle = strokeStyle;
+    for (let s = 0; s < segs.length; s++) {
+      const [p0, cp, p1] = segs[s];
+      const prog = segs.length > 1 ? s / (segs.length - 1) : 1;
+      const wFactor = taper ? 0.34 + 0.88 * Math.pow(prog, 0.78) : 1;
+      const lw = Math.max(minW, maxWidth * wFactor * widthScale + widthBoost);
+      ctx.lineWidth = lw;
+      ctx.beginPath();
+      ctx.moveTo(p0[0], p0[1]);
+      ctx.quadraticCurveTo(cp[0], cp[1], p1[0], p1[1]);
+      ctx.stroke();
+    }
+  };
+
+  if (edgeColor) drawPass(edgeColor, 2.2, 1.0, 1.2);
+  drawPass(color, 0, 1.0, 0.55);
+  if (gleamColor) drawPass(gleamColor, -0.5, 0.44, 0.35);
   ctx.restore();
 }
 
@@ -922,25 +1090,49 @@ function WMP_drawHydrography(ctx, proj) {
   ctx.save();
   const isChina = proj.mode === 'china';
   const isFrontier = proj.mode === 'frontier';
-  const widthMul = proj.mode === 'world' ? 0.92 : isChina ? 1.45 : 2.1;
+  const widthMul = proj.mode === 'world' ? 0.96 : isChina ? 1.52 : 2.15;
 
   // Strictly clip all rivers inside continent land polygons so zero rivers spill into oceans!
   ctx.save();
   WMP_traceAllLand(ctx, proj, false);
   ctx.clip('evenodd');
+  let rIdx = 0;
   for (const [id, flat] of Object.entries(WMG_RIVERS)) {
+    rIdx += 1;
     const isMajorEast = id === 'yellow' || id === 'yangtze' || id === 'pearl' || id === 'liao' || id === 'hai';
+    const isMajorWorld = isMajorEast || ['nile', 'amazon', 'mississippi', 'ganges', 'mekong', 'danube', 'volga', 'indus'].includes(id);
     if (isFrontier && !['yellow', 'liao', 'hai', 'wei', 'huai'].includes(id)) continue;
-    const goldEdge = (isChina || isFrontier) && isMajorEast ? 'rgba(202, 168, 92, 0.52)' : null;
+    const isYellow = id === 'yellow' || id === 'wei';
+    // Warm Song-Ming antique-gold riverbank shimmer on major China & Frontier rivers!
+    const goldEdge = (isChina || isFrontier) && isMajorEast
+      ? (isYellow ? 'rgba(222, 182, 92, 0.66)' : 'rgba(208, 178, 108, 0.54)')
+      : isMajorWorld && proj.mode === 'world'
+        ? 'rgba(210, 186, 126, 0.28)'
+        : null;
+    const riverColor = isYellow && (isChina || isFrontier)
+      ? '#4A685E'
+      : isFrontier
+        ? '#355D66'
+        : isMajorEast && isChina
+          ? '#2F6066'
+          : '#3B5E60';
+    const gleamColor = isMajorEast && (isChina || isFrontier)
+      ? (isYellow ? 'rgba(232, 206, 138, 0.44)' : 'rgba(164, 212, 204, 0.36)')
+      : null;
+
     WMP_drawSmoothRiver(ctx, flat, proj, {
-      color: isFrontier ? '#3B5C66' : isMajorEast && isChina ? '#365F65' : '#3E5E5F',
+      color: riverColor,
       edgeColor: goldEdge,
-      maxWidth: (isMajorEast ? 2.1 : 1.35) * widthMul,
+      gleamColor,
+      maxWidth: (isMajorEast ? 2.25 : 1.42) * widthMul,
+      taper: true,
+      withTributaries: isChina || isFrontier || isMajorWorld,
+      seedSalt: rIdx * 37,
     });
   }
   ctx.restore();
 
-  // Interior China Lakes (Taihu, Poyang, Dongting, Qinghai)
+  // Interior China Lakes (Taihu, Poyang, Dongting, Qinghai) with delicate gilt shore & celadon inner gleam
   if (isChina || proj.mode === 'world') {
     for (const lake of WMG_CHINA_LAKES) {
       ctx.beginPath();
@@ -950,125 +1142,202 @@ function WMP_drawHydrography(ctx, proj) {
         else ctx.lineTo(x, y);
       }
       ctx.closePath();
-      ctx.fillStyle = '#92ABA1';
+      ctx.fillStyle = '#89AEA5';
       ctx.fill();
-      ctx.strokeStyle = 'rgba(46, 38, 28, 0.65)';
-      ctx.lineWidth = isChina ? 1.1 : 0.65;
+      ctx.strokeStyle = 'rgba(216, 186, 114, 0.55)';
+      ctx.lineWidth = isChina ? 2.4 : 1.1;
+      ctx.stroke();
+      ctx.strokeStyle = 'rgba(48, 42, 30, 0.64)';
+      ctx.lineWidth = isChina ? 1.0 : 0.6;
       ctx.stroke();
     }
   }
   ctx.restore();
 }
 
-// === Layer 7: Ming Great Wall, Grand Canal & Calligraphic Frontier Battle Arrows ===
+// === Layer 7: Smooth Organic Ming Great Wall & Braided Gilded Grand Canal ===
+function WMP_traceSmoothPolyline(ctx, pts) {
+  if (!pts || pts.length < 2) return;
+  ctx.beginPath();
+  ctx.moveTo(pts[0][0], pts[0][1]);
+  for (let i = 1; i < pts.length - 1; i++) {
+    const mx = (pts[i][0] + pts[i + 1][0]) * 0.5;
+    const my = (pts[i][1] + pts[i + 1][1]) * 0.5;
+    ctx.quadraticCurveTo(pts[i][0], pts[i][1], mx, my);
+  }
+  const last = pts[pts.length - 1];
+  ctx.lineTo(last[0], last[1]);
+}
+
 function WMP_drawImperialInfrastructure(ctx, proj) {
   if (proj.mode === 'world') return;
   ctx.save();
+  const isFr = proj.mode === 'frontier';
 
-  // Grand Canal (Golden braided grain vein!)
-  ctx.save();
-  ctx.beginPath();
+  // Grand Canal (Smooth sinuous braided golden-jade imperial grain artery!)
+  const cPts = [];
   for (let i = 0; i < WMG_GRAND_CANAL.length; i += 2) {
-    const [x, y] = proj.project(WMG_GRAND_CANAL[i], WMG_GRAND_CANAL[i + 1]);
-    if (i === 0) ctx.moveTo(x, y);
-    else ctx.lineTo(x, y);
-  }
-  ctx.strokeStyle = 'rgba(84, 58, 22, 0.55)';
-  ctx.lineWidth = proj.mode === 'frontier' ? 6.5 : 4.6;
-  ctx.stroke();
-  ctx.strokeStyle = '#D5A744';
-  ctx.lineWidth = proj.mode === 'frontier' ? 3.2 : 2.3;
-  ctx.setLineDash([8, 4]);
-  ctx.stroke();
-  ctx.restore();
-
-  // Ming Great Wall (Double stone parapet + crenellations + square beacon watchtowers!)
-  const wPts = [];
-  for (let i = 0; i < WMG_GREAT_WALL.length; i += 2) {
-    wPts.push(proj.project(WMG_GREAT_WALL[i], WMG_GREAT_WALL[i + 1]));
+    cPts.push(proj.project(WMG_GRAND_CANAL[i], WMG_GRAND_CANAL[i + 1]));
   }
   ctx.save();
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
-  ctx.beginPath();
-  wPts.forEach(([x, y], idx) => (idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
-  ctx.strokeStyle = '#33281C';
-  ctx.lineWidth = proj.mode === 'frontier' ? 8.0 : 4.8;
+  WMP_traceSmoothPolyline(ctx, cPts);
+  ctx.strokeStyle = 'rgba(84, 58, 22, 0.42)';
+  ctx.lineWidth = isFr ? 7.2 : 5.0;
   ctx.stroke();
-  ctx.strokeStyle = '#D3C09B';
-  ctx.lineWidth = proj.mode === 'frontier' ? 4.2 : 2.3;
+  WMP_traceSmoothPolyline(ctx, cPts);
+  ctx.strokeStyle = '#6D8C82';
+  ctx.lineWidth = isFr ? 3.8 : 2.6;
   ctx.stroke();
-  ctx.strokeStyle = '#4A3B2B';
-  ctx.lineWidth = proj.mode === 'frontier' ? 1.8 : 1.1;
-  ctx.setLineDash([5, 5]);
+  WMP_traceSmoothPolyline(ctx, cPts);
+  ctx.strokeStyle = '#E4B852';
+  ctx.lineWidth = isFr ? 2.6 : 1.9;
+  ctx.setLineDash([7, 5]);
+  ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.restore();
+
+  // Ming Great Wall (Organic snaking quadratic spline + soft hill shadow + warm limestone + sculpted beacon towers!)
+  const rawWall = [];
+  for (let i = 0; i < WMG_GREAT_WALL.length; i += 2) {
+    rawWall.push(proj.project(WMG_GREAT_WALL[i], WMG_GREAT_WALL[i + 1]));
+  }
+  // Subdivide with subtle ridge-hugging curvature so ZERO polygonal straight kinks remain!
+  const wPts = [rawWall[0]];
+  for (let i = 0; i < rawWall.length - 1; i++) {
+    const a = rawWall[i];
+    const b = rawWall[i + 1];
+    const mx = (a[0] + b[0]) * 0.5;
+    const my = (a[1] + b[1]) * 0.5;
+    const bend = (WMP_hash2(i * 19, 73, 1627) - 0.5) * (isFr ? 16 : 9);
+    wPts.push([mx, my + bend], b);
+  }
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  // Soft sepia ground shadow beneath Wall
+  ctx.save();
+  ctx.translate(1.2, isFr ? 3.2 : 2.0);
+  WMP_traceSmoothPolyline(ctx, wPts);
+  ctx.strokeStyle = 'rgba(42, 30, 18, 0.30)';
+  ctx.lineWidth = isFr ? 8.8 : 5.2;
+  ctx.stroke();
+  ctx.restore();
+  // Dark inked outer parapet border
+  WMP_traceSmoothPolyline(ctx, wPts);
+  ctx.strokeStyle = '#3A2C1D';
+  ctx.lineWidth = isFr ? 7.4 : 4.4;
+  ctx.stroke();
+  // Warm aged Ming limestone rampart core
+  WMP_traceSmoothPolyline(ctx, wPts);
+  ctx.strokeStyle = '#E4D3AE';
+  ctx.lineWidth = isFr ? 4.0 : 2.2;
+  ctx.stroke();
+  // Fine rhythmic stone battlement notches
+  WMP_traceSmoothPolyline(ctx, wPts);
+  ctx.strokeStyle = 'rgba(72, 54, 34, 0.72)';
+  ctx.lineWidth = isFr ? 1.8 : 1.05;
+  ctx.setLineDash([4.5, 4.5]);
   ctx.stroke();
   ctx.setLineDash([]);
 
-  // Square beacon watchtowers along the Wall
-  const towerSize = proj.mode === 'frontier' ? 10.5 : 5.6;
-  for (let i = 0; i < wPts.length; i++) {
-    const [tx, ty] = wPts[i];
-    ctx.fillStyle = '#4D3D2B';
-    ctx.fillRect(tx - towerSize * 0.5, ty - towerSize * 0.65, towerSize, towerSize);
-    ctx.strokeStyle = '#E5D3AD';
-    ctx.lineWidth = 1.1;
-    ctx.strokeRect(tx - towerSize * 0.5, ty - towerSize * 0.65, towerSize, towerSize);
+  // Hand-drawn Ming brick beacon watchtowers along major passes (pitched eave + sunlit stone!)
+  const ts = isFr ? 11.5 : 6.0;
+  for (let i = 0; i < rawWall.length; i++) {
+    const [tx, ty] = rawWall[i];
+    // Tower base shadow
+    ctx.fillStyle = 'rgba(34, 24, 14, 0.36)';
+    ctx.fillRect(tx - ts * 0.52 + 1.5, ty - ts * 0.62 + 2.0, ts * 1.04, ts * 0.96);
+    // Tapered brick tower body
+    ctx.fillStyle = '#5B4834';
+    ctx.beginPath();
+    ctx.moveTo(tx - ts * 0.55, ty + ts * 0.35);
+    ctx.lineTo(tx - ts * 0.42, ty - ts * 0.55);
+    ctx.lineTo(tx + ts * 0.42, ty - ts * 0.55);
+    ctx.lineTo(tx + ts * 0.55, ty + ts * 0.35);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = '#E8D7B2';
+    ctx.lineWidth = isFr ? 1.15 : 0.85;
+    ctx.stroke();
+    // Tiny antique-gold watchtower lintel / eave cap
+    ctx.fillStyle = '#CFA34E';
+    ctx.fillRect(tx - ts * 0.52, ty - ts * 0.68, ts * 1.04, isFr ? 2.2 : 1.3);
   }
   ctx.restore();
 
   // NOTE: War campaign arrows are rendered dynamically in FrontierWarScreen ONLY when real hostilities exist (never hardcoded!).
-
   ctx.restore();
 }
 
-// === Layer 8: Stylized Vintage Decorative Cloud Borders (Corners & Polar Edges!) ===
-function WMP_drawXiangyunCloud(ctx, x, y, scale, flip = 1, alpha = 0.9) {
+// === Layer 8: Silky Ming Gilded-Parchment `祥云` Cloud Borders (Corners & Polar Edges!) ===
+function WMP_drawXiangyunCloud(ctx, x, y, scale, flip = 1, alpha = 0.88) {
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(scale * flip, scale);
   ctx.globalAlpha = alpha;
 
-  // Main billowing parchment-ivory cloud body
+  // Soft sunlit parchment mist aura dissolving cloud into background
+  const mist = ctx.createRadialGradient(0, -4, 14, 0, -2, 92);
+  mist.addColorStop(0, 'rgba(246, 238, 218, 0.48)');
+  mist.addColorStop(0.65, 'rgba(232, 216, 184, 0.18)');
+  mist.addColorStop(1, 'rgba(232, 216, 184, 0)');
+  ctx.fillStyle = mist;
+  ctx.beginPath();
+  ctx.ellipse(0, -4, 94, 48, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Main billowing ruyi-head cloud body + graceful trailing cloud wisp
   const drawBody = () => {
     ctx.beginPath();
-    ctx.moveTo(-66, 12);
-    ctx.bezierCurveTo(-76, -12, -46, -34, -20, -24);
-    ctx.bezierCurveTo(-12, -46, 24, -48, 36, -24);
-    ctx.bezierCurveTo(60, -26, 76, -4, 62, 16);
-    ctx.bezierCurveTo(46, 28, -42, 30, -66, 12);
+    ctx.moveTo(-82, 16);
+    ctx.bezierCurveTo(-76, -2, -52, -26, -24, -22);
+    ctx.bezierCurveTo(-14, -44, 22, -48, 36, -24);
+    ctx.bezierCurveTo(58, -28, 76, -8, 66, 12);
+    ctx.bezierCurveTo(78, 14, 88, 10, 94, 4);
+    ctx.bezierCurveTo(84, 22, 54, 28, 20, 24);
+    ctx.bezierCurveTo(-20, 26, -60, 26, -82, 16);
     ctx.closePath();
   };
 
-  // Soft sepia drop shadow
+  // Warm diffused sepia shadow
   ctx.save();
-  ctx.translate(2, 4);
+  ctx.translate(1.5, 4.5);
   drawBody();
-  ctx.fillStyle = 'rgba(92, 70, 42, 0.24)';
+  ctx.fillStyle = 'rgba(104, 78, 44, 0.18)';
   ctx.fill();
   ctx.restore();
 
-  const grad = ctx.createLinearGradient(0, -40, 0, 26);
-  grad.addColorStop(0, '#F1E7D2');
-  grad.addColorStop(0.55, '#E4D4B4');
-  grad.addColorStop(1, '#CEB78E');
+  const grad = ctx.createLinearGradient(0, -42, 0, 26);
+  grad.addColorStop(0, '#F5EDDA');
+  grad.addColorStop(0.52, '#E8D9BA');
+  grad.addColorStop(1, '#D3BE96');
   drawBody();
   ctx.fillStyle = grad;
   ctx.fill();
-  ctx.strokeStyle = 'rgba(66, 52, 34, 0.72)';
-  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = 'rgba(92, 68, 40, 0.48)';
+  ctx.lineWidth = 1.15;
   ctx.stroke();
 
-  // Inner double curling spiral lines (classic Kunyu / Ming woodblock xiangyun!)
-  ctx.strokeStyle = 'rgba(78, 60, 38, 0.52)';
-  ctx.lineWidth = 1.15;
+  // Delicate inner gilded-sepia woodblock spiral scrollwork (`祥云卷`)
+  ctx.strokeStyle = 'rgba(102, 74, 42, 0.42)';
+  ctx.lineWidth = 0.95;
   ctx.beginPath();
-  ctx.arc(-26, -2, 14, Math.PI * 0.15, Math.PI * 1.45);
+  ctx.arc(-28, -2, 14, Math.PI * 0.12, Math.PI * 1.48);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(8, -14, 17, Math.PI * 0.9, Math.PI * 2.15);
+  ctx.arc(-28, -2, 7.5, Math.PI * 0.5, Math.PI * 1.75);
   ctx.stroke();
   ctx.beginPath();
-  ctx.arc(36, -1, 13, Math.PI * 1.1, Math.PI * 2.45);
+  ctx.arc(8, -14, 17, Math.PI * 0.88, Math.PI * 2.18);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(8, -14, 9.5, Math.PI * 1.15, Math.PI * 2.35);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.arc(38, -2, 12.5, Math.PI * 1.08, Math.PI * 2.42);
   ctx.stroke();
 
   ctx.restore();
@@ -1079,10 +1348,10 @@ function WMP_drawCloudBorders(ctx, proj) {
   const h = proj.height;
   if (proj.mode === 'frontier') {
     const fClouds = [
-      { x: w * 0.045, y: h * 0.04, s: 1.0, f: 1, a: 0.72 },
-      { x: w * 0.955, y: h * 0.04, s: 1.0, f: -1, a: 0.72 },
-      { x: w * 0.05, y: h * 0.95, s: 1.05, f: 1, a: 0.7 },
-      { x: w * 0.95, y: h * 0.95, s: 1.05, f: -1, a: 0.7 },
+      { x: w * 0.048, y: h * 0.042, s: 0.96, f: 1, a: 0.64 },
+      { x: w * 0.952, y: h * 0.042, s: 0.96, f: -1, a: 0.64 },
+      { x: w * 0.052, y: h * 0.95, s: 1.02, f: 1, a: 0.66 },
+      { x: w * 0.948, y: h * 0.95, s: 1.02, f: -1, a: 0.66 },
     ];
     for (const c of fClouds) {
       WMP_drawXiangyunCloud(ctx, c.x, c.y, c.s * (w / 1600), c.f, c.a);
@@ -1093,28 +1362,28 @@ function WMP_drawCloudBorders(ctx, proj) {
   // Four lush Baroque / Ming corner cloud clusters + subtle Arctic/Antarctic edge wisps
   const clusters = [
     // Top-left polar cloud bank
-    { x: w * 0.04, y: h * 0.035, s: 1.35, f: 1, a: 0.92 },
-    { x: w * 0.11, y: h * 0.025, s: 0.95, f: -1, a: 0.85 },
-    { x: w * 0.02, y: h * 0.105, s: 0.9, f: 1, a: 0.82 },
+    { x: w * 0.04, y: h * 0.035, s: 1.32, f: 1, a: 0.86 },
+    { x: w * 0.11, y: h * 0.025, s: 0.92, f: -1, a: 0.78 },
+    { x: w * 0.02, y: h * 0.105, s: 0.86, f: 1, a: 0.74 },
     // Top-right polar cloud bank
-    { x: w * 0.96, y: h * 0.035, s: 1.35, f: -1, a: 0.92 },
-    { x: w * 0.89, y: h * 0.025, s: 0.95, f: 1, a: 0.85 },
-    { x: w * 0.98, y: h * 0.11, s: 0.88, f: -1, a: 0.8 },
+    { x: w * 0.96, y: h * 0.035, s: 1.32, f: -1, a: 0.86 },
+    { x: w * 0.89, y: h * 0.025, s: 0.92, f: 1, a: 0.78 },
+    { x: w * 0.98, y: h * 0.11, s: 0.84, f: -1, a: 0.72 },
     // Mid-top Arctic edge wisps
-    { x: w * 0.44, y: h * 0.018, s: 0.82, f: 1, a: 0.65 },
-    { x: w * 0.61, y: h * 0.02, s: 0.78, f: -1, a: 0.62 },
+    { x: w * 0.44, y: h * 0.018, s: 0.78, f: 1, a: 0.58 },
+    { x: w * 0.61, y: h * 0.02, s: 0.74, f: -1, a: 0.56 },
     // Bottom-left corner cloud bank
-    { x: w * 0.05, y: h * 0.94, s: 1.4, f: 1, a: 0.92 },
-    { x: w * 0.14, y: h * 0.955, s: 1.05, f: -1, a: 0.86 },
-    { x: w * 0.025, y: h * 0.84, s: 0.95, f: 1, a: 0.82 },
+    { x: w * 0.05, y: h * 0.94, s: 1.35, f: 1, a: 0.86 },
+    { x: w * 0.14, y: h * 0.955, s: 1.0, f: -1, a: 0.78 },
+    { x: w * 0.025, y: h * 0.84, s: 0.9, f: 1, a: 0.74 },
     // Bottom-right corner cloud bank
-    { x: w * 0.95, y: h * 0.94, s: 1.35, f: -1, a: 0.9 },
-    { x: w * 0.86, y: h * 0.955, s: 0.98, f: 1, a: 0.84 },
+    { x: w * 0.95, y: h * 0.94, s: 1.32, f: -1, a: 0.84 },
+    { x: w * 0.86, y: h * 0.955, s: 0.95, f: 1, a: 0.76 },
     // Open mid-Atlantic / mid-Pacific soft cloud flourish
     ...(proj.mode === 'world'
       ? [
-          { x: w * 0.955, y: h * 0.48, s: 0.72, f: -1, a: 0.62 },
-          { x: w * 0.035, y: h * 0.56, s: 0.68, f: 1, a: 0.56 },
+          { x: w * 0.955, y: h * 0.48, s: 0.68, f: -1, a: 0.54 },
+          { x: w * 0.035, y: h * 0.56, s: 0.64, f: 1, a: 0.50 },
         ]
       : []),
   ];
@@ -1124,14 +1393,120 @@ function WMP_drawCloudBorders(ctx, proj) {
   }
 }
 
-// === Layer 9: Crisp Ink Coastline Double-Stroke & Subtle Country Borders ===
+// === Classical 1602 `坤舆万国全图` Ocean & Region Calligraphic Watermarks ===
+function WMP_drawClassicalLabels(ctx, proj) {
+  const labels = proj.mode === 'world'
+    ? [
+        { text: '大  东  洋', lon: -162, lat: 25, size: 22, alpha: 0.30, italic: false },
+        { text: '宁  海', lon: -136, lat: -22, size: 19, alpha: 0.28, italic: false },
+        { text: '小  西  洋', lon: 80, lat: -10, size: 20, alpha: 0.28, italic: false },
+        { text: '大  西  洋', lon: -16, lat: -28, size: 17, alpha: 0.25, italic: false },
+        { text: '亚  细  亚', lon: 94, lat: 57, size: 19, alpha: 0.28, italic: false },
+        { text: '利  未  亚', lon: 22, lat: 8, size: 18, alpha: 0.28, italic: false },
+        { text: '北 墨 利 加', lon: -102, lat: 46, size: 18, alpha: 0.28, italic: false },
+        { text: '南 墨 利 加', lon: -59, lat: -14, size: 16, alpha: 0.28, italic: false },
+        { text: '墨 瓦 蜡 尼 加', lon: 152, lat: -74, size: 15, alpha: 0.26, italic: false },
+      ]
+    : proj.mode === 'china'
+      ? [
+          { text: '东   海', lon: 127.8, lat: 28.5, size: 22, alpha: 0.30 },
+          { text: '南   海', lon: 115.6, lat: 17.5, size: 22, alpha: 0.30 },
+          { text: '黄   海', lon: 123.5, lat: 35.4, size: 16, alpha: 0.28 },
+          { text: '大   漠', lon: 103.5, lat: 45.2, size: 20, alpha: 0.26 },
+          { text: '西   域', lon: 83.2, lat: 40.4, size: 20, alpha: 0.26 },
+        ]
+      : [
+          { text: '渤   海', lon: 119.9, lat: 38.7, size: 20, alpha: 0.30 },
+          { text: '黄   海', lon: 124.2, lat: 36.2, size: 20, alpha: 0.28 },
+          { text: '漠   南', lon: 111.8, lat: 42.6, size: 20, alpha: 0.26 },
+        ];
+
+  ctx.save();
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const lb of labels) {
+    const [x, y] = proj.project(lb.lon, lb.lat);
+    ctx.font = `600 ${lb.size}px "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif`;
+    // Soft parchment breathing halo
+    ctx.strokeStyle = 'rgba(242, 232, 206, 0.45)';
+    ctx.lineWidth = 3.2;
+    ctx.strokeText(lb.text, x, y);
+    ctx.fillStyle = `rgba(74, 54, 30, ${lb.alpha})`;
+    ctx.fillText(lb.text, x, y);
+  }
+  ctx.restore();
+}
+
+// === Ornate Notched-Corner Ming Imperial Cartouche Plaque (`倭角回纹匾`) + Carved Vermilion Seal ===
+function WMP_drawNotchedCartouche(ctx, cx, cy, halfW, halfH, title, subtitle) {
+  const cut = 10;
+  const traceNotched = (hw, hh, c) => {
+    ctx.beginPath();
+    ctx.moveTo(cx - hw + c, cy - hh);
+    ctx.lineTo(cx + hw - c, cy - hh);
+    ctx.lineTo(cx + hw - c, cy - hh + c);
+    ctx.lineTo(cx + hw, cy - hh + c);
+    ctx.lineTo(cx + hw, cy + hh - c);
+    ctx.lineTo(cx + hw - c, cy + hh - c);
+    ctx.lineTo(cx + hw - c, cy + hh);
+    ctx.lineTo(cx - hw + c, cy + hh);
+    ctx.lineTo(cx - hw + c, cy + hh - c);
+    ctx.lineTo(cx - hw, cy + hh - c);
+    ctx.lineTo(cx - hw, cy - hh + c);
+    ctx.lineTo(cx - hw + c, cy - hh + c);
+    ctx.closePath();
+  };
+
+  ctx.save();
+  // Warm subtle parchment plaque backing
+  traceNotched(halfW, halfH, cut);
+  ctx.fillStyle = 'rgba(244, 234, 210, 0.56)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(92, 66, 36, 0.54)';
+  ctx.lineWidth = 1.35;
+  ctx.stroke();
+
+  // Inner gilt-sepia hairline frame
+  traceNotched(halfW - 4.5, halfH - 4.5, Math.max(5, cut - 3));
+  ctx.strokeStyle = 'rgba(148, 110, 52, 0.46)';
+  ctx.lineWidth = 0.8;
+  ctx.stroke();
+
+  // Title & classical subtitle
+  ctx.fillStyle = 'rgba(54, 38, 22, 0.72)';
+  ctx.font = `700 ${subtitle ? 18.5 : 16}px "Huiwen-mincho", "Noto Serif SC", "Songti SC", "STSong", serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(title, cx - 8, subtitle ? cy - 6 : cy);
+  if (subtitle) {
+    ctx.font = '500 10.5px "Noto Serif SC", "Songti SC", serif';
+    ctx.fillStyle = 'rgba(104, 76, 40, 0.62)';
+    ctx.fillText(subtitle, cx - 8, cy + 13);
+  }
+
+  // Carved miniature cinnabar imperial chop (`御览`) tucked at right side of cartouche!
+  const sx = cx + halfW - 22;
+  const sy = cy - 9;
+  ctx.fillStyle = 'rgba(156, 36, 26, 0.68)';
+  ctx.fillRect(sx, sy, 14, 18);
+  ctx.strokeStyle = 'rgba(246, 236, 214, 0.85)';
+  ctx.lineWidth = 0.7;
+  ctx.strokeRect(sx + 1.5, sy + 1.5, 11, 15);
+  ctx.fillStyle = 'rgba(248, 238, 218, 0.92)';
+  ctx.font = '700 7.5px "Noto Serif SC", "Songti SC", serif';
+  ctx.fillText('御', sx + 7, sy + 5.8);
+  ctx.fillText('览', sx + 7, sy + 13.2);
+  ctx.restore();
+}
+
+// === Layer 9: Crisp Ink Coastline Double-Stroke, Classical Watermarks, Ornate Cartouche & Degree Frame ===
 function WMP_drawCoastlinesAndBorders(ctx, proj) {
   ctx.save();
   // Subtle country borders inside land only (world mode keeps subtle historical hint)
   if (proj.mode === 'world') {
     ctx.save();
-    ctx.strokeStyle = 'rgba(72, 54, 34, 0.24)';
-    ctx.lineWidth = 0.65;
+    ctx.strokeStyle = 'rgba(72, 54, 34, 0.22)';
+    ctx.lineWidth = 0.62;
     ctx.setLineDash([4, 3]);
     ctx.beginPath();
     for (let i = 0; i < WMG_BORDER_ARCS.length; i++) {
@@ -1141,69 +1516,141 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
     ctx.restore();
   }
 
-  // Primary outer dark sepia-sumi ink coastline (skip artificial ±180° Chukotka seam!)
+  // Soft warm parchment outer glow along coastlines so land edges pop cleanly off sea ripples
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
-  ctx.strokeStyle = proj.mode === 'frontier' ? 'rgba(38, 30, 20, 0.88)' : 'rgba(46, 36, 24, 0.86)';
-  ctx.lineWidth = proj.mode === 'world' ? 1.25 : proj.mode === 'china' ? 1.75 : 2.1;
+  ctx.strokeStyle = 'rgba(242, 232, 206, 0.34)';
+  ctx.lineWidth = proj.mode === 'world' ? 2.5 : proj.mode === 'china' ? 3.2 : 3.6;
   WMP_traceAllLand(ctx, proj, true);
   ctx.stroke();
 
-  // Subtle antique cartouche title stamp tucked into open ocean margin (pure vector typography!)
-  ctx.save();
-  if (proj.mode === 'world') {
-    const cx = proj.width * 0.635;
-    const cy = proj.height * 0.77;
-    ctx.strokeStyle = 'rgba(92, 68, 38, 0.34)';
-    ctx.lineWidth = 1.0;
-    ctx.strokeRect(cx - 86, cy - 26, 172, 52);
-    ctx.strokeStyle = 'rgba(92, 68, 38, 0.22)';
-    ctx.lineWidth = 0.7;
-    ctx.strokeRect(cx - 82, cy - 22, 164, 44);
-    ctx.fillStyle = 'rgba(66, 48, 28, 0.52)';
-    ctx.font = '700 18px "Noto Serif SC", "Songti SC", "STSong", serif';
+  // Primary crisp sepia-sumi ink coastline (skip artificial ±180° Chukotka seam!)
+  ctx.strokeStyle = proj.mode === 'frontier' ? 'rgba(38, 29, 19, 0.90)' : 'rgba(46, 35, 22, 0.88)';
+  ctx.lineWidth = proj.mode === 'world' ? 1.25 : proj.mode === 'china' ? 1.72 : 2.05;
+  WMP_traceAllLand(ctx, proj, true);
+  ctx.stroke();
+
+  // Classical 1602 Kunyu Ocean & Continent Watermarks
+  WMP_drawClassicalLabels(ctx, proj);
+
+  // Authentic Engraved Cartographic Sub-Landmarks (Frontier Passes/Forts & Outer Ming Borderlands!)
+  if (proj.mode === 'frontier') {
+    const passes = [
+      { name: '顺天京师', lon: 116.4, lat: 39.9, kind: 'capital', dx: 0, dy: 18 },
+      { name: '山海关', lon: 119.75, lat: 40.0, kind: 'pass', dx: 12, dy: -13 },
+      { name: '居庸关', lon: 116.05, lat: 40.35, kind: 'pass', dx: -16, dy: -13 },
+      { name: '蓟镇', lon: 117.95, lat: 40.2, kind: 'pass', dx: 0, dy: -14 },
+      { name: '大同', lon: 113.3, lat: 40.1, kind: 'pass', dx: -16, dy: 15 },
+      { name: '榆林', lon: 109.7, lat: 38.3, kind: 'pass', dx: 0, dy: -13 },
+      { name: '天津卫', lon: 117.2, lat: 39.1, kind: 'port', dx: 22, dy: -8 },
+      { name: '登州水师', lon: 120.75, lat: 37.8, kind: 'port', dx: 4, dy: 16 },
+      { name: '旅顺', lon: 121.25, lat: 38.8, kind: 'port', dx: 16, dy: 6 },
+      { name: '盛京', lon: 123.4, lat: 41.8, kind: 'rival', dx: 16, dy: 4 },
+    ];
+    ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('坤 舆 万 国 全 图', cx, cy - 3);
-    ctx.font = '500 10.5px "Noto Serif SC", "Songti SC", serif';
-    ctx.fillStyle = 'rgba(92, 68, 38, 0.48)';
-    ctx.fillText('崇祯御览 · 四海同风', cx, cy + 14);
+    for (const p of passes) {
+      const [px, py] = proj.project(p.lon, p.lat);
+      if (p.kind === 'capital') {
+        ctx.fillStyle = '#F7EAD0';
+        ctx.strokeStyle = '#922218';
+        ctx.lineWidth = 2.0;
+        ctx.beginPath();
+        ctx.arc(px, py, 6.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#922218';
+        ctx.beginPath();
+        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.fill();
+      } else if (p.kind === 'rival') {
+        ctx.fillStyle = 'rgba(136, 34, 26, 0.72)';
+        ctx.beginPath();
+        ctx.moveTo(px, py - 5);
+        ctx.lineTo(px + 5, py);
+        ctx.lineTo(px, py + 5);
+        ctx.lineTo(px - 5, py);
+        ctx.closePath();
+        ctx.fill();
+      } else if (p.kind === 'pass') {
+        ctx.fillStyle = '#F2E5C7';
+        ctx.strokeStyle = '#4B3A26';
+        ctx.lineWidth = 1.4;
+        ctx.fillRect(px - 3.8, py - 3.8, 7.6, 7.6);
+        ctx.strokeRect(px - 3.8, py - 3.8, 7.6, 7.6);
+        ctx.fillStyle = '#4B3A26';
+        ctx.fillRect(px - 1.4, py - 1.4, 2.8, 2.8);
+      } else {
+        ctx.fillStyle = '#E8EFEA';
+        ctx.strokeStyle = '#2B5B58';
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.8, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.font = p.kind === 'capital'
+        ? '700 13.5px "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif'
+        : '700 11.5px "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif';
+      ctx.strokeStyle = 'rgba(244, 234, 212, 0.90)';
+      ctx.lineWidth = 3.2;
+      ctx.strokeText(p.name, px + p.dx, py + p.dy);
+      ctx.fillStyle = p.kind === 'capital' ? '#7E1A12' : p.kind === 'rival' ? '#78221A' : '#35281A';
+      ctx.fillText(p.name, px + p.dx, py + p.dy);
+    }
+    ctx.restore();
   } else if (proj.mode === 'china') {
-    const cx = proj.width * 0.875;
-    const cy = proj.height * 0.755;
-    ctx.strokeStyle = 'rgba(92, 68, 38, 0.32)';
-    ctx.lineWidth = 1.0;
-    ctx.strokeRect(cx - 72, cy - 22, 144, 44);
-    ctx.strokeRect(cx - 68, cy - 18, 136, 36);
-    ctx.fillStyle = 'rgba(66, 48, 28, 0.52)';
-    ctx.font = '700 15px "Noto Serif SC", "Songti SC", "STSong", serif';
+    // Subtle outer borderland & island historical atlas marks (non-overlapping with the 16 Ming provinces!)
+    const borderMarks = [
+      { name: '拉萨', lon: 91.1, lat: 29.6, dx: 0, dy: 14 },
+      { name: '吐鲁番', lon: 89.2, lat: 42.9, dx: 0, dy: 14 },
+      { name: '喀什', lon: 76.0, lat: 39.5, dx: 0, dy: 14 },
+      { name: '大员', lon: 120.2, lat: 23.0, dx: 18, dy: 2 },
+      { name: '琼州', lon: 110.3, lat: 20.0, dx: 0, dy: 14 },
+      { name: '汉城', lon: 127.0, lat: 37.6, dx: 0, dy: -12 },
+      { name: '长崎', lon: 129.9, lat: 32.7, dx: 0, dy: 14 },
+    ];
+    ctx.save();
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('大 明 山 河 舆 图', cx, cy - 1);
-  } else if (proj.mode === 'frontier') {
-    const cx = proj.width * 0.82;
-    const cy = proj.height * 0.85;
-    ctx.strokeStyle = 'rgba(92, 68, 38, 0.32)';
-    ctx.lineWidth = 1.0;
-    ctx.strokeRect(cx - 68, cy - 21, 136, 42);
-    ctx.strokeRect(cx - 64, cy - 17, 128, 34);
-    ctx.fillStyle = 'rgba(66, 48, 28, 0.50)';
-    ctx.font = '700 14.5px "Noto Serif SC", "Songti SC", "STSong", serif';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText('九 边 关 防 舆 图', cx, cy);
+    for (const m of borderMarks) {
+      const [mx, my] = proj.project(m.lon, m.lat);
+      ctx.fillStyle = '#EFE3C6';
+      ctx.strokeStyle = 'rgba(72, 54, 34, 0.72)';
+      ctx.lineWidth = 1.1;
+      ctx.beginPath();
+      ctx.arc(mx, my, 3.0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.font = '600 10.5px "Huiwen-mincho", "Noto Serif SC", "Songti SC", serif';
+      ctx.strokeStyle = 'rgba(242, 232, 206, 0.85)';
+      ctx.lineWidth = 2.6;
+      ctx.strokeText(m.name, mx + m.dx, my + m.dy);
+      ctx.fillStyle = 'rgba(66, 50, 32, 0.74)';
+      ctx.fillText(m.name, mx + m.dx, my + m.dy);
+    }
+    ctx.restore();
   }
-  ctx.restore();
+
+  // Ornate Notched-Corner Cartouche Plaque + Carved Vermilion `御览` Seal
+  if (proj.mode === 'world') {
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.635, proj.height * 0.77, 108, 31, '坤 舆 万 国 全 图', '崇祯御览 · 四海同风');
+  } else if (proj.mode === 'china') {
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.87, proj.height * 0.745, 96, 28, '大 明 山 河 舆 图', '九州一统 · 锦绣皇舆');
+  } else if (proj.mode === 'frontier') {
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 94, 27, '九 边 关 防 舆 图', '山海宁锦 · 烽燧关山');
+  }
 
   // Delicate outer parchment hairline halo frame + vintage copperplate latitude/longitude degree ticks!
-  ctx.strokeStyle = 'rgba(72, 54, 32, 0.58)';
+  ctx.strokeStyle = 'rgba(72, 54, 32, 0.60)';
   ctx.lineWidth = 2.0;
   ctx.strokeRect(4, 4, proj.width - 8, proj.height - 8);
-  ctx.strokeStyle = 'rgba(104, 80, 48, 0.36)';
-  ctx.lineWidth = 0.9;
+  ctx.strokeStyle = 'rgba(112, 84, 46, 0.40)';
+  ctx.lineWidth = 0.95;
   ctx.strokeRect(10, 10, proj.width - 20, proj.height - 20);
-  // Subtle engraved alternating tick bars along top/bottom/left/right margins
-  ctx.fillStyle = 'rgba(84, 62, 36, 0.28)';
+  // Subtle engraved alternating degree tick bars along top/bottom/left/right margins
+  ctx.fillStyle = 'rgba(84, 62, 36, 0.30)';
   const tickCountX = 24;
   const tickStepX = (proj.width - 20) / tickCountX;
   for (let i = 0; i < tickCountX; i += 2) {

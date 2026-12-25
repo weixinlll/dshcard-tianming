@@ -751,6 +751,12 @@ export async function startDevServer({
     try {
       const url = new URL(req.url || '/', `http://${req.headers.host || '127.0.0.1'}`);
 
+      if (req.method === 'GET' && url.pathname === '/favicon.ico') {
+        res.writeHead(204);
+        res.end();
+        return;
+      }
+
       if (req.method === 'GET' && url.pathname === '/') {
         res.writeHead(200, {
           'Content-Type': 'text/html; charset=utf-8',

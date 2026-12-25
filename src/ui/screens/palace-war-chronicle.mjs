@@ -800,11 +800,24 @@ const PALACE_WAR_CSS = `
 .tm09-commander-cord {
   position: absolute;
   left: 9.2%;
-  top: 23.5%;
+  top: 22.8%;
   width: 3px;
-  height: 44px;
-  background: linear-gradient(180deg, #9E221B, #5C120D);
+  height: 48px;
+  background: linear-gradient(180deg, #B52A21, #68140E);
+  box-shadow: 1px 0 3px rgba(0, 0, 0, 0.35);
   z-index: 20;
+}
+.tm09-commander-cord::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -3.5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #F2D68D, #946D28);
+  border: 1px solid #4A3210;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5);
 }
 .tm09-commander-plaque {
   position: absolute;
@@ -919,19 +932,20 @@ const PALACE_WAR_CSS = `
 }
 .tm09-canal-badge {
   position: absolute;
-  left: 48%;
-  top: 69%;
+  left: 52.8%;
+  top: 72%;
   transform: translate(-50%, -50%);
   z-index: 18;
   writing-mode: vertical-rl;
   text-orientation: upright;
-  padding: 6px 5px;
-  background: rgba(242, 232, 210, 0.86);
-  border: 1px solid #967740;
-  color: #3B2B17;
+  padding: 7px 5px;
+  background: rgba(245, 236, 214, 0.88);
+  border: 1px solid rgba(154, 118, 58, 0.72);
+  box-shadow: 0 3px 10px rgba(32, 22, 10, 0.20), inset 0 0 0 1px rgba(255, 249, 234, 0.65);
+  color: #3D2B14;
   font-size: 12px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  letter-spacing: 0.14em;
   pointer-events: none;
 }
 
@@ -2152,21 +2166,120 @@ export function createPalaceWarChronicleScreens({
     function WoodChessSvg({ active }) {
       return h(
         'svg',
-        { className: 'tm09-chess-piece', viewBox: '0 0 36 48', 'aria-hidden': 'true' },
-        h('ellipse', { cx: 18, cy: 43, rx: 13, ry: 4.5, fill: active ? '#8E1D15' : '#2C2117', stroke: active ? '#F2CE7E' : '#8A6F46', strokeWidth: 1.5 }),
+        { className: 'tm09-chess-piece', viewBox: '0 0 38 50', 'aria-hidden': 'true' },
+        h(
+          'defs',
+          null,
+          h(
+            'radialGradient',
+            { id: active ? 'tm09-cp-head-a' : 'tm09-cp-head-n', cx: '34%', cy: '30%', r: '68%' },
+            h('stop', { offset: '0%', stopColor: active ? '#CE3B2E' : '#6A513A' }),
+            h('stop', { offset: '62%', stopColor: active ? '#8E1D15' : '#3E2D1F' }),
+            h('stop', { offset: '100%', stopColor: active ? '#560E09' : '#231810' })
+          )
+        ),
+        h('ellipse', { cx: 19, cy: 44.5, rx: 13.5, ry: 4.4, fill: active ? '#7A1811' : '#261C13', stroke: active ? '#F2CE7E' : '#96784B', strokeWidth: 1.4 }),
         h('path', {
-          d: 'M 10 41 L 13 22 L 23 22 L 26 41 Z',
-          fill: active ? '#6E1812' : '#3C2D1F',
-          stroke: active ? '#E7C16F' : '#8A6F46',
-          strokeWidth: 1.4,
+          d: 'M 10.5 42.5 L 13.5 23 L 24.5 23 L 27.5 42.5 Z',
+          fill: active ? '#661510' : '#37291C',
+          stroke: active ? '#E8C272' : '#927449',
+          strokeWidth: 1.3,
         }),
+        h('ellipse', { cx: 19, cy: 23, rx: 6.4, ry: 2.1, fill: active ? '#D7AE5A' : '#8A6F46', opacity: 0.82 }),
         h('circle', {
-          cx: 18,
-          cy: 13,
-          r: 8.5,
-          fill: active ? '#A8261D' : '#4C3928',
-          stroke: active ? '#F5D993' : '#A48554',
-          strokeWidth: 1.6,
+          cx: 19,
+          cy: 13.5,
+          r: 9.2,
+          fill: `url(#${active ? 'tm09-cp-head-a' : 'tm09-cp-head-n'})`,
+          stroke: active ? '#F5D993' : '#AE8E5B',
+          strokeWidth: 1.5,
+        }),
+        h(
+          'text',
+          {
+            x: 19,
+            y: 14.3,
+            textAnchor: 'middle',
+            dominantBaseline: 'central',
+            fontSize: 9.2,
+            fontWeight: 700,
+            fill: active ? '#FCECC2' : '#E2CCA0',
+            fontFamily: '"Noto Serif SC", "Songti SC", serif',
+          },
+          active ? '帅' : '镇'
+        )
+      );
+    }
+
+    function renderScrollRoller(side) {
+      const isLeft = side === 'left';
+      return h(
+        'div',
+        {
+          'aria-hidden': 'true',
+          style: {
+            position: 'absolute',
+            [side]: 0,
+            top: 0,
+            bottom: 0,
+            width: '26px',
+            display: 'flex',
+            flexDirection: isLeft ? 'row' : 'row-reverse',
+            zIndex: 4,
+            pointerEvents: 'none',
+          },
+        },
+        // Carved antique rosewood roller cylinder + jade/gilt end knobs (`玉轴头`)
+        h(
+          'div',
+          {
+            style: {
+              position: 'relative',
+              width: '18px',
+              height: '100%',
+              background: isLeft
+                ? 'linear-gradient(90deg, #160E08 0%, #523924 44%, #312012 78%, #100A06 100%)'
+                : 'linear-gradient(90deg, #100A06 0%, #312012 22%, #523924 56%, #160E08 100%)',
+              boxShadow: isLeft ? '4px 0 18px rgba(0,0,0,0.48)' : '-4px 0 18px rgba(0,0,0,0.48)',
+            },
+          },
+          h('div', {
+            style: {
+              position: 'absolute',
+              top: '10px',
+              left: '2px',
+              right: '2px',
+              height: '22px',
+              borderRadius: '4px',
+              background: 'linear-gradient(90deg, #4B6A5E, #9AC0B2 48%, #3B554C)',
+              border: '1px solid #D9B66B',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+            },
+          }),
+          h('div', {
+            style: {
+              position: 'absolute',
+              bottom: '10px',
+              left: '2px',
+              right: '2px',
+              height: '22px',
+              borderRadius: '4px',
+              background: 'linear-gradient(90deg, #4B6A5E, #9AC0B2 48%, #3B554C)',
+              border: '1px solid #D9B66B',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+            },
+          })
+        ),
+        // Subtle silk brocade mounting edge (`锦绫边`) bridging roller onto aged parchment
+        h('div', {
+          style: {
+            width: '8px',
+            height: '100%',
+            background:
+              'repeating-linear-gradient(45deg, rgba(188, 152, 82, 0.16) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgba(58, 78, 72, 0.88), rgba(40, 56, 52, 0.92))',
+            borderLeft: isLeft ? '1px solid #C8A458' : 'none',
+            borderRight: isLeft ? '1px solid rgba(200, 164, 88, 0.65)' : '1px solid #C8A458',
+          },
         })
       );
     }
@@ -2185,35 +2298,9 @@ export function createPalaceWarChronicleScreens({
         style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
         'aria-hidden': 'true',
       }),
-      // Pure-CSS antique dark-wood scroll rollers framing left & right edges
-      h('div', {
-        'aria-hidden': 'true',
-        style: {
-          position: 'absolute',
-          left: 0,
-          top: 0,
-          bottom: 0,
-          width: '20px',
-          background: 'linear-gradient(90deg, #1A120B 0%, #4A3320 42%, #2B1C10 78%, #0E0905 100%)',
-          boxShadow: '4px 0 18px rgba(0,0,0,0.45)',
-          zIndex: 2,
-          pointerEvents: 'none',
-        },
-      }),
-      h('div', {
-        'aria-hidden': 'true',
-        style: {
-          position: 'absolute',
-          right: 0,
-          top: 0,
-          bottom: 0,
-          width: '20px',
-          background: 'linear-gradient(90deg, #0E0905 0%, #2B1C10 22%, #4A3320 58%, #1A120B 100%)',
-          boxShadow: '-4px 0 18px rgba(0,0,0,0.45)',
-          zIndex: 2,
-          pointerEvents: 'none',
-        },
-      }),
+      // Pure-CSS antique rosewood + celadon-jade end-knob scroll rollers with silk brocade edging
+      renderScrollRoller('left'),
+      renderScrollRoller('right'),
 
       // Top-Left Antique-Gold Plaque (inside scroll)
       selected

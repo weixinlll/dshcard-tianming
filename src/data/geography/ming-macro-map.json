@@ -38,6 +38,7 @@
     { "id": "liaodong", "name": "辽东都司", "kind": "frontier", "garrisonId": "liaodong", "x": 1175, "y": 172, "taxWeight": 0.3, "grainWeight": 0.3, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
     { "id": "xuanda", "name": "宣大重镇", "kind": "frontier", "garrisonId": "xuanda", "x": 895, "y": 205, "taxWeight": 0.4, "grainWeight": 0.4, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
     { "id": "shaanxi_frontier", "name": "陕西三边", "kind": "frontier", "garrisonId": "shaanxi_three_borders", "x": 680, "y": 310, "taxWeight": 0.5, "grainWeight": 0.4, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
+    { "id": "gansu", "name": "河西嘉峪关", "kind": "borderland", "x": 470, "y": 240, "taxWeight": 0.3, "grainWeight": 0.3, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
     { "id": "shandong", "name": "山东布政司", "kind": "canal_hub", "x": 1075, "y": 335, "taxWeight": 1.1, "grainWeight": 1.2, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
     { "id": "shanxi", "name": "山西布政司", "kind": "heartland", "x": 865, "y": 315, "taxWeight": 1.0, "grainWeight": 0.9, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
     { "id": "henan", "name": "河南布政司", "kind": "heartland", "x": 935, "y": 405, "taxWeight": 1.0, "grainWeight": 1.1, "linkedWorkspace": "10_veritable_record_armillary" },

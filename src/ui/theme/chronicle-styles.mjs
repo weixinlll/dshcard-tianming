@@ -1454,6 +1454,30 @@ export const CHRONICLE_CSS = `
   background: rgba(154, 30, 22, 0.9);
   box-shadow: 0 0 0 2px rgba(212, 168, 79, 0.45), 0 2px 6px rgba(24, 14, 8, 0.38);
 }
+.tm-map-pin.minor .tm-pin-stamp {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: rgba(118, 52, 34, 0.72);
+  border: 1px solid rgba(240, 224, 190, 0.82);
+  box-shadow: 0 1px 3px rgba(24, 14, 8, 0.28);
+}
+.tm-map-pin.minor .tm-pin-stamp::after {
+  width: 3px;
+  height: 3px;
+  background: #F4E6C8;
+  opacity: 0.85;
+}
+.tm-map-pin.minor .tm-pin-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #34281B;
+}
+.tm-map-pin.minor:hover .tm-pin-label,
+.tm-map-pin.minor.selected .tm-pin-label {
+  color: #1A120A;
+}
 .tm-map-pin.selected .tm-pin-stamp {
   box-shadow: 0 0 0 2.5px #E8C57B, 0 2px 10px rgba(158, 34, 27, 0.56);
 }

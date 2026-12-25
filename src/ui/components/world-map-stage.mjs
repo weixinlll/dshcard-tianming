@@ -56,23 +56,39 @@ const WMS_LABEL_DIRECTIONS = Object.freeze({
   shaanxi: 'w',
   nanjing: 'w',
   jiangnan: 'e',
-  yuegang: 's',
+  yuegang: 'w',
+  guangzhou: 'w',
   yunnan: 'sw',
+  taiwan: 'e',
   joseon: 'ne',
   japan: 'e',
   ryukyu: 'e',
+  annam: 'w',
+  siam: 'w',
   luzon: 'e',
-  malacca: 'sw',
+  malacca: 'w',
+  java: 's',
+  australia: 'e',
   india: 's',
+  samarkand: 'n',
   persia: 's',
+  mecca: 's',
+  cairo: 'w',
+  malindi: 'e',
+  cape_good_hope: 's',
+  moscow: 'n',
   ottoman: 'n',
-  holland: 'n',
+  holland: 'e',
+  england: 'n',
   papal_rome: 's',
   europe_west: 'w',
-  americas: 'n',
+  california: 'w',
+  mexico: 'w',
+  brazil: 'e',
+  americas: 'w',
 });
 
-// Core overseas & inner hubs kept visibly labelled even at 1.0x zoom; dense neighbors reveal crisply on zoom/hover.
+// Core global anchors visibly labelled even at 1.0x zoom across ALL 6 continents; dense neighbors reveal crisply on zoom/hover.
 const WMS_ALWAYS_VISIBLE_LABELS = new Set([
   'beijing',
   'yuegang',
@@ -80,10 +96,18 @@ const WMS_ALWAYS_VISIBLE_LABELS = new Set([
   'japan',
   'luzon',
   'malacca',
+  'java',
+  'australia',
   'india',
+  'samarkand',
   'persia',
   'ottoman',
+  'cairo',
+  'malindi',
+  'cape_good_hope',
   'europe_west',
+  'mexico',
+  'brazil',
   'americas',
 ]);
 
@@ -495,15 +519,16 @@ const WMS_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  padding: 4px 10px;
+  padding: 5px 11px;
   border-radius: 3px;
-  background: rgba(242, 232, 210, 0.82);
-  border: 1px solid rgba(146, 114, 68, 0.42);
+  background: rgba(244, 235, 214, 0.84);
+  backdrop-filter: blur(4px);
+  border: 1px solid rgba(154, 118, 64, 0.50);
+  box-shadow: 0 3px 10px rgba(32, 24, 14, 0.18), inset 0 0 0 1px rgba(255, 248, 230, 0.48);
   color: #2B2219;
   font-size: 11px;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   pointer-events: none;
-  box-shadow: 0 2px 8px rgba(32, 24, 14, 0.16);
 }
 .wms-legend-item {
   display: inline-flex;
@@ -759,19 +784,37 @@ function WMS_attitudeLabel(att) {
 }
 
 function WMS_buildCurvePath(fromNode, toNode, route) {
-  if (route && typeof route.pathD === 'string' && route.pathD.trim()) {
-    return route.pathD.trim();
-  }
   const x1 = Number(fromNode.mapX || 0);
   const y1 = Number(fromNode.mapY || 0);
   const x2 = Number(toNode.mapX || 0);
   const y2 = Number(toNode.mapY || 0);
-  if (Number.isFinite(route.ctrlX) && Number.isFinite(route.ctrlY)) {
-    return `M ${x1} ${y1} Q ${route.ctrlX} ${route.ctrlY} ${x2} ${y2}`;
+
+  // Special grand oceanic curves computed dynamically from exact projected endpoints so every route snaps to its real port!
+  if (route?.id === 'r_sea_holland_malacca') {
+    // Sweeps around Africa's Cape of Good Hope cleanly into Malacca!
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} C ${(x1 - 95).toFixed(1)} ${(y1 + 115).toFixed(1)}, 34 452, 166 472 C 270 486, ${(x2 - 42).toFixed(1)} ${(y2 + 95).toFixed(1)}, ${x2.toFixed(1)} ${y2.toFixed(1)}`;
   }
-  const mx = (x1 + x2) / 2;
-  const my = (y1 + y2) / 2 - Math.abs(x2 - x1) * 0.08;
-  return `M ${x1} ${y1} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2} ${y2}`;
+  if (route?.id === 'r_silver_manila_galleon') {
+    const mx = (x1 + x2) * 0.5;
+    const my = Math.min(y1, y2) - 46;
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+  if (route?.id === 'r_silver_return_pacific') {
+    const mx = (x1 + x2) * 0.5;
+    const my = Math.max(y1, y2) + 52;
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+  }
+
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const dist = Math.hypot(dx, dy) || 1;
+  // Gentle cartographic arc bowing subtly outward
+  const bow = Math.min(44, dist * (route?.kind === 'sea' ? 0.16 : 0.10)) * (route?.kind === 'sea' ? 1 : -0.7);
+  const nx = -dy / dist;
+  const ny = dx / dist;
+  const mx = (x1 + x2) * 0.5 + nx * bow * 0.45;
+  const my = (y1 + y2) * 0.5 + ny * bow * 0.45 - Math.abs(dx) * 0.04;
+  return `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${my.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
 }
 
 function WMS_midPointOnQuad(fromNode, toNode, route) {
@@ -1351,23 +1394,38 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         const aliasMap = {
                           beizhili: 'beijing',
                           shaanxi_frontier: 'shaanxi',
+                          gansu: 'gansu',
+                          shanxi: 'shanxi',
+                          shandong: 'shandong',
+                          henan: 'henan',
                           nanzhili: 'nanjing',
                           zhejiang: 'jiangnan',
+                          hugwang: 'hugwang',
+                          jiangxi: 'jiangxi',
+                          sichuan: 'sichuan',
                           fujian: 'yuegang',
+                          guangdong: 'guangzhou',
+                          yunnan_guizhou: 'yunnan',
                           liaodong: 'liaodong',
                           xuanda: 'xuanda',
                         };
                         const [cx, cy] = WMP_projectNode(aliasMap[reg.id] || reg.id, cProj, 60, 50);
                         if (!aliasMap[reg.id]) return null;
                         const labelOff = {
-                          beizhili: [0, 28],
-                          xuanda: [-18, 26],
-                          liaodong: [0, 26],
-                          shaanxi_frontier: [0, 26],
-                          nanzhili: [-28, 14],
-                          zhejiang: [24, 24],
-                          fujian: [0, 26],
-                        }[reg.id] || [0, 26];
+                          beizhili: [0, 26],
+                          xuanda: [-26, -8],
+                          liaodong: [0, 25],
+                          shaanxi_frontier: [0, 25],
+                          gansu: [0, 24],
+                          nanzhili: [26, -12],
+                          zhejiang: [24, 22],
+                          hugwang: [-28, 2],
+                          sichuan: [0, 24],
+                          fujian: [0, 25],
+                          guangdong: [0, 24],
+                          yunnan_guizhou: [0, 24],
+                        }[reg.id];
+                        const showStabilityText = Boolean(labelOff);
                         if (layerMode === 'stability') {
                           const s = Number(reg.stabilityScore ?? 60);
                           const fill = s < 45 || reg.alertLevel === 'critical'
@@ -1378,40 +1436,42 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                           return h(
                             'g',
                             { key: reg.id },
-                            h('circle', { cx, cy, r: 92, fill }),
-                            h(
-                              'text',
-                              {
-                                x: cx + labelOff[0],
-                                y: cy + labelOff[1],
-                                textAnchor: 'middle',
-                                fontSize: 10.5,
-                                fontWeight: 700,
-                                fill: s < 45 || reg.alertLevel === 'critical' ? '#8C1D14' : s < 65 ? '#7D5416' : '#1C5B4D',
-                                stroke: 'rgba(246,238,218,0.95)',
-                                strokeWidth: 3,
-                                paintOrder: 'stroke',
-                                fontFamily: '"Noto Serif SC", "Songti SC", serif',
-                              },
-                              `安靖 ${s}`
-                            )
+                            h('circle', { cx, cy, r: showStabilityText ? 76 : 56, fill }),
+                            showStabilityText
+                              ? h(
+                                  'text',
+                                  {
+                                    x: cx + labelOff[0],
+                                    y: cy + labelOff[1],
+                                    textAnchor: 'middle',
+                                    fontSize: 10.2,
+                                    fontWeight: 700,
+                                    fill: s < 45 || reg.alertLevel === 'critical' ? '#8C1D14' : s < 65 ? '#7D5416' : '#1C5B4D',
+                                    stroke: 'rgba(246,238,218,0.95)',
+                                    strokeWidth: 3,
+                                    paintOrder: 'stroke',
+                                    fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                  },
+                                  `安靖 ${s}`
+                                )
+                              : null
                           );
                         }
                         if (layerMode === 'trade') {
-                          const isPort = ['fujian', 'zhejiang', 'nanzhili', 'beizhili'].includes(reg.id);
-                          const portTags = { fujian: '月港银舶', zhejiang: '湖丝青花', nanzhili: '漕赋总枢', beizhili: '朝贡中枢' };
+                          const isPort = ['fujian', 'guangdong', 'zhejiang', 'nanzhili', 'beizhili', 'gansu'].includes(reg.id);
+                          const portTags = { fujian: '月港银舶', guangdong: '岭南市舶', zhejiang: '湖丝青花', nanzhili: '漕赋总枢', beizhili: '朝贡中枢', gansu: '丝路玉关' };
                           return isPort
                             ? h(
                                 'g',
                                 { key: reg.id },
-                                h('circle', { cx, cy, r: 78, fill: 'url(#wms-wash-gold)' }),
+                                h('circle', { cx, cy, r: 72, fill: 'url(#wms-wash-gold)' }),
                                 h(
                                   'text',
                                   {
                                     x: cx,
-                                    y: cy + 28,
+                                    y: cy + 26,
                                     textAnchor: 'middle',
-                                    fontSize: 10.5,
+                                    fontSize: 10.2,
                                     fontWeight: 700,
                                     fill: '#6E4612',
                                     stroke: 'rgba(246,238,218,0.94)',
@@ -1480,14 +1540,17 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                               r: node.tradeActive ? 52 : 36,
                               fill,
                             }),
-                            pot >= 260000 && node.layer === 'world'
+                            pot >= 280000 && node.layer === 'world' && (node.id !== 'england' || zoom >= 1.35)
                               ? (() => {
                                   const off = {
-                                    malacca: [16, 16],
-                                    luzon: [18, 14],
+                                    malacca: [18, 16],
+                                    java: [26, -4],
+                                    luzon: [20, 14],
                                     japan: [20, 12],
-                                    holland: [0, -14],
+                                    holland: [22, 13],
+                                    england: [-22, 12],
                                     europe_west: [0, 20],
+                                    mexico: [0, 19],
                                     americas: [0, 22],
                                   }[node.id] || [0, 18];
                                   const zs = Math.pow(Math.max(1, zoom), 0.72);
