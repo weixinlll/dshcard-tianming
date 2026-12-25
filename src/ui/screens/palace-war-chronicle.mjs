@@ -2937,7 +2937,7 @@ export function createPalaceWarChronicleScreens({
       h(
         'div',
         { 'data-war-no-drag': 'true' },
-        renderReturnSeal({ label: '回紫禁城', variant: 'square', onClick: () => goBackMap(props) })
+        renderReturnSeal({ label: '回紫禁城', variant: 'inline', onClick: () => goBackMap(props) })
       ),
 
       // Northern Frontier Foreign Polities Tags + Sea Policy Toggle

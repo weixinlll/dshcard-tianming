@@ -41,8 +41,8 @@ const DEV_HTML = `<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>《天命·山河》宋明水墨史书预览壳 · DSH Tavern GameMode</title>
   <style>
-    html, body { margin: 0; padding: 0; background: #12110F; width: 100%; min-height: 100vh; }
-    #app { width: 100%; min-height: 100vh; }
+    html, body { margin: 0; padding: 0; background: #12110F; width: 100%; height: 100vh; overflow: hidden; }
+    #app { width: 100%; height: 100vh; overflow: hidden; }
   </style>
 </head>
 <body>

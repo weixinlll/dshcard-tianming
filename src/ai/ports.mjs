@@ -3056,13 +3056,21 @@ export function buildMonthlyGazette(
   if (realmPulse) {
     realmItems.push(`【${realmPulse.category}】${realmPulse.title}（${realmPulse.effectText}）`);
   }
+  const STRATA_LABELS = {
+    gentry: '乡绅士林',
+    yeoman: '自耕农',
+    merchant: '商贾市舶',
+    military_household: '军户将士',
+    vagrant: '流民饥众',
+    royal_clan: '宗室亲藩',
+  };
   const groupsNow = settledPerceivedView.strataView?.groups || {};
   const groupsPrev = beforePerceivedView?.strataView?.groups || {};
-  const strataShifts = Object.values(groupsNow)
-    .map(g => ({
-      name: g.name || g.id,
-      val: Math.round(g.satisfaction ?? 50),
-      diff: Math.round((g.satisfaction ?? 50) - (groupsPrev[g.id]?.satisfaction ?? g.satisfaction ?? 50)),
+  const strataShifts = Object.entries(groupsNow)
+    .map(([id, g]) => ({
+      name: g?.name || STRATA_LABELS[id] || id,
+      val: Math.round(g?.satisfaction ?? 50),
+      diff: Math.round((g?.satisfaction ?? 50) - (groupsPrev[id]?.satisfaction ?? g?.satisfaction ?? 50)),
     }))
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
   const movedStrata = strataShifts.filter(s => s.diff !== 0).slice(0, 3);
@@ -3124,8 +3132,14 @@ export function buildMonthlyGazette(
   }
   const factions = Object.values(settledPerceivedView.courtView?.factions || {});
   if (factions.length > 0) {
-    const topF = [...factions].sort((a, b) => (b.power ?? 0) - (a.power ?? 0))[0];
-    courtItems.push(`当前朝堂权势最盛派系：${topF.name}（势力 ${topF.power} · 忠诚 ${topF.loyalty}）`);
+    const sortedF = [...factions].sort((a, b) => (b.power ?? 0) - (a.power ?? 0));
+    const topF = sortedF[0];
+    const secondF = sortedF[1];
+    courtItems.push(
+      secondF
+        ? `朝堂派系格局：${topF.name}权势最盛（权重 ${topF.power}），次为${secondF.name}（${secondF.power}）`
+        : `当前朝堂权势最盛派系：${topF.name}（权重 ${topF.power}）`
+    );
   }
   const activeThreads = (empNow.foreshadowThreads || []).filter(t => !t.resolved);
   if (activeThreads.length > 0) {

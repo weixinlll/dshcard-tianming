@@ -1637,7 +1637,7 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
   if (proj.mode === 'world') {
     WMP_drawNotchedCartouche(ctx, proj.width * 0.635, proj.height * 0.77, 108, 31, '坤 舆 万 国 全 图', '崇祯御览 · 四海同风');
   } else if (proj.mode === 'china') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.87, proj.height * 0.745, 96, 28, '大 明 山 河 舆 图', '九州一统 · 锦绣皇舆');
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.77, proj.height * 0.80, 96, 28, '大 明 山 河 舆 图', '九州一统 · 锦绣皇舆');
   } else if (proj.mode === 'frontier') {
     WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, '兵 部 战 事 舆 图', '天下军情 · 调兵运粮');
   }

@@ -2884,7 +2884,14 @@ export function createDeskAndCourtScreens({
                   'div',
                   { className: 'tm04-xuan-card-head' },
                   h('h3', { className: 'tm04-xuan-card-title' }, '⚔️ 兵部奏事 · 战事与粮饷'),
-                  h('span', { style: { fontSize: '12px', color: '#6B5236' } }, `运河完好 ${data?.militaryView?.canalIntegrity ?? 78}%`)
+                  h(
+                    'span',
+                    { style: { fontSize: '12px', color: '#6B5236' } },
+                    `运河完好 ${(() => {
+                      const raw = Number(data?.militaryView?.canalIntegrity ?? 78);
+                      return raw <= 1 ? Math.round(raw * 100) : Math.round(raw);
+                    })()}%`
+                  )
                 ),
                 h(
                   'button',
