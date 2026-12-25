@@ -74,6 +74,15 @@ export function extractTavernPresetPrompt(rawText, maxChars = 2800) {
 
 const cleanId = value => (typeof value === 'string' ? value.trim() : '');
 
+const normalizeModelSelection = raw => {
+  if (!raw || typeof raw !== 'object') return null;
+  const provider = String(raw.provider || '').trim();
+  const model = String(raw.model || raw.id || '').trim();
+  if (!provider || !model) return null;
+  const reasoningEffort = String(raw.reasoningEffort || '').trim();
+  return reasoningEffort ? { provider, model, reasoningEffort } : { provider, model };
+};
+
 export function apply(ctx) {
   const tavern = ctx?.tavern;
   if (!tavern || tavern.capabilities?.gameMode !== 1) {
@@ -178,10 +187,57 @@ export function apply(ctx) {
     }
   };
 
+  const resolveForegroundModel = async ({ gameId } = {}) => {
+    const safeGameId = cleanId(gameId);
+    if (!safeGameId) return null;
+    try {
+      const fg =
+        typeof tavern.foregroundModel === 'function'
+          ? await tavern.foregroundModel({ gameId: safeGameId }).catch(() => null)
+          : tavern.foregroundModel;
+      return normalizeModelSelection(fg);
+    } catch {
+      return null;
+    }
+  };
+
+  const resolveBackgroundModel = async ({ gameId } = {}) => {
+    const safeGameId = cleanId(gameId);
+    if (!safeGameId) return null;
+    try {
+      const bg =
+        typeof tavern.backgroundModel === 'function'
+          ? await tavern.backgroundModel({ gameId: safeGameId }).catch(() => null)
+          : tavern.backgroundModel;
+      return normalizeModelSelection(bg);
+    } catch {
+      return null;
+    }
+  };
+
+  const runHostTask =
+    typeof tavern.runTask === 'function'
+      ? ({ gameId, selection, system, prompt, signal, temperature } = {}) => {
+          const safeGameId = cleanId(gameId);
+          if (!safeGameId) return Promise.resolve(null);
+          return tavern.runTask({
+            gameId: safeGameId,
+            selection,
+            system,
+            prompt,
+            signal,
+            ...(Number.isFinite(temperature) ? { temperature } : {}),
+          });
+        }
+      : null;
+
   const controller = createGameModeController({
     useConversation,
     getHostStoryPrefix: resolveHostStoryPrefix,
     resolveHostPresetText,
+    resolveForegroundModel,
+    resolveBackgroundModel,
+    runHostTask,
   });
 
   keep(tavern.gameMode(controller.gameModeSpec));
@@ -199,6 +255,7 @@ export function apply(ctx) {
       const safeGameId = cleanId(gameId);
       let modelCatalog = [];
       let defaultModel = null;
+      let foregroundModel = null;
 
       // 1. Prefer official `tavern.taskModels({ gameId })` (returns `{ catalog, background }` without requiring `ctx.inject(['llm'])`)
       if (safeGameId && typeof tavern.taskModels === 'function') {
@@ -220,6 +277,8 @@ export function apply(ctx) {
           if (bg && (bg.model || bg.id)) {
             defaultModel = { provider: String(bg.provider || ''), model: String(bg.model || bg.id || '') };
           }
+          const fg = normalizeModelSelection(taskInfo?.foreground);
+          if (fg) foregroundModel = fg;
         } catch {
           modelCatalog = [];
         }
@@ -293,10 +352,25 @@ export function apply(ctx) {
         }
       }
 
+      if (!foregroundModel) {
+        try {
+          const fg =
+            typeof tavern.foregroundModel === 'function'
+              ? safeGameId
+                ? await tavern.foregroundModel({ gameId: safeGameId }).catch(() => null)
+                : null
+              : tavern.foregroundModel;
+          foregroundModel = normalizeModelSelection(fg);
+        } catch {
+          foregroundModel = null;
+        }
+      }
+
       return {
         connected: true,
         useConversation,
         defaultModel,
+        foregroundModel,
         modelCatalog,
         presets,
         gameBoundPreset,

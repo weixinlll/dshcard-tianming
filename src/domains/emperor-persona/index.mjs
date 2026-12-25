@@ -272,6 +272,12 @@ export function normalizeEmperorSlice(raw = {}) {
   emp.mood = String(emp.mood || '沉稳').slice(0, 12);
   emp.dayPhase = VALID_DAY_PHASES.includes(emp.dayPhase) ? emp.dayPhase : 'morning_court';
   emp.dayNumber = Math.max(1, Math.round(Number(emp.dayNumber) || 1));
+  const rawWeek = Number(emp.weekOfMonth);
+  emp.weekOfMonth =
+    Number.isFinite(rawWeek) && rawWeek >= 1
+      ? clamp(Math.round(rawWeek), 1, 4)
+      : clamp((Math.floor((emp.dayNumber - 1) / 7) % 4) + 1, 1, 4);
+  emp.completedMonthCycleBySleep = Boolean(emp.completedMonthCycleBySleep);
   emp.talents = talents;
   emp.personaTitle = String(emp.personaTitle || '勤政新君');
   emp.personaTagline = String(emp.personaTagline || '初登大宝，励精图治');
@@ -1143,18 +1149,21 @@ export const EmperorPersonaModule = Object.freeze({
     TICK_DAY_AND_DREAM: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
       validate() {
-        return { ok: true, summary: '安寝入梦，更替次日晨曦并结算暗线伏笔' };
+        return { ok: true, summary: '安寝入梦，休养一周迎新周晨曦并结算暗线伏笔' };
       },
       apply(state, op) {
         const emperor = normalizeEmperorSlice(state.emperor);
         const prevDay = emperor.dayNumber;
-        const nextDay = prevDay + 1;
+        const nextDay = prevDay + 7;
+        const prevWeek = clamp(Math.round(Number(emperor.weekOfMonth) || 1), 1, 4);
+        const monthCompletedBySleep = prevWeek >= 4;
+        const nextWeek = monthCompletedBySleep ? 1 : prevWeek + 1;
 
-        // 1. Tick foreshadow threads down and collect any newly due threads
+        // 1. Tick foreshadow threads down cleanly for weekly sleep pacing and collect newly due threads
         const dueThreads = [];
         for (const th of emperor.foreshadowThreads) {
           if (th.resolved) continue;
-          th.dueInDays = Math.max(0, (Number(th.dueInDays) || 0) - 1);
+          th.dueInDays = Math.max(0, (Number(th.dueInDays) || 0) - 2);
           if (th.dueInDays === 0) {
             dueThreads.push({ id: th.id, title: th.title, ownerName: th.ownerName, seedSummary: th.seedSummary });
             if (op.autoResolveDue) {
@@ -1171,7 +1180,7 @@ export const EmperorPersonaModule = Object.freeze({
             : {
                 title: '梦境 · 金秤称山河',
                 omen: '心有明镜，权衡见真',
-                narrative: '烛影渐暗，白日未尽的低语化作梦中微澜，待明日破晓再观朝局风云。',
+                narrative: '烛影渐暗，白日未尽的低语化作梦中微澜，待新周破晓再观朝局风云。',
                 aiTag: '梦兆回响',
               };
 
@@ -1188,18 +1197,21 @@ export const EmperorPersonaModule = Object.freeze({
           narrative: String(rawDream?.narrative || tpl.narrative).trim().slice(0, 360),
           echoes,
           dayNumber: prevDay,
+          weekOfMonth: nextWeek,
+          monthCompletedBySleep,
           aiTag: String(rawDream?.aiTag || tpl.aiTag || '梦兆回响').slice(0, 16),
           source: String(rawDream?.source || 'offline').slice(0, 24),
           dueThreadTitles: dueThreads.map(t => t.title).slice(0, 3),
         };
 
-        // 3. Rest restores energy (+3 capped at maxEnergy) & eases stress/health gently
-        const energyGain = clamp(Math.round(Number(op.energyRecovery ?? 3) || 3), 1, 6);
-        emperor.energy = clamp(emperor.energy + energyGain, 0, emperor.maxEnergy);
-        emperor.stress = clamp100(emperor.stress - 10);
-        if (emperor.health < 95) emperor.health = clamp100(emperor.health + 2);
+        // 3. Weekly sleep restores full energy (6/6), recovers health +5, reduces stress -22
+        const prevEnergy = emperor.energy;
+        emperor.energy = emperor.maxEnergy;
+        const energyGain = Math.max(0, emperor.energy - prevEnergy);
+        emperor.stress = clamp100(emperor.stress - 22);
+        emperor.health = clamp100(emperor.health + 5);
 
-        // 3.5 Track consecutive absent-court days naturally without double-counting days already marked skipCourtToday
+        // 3.5 Track consecutive absent-court stretches naturally without double-counting days already marked skipCourtToday
         if (!emperor.skipCourtToday && emperor.dayPhase !== 'morning_court') {
           const workedCourt = (emperor.dailyLog || []).some(
             l => l.includes('批红') || l.includes('早朝') || l.includes('临朝') || l.includes('廷议')
@@ -1210,8 +1222,10 @@ export const EmperorPersonaModule = Object.freeze({
         }
         emperor.skipCourtToday = false;
 
-        // 4. Advance to next day dawn_wake & clear daily log
+        // 4. Advance by 1 week (+7 days) into dawn_wake & clear daily log
         emperor.dayNumber = nextDay;
+        emperor.weekOfMonth = nextWeek;
+        emperor.completedMonthCycleBySleep = monthCompletedBySleep;
         emperor.dayPhase = 'dawn_wake';
         emperor.activeScene = null;
         emperor.dailyLog = [];
@@ -1229,10 +1243,19 @@ export const EmperorPersonaModule = Object.freeze({
         emperor.reputationTraits = deriveReputationTraits(emperor);
         refreshMoodAndTitle(emperor, '清朗');
 
+        const nextWeekLabel = monthCompletedBySleep ? '新月第 1 周' : `本月第 ${nextWeek} 周`;
         return {
           slicePatches: { emperor },
-          summary: `第 ${prevDay} 日安寝入梦「${sleepDream.title}」，迎第 ${nextDay} 日晨曦（精力 +${energyGain}）`,
-          previewImpact: { dayNumber: nextDay, energyAfter: emperor.energy, dueThreadsCount: dueThreads.length },
+          summary: `第 ${prevWeek} 周安寝入梦「${sleepDream.title}」，一觉七日迎${nextWeekLabel}晨曦（精力回满 ${emperor.energy}/${emperor.maxEnergy}）`,
+          previewImpact: {
+            dayNumber: nextDay,
+            prevWeek,
+            weekOfMonth: nextWeek,
+            monthCompletedBySleep,
+            energyAfter: emperor.energy,
+            energyGain,
+            dueThreadsCount: dueThreads.length,
+          },
           events: [
             {
               type: 'EMPEROR_SLEPT_DREAM',
@@ -1240,10 +1263,13 @@ export const EmperorPersonaModule = Object.freeze({
               payload: {
                 prevDay,
                 dayNumber: nextDay,
+                prevWeek,
+                weekOfMonth: nextWeek,
+                monthCompletedBySleep,
                 dreamTitle: sleepDream.title,
                 omen: sleepDream.omen,
                 dueThreads,
-                summary: `安寝入梦「${sleepDream.title}」（${sleepDream.omen}），迎来第 ${nextDay} 日晨曦。`,
+                summary: `安寝入梦「${sleepDream.title}」（${sleepDream.omen}），一觉七日迎来${nextWeekLabel}晨曦`,
               },
             },
           ],
@@ -1481,8 +1507,12 @@ export const EmperorPersonaModule = Object.freeze({
         emperor.age += 1;
       }
 
-      // 6. Reset monthly cycle state for new day & morning court
-      emperor.dayNumber += 1;
+      // 6. Reset monthly cycle state for new week & morning court
+      if (!emperor.completedMonthCycleBySleep) {
+        emperor.dayNumber += 1;
+      }
+      emperor.weekOfMonth = 1;
+      emperor.completedMonthCycleBySleep = false;
       emperor.dayPhase = 'morning_court';
       emperor.skipCourtToday = false;
       emperor.activitiesDoneThisMonth = [];

@@ -1400,12 +1400,13 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     };
 
     // Pure mouse-wheel zoom on the active map ONLY — NEVER auto-switches between China and World!
+    // Attached natively with { passive: false } so preventDefault() never triggers passive-listener warnings.
     React.useEffect(() => {
       const el = stageRef.current;
       if (!el || typeof el.addEventListener !== 'function') return undefined;
       const onWheel = e => {
         if (e.target?.closest?.('[data-wms-no-drag="true"]')) return;
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         const factor = e.deltaY < 0 ? 1.14 : 0.88;
         applyZoomAtPoint(zoomRef.current * factor, e.clientX, e.clientY, false);
       };

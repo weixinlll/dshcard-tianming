@@ -55,12 +55,159 @@ const CHRONICLE_V4_STRATA_PEAKS = Object.freeze([
   { id: 'royal_clan', label: '宗室', baseX: 234 },
 ]);
 
+const WAR_V4_EQUIPMENT_TIERS = Object.freeze({
+  1: '冷兵常规营',
+  2: '鸟铳神机营',
+  3: '红夷火炮营',
+  4: '天威精锐营',
+});
+
+function WAR_V4_computeGarrisonCombat(g) {
+  if (!g) {
+    return {
+      equipLvl: 1,
+      equipName: '冷兵常规营',
+      training: 55,
+      enemyPressure: 58,
+      ourPower: 100,
+      enemyPower: 128,
+      winChance: 32,
+      winTone: 'crimson',
+      advice: '请先选择一处军镇查看战力',
+    };
+  }
+  const equipLvl =
+    typeof g.equipmentLevel === 'number' && Number.isFinite(g.equipmentLevel)
+      ? Math.max(1, Math.min(4, Math.round(g.equipmentLevel)))
+      : g.equippedCannons
+        ? 3
+        : 1;
+  const equipName = WAR_V4_EQUIPMENT_TIERS[equipLvl] || '冷兵常规营';
+  const training =
+    typeof g.training === 'number' && Number.isFinite(g.training)
+      ? Math.max(0, Math.min(100, Math.round(g.training)))
+      : 55;
+  const enemyPressure =
+    typeof g.enemyPressure === 'number' && Number.isFinite(g.enemyPressure)
+      ? Math.max(0, Math.min(100, Math.round(g.enemyPressure)))
+      : g.id === 'liaodong'
+        ? 76
+        : g.id === 'xuanda'
+          ? 62
+          : 58;
+  const troops = Number(g.troops) || 0;
+  const morale = Number(g.morale) || 0;
+  const loyalty = g.generalLoyalty ?? 70;
+  const ourPower = Math.round(
+    (troops / 1000) * 0.45 +
+      training * 0.55 +
+      equipLvl * 16 +
+      morale * 0.45 +
+      loyalty * 0.15
+  );
+  const enemyPower = Math.round(enemyPressure * 1.65 + 32);
+  const winChance = Math.max(12, Math.min(92, Math.round(50 + (ourPower - enemyPower) * 0.65)));
+  const winTone = winChance >= 65 ? 'emerald' : winChance >= 45 ? 'amber' : 'crimson';
+  let advice = '敌势尚强，建议先招兵/练兵换装再战';
+  if ((Number(g.supplyDays) || 0) < 10) {
+    advice = '存粮不足10日，请先【紧急运粮】再议出兵';
+  } else if (troops < 15000) {
+    advice = '兵力不足1.5万，请先【招兵扩军】补充战力';
+  } else if (morale < 20) {
+    advice = '三军士气低迷，请先【犒赏三军】或【练兵列装】';
+  } else if (winChance >= 65) {
+    advice = '兵强马壮，宜挥师出击！';
+  } else if (winChance >= 45) {
+    advice = '势均力敌，可挥师一战或先练兵换装增胜算';
+  }
+  return {
+    equipLvl,
+    equipName,
+    training,
+    enemyPressure,
+    ourPower,
+    enemyPower,
+    winChance,
+    winTone,
+    advice,
+  };
+}
+
+function WAR_V4_extractOverseasRegions(dip) {
+  const worldNodesMap = dip?.worldNodes && typeof dip.worldNodes === 'object' ? dip.worldNodes : {};
+  let rawSource = [];
+  if (Array.isArray(dip?.worldRegions) && dip.worldRegions.length > 0) {
+    rawSource = dip.worldRegions;
+  } else if (Array.isArray(dip?.kunyuWorldMap?.nodes) && dip.kunyuWorldMap.nodes.length > 0) {
+    rawSource = dip.kunyuWorldMap.nodes;
+  } else if (Object.keys(worldNodesMap).length > 0) {
+    rawSource = Object.entries(worldNodesMap).map(([id, val]) => ({
+      id,
+      name: val?.name || id,
+      layer: 'world',
+      ...val,
+    }));
+  }
+
+  const list = rawSource
+    .filter(n => n && n.layer !== 'china' && n.sovereignty !== 'ming_core')
+    .map(n => {
+      const dyn = worldNodesMap[n.id] || {};
+      return {
+        id: n.id,
+        name: n.name || n.shortTitle || n.id,
+        shortTitle: n.shortTitle || n.name || n.id,
+        polity: n.polity || dyn.polity || '海外邦国',
+        distanceMonths: Number(n.distanceMonths || dyn.distanceMonths || 2),
+        fogLevel: n.fogLevel || dyn.fogLevel || 'fogged',
+        warState: n.warState || dyn.warState || 'peace',
+        sovereignty: n.sovereignty || dyn.sovereignty || 'independent',
+        defenseStrength: Number.isFinite(n.defenseStrength)
+          ? n.defenseStrength
+          : Number.isFinite(dyn.defenseStrength)
+            ? dyn.defenseStrength
+            : 48,
+        campaignProgress: Number.isFinite(n.campaignProgress)
+          ? n.campaignProgress
+          : Number.isFinite(dyn.campaignProgress)
+            ? dyn.campaignProgress
+            : 0,
+        attitude: Number.isFinite(n.attitude)
+          ? n.attitude
+          : Number.isFinite(dyn.attitude)
+            ? dyn.attitude
+            : Number(n.defaultAttitude ?? 0),
+        tributeSilver: Number(n.tributeSilver ?? dyn.tributeSilver ?? 0),
+      };
+    });
+
+  const rankOf = r => {
+    if (r.warState === 'at_war') return 0;
+    if (r.fogLevel === 'known' && r.sovereignty !== 'ming_vassal' && r.sovereignty !== 'ming_protectorate') return 1;
+    if (r.fogLevel === 'rumored') return 2;
+    if (r.fogLevel === 'known') return 3;
+    return 4;
+  };
+  return list.sort((a, b) => rankOf(a) - rankOf(b) || a.distanceMonths - b.distanceMonths);
+}
+
+function CHRONICLE_V4_sanitizeProse(text) {
+  return String(text || '')
+    .replace(/。{2,}/g, '。')
+    .replace(/；。/g, '。')
+    .replace(/，。/g, '。')
+    .trim();
+}
+
 const CHRONICLE_V4_EVENT_LABELS = Object.freeze({
   MONTHLY_REVENUE_COLLECTED: '户部核收天下岁赋钱粮',
   MONTHLY_EXPENDITURE_SETTLED: '度支核销军饷宗禄正供',
   REFORM_STARTED: '钦定颁诏推行祖制变法',
   REFORM_COMPLETED: '新政毕功，载入大明会典',
   GARRISON_MUTINY_ERUPTED: '边镇积欠军饷，营伍哗变告警',
+  GARRISON_TROOPS_RECRUITED: '边镇召募新兵扩充战力',
+  GARRISON_TRAINED_EQUIPPED: '九边操演战阵换装火器',
+  GARRISON_OFFENSIVE_RESOLVED: '王师主动出击进剿敌寇',
   ESTATE_CONFISCATED: '锦衣卫籍没贪墨私庄充饷',
   MINISTER_PUNISHED: '圣断申饬惩处朝臣',
   MINISTER_APPOINTED: '吏部铨叙诏授堂官新职',
@@ -795,7 +942,7 @@ const PALACE_WAR_CSS = `
 }
 .tm09-header-plaque {
   position: absolute;
-  left: 38px;
+  left: 116px;
   top: 12px;
   z-index: 24;
   padding: 7px 14px;
@@ -884,76 +1031,254 @@ const PALACE_WAR_CSS = `
   flex: none;
 }
 
-/* Hanging Charred-Wood Commander Plaque on Red Cord (Tucked Cleanly Below Zone Switcher) */
-.tm09-commander-cord {
-  position: absolute;
-  left: 96px;
-  top: 108px;
-  width: 2.5px;
-  height: 14px;
-  background: linear-gradient(180deg, #B52A21, #68140E);
-  box-shadow: 1px 0 3px rgba(0, 0, 0, 0.30);
-  z-index: 20;
-  pointer-events: none;
-}
-.tm09-commander-cord::before {
-  content: "";
-  position: absolute;
-  top: -4px;
-  left: -3.2px;
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, #F2D68D, #946D28);
-  border: 1px solid #4A3210;
-  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.45);
-}
-.tm09-commander-plaque {
+/* Expanded Left Theater Military Intelligence Card (战区军情与战力总览卡) */
+.tm09-intel-card {
   position: absolute;
   left: 38px;
-  top: 122px;
-  width: clamp(114px, 9.6vw, 134px);
-  z-index: 22;
-  padding: 8px 8px 10px;
-  background: linear-gradient(180deg, rgba(58, 43, 32, 0.88) 0%, rgba(36, 25, 18, 0.92) 60%, rgba(25, 17, 12, 0.94) 100%);
-  backdrop-filter: blur(5px);
-  border: 1.3px solid rgba(156, 122, 72, 0.85);
-  border-radius: 5px;
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.52), inset 0 0 0 1.8px rgba(20, 14, 10, 0.68);
-  color: #EFE1C4;
+  top: 112px;
+  width: clamp(246px, 21.8vw, 282px);
+  max-height: calc(100% - 216px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+  z-index: 23;
+  padding: 10px 11px;
+  background: linear-gradient(180deg, rgba(28, 22, 16, 0.92) 0%, rgba(17, 13, 10, 0.95) 100%);
+  backdrop-filter: blur(8px);
+  border: 1.3px solid rgba(196, 160, 88, 0.74);
+  border-radius: 7px;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.54), inset 0 0 0 1px rgba(240, 212, 152, 0.14);
+  color: #F4E7CC;
   display: flex;
   flex-direction: column;
+  gap: 8px;
+}
+.tm09-intel-card::-webkit-scrollbar,
+.tm09-overseas-list::-webkit-scrollbar {
+  display: none;
+}
+.tm09-intel-head {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  opacity: 0.90;
-  transition: opacity 0.18s ease, transform 0.18s ease;
+  gap: 9px;
+  padding-bottom: 7px;
+  border-bottom: 1px solid rgba(196, 160, 88, 0.28);
 }
-.tm09-commander-plaque:hover {
-  opacity: 1;
-}
-.tm09-cmd-portrait {
-  width: 100%;
-  height: clamp(92px, 8.8vw, 114px);
-  border: 1px solid #8F7248;
+.tm09-intel-portrait {
+  width: 46px;
+  height: 54px;
+  flex: none;
+  border: 1.2px solid #B59150;
+  border-radius: 4px;
   overflow: hidden;
   background: #2C2119;
 }
-.tm09-cmd-portrait img {
+.tm09-intel-portrait img {
   width: 100%;
   height: 100%;
   object-fit: cover;
   object-position: center top;
-  filter: sepia(0.28) contrast(1.06);
+  filter: sepia(0.2) contrast(1.05);
 }
-.tm09-cmd-stats {
-  width: 100%;
+.tm09-intel-who {
+  min-width: 0;
+  flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  font-size: 12px;
+  gap: 3px;
+}
+.tm09-intel-role {
+  font-size: 13px;
   font-weight: 700;
-  letter-spacing: 0.06em;
-  text-align: center;
+  color: #F4DCA4;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tm09-intel-cmd-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 11px;
+  color: #D8C7A6;
+}
+.tm09-intel-badge {
+  display: inline-flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(58, 122, 92, 0.28);
+  border: 1px solid rgba(98, 186, 142, 0.45);
+  color: #9EE6BE;
+}
+.tm09-intel-badge.warn {
+  background: rgba(168, 36, 26, 0.34);
+  border-color: rgba(240, 110, 96, 0.65);
+  color: #FFC6BF;
+}
+.tm09-kpi-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.tm09-kpi-box {
+  padding: 5px 8px;
+  background: rgba(244, 232, 206, 0.07);
+  border: 1px solid rgba(196, 160, 88, 0.28);
+  border-radius: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.tm09-kpi-label {
+  font-size: 10.5px;
+  color: #CBB994;
+}
+.tm09-kpi-val {
+  font-size: 14px;
+  font-weight: 700;
+  color: #FFF4DC;
+  letter-spacing: 0.03em;
+}
+.tm09-kpi-val.danger {
+  color: #FF8C7E;
+}
+.tm09-kpi-val.warn {
+  color: #F4CB6A;
+}
+.tm09-equip-row {
+  padding: 6px 8px;
+  background: rgba(196, 160, 88, 0.11);
+  border: 1px solid rgba(206, 170, 98, 0.42);
+  border-radius: 5px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tm09-equip-left {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.tm09-equip-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #F6DF9E;
+  white-space: nowrap;
+}
+.tm09-equip-pips {
+  display: inline-flex;
+  gap: 3px;
+  flex: none;
+}
+.tm09-equip-pip {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  background: rgba(255, 240, 204, 0.14);
+  border: 1px solid rgba(196, 160, 88, 0.45);
+}
+.tm09-equip-pip.on {
+  background: linear-gradient(180deg, #F4CE74 0%, #B8862D 100%);
+  border-color: #FFF0BE;
+  box-shadow: 0 0 6px rgba(242, 202, 108, 0.55);
+}
+.tm09-bars-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tm09-bar-item {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tm09-bar-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 11px;
+  color: #E2D1AE;
+}
+.tm09-bar-head strong {
+  font-size: 11.5px;
+  color: #FFF3D8;
+}
+.tm09-bar-track {
+  height: 6px;
+  border-radius: 99px;
+  background: rgba(255, 244, 220, 0.13);
+  overflow: hidden;
+}
+.tm09-bar-fill {
+  height: 100%;
+  border-radius: 99px;
+  transition: width 220ms ease;
+}
+.tm09-bar-fill.gold {
+  background: linear-gradient(90deg, #B5822A, #F0CB72);
+}
+.tm09-bar-fill.jade {
+  background: linear-gradient(90deg, #27785E, #56C998);
+}
+.tm09-bar-fill.crimson {
+  background: linear-gradient(90deg, #9E241A, #EC5E50);
+}
+.tm09-forecast-box {
+  padding: 7px 9px;
+  border-radius: 6px;
+  background: rgba(12, 10, 8, 0.66);
+  border: 1px solid rgba(196, 160, 88, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tm09-forecast-box.emerald {
+  border-color: rgba(74, 206, 140, 0.62);
+  background: rgba(18, 48, 36, 0.58);
+}
+.tm09-forecast-box.amber {
+  border-color: rgba(238, 192, 88, 0.6);
+  background: rgba(52, 38, 14, 0.56);
+}
+.tm09-forecast-box.crimson {
+  border-color: rgba(232, 88, 76, 0.62);
+  background: rgba(58, 18, 14, 0.58);
+}
+.tm09-forecast-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tm09-forecast-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #EFE0BE;
+}
+.tm09-forecast-pct {
+  font-size: 17px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+.tm09-forecast-pct.emerald { color: #56E09B; }
+.tm09-forecast-pct.amber { color: #F7CB63; }
+.tm09-forecast-pct.crimson { color: #FF7B6E; }
+.tm09-forecast-power {
+  font-size: 10.5px;
+  color: #C9B796;
+}
+.tm09-forecast-advice {
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: #FAF0D8;
+  font-weight: 600;
 }
 
 /* Interactive Garrison Chess Pieces on the War Scroll */
@@ -1006,7 +1331,7 @@ const PALACE_WAR_CSS = `
 .tm09-polity-strip {
   position: absolute;
   top: 16px;
-  right: 92px;
+  right: 112px;
   z-index: 24;
   display: flex;
   gap: 6px;
@@ -1053,12 +1378,12 @@ const PALACE_WAR_CSS = `
   pointer-events: none;
 }
 
-/* Floating Crisp Zoom Control Bar (Bottom-Left Above Command Bar) */
+/* Floating Crisp Zoom Control Bar (Bottom-Right Above Command Bar — Zero Collision with Left Intel Card!) */
 .tm09-zoom-bar {
   position: absolute;
-  left: 38px;
-  bottom: 84px;
-  z-index: 26;
+  right: 38px;
+  bottom: 98px;
+  z-index: 25;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1120,38 +1445,65 @@ const PALACE_WAR_CSS = `
   pointer-events: none;
 }
 
-/* Bottom Crisp Horizontal Military Command Bar (Plain-Chinese Title + 1-Line Effect Subtitle) */
+/* Bottom 3-Group Military Command Bar (强军扩兵 · 粮草后勤 · 战和决断) */
 .tm09-command-bar {
   position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
+  left: 34px;
+  right: 34px;
+  bottom: 12px;
+  margin: 0 auto;
+  max-width: 1240px;
   z-index: 26;
   display: flex;
   align-items: stretch;
+  justify-content: center;
   gap: 8px;
-  max-width: calc(100% - 76px);
   padding: 6px 8px;
-  background: rgba(18, 14, 10, 0.88);
-  backdrop-filter: blur(8px);
-  border: 1.4px solid rgba(206, 170, 98, 0.68);
-  border-radius: 8px;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(255, 240, 206, 0.14);
+  background: rgba(17, 13, 10, 0.92);
+  backdrop-filter: blur(10px);
+  border: 1.4px solid rgba(206, 170, 98, 0.72);
+  border-radius: 9px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 240, 206, 0.14);
+}
+.tm09-cmd-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 0 4px;
+}
+.tm09-cmd-group.g-build { flex: 2.1 1 0; }
+.tm09-cmd-group.g-supply { flex: 2.7 1 0; border-left: 1px solid rgba(196, 160, 88, 0.28); padding-left: 8px; }
+.tm09-cmd-group.g-war { flex: 3.1 1 0; border-left: 1px solid rgba(196, 160, 88, 0.28); padding-left: 8px; }
+.tm09-cmd-group-label {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #D7BA7F;
+  padding-left: 2px;
+  line-height: 1.1;
+}
+.tm09-cmd-group-btns {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  flex: 1;
 }
 .tm09-cmd-btn {
   font-family: inherit;
+  flex: 1 1 0;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: 2px;
-  min-width: 122px;
-  padding: 7px 12px;
-  background: linear-gradient(180deg, rgba(50, 41, 32, 0.94) 0%, rgba(26, 21, 16, 0.97) 100%);
+  padding: 6px 8px;
+  background: linear-gradient(180deg, rgba(50, 41, 32, 0.95) 0%, rgba(25, 20, 15, 0.98) 100%);
   color: #F4E6C8;
-  border: 1.2px solid rgba(196, 160, 88, 0.65);
+  border: 1.2px solid rgba(196, 160, 88, 0.62);
   border-radius: 5px;
-  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.14), 0 3px 10px rgba(0, 0, 0, 0.36);
+  box-shadow: inset 0 1px 0 rgba(255, 240, 204, 0.14), 0 3px 8px rgba(0, 0, 0, 0.36);
   cursor: pointer;
   text-align: left;
   transition: transform 0.14s ease, filter 0.14s ease, border-color 0.14s ease;
@@ -1164,36 +1516,236 @@ const PALACE_WAR_CSS = `
 .tm09-cmd-btn:active:enabled {
   transform: translateY(0) scale(0.985);
 }
-.tm09-cmd-btn.primary {
-  background: linear-gradient(180deg, #B22D22 0%, #7C1811 100%);
-  border-color: #F0CB7B;
-  color: #FFF7E8;
+.tm09-cmd-btn.build {
+  background: linear-gradient(180deg, rgba(66, 52, 30, 0.95) 0%, rgba(38, 29, 17, 0.98) 100%);
+  border-color: rgba(218, 180, 96, 0.72);
+}
+.tm09-cmd-btn.hero {
+  background: linear-gradient(180deg, #C02F23 0%, #83170F 100%);
+  border-color: #F6D482;
+  color: #FFF8EA;
+  box-shadow: 0 0 14px rgba(198, 46, 34, 0.45), inset 0 1px 0 rgba(255, 232, 186, 0.32);
 }
 .tm09-cmd-btn.world {
-  background: linear-gradient(180deg, #2E5B55 0%, #1C3C39 100%);
-  border-color: #A8CEBC;
+  background: linear-gradient(180deg, #2E5D57 0%, #1B3D3A 100%);
+  border-color: #A4CEBC;
   color: #EFF9F4;
+}
+.tm09-cmd-btn.world.open {
+  border-color: #F2D488;
+  box-shadow: 0 0 10px rgba(128, 204, 176, 0.42);
 }
 .tm09-cmd-btn:disabled {
   opacity: 0.42;
   cursor: default;
 }
 .tm09-cmd-title {
-  font-size: 13.5px;
+  font-size: 12.5px;
   font-weight: 700;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.03em;
   line-height: 1.25;
   white-space: nowrap;
 }
 .tm09-cmd-sub {
-  font-size: 11px;
-  color: rgba(240, 224, 192, 0.86);
-  letter-spacing: 0.02em;
+  font-size: 10.5px;
+  color: rgba(242, 228, 198, 0.88);
+  letter-spacing: 0.01em;
   line-height: 1.25;
   white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
-/* ========== 10 大明实录·传世善本与泥金浑天仪轨 ========== */
+/* Inline Overseas Expedition Slide-Over Drawer (海外万国战局与远征) */
+.tm09-overseas-drawer {
+  position: absolute;
+  top: 58px;
+  right: 36px;
+  bottom: 98px;
+  width: min(392px, calc(100% - 76px));
+  z-index: 36;
+  background: linear-gradient(180deg, rgba(24, 20, 15, 0.96) 0%, rgba(15, 12, 9, 0.98) 100%);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid rgba(206, 170, 98, 0.78);
+  border-radius: 8px;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), inset 0 0 0 1px rgba(244, 218, 162, 0.14);
+  color: #F4E8CE;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.tm09-overseas-head {
+  padding: 11px 13px 9px;
+  border-bottom: 1px solid rgba(196, 160, 88, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tm09-overseas-title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tm09-overseas-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: #F5DCA2;
+  letter-spacing: 0.08em;
+}
+.tm09-overseas-close {
+  font-family: inherit;
+  width: 24px;
+  height: 24px;
+  border-radius: 4px;
+  border: 1px solid rgba(196, 160, 88, 0.5);
+  background: rgba(54, 42, 30, 0.8);
+  color: #F2E2BF;
+  font-size: 14px;
+  cursor: pointer;
+}
+.tm09-overseas-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tm09-overseas-filters {
+  display: flex;
+  gap: 4px;
+}
+.tm09-overseas-tab {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 4px;
+  border: 1px solid rgba(196, 160, 88, 0.4);
+  background: rgba(46, 38, 28, 0.7);
+  color: #DCCAA6;
+  cursor: pointer;
+}
+.tm09-overseas-tab.active {
+  background: #9E221B;
+  border-color: #F0CB7B;
+  color: #FFF6E6;
+}
+.tm09-overseas-maplink {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 4px;
+  border: 1px solid #96C4B0;
+  background: linear-gradient(180deg, #2D5C54, #1C3C38);
+  color: #ECF8F3;
+  cursor: pointer;
+}
+.tm09-overseas-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 9px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tm09-region-card {
+  padding: 8px 10px;
+  border-radius: 6px;
+  background: rgba(246, 236, 212, 0.06);
+  border: 1px solid rgba(196, 160, 88, 0.3);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tm09-region-card.at-war {
+  border-color: rgba(224, 78, 64, 0.72);
+  background: rgba(140, 26, 18, 0.18);
+}
+.tm09-region-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.tm09-region-name {
+  font-size: 13px;
+  font-weight: 700;
+  color: #FFF4DC;
+}
+.tm09-region-status {
+  font-size: 10.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 3px;
+  white-space: nowrap;
+  background: rgba(96, 82, 62, 0.45);
+  color: #E8D9B8;
+  border: 1px solid rgba(196, 160, 88, 0.42);
+}
+.tm09-region-status.war {
+  background: rgba(168, 30, 22, 0.72);
+  color: #FFE4DF;
+  border-color: #F49688;
+}
+.tm09-region-status.vassal {
+  background: rgba(42, 108, 86, 0.56);
+  color: #D4F7E6;
+  border-color: #7ED2AC;
+}
+.tm09-region-meta {
+  font-size: 11px;
+  color: #CBB996;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.tm09-region-actions {
+  display: flex;
+  gap: 5px;
+}
+.tm09-region-btn {
+  font-family: inherit;
+  flex: 1;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 6px;
+  border-radius: 4px;
+  border: 1px solid rgba(196, 160, 88, 0.55);
+  background: rgba(46, 38, 28, 0.9);
+  color: #F2E4C4;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tm09-region-btn:hover:enabled {
+  filter: brightness(1.14);
+  border-color: #F4D284;
+}
+.tm09-region-btn.invade {
+  background: linear-gradient(180deg, #A9281E, #77160F);
+  border-color: #F2B58A;
+  color: #FFF5E8;
+}
+.tm09-region-btn.vassal {
+  background: linear-gradient(180deg, #8B6926, #5E4516);
+  border-color: #F2D387;
+  color: #FFF8E6;
+}
+.tm09-region-btn.explore {
+  background: linear-gradient(180deg, #2D5A54, #1B3B37);
+  border-color: #9CC7B4;
+  color: #ECF8F3;
+}
+.tm09-region-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+/* ========== 10 大明实录·无格素宣本纪与泥金浑天仪轨 ========== */
 .tm10-root {
   position: relative;
   width: 100%;
@@ -1205,35 +1757,48 @@ const PALACE_WAR_CSS = `
   font-family: var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif);
 }
 
-/* Book Spread aligned directly onto bg_10_chronicle_desk.jpg painted pages */
+/* Floating Top-Right Action Bar (ALWAYS 100% visible, NEVER clipped on any viewport!) */
+.tm10-top-actions {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+/* Open Rare Ming Book Spread — Opaque Unlined Warm Xuan Paper completely hiding bg vertical lines */
 .tm10-book-spread {
   position: absolute;
-  left: 27.6%;
-  right: 27.6%;
-  top: 18.6%;
-  bottom: 18.6%;
+  left: 16%;
+  right: 16%;
+  top: 12%;
+  bottom: 10%;
   z-index: 16;
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 2.2%;
-}
-.tm10-book-spread.fallback-paper {
-  background: linear-gradient(180deg, #EDE2CD 0%, #DFCFAF 100%);
-  border: 2px solid #2A221A;
-  padding: 12px;
-  box-shadow: 0 22px 46px rgba(0, 0, 0, 0.72);
+  gap: 0;
+  padding: 7px;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #523B26 0%, #362517 50%, #523B26 100%);
+  box-shadow: 0 22px 52px rgba(0, 0, 0, 0.7), 0 0 0 1px rgba(204, 168, 96, 0.36);
 }
 
-/* Left Page: Crisp Horizontal Classical Folio strictly inside painted ink borders */
+/* Left Page: Completely UNLINED Warm Opaque Xuan-Paper Sheet (ZERO vertical lines, ZERO grid lines!) */
 .tm10-left-page {
   position: relative;
   height: 100%;
   min-height: 0;
-  padding: 46px 24px 48px 34px;
+  padding: 24px 24px 48px 34px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  background: linear-gradient(180deg, #F3E9D4 0%, #EADBC0 100%);
+  border-radius: 3px 0 0 3px;
+  border-right: 1px solid rgba(118, 88, 52, 0.34);
+  box-shadow: inset -18px 0 24px -14px rgba(78, 52, 24, 0.28), inset 0 0 0 1px rgba(178, 148, 98, 0.3);
 }
 .tm10-vchronicle {
   writing-mode: horizontal-tb;
@@ -1252,15 +1817,33 @@ const PALACE_WAR_CSS = `
   padding: 2px 4px 8px 0;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 11px;
+}
+.tm10-vhead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 6px;
+  border-bottom: 1.5px solid rgba(158, 34, 27, 0.34);
 }
 .tm10-vsection-head {
   font-weight: 700;
   font-size: 15.5px;
   color: #8E1E16;
   letter-spacing: 0.08em;
-  padding-bottom: 5px;
-  border-bottom: 1.5px solid rgba(158, 34, 27, 0.36);
+}
+.tm10-monthly-chip {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: rgba(158, 34, 27, 0.09);
+  border: 1px solid rgba(158, 34, 27, 0.32);
+  color: #8E1E16;
+  white-space: nowrap;
 }
 .tm10-vprose {
   margin: 0;
@@ -1329,7 +1912,7 @@ const PALACE_WAR_CSS = `
   font-size: 11.5px;
   font-weight: 600;
   padding: 2px 8px;
-  background: rgba(242, 232, 212, 0.94);
+  background: rgba(242, 232, 212, 0.96);
   border: 1px solid #6E593F;
   border-radius: 2px;
   color: #2A2118;
@@ -1340,16 +1923,20 @@ const PALACE_WAR_CSS = `
   cursor: default;
 }
 
-/* Right Page: Upper Armillary Sphere + Lower Six-Strata Ink Mountains */
+/* Right Page: Completely UNLINED Warm Opaque Xuan-Paper Sheet + Upper Armillary Sphere + Lower Mountains */
 .tm10-right-page {
   position: relative;
   height: 100%;
   min-height: 0;
-  padding: 20px 16px 18px 14px;
+  padding: 18px 18px 16px 18px;
   box-sizing: border-box;
   display: grid;
   grid-template-rows: 52% 48%;
   overflow: hidden;
+  background: linear-gradient(180deg, #F3E9D4 0%, #EADBC0 100%);
+  border-radius: 0 3px 3px 0;
+  border-left: 1px solid rgba(118, 88, 52, 0.24);
+  box-shadow: inset 18px 0 24px -14px rgba(78, 52, 24, 0.28), inset 0 0 0 1px rgba(178, 148, 98, 0.3);
 }
 .tm10-right-half {
   position: relative;
@@ -1394,51 +1981,44 @@ const PALACE_WAR_CSS = `
   cursor: default;
 }
 
-/* Right Desk Return Plaque (合卷归图 directly below carved dragon seal on bg_10) */
+/* Floating Top-Right Chronicle Action Plaques (inside .tm10-top-actions) */
 .tm10-close-book-btn {
-  position: absolute;
-  left: 81.5%;
-  top: 60%;
-  z-index: 30;
   font-family: inherit;
-  font-size: 15px;
+  font-size: 13.5px;
   font-weight: 700;
-  letter-spacing: 0.2em;
-  padding: 9px 18px;
+  letter-spacing: 0.14em;
+  padding: 7px 15px;
   background: linear-gradient(180deg, #EFE4CE 0%, #D9C8A6 100%);
   color: #261A12;
-  border: 2px solid #9E221B;
-  box-shadow: inset 0 0 0 2px #EFE4CE, inset 0 0 0 3px rgba(158, 34, 27, 0.5), 0 8px 22px rgba(0, 0, 0, 0.65);
+  border: 1.8px solid #9E221B;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1.5px #EFE4CE, 0 6px 16px rgba(0, 0, 0, 0.56);
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.15s ease, background 0.15s ease;
 }
 .tm10-close-book-btn:hover {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   background: #9E221B;
   color: #FFF5E6;
 }
 .tm10-verdict-btn {
-  position: absolute;
-  left: 81.5%;
-  top: 68.5%;
-  z-index: 30;
   font-family: inherit;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 700;
-  letter-spacing: 0.18em;
-  padding: 8px 16px;
+  letter-spacing: 0.14em;
+  padding: 7px 15px;
   background: linear-gradient(180deg, #F0D99B 0%, #CBA455 60%, #A98135 100%);
   color: #24170B;
   border: 1.5px solid #F7E8BD;
-  box-shadow: inset 0 1px 0 rgba(255, 250, 230, 0.65), 0 8px 20px rgba(0, 0, 0, 0.65);
-  border-radius: 3px;
+  box-shadow: inset 0 1px 0 rgba(255, 250, 230, 0.65), 0 6px 16px rgba(0, 0, 0, 0.56);
+  border-radius: 4px;
   cursor: pointer;
   white-space: nowrap;
   transition: transform 0.14s ease, filter 0.14s ease;
 }
 .tm10-verdict-btn:hover:enabled {
-  transform: translateY(-2px);
+  transform: translateY(-1px);
   filter: brightness(1.08);
 }
 .tm10-verdict-btn:disabled {
@@ -1452,9 +2032,7 @@ const PALACE_WAR_CSS = `
   top: 12px;
   z-index: 12;
   padding: 8px 10px;
-  background:
-    repeating-linear-gradient(0deg, rgba(112, 82, 46, 0.04) 0 1px, transparent 1px 4px),
-    linear-gradient(180deg, rgba(251, 245, 231, 0.96) 0%, rgba(235, 221, 193, 0.96) 100%);
+  background: linear-gradient(180deg, #FBF5E7 0%, #EFE2C6 100%);
   border: 1.5px solid #9E221B;
   box-shadow: inset 0 0 0 2px rgba(249, 241, 224, 0.8), inset 0 0 0 3px rgba(158, 34, 27, 0.42), 0 6px 18px rgba(32, 18, 10, 0.25);
   color: #241812;
@@ -1498,15 +2076,20 @@ const PALACE_WAR_CSS = `
 
 @media (max-width: 1080px) {
   .tm10-book-spread {
-    left: 6%;
-    right: 6%;
-    top: 12%;
-    bottom: 10%;
+    left: 4%;
+    right: 4%;
+    top: 64px;
+    bottom: 5%;
   }
-  .tm10-close-book-btn {
-    left: auto;
-    right: 18px;
-    top: 16px;
+  .tm09-command-bar {
+    flex-wrap: wrap;
+    left: 28px;
+    right: 28px;
+  }
+  .tm09-cmd-group.g-supply,
+  .tm09-cmd-group.g-war {
+    border-left: none;
+    padding-left: 4px;
   }
   .tm07-dialogue-box {
     grid-template-columns: auto 1fr;
@@ -1587,6 +2170,15 @@ export function createPalaceWarChronicleScreens({
 
   function toChineseHighlight(hl) {
     if (hl?.payload?.summary) return hl.payload.summary;
+    if (hl?.type === 'GARRISON_OFFENSIVE_RESOLVED' && hl?.payload?.garrisonName) {
+      return `${hl.payload.garrisonName}主动出击敌寇，战果「${hl.payload.tier || '交锋'}」`;
+    }
+    if (hl?.type === 'GARRISON_TROOPS_RECRUITED' && hl?.payload?.garrisonName) {
+      return `${hl.payload.garrisonName}招兵扩军 ${((hl.payload.troopsGain || 0) / 10000).toFixed(1)} 万`;
+    }
+    if (hl?.type === 'GARRISON_TRAINED_EQUIPPED' && hl?.payload?.garrisonName) {
+      return `${hl.payload.garrisonName}整军练兵并换装新械`;
+    }
     if (hl?.payload?.title) return `颁议《${hl.payload.title}》`;
     if (hl?.payload?.reformName) return `变法国策《${hl.payload.reformName}》`;
     if (hl?.payload?.ministerName && hl?.type === 'MINISTER_APPOINTED') {
@@ -2412,6 +3004,8 @@ export function createPalaceWarChronicleScreens({
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
       focus?.garrisonId || garrisons[0]?.id || 'liaodong'
     );
+    const [overseasDrawerOpen, setOverseasDrawerOpen] = React.useState(false);
+    const [overseasFilter, setOverseasFilter] = React.useState('all');
 
     // Smooth Pan & Zoom state + refs for the War Map
     const warViewportRef = React.useRef(null);
@@ -2507,13 +3101,13 @@ export function createPalaceWarChronicleScreens({
       setWarPan(nextPan);
     };
 
-    // Non-passive wheel listener anchored around cursor on warViewportRef
+    // Non-passive wheel listener anchored around cursor on warViewportRef (zero passive-listener errors!)
     React.useEffect(() => {
       const el = warViewportRef.current;
       if (!el || typeof el.addEventListener !== 'function') return undefined;
       const onWheel = e => {
         if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
-        e.preventDefault();
+        if (e.cancelable) e.preventDefault();
         const factor = e.deltaY < 0 ? 1.14 : 0.88;
         applyWarZoomAt(warZoomRef.current * factor, e.clientX, e.clientY, false);
       };
@@ -2594,6 +3188,56 @@ export function createPalaceWarChronicleScreens({
     const commanderGov = warMinister?.governance ?? 82;
     const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
     const seaOpen = dip.seaBanPolicy === 'licensed_trade';
+    const combatStats = WAR_V4_computeGarrisonCombat(selected);
+    const overseasRegions = WAR_V4_extractOverseasRegions(dip);
+    const filteredOverseas = overseasRegions.filter(r => {
+      if (overseasFilter === 'war') {
+        return r.warState === 'at_war' || (r.fogLevel === 'known' && r.sovereignty !== 'ming_vassal' && r.sovereignty !== 'ming_protectorate');
+      }
+      if (overseasFilter === 'fog') {
+        return r.fogLevel !== 'known';
+      }
+      if (overseasFilter === 'vassal') {
+        return r.sovereignty === 'ming_vassal' || r.sovereignty === 'ming_protectorate';
+      }
+      return true;
+    });
+    const canLaunchOffensive = Boolean(
+      selected &&
+        selected.troops >= 15000 &&
+        selected.supplyDays >= 10 &&
+        selected.morale >= 20
+    );
+    const offensiveDisabledReason = !selected
+      ? '请先择定一处军镇'
+      : selected.troops < 15000
+        ? '兵力不足1.5万，请先招兵扩军'
+        : selected.supplyDays < 10
+          ? '存粮不足10日，请先紧急运粮'
+          : selected.morale < 20
+            ? '士气不足20，请先犒赏或练兵'
+            : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}）`;
+
+    const dispatchOverseasAction = (reg, missionKind) => {
+      if (!reg || busy) return;
+      const sealMap = {
+        explore: '遣舰探索',
+        invade: '跨海出征',
+        vassalize: '招抚册封',
+        annex: '设都护府',
+      };
+      onIntent(
+        createPlayerIntent('WORLD_REGION_ACTION', {
+          regionId: reg.id,
+          regionName: reg.name,
+          missionKind,
+        }),
+        {
+          sfx: missionKind === 'invade' || missionKind === 'annex' ? 'drum' : missionKind === 'vassalize' ? 'seal' : 'scroll',
+          sealText: sealMap[missionKind] || '海外出征',
+        }
+      );
+    };
 
     function WoodChessSvg({ active }) {
       return h(
@@ -2971,39 +3615,287 @@ export function createPalaceWarChronicleScreens({
         )
       ),
 
-      // Hanging Charred-Wood Commander Plaque on Red Cord (Left side of scroll)
+      // Expanded Left Theater Military Intelligence Card (战区军情与主动出击胜率预估)
       selected
         ? h(
-            React.Fragment,
-            null,
-            h('div', { className: 'tm09-commander-cord', 'aria-hidden': 'true' }),
+            'aside',
+            { className: 'tm09-intel-card', 'data-war-no-drag': 'true', 'aria-label': `${selected.name}战区军情总览` },
             h(
               'div',
-              { className: 'tm09-commander-plaque', 'data-war-no-drag': 'true' },
+              { className: 'tm09-intel-head' },
               h(
                 'div',
-                { className: 'tm09-cmd-portrait' },
+                { className: 'tm09-intel-portrait' },
                 generalPortraitUrl
                   ? h('img', { src: generalPortraitUrl, alt: WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵' })
                   : null
               ),
               h(
                 'div',
-                { style: { fontSize: '12px', color: '#E2C68A', fontWeight: 700, letterSpacing: '0.08em' } },
-                WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵'
+                { className: 'tm09-intel-who' },
+                h(
+                  'div',
+                  { className: 'tm09-intel-role' },
+                  `${WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵'}${selected.id === 'liaodong' && warMinister?.name ? ` · ${warMinister.name}` : ''}`
+                ),
+                h(
+                  'div',
+                  { className: 'tm09-intel-cmd-meta' },
+                  h('span', null, `统率 ${commanderGov}`),
+                  h('span', null, `忠诚 ${selected.generalLoyalty}`)
+                ),
+                h(
+                  'span',
+                  { className: 'tm09-intel-badge' + (selected.arrearsMonths > 0 ? ' warn' : '') },
+                  selected.arrearsMonths > 0 ? `欠饷 ${selected.arrearsMonths} 月 · 谨防哗变` : '军饷齐备 · 军心稳固'
+                )
+              )
+            ),
+
+            h(
+              'div',
+              { className: 'tm09-kpi-pair' },
+              h(
+                'div',
+                { className: 'tm09-kpi-box' },
+                h('span', { className: 'tm09-kpi-label' }, '驻军兵力'),
+                h('span', { className: 'tm09-kpi-val' }, `${(selected.troops / 10000).toFixed(1)} 万`)
               ),
               h(
                 'div',
-                { className: 'tm09-cmd-stats' },
-                h('div', null, `统率 ${commanderGov}`),
-                h('div', null, `忠诚 ${selected.generalLoyalty}`),
-                h('div', { style: { color: selected.morale < 50 ? '#F27D6D' : '#EFE1C4' } }, `军心 ${selected.morale}`)
+                { className: 'tm09-kpi-box' },
+                h('span', { className: 'tm09-kpi-label' }, '存粮天数'),
+                h(
+                  'span',
+                  {
+                    className:
+                      'tm09-kpi-val' +
+                      (selected.supplyDays < 15 ? ' danger' : selected.supplyDays < 30 ? ' warn' : ''),
+                  },
+                  `${selected.supplyDays} 日`
+                )
               )
+            ),
+
+            h(
+              'div',
+              { className: 'tm09-equip-row' },
+              h(
+                'div',
+                { className: 'tm09-equip-left' },
+                h('span', { className: 'tm09-kpi-label' }, '武器装备'),
+                h('span', { className: 'tm09-equip-name' }, `Lv.${combatStats.equipLvl} ${combatStats.equipName}`)
+              ),
+              h(
+                'div',
+                { className: 'tm09-equip-pips', title: '最高可升至 Lv.4 天威精锐营' },
+                [1, 2, 3, 4].map(lvl =>
+                  h('span', {
+                    key: lvl,
+                    className: 'tm09-equip-pip' + (lvl <= combatStats.equipLvl ? ' on' : ''),
+                  })
+                )
+              )
+            ),
+
+            h(
+              'div',
+              { className: 'tm09-bars-col' },
+              h(
+                'div',
+                { className: 'tm09-bar-item' },
+                h('div', { className: 'tm09-bar-head' }, h('span', null, '军伍训练'), h('strong', null, `${combatStats.training} / 100`)),
+                h('div', { className: 'tm09-bar-track' }, h('div', { className: 'tm09-bar-fill gold', style: { width: `${combatStats.training}%` } }))
+              ),
+              h(
+                'div',
+                { className: 'tm09-bar-item' },
+                h('div', { className: 'tm09-bar-head' }, h('span', null, '三军士气'), h('strong', null, `${selected.morale} / 100`)),
+                h(
+                  'div',
+                  { className: 'tm09-bar-track' },
+                  h('div', {
+                    className:
+                      'tm09-bar-fill ' + (selected.morale >= 60 ? 'jade' : selected.morale >= 40 ? 'gold' : 'crimson'),
+                    style: { width: `${Math.max(0, Math.min(100, selected.morale))}%` },
+                  })
+                )
+              ),
+              h(
+                'div',
+                { className: 'tm09-bar-item' },
+                h('div', { className: 'tm09-bar-head' }, h('span', null, '敌军威胁'), h('strong', { style: { color: '#FF988D' } }, `敌压 ${combatStats.enemyPressure}`)),
+                h('div', { className: 'tm09-bar-track' }, h('div', { className: 'tm09-bar-fill crimson', style: { width: `${combatStats.enemyPressure}%` } }))
+              )
+            ),
+
+            h(
+              'div',
+              { className: `tm09-forecast-box ${combatStats.winTone}` },
+              h(
+                'div',
+                { className: 'tm09-forecast-top' },
+                h('span', { className: 'tm09-forecast-title' }, '⚔ 预估主动出击胜率'),
+                h('span', { className: `tm09-forecast-pct ${combatStats.winTone}` }, `${combatStats.winChance}%`)
+              ),
+              h('div', { className: 'tm09-forecast-power' }, `我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}`),
+              h('div', { className: 'tm09-forecast-advice' }, combatStats.advice)
             )
           )
         : null,
 
-      // Floating Crisp Zoom Control Bar (Bottom-Left Above Command Bar)
+      // Inline Overseas Expedition Slide-Over Drawer (海外万国战局与远征)
+      overseasDrawerOpen
+        ? h(
+            'aside',
+            { className: 'tm09-overseas-drawer', 'data-war-no-drag': 'true', 'aria-label': '海外万国战局与远征' },
+            h(
+              'div',
+              { className: 'tm09-overseas-head' },
+              h(
+                'div',
+                { className: 'tm09-overseas-title-row' },
+                h('span', { className: 'tm09-overseas-title' }, '⛵ 海外万国战局与远征'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm09-overseas-close',
+                    title: '收起海外战局抽屉',
+                    onClick: () => setOverseasDrawerOpen(false),
+                  },
+                  '×'
+                )
+              ),
+              h(
+                'div',
+                { className: 'tm09-overseas-toolbar' },
+                h(
+                  'div',
+                  { className: 'tm09-overseas-filters' },
+                  [
+                    { id: 'all', label: `全部(${overseasRegions.length})` },
+                    { id: 'war', label: '可征伐' },
+                    { id: 'fog', label: '待探索' },
+                    { id: 'vassal', label: '藩属' },
+                  ].map(tab =>
+                    h(
+                      'button',
+                      {
+                        key: tab.id,
+                        type: 'button',
+                        className: 'tm09-overseas-tab' + (overseasFilter === tab.id ? ' active' : ''),
+                        onClick: () => setOverseasFilter(tab.id),
+                      },
+                      tab.label
+                    )
+                  )
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm09-overseas-maplink',
+                    onClick: () => {
+                      sound('scroll', props.playSfx);
+                      props.onNavigate?.(V4_SCREENS.INK_MAP, { mapMode: 'world' });
+                    },
+                  },
+                  '🗺 世界全图 ▸'
+                )
+              )
+            ),
+            h(
+              'div',
+              { className: 'tm09-overseas-list' },
+              filteredOverseas.length === 0
+                ? h(
+                    'div',
+                    { style: { padding: '20px 10px', textAlign: 'center', fontSize: '12px', color: '#CBB994' } },
+                    '当前筛选下暂无海外邦国，可切换分类或展开坤舆世界全图。'
+                  )
+                : filteredOverseas.map(reg => {
+                    const isFog = reg.fogLevel === 'fogged';
+                    const isRumored = reg.fogLevel === 'rumored';
+                    const isWar = reg.warState === 'at_war';
+                    const isProt = reg.sovereignty === 'ming_protectorate';
+                    const isVassal = reg.sovereignty === 'ming_vassal';
+                    const statusText = isWar
+                      ? `⚔ 交战中 · ${reg.campaignProgress}%`
+                      : isProt
+                        ? '👑 大明都护府'
+                        : isVassal
+                          ? '🏮 大明藩属'
+                          : isFog
+                            ? '☁ 迷雾未知'
+                            : isRumored
+                              ? '🌫 风闻未勘'
+                              : `⚓ 已探明 · 守备${reg.defenseStrength}`;
+                    const statusCls = isWar ? ' war' : isProt || isVassal ? ' vassal' : '';
+                    const vassalMission = isVassal || reg.campaignProgress >= 75 ? 'annex' : 'vassalize';
+                    return h(
+                      'div',
+                      { key: reg.id, className: 'tm09-region-card' + (isWar ? ' at-war' : '') },
+                      h(
+                        'div',
+                        { className: 'tm09-region-top' },
+                        h('span', { className: 'tm09-region-name' }, `${reg.name} · ${reg.polity}`),
+                        h('span', { className: 'tm09-region-status' + statusCls }, statusText)
+                      ),
+                      h(
+                        'div',
+                        { className: 'tm09-region-meta' },
+                        h('span', null, `航程 ${reg.distanceMonths} 月`),
+                        h('span', null, isFog ? '虚实未知' : `态度 ${reg.attitude >= 0 ? '+' : ''}${reg.attitude}`),
+                        reg.tributeSilver > 0
+                          ? h('span', { style: { color: '#F2CE7E' } }, `年贡 ${(reg.tributeSilver / 10000).toFixed(1)}万两`)
+                          : null
+                      ),
+                      h(
+                        'div',
+                        { className: 'tm09-region-actions' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm09-region-btn explore',
+                            disabled: busy,
+                            onClick: () => dispatchOverseasAction(reg, 'explore'),
+                          },
+                          '🧭 遣舰队探索'
+                        ),
+                        !isProt
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm09-region-btn invade',
+                                disabled: busy,
+                                onClick: () => dispatchOverseasAction(reg, 'invade'),
+                              },
+                              isWar ? '⚔ 大军推进' : '⛵ 跨海出征'
+                            )
+                          : null,
+                        !isProt
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm09-region-btn vassal',
+                                disabled: busy,
+                                onClick: () => dispatchOverseasAction(reg, vassalMission),
+                              },
+                              vassalMission === 'annex' ? '👑 设都护府' : '📜 招抚册封'
+                            )
+                          : null
+                      )
+                    );
+                  })
+            )
+          )
+        : null,
+
+      // Floating Crisp Zoom Control Bar (Bottom-Right Above Command Bar)
       h(
         'div',
         { className: 'tm09-zoom-bar', 'data-war-no-drag': 'true' },
@@ -3051,100 +3943,183 @@ export function createPalaceWarChronicleScreens({
         h('span', { className: 'tm09-zoom-hint' }, '滚轮缩放 · 拖动查看战区')
       ),
 
-      // Bottom Center: Crisp Horizontal Plain-Chinese Military Command Bar
+      // Bottom 3-Group Crystal-Clear Military Command Bar (强军扩兵 · 粮草后勤 · 战和决断)
       h(
         'div',
         { className: 'tm09-command-bar', 'data-war-no-drag': 'true' },
+        // Group 1 — 强军扩兵
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm09-cmd-btn primary',
-            disabled: busy || !selected,
-            title: '八百里加急拨漕粮二十五万石驰援当前军镇',
-            onClick: () => {
-              onIntent(
-                createPlayerIntent('EXECUTE_OPS', {
-                  ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: selected.id }],
-                }),
-                { sfx: 'drum', sealText: '紧急运粮' }
-              );
-            },
-          },
-          h('span', { className: 'tm09-cmd-title' }, '紧急运粮'),
-          h('span', { className: 'tm09-cmd-sub' }, '拨粮25万石 · 解欠饷')
+          'div',
+          { className: 'tm09-cmd-group g-build' },
+          h('div', { className: 'tm09-cmd-group-label' }, '强军扩兵'),
+          h(
+            'div',
+            { className: 'tm09-cmd-group-btns' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn build',
+                disabled: busy || !selected || selected.troops >= 300000,
+                title: '花6万两·5万石，为当前军镇召募精兵 +1.5 万',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('RECRUIT_GARRISON_TROOPS', { garrisonId: selected.id }),
+                    { sfx: 'drum', sealText: '招兵扩军' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🪖 招兵扩军'),
+              h('span', { className: 'tm09-cmd-sub' }, '花6万两·5万石 · 增兵+1.5万')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn build',
+                disabled: busy || !selected,
+                title: '花8万两，升级火器营伍并提升训练+12、军心+7',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('TRAIN_EQUIP_GARRISON', { garrisonId: selected.id }),
+                    { sfx: 'drum', sealText: '练兵列装' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🔥 练兵列装'),
+              h('span', { className: 'tm09-cmd-sub' }, '花8万两 · 升火器+练兵12')
+            )
+          )
         ),
+
+        // Group 2 — 粮草后勤
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm09-cmd-btn',
-            disabled: busy || !selected,
-            title: '传旨犒赏当前军镇将士提振军心',
-            onClick: () => {
-              onIntent(
-                createPlayerIntent('EXECUTE_OPS', {
-                  ops: [{ type: 'BOOST_GARRISON_MORALE', garrisonId: selected.id, bonus: 6 }],
-                }),
-                { sfx: 'drum' }
-              );
-            },
-          },
-          h('span', { className: 'tm09-cmd-title' }, '犒赏三军'),
-          h('span', { className: 'tm09-cmd-sub' }, '赏银振心 · 军心+6')
+          'div',
+          { className: 'tm09-cmd-group g-supply' },
+          h('div', { className: 'tm09-cmd-group-label' }, '粮草后勤'),
+          h(
+            'div',
+            { className: 'tm09-cmd-group-btns' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy || !selected,
+                title: '八百里加急拨漕粮二十五万石驰援当前军镇',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: selected.id }],
+                    }),
+                    { sfx: 'drum', sealText: '紧急运粮' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🌾 紧急运粮'),
+              h('span', { className: 'tm09-cmd-sub' }, '拨25万石 · 增粮解困')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy || !selected,
+                title: '花4万两传旨犒赏当前军镇将士，提振军心+8',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'BOOST_GARRISON_MORALE', garrisonId: selected.id, bonus: 8 }],
+                    }),
+                    { sfx: 'drum', sealText: '犒赏三军' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🥁 犒赏三军'),
+              h('span', { className: 'tm09-cmd-sub' }, '花4万两 · 军心+8')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy || (mil.canalIntegrity || 0) >= 0.99,
+                title: '发夫挑浚京杭漕运水道 (+12% 漕运完好率)',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'DREDGE_GRAND_CANAL' }],
+                    }),
+                    { sfx: 'scroll', sealText: '疏通漕运' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '⚓ 疏通漕运'),
+              h('span', { className: 'tm09-cmd-sub' }, '运河+12%')
+            )
+          )
         ),
+
+        // Group 3 — 战和决断
         h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm09-cmd-btn',
-            disabled: busy || (mil.canalIntegrity || 0) >= 0.99,
-            title: '发夫挑浚京杭漕运水道 (+12% 漕运粮道)',
-            onClick: () => {
-              onIntent(
-                createPlayerIntent('EXECUTE_OPS', {
-                  ops: [{ type: 'DREDGE_GRAND_CANAL' }],
-                }),
-                { sfx: 'scroll' }
-              );
-            },
-          },
-          h('span', { className: 'tm09-cmd-title' }, '疏通粮道'),
-          h('span', { className: 'tm09-cmd-sub' }, '修复漕运 · 粮道+12%')
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm09-cmd-btn',
-            disabled: busy,
-            title: '遣使许开边关马市羁縻休兵半年',
-            onClick: () => {
-              onIntent(
-                createPlayerIntent('EXECUTE_OPS', {
-                  ops: [{ type: 'SIGN_FRONTIER_TRUCE' }],
-                }),
-                { sfx: 'bell', sealText: '遣使议和' }
-              );
-            },
-          },
-          h('span', { className: 'tm09-cmd-title' }, '遣使议和'),
-          h('span', { className: 'tm09-cmd-sub' }, '边市羁縻 · 休兵半年')
-        ),
-        h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm09-cmd-btn world',
-            disabled: busy,
-            title: '展开坤舆万国舆图，派遣远洋水师与海外列强征伐交涉',
-            onClick: () => {
-              sound('scroll', props.playSfx);
-              props.onNavigate?.(V4_SCREENS.INK_MAP, { mapMode: 'world' });
-            },
-          },
-          h('span', { className: 'tm09-cmd-title' }, '海外战局 ▸'),
-          h('span', { className: 'tm09-cmd-sub' }, '前往世界舆图出征')
+          'div',
+          { className: 'tm09-cmd-group g-war' },
+          h('div', { className: 'tm09-cmd-group-label' }, '战和决断'),
+          h(
+            'div',
+            { className: 'tm09-cmd-group-btns' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn hero',
+                disabled: busy || !canLaunchOffensive,
+                title: offensiveDisabledReason,
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('LAUNCH_GARRISON_OFFENSIVE', { garrisonId: selected.id }),
+                    { sfx: 'drum', sealText: '挥师进攻' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '⚔ 挥师进攻'),
+              h('span', { className: 'tm09-cmd-sub' }, `胜率 ${combatStats.winChance}% · 讨伐敌寇`)
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy,
+                title: '遣使许开边关马市羁縻休兵半年',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'SIGN_FRONTIER_TRUCE' }],
+                    }),
+                    { sfx: 'bell', sealText: '遣使议和' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🕊 遣使议和'),
+              h('span', { className: 'tm09-cmd-sub' }, '边市休兵半年')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn world' + (overseasDrawerOpen ? ' open' : ''),
+                disabled: busy,
+                title: '展开海外万国战局抽屉，遣舰探索、跨海出征或招抚册封',
+                onClick: () => {
+                  sound('scroll', props.playSfx);
+                  setOverseasDrawerOpen(v => !v);
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '⛵ 海外出征'),
+              h('span', { className: 'tm09-cmd-sub' }, overseasDrawerOpen ? '收起万国抽屉' : `万国战局 (${overseasRegions.length}域)`)
+            )
+          )
         )
       )
     );
@@ -3177,17 +4152,19 @@ export function createPalaceWarChronicleScreens({
     const kinPow = factions.consort_kin?.power ?? 28;
     const ringTilt = Math.max(-18, Math.min(18, (qingliuPow - eunuchPow) * 0.35));
 
-    const proseText = currentEntry?.literaryProse
+    const rawProseText = currentEntry?.literaryProse
       ? currentEntry.literaryProse
       : currentEntry?.highlights?.length
         ? currentEntry.highlights.map(toChineseHighlight).join('；') + '。'
         : `${cal.eraName}${formatYearCn(cal.eraYear)}，上御奉天殿受朝贺，诏天下劝农桑、轻徭役、靖边疆，内阁拟旨，司礼批红。`;
+    const proseText = CHRONICLE_V4_sanitizeProse(rawProseText);
 
-    const historianText =
+    const rawHistorianText =
       currentEntry?.historianCommentary ||
       (moraleScore >= 55
         ? '夫国立制，以文御武，以礼维藩。今圣主日省起居，鉴天命仪轨以衡朝堂，四海犹可致治也。'
         : '然势久必变，党争隐伏，民力渐竭于赋役。非重开考成、轻徭赈恤，何以固社稷之本乎？');
+    const historianText = CHRONICLE_V4_sanitizeProse(rawHistorianText);
 
     const vagrantsCount = groups.vagrant?.population ?? 0;
     const latestVerdict = data?.latestVerdict || data?.chronicleView?.latestVerdict || null;
@@ -3206,46 +4183,55 @@ export function createPalaceWarChronicleScreens({
         style: bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined,
       }),
 
-      // Right Desk Return Plaque & Historian Temple-Title Verdict Trigger
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'tm10-close-book-btn',
-          onClick: () => goBackMap(props),
-        },
-        '合卷回宫'
-      ),
-      h(
-        'button',
-        {
-          type: 'button',
-          className: 'tm10-verdict-btn',
-          disabled: busy,
-          title: '依在位实绩请国史馆拟定庙号、谥号与《史臣曰》先评',
-          onClick: () => {
-            setVerdictHidden(false);
-            onIntent(createPlayerIntent('COMPILE_TEMPLE_VERDICT', {}), {
-              sfx: 'seal',
-              sealText: '史官拟谥',
-            });
-          },
-        },
-        '史官拟谥'
-      ),
-
-      // Open Rare Ming Book Spread aligned directly onto bg_10_chronicle_desk.jpg
+      // Pinned Floating Top-Right Bar (史官拟谥 + 合卷回宫 ALWAYS 100% visible & unclipped!)
       h(
         'div',
-        { className: 'tm10-book-spread' + (bgUrl ? '' : ' fallback-paper') },
-        // Left Page: Crisp Horizontal Classical Folio strictly inside painted ink borders
+        { className: 'tm10-top-actions' },
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tm10-verdict-btn',
+            disabled: busy,
+            title: '依在位实绩请国史馆拟定庙号、谥号与《史臣曰》先评',
+            onClick: () => {
+              setVerdictHidden(false);
+              onIntent(createPlayerIntent('COMPILE_TEMPLE_VERDICT', {}), {
+                sfx: 'seal',
+                sealText: '史官拟谥',
+              });
+            },
+          },
+          '史官拟谥'
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tm10-close-book-btn',
+            onClick: () => goBackMap(props),
+          },
+          '合卷回宫'
+        )
+      ),
+
+      // Open Rare Ming Book Spread — Completely Unlined Warm Opaque Xuan-Paper Sheets
+      h(
+        'div',
+        { className: 'tm10-book-spread' },
+        // Left Page: Crisp Horizontal Unlined Classical Folio
         h(
           'div',
           { className: 'tm10-left-page' },
           h(
             'div',
             { className: 'tm10-vchronicle' },
-            h('div', { className: 'tm10-vsection-head' }, `本纪 · ${formatClassicalReignDate(currentEntry?.eraLabel, cal)}`),
+            h(
+              'div',
+              { className: 'tm10-vhead-row' },
+              h('div', { className: 'tm10-vsection-head' }, `本纪 · ${formatClassicalReignDate(currentEntry?.eraLabel, cal)}`),
+              h('span', { className: 'tm10-monthly-chip' }, '一月一记 · 按月翻阅')
+            ),
             h('p', { className: 'tm10-vprose' }, proseText),
             h(
               'div',

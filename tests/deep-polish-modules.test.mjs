@@ -393,7 +393,8 @@ test('Deep Polish 8: Full Emperor Day (5 Shichen), Cross-Scene NPC Memory Recall
   });
   assert.equal(slept.turnEnd, false);
   const afterSleep = engine.project(slept.state);
-  assert.equal(afterSleep.emperorView.dayNumber, 2);
+  assert.equal(afterSleep.emperorView.dayNumber, 8);
+  assert.equal(afterSleep.emperorView.weekOfMonth, 2);
   assert.equal(afterSleep.emperorView.dayPhase, 'dawn_wake');
   assert.ok(afterSleep.emperorView.sleepDream?.title, 'SLEEP_END_DAY must record an AI sleepDream');
   assert.ok(afterSleep.emperorView.sleepDream?.narrative?.length > 10);

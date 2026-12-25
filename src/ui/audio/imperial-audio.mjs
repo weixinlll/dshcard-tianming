@@ -140,14 +140,14 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
   map: Object.freeze({
     // 千里山河舆图 / 实录：辽阔苍茫古琴 + 幽微山风 + 远景洞箫
     droneHz: IMPERIAL_AUDIO_NOTES.C2,
-    droneGain: 0.045,
-    windFreq: 340,
-    windQ: 2.2,
-    windGain: 0.042,
-    windSweepHz: 0.09,
-    windSweepDepth: 95,
-    phraseMinMs: 2600,
-    phraseMaxMs: 4400,
+    droneGain: 0.032,
+    windFreq: 320,
+    windQ: 2.0,
+    windGain: 0.026,
+    windSweepHz: 0.07,
+    windSweepDepth: 75,
+    phraseMinMs: 4600,
+    phraseMaxMs: 6800,
     scale: [
       IMPERIAL_AUDIO_NOTES.C3,
       IMPERIAL_AUDIO_NOTES.D3,
@@ -161,13 +161,13 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     ],
     bass: [IMPERIAL_AUDIO_NOTES.C2, IMPERIAL_AUDIO_NOTES.G2, IMPERIAL_AUDIO_NOTES.F2, IMPERIAL_AUDIO_NOTES.D2],
     motifs: [
-      [0, 3, 5, 4, 3],
-      [5, 6, 8, 6, 5, 3],
-      [2, 3, 5, 6, 4],
-      [3, 5, 4, 2, 0],
+      [0, 3, 5, 4],
+      [5, 6, 8, 5],
+      [2, 3, 5, 4],
+      [3, 5, 4, 0],
     ],
     harmonicChance: 0.36,
-    xiaoChance: 0.38,
+    xiaoChance: 0.34,
     bellChance: 0.14,
     drumCadence: false,
     guqinTone: 'open',
@@ -175,14 +175,14 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
   court: Object.freeze({
     // 御案 / 奉天殿 / 金銮廷议：庄肃礼乐编钟 + 低沉古琴
     droneHz: IMPERIAL_AUDIO_NOTES.F2,
-    droneGain: 0.052,
+    droneGain: 0.036,
     windFreq: 210,
-    windQ: 3.1,
-    windGain: 0.014,
+    windQ: 2.8,
+    windGain: 0.011,
     windSweepHz: 0.05,
-    windSweepDepth: 35,
-    phraseMinMs: 3100,
-    phraseMaxMs: 4900,
+    windSweepDepth: 30,
+    phraseMinMs: 4800,
+    phraseMaxMs: 6800,
     scale: [
       IMPERIAL_AUDIO_NOTES.F2,
       IMPERIAL_AUDIO_NOTES.G2,
@@ -196,28 +196,28 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     ],
     bass: [IMPERIAL_AUDIO_NOTES.F2, IMPERIAL_AUDIO_NOTES.C3, IMPERIAL_AUDIO_NOTES.G2],
     motifs: [
-      [0, 3, 5, 4, 3],
+      [0, 3, 5, 3],
       [5, 3, 2, 0],
-      [3, 4, 5, 6, 5],
-      [8, 6, 5, 3, 0],
+      [3, 4, 5, 6],
+      [8, 6, 5, 3],
     ],
     harmonicChance: 0.18,
-    xiaoChance: 0.24,
-    bellChance: 0.48,
+    xiaoChance: 0.22,
+    bellChance: 0.42,
     drumCadence: false,
     guqinTone: 'solemn',
   }),
   shadow: Object.freeze({
     // 厂卫京师暗网：阴沉低音悬疑拨弦 + 夜风 + 幽微暗息
     droneHz: IMPERIAL_AUDIO_NOTES.D2,
-    droneGain: 0.058,
-    windFreq: 480,
-    windQ: 3.4,
-    windGain: 0.048,
-    windSweepHz: 0.13,
-    windSweepDepth: 165,
-    phraseMinMs: 2400,
-    phraseMaxMs: 4100,
+    droneGain: 0.038,
+    windFreq: 440,
+    windQ: 3.0,
+    windGain: 0.03,
+    windSweepHz: 0.1,
+    windSweepDepth: 120,
+    phraseMinMs: 4400,
+    phraseMaxMs: 6500,
     scale: [
       IMPERIAL_AUDIO_NOTES.D2,
       IMPERIAL_AUDIO_NOTES.F2,
@@ -231,13 +231,13 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     ],
     bass: [IMPERIAL_AUDIO_NOTES.D2, IMPERIAL_AUDIO_NOTES.A2, IMPERIAL_AUDIO_NOTES.Eb2],
     motifs: [
-      [0, 3, 5, 6, 5],
-      [5, 4, 3, 1, 0],
-      [3, 5, 7, 6, 5],
+      [0, 3, 5, 6],
+      [5, 4, 3, 0],
+      [3, 5, 7, 5],
       [0, 1, 3, 2],
     ],
     harmonicChance: 0.15,
-    xiaoChance: 0.34,
+    xiaoChance: 0.3,
     bellChance: 0.08,
     drumCadence: false,
     guqinTone: 'dark',
@@ -245,14 +245,14 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
   palace: Object.freeze({
     // 坤宁宫雪夜 / 暖阁：清冽冬夜高音《梅花三弄》古琴泛音 + 空灵洞箫
     droneHz: IMPERIAL_AUDIO_NOTES.C3,
-    droneGain: 0.028,
-    windFreq: 620,
-    windQ: 2.8,
-    windGain: 0.026,
-    windSweepHz: 0.07,
-    windSweepDepth: 110,
-    phraseMinMs: 2300,
-    phraseMaxMs: 3900,
+    droneGain: 0.02,
+    windFreq: 560,
+    windQ: 2.6,
+    windGain: 0.017,
+    windSweepHz: 0.06,
+    windSweepDepth: 85,
+    phraseMinMs: 4400,
+    phraseMaxMs: 6400,
     scale: [
       IMPERIAL_AUDIO_NOTES.C4,
       IMPERIAL_AUDIO_NOTES.D4,
@@ -266,28 +266,28 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     bass: [IMPERIAL_AUDIO_NOTES.C3, IMPERIAL_AUDIO_NOTES.G3, IMPERIAL_AUDIO_NOTES.F3],
     motifs: [
       // Classic Plum Blossom harmonic contours
-      [3, 5, 6, 5, 3, 1],
-      [5, 6, 7, 5, 4, 3],
-      [0, 3, 4, 5, 3],
-      [6, 5, 3, 2, 1, 0],
+      [3, 5, 6, 3],
+      [5, 6, 7, 4],
+      [0, 3, 4, 5],
+      [6, 5, 3, 1],
     ],
     harmonicChance: 0.72,
-    xiaoChance: 0.44,
+    xiaoChance: 0.38,
     bellChance: 0.1,
     drumCadence: false,
     guqinTone: 'crystal',
   }),
   war: Object.freeze({
-    // 九边烽火：沉浑边塞战鼓节奏 + 低啸朔风 + 苍凉急促拨弦
+    // 九边烽火：沉浑边塞战鼓节奏 + 低啸朔风 + 苍凉拨弦
     droneHz: IMPERIAL_AUDIO_NOTES.D2,
-    droneGain: 0.055,
-    windFreq: 410,
-    windQ: 1.9,
-    windGain: 0.068,
-    windSweepHz: 0.18,
-    windSweepDepth: 230,
-    phraseMinMs: 2000,
-    phraseMaxMs: 3200,
+    droneGain: 0.038,
+    windFreq: 390,
+    windQ: 1.8,
+    windGain: 0.042,
+    windSweepHz: 0.14,
+    windSweepDepth: 165,
+    phraseMinMs: 4200,
+    phraseMaxMs: 5800,
     scale: [
       IMPERIAL_AUDIO_NOTES.D2,
       IMPERIAL_AUDIO_NOTES.A2,
@@ -300,28 +300,28 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     ],
     bass: [IMPERIAL_AUDIO_NOTES.D2, IMPERIAL_AUDIO_NOTES.A2, IMPERIAL_AUDIO_NOTES.C3],
     motifs: [
-      [3, 6, 5, 4, 3],
-      [0, 1, 3, 6, 7],
-      [6, 4, 3, 2, 1],
-      [3, 4, 6, 3, 1],
+      [3, 6, 5, 3],
+      [0, 1, 3, 6],
+      [6, 4, 3, 1],
+      [3, 4, 6, 3],
     ],
     harmonicChance: 0.12,
-    xiaoChance: 0.22,
-    bellChance: 0.12,
+    xiaoChance: 0.2,
+    bellChance: 0.1,
     drumCadence: true,
     guqinTone: 'martial',
   }),
   garden: Object.freeze({
     // 退朝御花园 / 晨曦午膳：午后太液池古琴水韵清雅五声（明朗 G 宫 / D 徵）
     droneHz: IMPERIAL_AUDIO_NOTES.G2,
-    droneGain: 0.026,
-    windFreq: 520,
-    windQ: 2.5,
-    windGain: 0.022,
-    windSweepHz: 0.06,
-    windSweepDepth: 85,
-    phraseMinMs: 2500,
-    phraseMaxMs: 4100,
+    droneGain: 0.02,
+    windFreq: 480,
+    windQ: 2.4,
+    windGain: 0.015,
+    windSweepHz: 0.055,
+    windSweepDepth: 65,
+    phraseMinMs: 4500,
+    phraseMaxMs: 6600,
     scale: [
       IMPERIAL_AUDIO_NOTES.G3,
       IMPERIAL_AUDIO_NOTES.A3,
@@ -335,29 +335,29 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     ],
     bass: [IMPERIAL_AUDIO_NOTES.G2, IMPERIAL_AUDIO_NOTES.D3, IMPERIAL_AUDIO_NOTES.E2, IMPERIAL_AUDIO_NOTES.A2],
     motifs: [
-      [0, 2, 3, 5, 4, 3],
-      [3, 5, 6, 8, 6, 5],
-      [5, 4, 3, 2, 0],
-      [2, 3, 4, 6, 5, 3],
+      [0, 2, 3, 5],
+      [3, 5, 6, 8],
+      [5, 4, 3, 0],
+      [2, 3, 4, 6],
     ],
     harmonicChance: 0.48,
-    xiaoChance: 0.34,
+    xiaoChance: 0.3,
     bellChance: 0.06,
-    waterRippleChance: 0.52,
+    waterRippleChance: 0.42,
     drumCadence: false,
     guqinTone: 'open',
   }),
   night_street: Object.freeze({
-    // 微服夜行 / 乾清夜宴：夜箫琵琶轮指与远方轻打更声（沉郁流丽 A 羽 / E 羽）
+    // 微服夜行 / 乾清夜宴：夜箫琵琶与远方轻打更声（沉郁流丽 A 羽 / E 羽）
     droneHz: IMPERIAL_AUDIO_NOTES.A2,
-    droneGain: 0.036,
-    windFreq: 380,
-    windQ: 2.7,
-    windGain: 0.028,
-    windSweepHz: 0.08,
-    windSweepDepth: 110,
-    phraseMinMs: 2200,
-    phraseMaxMs: 3600,
+    droneGain: 0.025,
+    windFreq: 360,
+    windQ: 2.5,
+    windGain: 0.019,
+    windSweepHz: 0.07,
+    windSweepDepth: 85,
+    phraseMinMs: 4300,
+    phraseMaxMs: 6300,
     scale: [
       IMPERIAL_AUDIO_NOTES.A2,
       IMPERIAL_AUDIO_NOTES.C3,
@@ -372,16 +372,16 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     ],
     bass: [IMPERIAL_AUDIO_NOTES.A2, IMPERIAL_AUDIO_NOTES.E2, IMPERIAL_AUDIO_NOTES.D2],
     motifs: [
-      [5, 7, 8, 7, 6, 5],
-      [3, 5, 6, 8, 9, 8],
-      [8, 7, 5, 4, 3],
-      [5, 6, 5, 3, 2, 0],
+      [5, 7, 8, 6],
+      [3, 5, 6, 8],
+      [8, 7, 5, 3],
+      [5, 6, 3, 0],
     ],
     harmonicChance: 0.22,
-    xiaoChance: 0.54,
+    xiaoChance: 0.46,
     bellChance: 0.04,
-    pipaChance: 0.78,
-    nightWatchChance: 0.3,
+    pipaChance: 0.68,
+    nightWatchChance: 0.28,
     drumCadence: false,
     guqinTone: 'dark',
   }),
@@ -414,7 +414,6 @@ export function createImperialAudioEngine(options = {}) {
   let bgmBus = null;
   let sfxBus = null;
   let reverbSend = null;
-  let reverbNode = null;
   let noiseBuffer = null;
 
   // Persistent ambient bed nodes
@@ -435,7 +434,7 @@ export function createImperialAudioEngine(options = {}) {
     running: false,
     muted: Boolean(options.muted ?? false),
     volume: clamp01(options.volume ?? 0.78),
-    bgmVolume: clamp01(options.bgmVolume ?? 0.36),
+    bgmVolume: clamp01(options.bgmVolume ?? 0.22),
     sfxVolume: clamp01(options.sfxVolume ?? 0.78),
     mood: normalizeMood(options.initialMood || 'map'),
     disposed: false,
@@ -472,50 +471,87 @@ export function createImperialAudioEngine(options = {}) {
     });
   }
 
-  function createNoiseBuffer(audioCtx, durationSec = 3.0) {
-    const length = Math.max(1, Math.floor(audioCtx.sampleRate * durationSec));
-    const buffer = audioCtx.createBuffer(1, length, audioCtx.sampleRate);
-    const data = buffer.getChannelData(0);
-    // Warm pink-tinted noise (less harsh hiss than pure white)
+  function createNoiseBuffer(audioCtx, durationSec = 4.0) {
+    const sampleRate = audioCtx.sampleRate;
+    const length = Math.max(1, Math.floor(sampleRate * durationSec));
+    const fadeSamples = Math.min(Math.floor(sampleRate * 0.4), Math.floor(length * 0.25));
+    const warmup = 256;
+    const totalLen = length + fadeSamples;
+    const temp = new Float32Array(totalLen);
+
+    // Gently lowpass-filtered pink-ish noise (silky warmth, zero harsh upper-treble hiss)
     let b0 = 0;
     let b1 = 0;
     let b2 = 0;
-    for (let i = 0; i < length; i++) {
+    let lp = 0;
+    for (let i = 0; i < warmup + totalLen; i++) {
       const white = nextRand() * 2 - 1;
       b0 = 0.997 * b0 + white * 0.029;
       b1 = 0.985 * b1 + white * 0.032;
       b2 = 0.95 * b2 + white * 0.048;
-      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + white * 0.16) * 0.85));
+      const pink = (b0 + b1 + b2 + white * 0.14) * 0.78;
+      lp = lp * 0.55 + pink * 0.45;
+      if (i >= warmup) {
+        temp[i - warmup] = Math.max(-0.95, Math.min(0.95, lp));
+      }
+    }
+
+    const buffer = audioCtx.createBuffer(1, length, sampleRate);
+    const data = buffer.getChannelData(0);
+    data.set(temp.subarray(0, length));
+
+    // Smooth 0.4s Hann crossfade across loop seam so windSource loops with zero audible click
+    for (let i = 0; i < fadeSamples; i++) {
+      const phase = i / Math.max(1, fadeSamples);
+      const fadeIn = 0.5 * (1 - Math.cos(Math.PI * phase));
+      const fadeOut = 0.5 * (1 + Math.cos(Math.PI * phase));
+      data[i] = temp[length + i] * fadeOut + temp[i] * fadeIn;
     }
     return buffer;
   }
 
-  function createPalaceHallImpulse(audioCtx, durationSec = 2.25) {
-    const sampleRate = audioCtx.sampleRate;
-    const length = Math.max(1, Math.floor(sampleRate * durationSec));
-    const impulse = audioCtx.createBuffer(2, length, sampleRate);
-    const earlyTaps = [0.017, 0.029, 0.043, 0.067, 0.094];
+  function wireWarmStereoDelay(audioCtx, sendNode, destNode) {
+    // Ultra-lightweight warm stereo dual-tap feedback delay (zero FFT ConvolverNode CPU spikes)
+    const delayL = audioCtx.createDelay(1.0);
+    delayL.delayTime.value = 0.28;
+    const delayR = audioCtx.createDelay(1.0);
+    delayR.delayTime.value = 0.37;
 
-    for (let ch = 0; ch < 2; ch++) {
-      const channelData = impulse.getChannelData(ch);
-      let lp = 0;
-      for (let i = 0; i < length; i++) {
-        const t = i / sampleRate;
-        const decay = Math.pow(1 - i / length, 2.75) * Math.exp(-t * 1.45);
-        const raw = (nextRand() * 2 - 1) * decay;
-        // Cedar timber hall warm lowpass damping
-        lp = lp * 0.72 + raw * 0.28;
-        channelData[i] = lp * 0.65;
-      }
-      // Subtle early wooden reflections
-      for (let k = 0; k < earlyTaps.length; k++) {
-        const tapIdx = Math.floor((earlyTaps[k] + ch * 0.004) * sampleRate);
-        if (tapIdx < length) {
-          channelData[tapIdx] += (0.28 / (k + 1)) * (ch === 0 ? 1 : -0.92);
-        }
-      }
+    const dampL = audioCtx.createBiquadFilter();
+    dampL.type = 'lowpass';
+    dampL.frequency.value = 1600;
+    dampL.Q.value = 0.7;
+
+    const dampR = audioCtx.createBiquadFilter();
+    dampR.type = 'lowpass';
+    dampR.frequency.value = 1600;
+    dampR.Q.value = 0.7;
+
+    const fbL = audioCtx.createGain();
+    fbL.gain.value = 0.24;
+    const fbR = audioCtx.createGain();
+    fbR.gain.value = 0.24;
+
+    sendNode.connect(delayL);
+    sendNode.connect(delayR);
+
+    delayL.connect(dampL);
+    dampL.connect(fbL);
+    fbL.connect(delayL);
+
+    delayR.connect(dampR);
+    dampR.connect(fbR);
+    fbR.connect(delayR);
+
+    if (typeof audioCtx.createChannelMerger === 'function') {
+      const merger = audioCtx.createChannelMerger(2);
+      dampL.connect(merger, 0, 0);
+      dampR.connect(merger, 0, 1);
+      merger.connect(destNode);
+    } else {
+      dampL.connect(destNode);
+      dampR.connect(destNode);
     }
-    return impulse;
   }
 
   function applyVolumes(rampSec = 0.12) {
@@ -574,15 +610,15 @@ export function createImperialAudioEngine(options = {}) {
       return false;
     }
 
-    noiseBuffer = createNoiseBuffer(ctx, 3.5);
+    noiseBuffer = createNoiseBuffer(ctx, 4.0);
 
-    // Master chain: dry + reverb -> soft limiter -> masterGain -> destination
+    // Master chain: dry + lightweight warm stereo delay -> soft limiter -> masterGain -> destination
     const compressor = ctx.createDynamicsCompressor();
-    compressor.threshold.value = -13;
-    compressor.knee.value = 18;
-    compressor.ratio.value = 3;
-    compressor.attack.value = 0.008;
-    compressor.release.value = 0.22;
+    compressor.threshold.value = -15;
+    compressor.knee.value = 24;
+    compressor.ratio.value = 2.5;
+    compressor.attack.value = 0.015;
+    compressor.release.value = 0.28;
 
     masterGain = ctx.createGain();
     masterGain.gain.value = state.muted ? 0 : state.volume;
@@ -594,39 +630,15 @@ export function createImperialAudioEngine(options = {}) {
     sfxBus.gain.value = state.sfxVolume;
 
     reverbSend = ctx.createGain();
-    reverbSend.gain.value = 0.42;
-
-    try {
-      reverbNode = ctx.createConvolver();
-      reverbNode.buffer = createPalaceHallImpulse(ctx, 2.25);
-      const reverbTone = ctx.createBiquadFilter();
-      reverbTone.type = 'lowpass';
-      reverbTone.frequency.value = 2600;
-      reverbSend.connect(reverbNode);
-      reverbNode.connect(reverbTone);
-      reverbTone.connect(compressor);
-    } catch {
-      // Fallback soft hall delay if ConvolverNode is unavailable
-      const delay = ctx.createDelay(1.0);
-      delay.delayTime.value = 0.24;
-      const fb = ctx.createGain();
-      fb.gain.value = 0.34;
-      const damp = ctx.createBiquadFilter();
-      damp.type = 'lowpass';
-      damp.frequency.value = 1800;
-      reverbSend.connect(delay);
-      delay.connect(damp);
-      damp.connect(fb);
-      fb.connect(delay);
-      damp.connect(compressor);
-    }
+    reverbSend.gain.value = 0.26;
+    wireWarmStereoDelay(ctx, reverbSend, compressor);
 
     bgmBus.connect(compressor);
     bgmBus.connect(reverbSend);
     sfxBus.connect(compressor);
 
     const sfxReverbTap = ctx.createGain();
-    sfxReverbTap.gain.value = 0.24;
+    sfxReverbTap.gain.value = 0.2;
     sfxBus.connect(sfxReverbTap);
     sfxReverbTap.connect(reverbSend);
 
@@ -699,29 +711,34 @@ export function createImperialAudioEngine(options = {}) {
    * Plucked Silk-String Guqin (古琴拨弦：衰减泛音 + 绰注滑音 + 泛音模式)
    */
   function playGuqinNote(freq, startTime, {
-    velocity = 0.36,
+    velocity = 0.3,
     duration = 2.8,
     harmonic = false,
     slide = 'none', // 'none' | 'up' | 'down' | 'vibrato'
     tone = 'open',  // 'open' | 'solemn' | 'dark' | 'crystal' | 'martial'
   } = {}) {
     if (!ctx || !bgmBus) return;
-    const t0 = Math.max(ctx.currentTime + 0.005, startTime);
+    const t0 = Math.max(ctx.currentTime + 0.02, startTime);
+    const attack = harmonic ? 0.024 : 0.02;
+    const dur = Math.max(0.45, duration);
+    const stopAt = t0 + dur + 0.06;
+
     const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t0);
-    out.gain.linearRampToValueAtTime(velocity, t0 + (harmonic ? 0.006 : 0.011));
-    out.gain.exponentialRampToValueAtTime(velocity * 0.42, t0 + duration * 0.28);
-    out.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    out.gain.setValueAtTime(0, t0);
+    out.gain.linearRampToValueAtTime(velocity, t0 + attack);
+    out.gain.exponentialRampToValueAtTime(Math.max(0.0005, velocity * 0.4), t0 + Math.max(attack + 0.05, dur * 0.3));
+    out.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    out.gain.linearRampToValueAtTime(0, stopAt - 0.02);
 
     const filter = ctx.createBiquadFilter();
     filter.type = 'lowpass';
-    const brightMult = harmonic ? 5.5 : tone === 'martial' ? 5.2 : tone === 'dark' ? 2.8 : 4.1;
-    filter.frequency.setValueAtTime(Math.min(5800, freq * brightMult), t0);
+    const brightMult = harmonic ? 4.8 : tone === 'martial' ? 4.2 : tone === 'dark' ? 2.6 : 3.6;
+    filter.frequency.setValueAtTime(Math.min(4400, freq * brightMult), t0);
     filter.frequency.exponentialRampToValueAtTime(
-      Math.max(180, freq * (harmonic ? 2.4 : 1.35)),
-      t0 + Math.min(0.65, duration * 0.4)
+      Math.max(180, freq * (harmonic ? 2.2 : 1.35)),
+      t0 + Math.min(0.65, dur * 0.42)
     );
-    filter.Q.value = harmonic ? 1.8 : 1.1;
+    filter.Q.value = harmonic ? 1.5 : 0.95;
 
     // Fundamental + warm 2nd & 3rd silk-string partials
     const osc1 = ctx.createOscillator();
@@ -732,34 +749,35 @@ export function createImperialAudioEngine(options = {}) {
     osc3.type = 'sine';
 
     const g1 = ctx.createGain();
-    g1.gain.value = harmonic ? 0.85 : 0.72;
+    g1.gain.value = harmonic ? 0.86 : 0.74;
     const g2 = ctx.createGain();
-    g2.gain.value = harmonic ? 0.24 : tone === 'dark' ? 0.22 : 0.34;
+    g2.gain.value = harmonic ? 0.22 : tone === 'dark' ? 0.2 : 0.3;
     const g3 = ctx.createGain();
-    g3.gain.value = harmonic ? 0.08 : 0.13;
+    g3.gain.value = harmonic ? 0.06 : 0.1;
 
     // Silk pitch glide (绰 / 注) or delicate vibrato (吟)
-    const startMult = slide === 'up' ? 0.935 : slide === 'down' ? 1.065 : 1.0;
+    const startMult = slide === 'up' ? 0.945 : slide === 'down' ? 1.055 : 1.0;
     osc1.frequency.setValueAtTime(freq * startMult, t0);
     osc2.frequency.setValueAtTime(freq * 2 * startMult, t0);
     osc3.frequency.setValueAtTime(freq * 3 * startMult, t0);
 
     if (slide === 'up' || slide === 'down') {
-      const glideDur = 0.11 + nextRand() * 0.07;
+      const glideDur = 0.12 + nextRand() * 0.07;
       osc1.frequency.exponentialRampToValueAtTime(freq, t0 + glideDur);
       osc2.frequency.exponentialRampToValueAtTime(freq * 2, t0 + glideDur);
       osc3.frequency.exponentialRampToValueAtTime(freq * 3, t0 + glideDur);
     } else if (slide === 'vibrato' && !harmonic) {
       const vib = ctx.createOscillator();
       const vibGain = ctx.createGain();
-      vib.frequency.value = 3.9 + nextRand() * 0.8;
-      vibGain.gain.setValueAtTime(0.0001, t0);
-      vibGain.gain.linearRampToValueAtTime(freq * 0.0045, t0 + 0.35);
-      vibGain.gain.exponentialRampToValueAtTime(0.0001, t0 + duration * 0.85);
+      vib.frequency.value = 3.8 + nextRand() * 0.6;
+      vibGain.gain.setValueAtTime(0, t0);
+      vibGain.gain.linearRampToValueAtTime(freq * 0.004, t0 + 0.35);
+      vibGain.gain.exponentialRampToValueAtTime(0.0002, t0 + dur * 0.85);
+      vibGain.gain.linearRampToValueAtTime(0, stopAt - 0.02);
       vib.connect(vibGain);
       vibGain.connect(osc1.frequency);
       vib.start(t0);
-      vib.stop(t0 + duration + 0.05);
+      vib.stop(stopAt);
     }
 
     osc1.connect(g1);
@@ -771,46 +789,51 @@ export function createImperialAudioEngine(options = {}) {
     filter.connect(out);
     out.connect(bgmBus);
 
-    // Fingernail / silk pluck transient
+    // Subtle ultra-soft silk fingertip touch (zero harsh noise pop)
     if (noiseBuffer) {
       const pluck = ctx.createBufferSource();
       pluck.buffer = noiseBuffer;
       const pluckBp = ctx.createBiquadFilter();
       pluckBp.type = 'bandpass';
-      pluckBp.frequency.value = harmonic ? Math.min(4200, freq * 3) : 1650 + nextRand() * 550;
-      pluckBp.Q.value = 2.4;
+      pluckBp.frequency.value = harmonic ? Math.min(3400, freq * 2.6) : 1450 + nextRand() * 380;
+      pluckBp.Q.value = 2.0;
       const pluckGain = ctx.createGain();
-      const bite = velocity * (harmonic ? 0.14 : tone === 'martial' ? 0.36 : 0.24);
-      pluckGain.gain.setValueAtTime(bite, t0);
-      pluckGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.022);
+      const bite = velocity * (harmonic ? 0.04 : 0.06);
+      pluckGain.gain.setValueAtTime(0, t0);
+      pluckGain.gain.linearRampToValueAtTime(bite, t0 + 0.008);
+      pluckGain.gain.linearRampToValueAtTime(0, t0 + 0.026);
       pluck.connect(pluckBp);
       pluckBp.connect(pluckGain);
       pluckGain.connect(bgmBus);
-      pluck.start(t0, nextRand() * 1.5, 0.04);
+      pluck.start(t0, nextRand() * 1.8, 0.04);
     }
 
     osc1.start(t0);
     osc2.start(t0);
     osc3.start(t0);
-    osc1.stop(t0 + duration + 0.05);
-    osc2.stop(t0 + duration + 0.05);
-    osc3.stop(t0 + duration + 0.05);
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
+    osc3.stop(stopAt);
   }
 
   /**
    * Dongxiao Vertical Bamboo Flute (洞箫空灵气声长音)
    */
-  function playDongxiaoNote(freq, startTime, { velocity = 0.16, duration = 3.2 } = {}) {
+  function playDongxiaoNote(freq, startTime, { velocity = 0.14, duration = 3.2 } = {}) {
     if (!ctx || !bgmBus) return;
-    const t0 = Math.max(ctx.currentTime + 0.01, startTime);
-    const attack = Math.min(0.55, duration * 0.22);
-    const release = Math.min(1.0, duration * 0.35);
+    const t0 = Math.max(ctx.currentTime + 0.02, startTime);
+    const dur = Math.max(1.0, duration);
+    const attack = Math.min(0.6, Math.max(0.28, dur * 0.24));
+    const release = Math.min(1.1, dur * 0.36);
+    const sustainEnd = Math.max(attack + 0.08, dur - release);
+    const stopAt = t0 + dur + 0.06;
 
     const out = ctx.createGain();
-    out.gain.setValueAtTime(0.0001, t0);
+    out.gain.setValueAtTime(0, t0);
     out.gain.linearRampToValueAtTime(velocity, t0 + attack);
-    out.gain.setValueAtTime(velocity * 0.9, t0 + Math.max(attack + 0.05, duration - release));
-    out.gain.exponentialRampToValueAtTime(0.0001, t0 + duration);
+    out.gain.linearRampToValueAtTime(velocity * 0.86, t0 + sustainEnd);
+    out.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    out.gain.linearRampToValueAtTime(0, stopAt - 0.02);
 
     const osc1 = ctx.createOscillator();
     osc1.type = 'sine';
@@ -818,28 +841,29 @@ export function createImperialAudioEngine(options = {}) {
     osc2.type = 'triangle';
 
     // Gentle bamboo breath pitch scoop on onset
-    osc1.frequency.setValueAtTime(freq * 0.978, t0);
-    osc1.frequency.exponentialRampToValueAtTime(freq, t0 + 0.22);
-    osc2.frequency.setValueAtTime(freq * 2 * 0.978, t0);
-    osc2.frequency.exponentialRampToValueAtTime(freq * 2, t0 + 0.22);
+    osc1.frequency.setValueAtTime(freq * 0.982, t0);
+    osc1.frequency.exponentialRampToValueAtTime(freq, t0 + 0.24);
+    osc2.frequency.setValueAtTime(freq * 2 * 0.982, t0);
+    osc2.frequency.exponentialRampToValueAtTime(freq * 2, t0 + 0.24);
 
     // Subtle organic breath vibrato
     const vib = ctx.createOscillator();
     const vibGain = ctx.createGain();
-    vib.frequency.value = 4.4 + nextRand() * 0.6;
-    vibGain.gain.setValueAtTime(0.0001, t0);
-    vibGain.gain.linearRampToValueAtTime(freq * 0.005, t0 + attack + 0.3);
+    vib.frequency.value = 4.2 + nextRand() * 0.5;
+    vibGain.gain.setValueAtTime(0, t0);
+    vibGain.gain.linearRampToValueAtTime(freq * 0.0045, t0 + attack + 0.3);
+    vibGain.gain.linearRampToValueAtTime(0, stopAt - 0.02);
     vib.connect(vibGain);
     vibGain.connect(osc1.frequency);
 
     const g1 = ctx.createGain();
-    g1.gain.value = 0.85;
+    g1.gain.value = 0.86;
     const g2 = ctx.createGain();
-    g2.gain.value = 0.13;
+    g2.gain.value = 0.11;
 
     const toneFilter = ctx.createBiquadFilter();
     toneFilter.type = 'lowpass';
-    toneFilter.frequency.value = Math.min(3400, freq * 3.8);
+    toneFilter.frequency.value = Math.min(2800, freq * 3.4);
 
     osc1.connect(g1);
     osc2.connect(g2);
@@ -847,49 +871,50 @@ export function createImperialAudioEngine(options = {}) {
     g2.connect(toneFilter);
     toneFilter.connect(out);
 
-    // Resonant air-jet breath noise centered on flute pitch
+    // Soft resonant air-jet breath noise centered on flute pitch
     if (noiseBuffer) {
       const air = ctx.createBufferSource();
       air.buffer = noiseBuffer;
       air.loop = true;
       const airBp = ctx.createBiquadFilter();
       airBp.type = 'bandpass';
-      airBp.frequency.value = Math.min(3200, freq * 1.98);
-      airBp.Q.value = 7.5;
+      airBp.frequency.value = Math.min(2800, freq * 1.98);
+      airBp.Q.value = 7.0;
       const airGain = ctx.createGain();
-      airGain.gain.value = 0.28;
+      airGain.gain.value = 0.16;
       air.connect(airBp);
       airBp.connect(airGain);
       airGain.connect(out);
-      air.start(t0, nextRand() * 1.5);
-      air.stop(t0 + duration + 0.05);
+      air.start(t0, nextRand() * 1.8);
+      air.stop(stopAt);
     }
 
     out.connect(bgmBus);
     osc1.start(t0);
     osc2.start(t0);
     vib.start(t0);
-    osc1.stop(t0 + duration + 0.05);
-    osc2.stop(t0 + duration + 0.05);
-    vib.stop(t0 + duration + 0.05);
+    osc1.stop(stopAt);
+    osc2.stop(stopAt);
+    vib.stop(stopAt);
   }
 
   /**
    * Ancient Bronze Bianzhong Chime Bell (远景青铜编钟余韵)
    */
-  function playBianzhongBell(freq, startTime, { velocity = 0.22, duration = 3.8, targetBus = null } = {}) {
+  function playBianzhongBell(freq, startTime, { velocity = 0.2, duration = 3.8, targetBus = null } = {}) {
     if (!ctx) return;
     const bus = targetBus || bgmBus;
     if (!bus) return;
-    const t0 = Math.max(ctx.currentTime + 0.005, startTime);
+    const t0 = Math.max(ctx.currentTime + 0.015, startTime);
+    const isSfx = bus === sfxBus;
+    const attack = isSfx ? 0.012 : 0.022;
 
     // Characteristic bronze bell inharmonic partial ratios
     const partials = [
       { ratio: 1.0, amp: 0.72, decay: duration },
-      { ratio: 2.0, amp: 0.34, decay: duration * 0.72 },
-      { ratio: 2.756, amp: 0.21, decay: duration * 0.42 },
-      { ratio: 4.07, amp: 0.13, decay: duration * 0.24 },
-      { ratio: 5.43, amp: 0.07, decay: duration * 0.14 },
+      { ratio: 2.0, amp: 0.32, decay: duration * 0.7 },
+      { ratio: 2.756, amp: 0.18, decay: duration * 0.4 },
+      { ratio: 4.07, amp: 0.1, decay: duration * 0.22 },
     ];
 
     const bellBus = ctx.createGain();
@@ -898,150 +923,171 @@ export function createImperialAudioEngine(options = {}) {
 
     for (let i = 0; i < partials.length; i++) {
       const p = partials[i];
+      const pDur = Math.max(0.22, p.decay);
+      const pStop = t0 + pDur + 0.06;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(freq * p.ratio, t0);
       const pg = ctx.createGain();
-      pg.gain.setValueAtTime(0.0001, t0);
-      pg.gain.linearRampToValueAtTime(p.amp, t0 + 0.006);
-      pg.gain.exponentialRampToValueAtTime(0.0001, t0 + Math.max(0.15, p.decay));
+      pg.gain.setValueAtTime(0, t0);
+      pg.gain.linearRampToValueAtTime(p.amp, t0 + attack);
+      pg.gain.exponentialRampToValueAtTime(0.0002, t0 + pDur);
+      pg.gain.linearRampToValueAtTime(0, pStop - 0.02);
       osc.connect(pg);
       pg.connect(bellBus);
       osc.start(t0);
-      osc.stop(t0 + Math.max(0.2, p.decay) + 0.05);
+      osc.stop(pStop);
     }
 
-    // Soft wooden mallet thump
+    // Soft padded wooden mallet thump
     if (noiseBuffer) {
       const mallet = ctx.createBufferSource();
       mallet.buffer = noiseBuffer;
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 460;
+      lp.frequency.value = 420;
       const mg = ctx.createGain();
-      mg.gain.setValueAtTime(velocity * 0.45, t0);
-      mg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.032);
+      mg.gain.setValueAtTime(0, t0);
+      mg.gain.linearRampToValueAtTime(velocity * (isSfx ? 0.28 : 0.14), t0 + 0.012);
+      mg.gain.linearRampToValueAtTime(0, t0 + 0.044);
       mallet.connect(lp);
       lp.connect(mg);
       mg.connect(bus);
-      mallet.start(t0, nextRand(), 0.05);
+      mallet.start(t0, nextRand() * 1.5, 0.06);
     }
   }
 
   /**
    * Frontier Oxhide War Drum (边塞牛皮战鼓)
    */
-  function playWarDrumHit(startTime, { velocity = 0.44, accent = true, targetBus = null } = {}) {
+  function playWarDrumHit(startTime, { velocity = 0.4, accent = true, targetBus = null } = {}) {
     if (!ctx) return;
     const bus = targetBus || bgmBus;
     if (!bus) return;
-    const t0 = Math.max(ctx.currentTime + 0.004, startTime);
+    const t0 = Math.max(ctx.currentTime + 0.012, startTime);
+    const isSfx = bus === sfxBus;
+    const dur = accent ? 0.52 : 0.34;
+    const stopAt = t0 + dur + 0.06;
 
     // Main taut membrane pitch sweep
     const body = ctx.createOscillator();
     body.type = 'sine';
-    const startHz = accent ? 128 : 108;
+    const startHz = accent ? 124 : 106;
     const endHz = accent ? 45 : 49;
     body.frequency.setValueAtTime(startHz, t0);
     body.frequency.exponentialRampToValueAtTime(endHz, t0 + 0.14);
 
     const bodyGain = ctx.createGain();
-    bodyGain.gain.setValueAtTime(0.0001, t0);
-    bodyGain.gain.linearRampToValueAtTime(velocity, t0 + 0.007);
-    bodyGain.gain.exponentialRampToValueAtTime(0.0001, t0 + (accent ? 0.52 : 0.32));
+    bodyGain.gain.setValueAtTime(0, t0);
+    bodyGain.gain.linearRampToValueAtTime(velocity, t0 + (isSfx ? 0.008 : 0.018));
+    bodyGain.gain.exponentialRampToValueAtTime(0.0002, t0 + dur);
+    bodyGain.gain.linearRampToValueAtTime(0, stopAt - 0.02);
 
     body.connect(bodyGain);
     bodyGain.connect(bus);
     body.start(t0);
-    body.stop(t0 + 0.58);
+    body.stop(stopAt);
 
-    // Wooden shell & stretched oxhide slap transient
+    // Warm oxhide drumhead brush
     if (noiseBuffer) {
       const slap = ctx.createBufferSource();
       slap.buffer = noiseBuffer;
       const bp = ctx.createBiquadFilter();
       bp.type = 'bandpass';
-      bp.frequency.setValueAtTime(accent ? 440 : 540, t0);
-      bp.Q.value = 1.5;
+      bp.frequency.setValueAtTime(accent ? 420 : 520, t0);
+      bp.Q.value = 1.4;
       const sg = ctx.createGain();
-      sg.gain.setValueAtTime(velocity * 0.52, t0);
-      sg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.048);
+      sg.gain.setValueAtTime(0, t0);
+      sg.gain.linearRampToValueAtTime(velocity * (isSfx ? 0.36 : 0.18), t0 + 0.01);
+      sg.gain.linearRampToValueAtTime(0, t0 + 0.052);
       slap.connect(bp);
       bp.connect(sg);
       sg.connect(bus);
-      slap.start(t0, nextRand() * 1.2, 0.07);
+      slap.start(t0, nextRand() * 1.5, 0.07);
     }
   }
 
   /**
-   * Ming Pear-Wood Pipa Pluck & Tremolo (明代琵琶弹挑 / 轻轮指)
+   * Ming Pear-Wood Pipa Pluck & Gentle Tremolo (明代琵琶温润弹挑)
    */
-  function playPipaNote(freq, startTime, { velocity = 0.26, tremolo = false } = {}) {
+  function playPipaNote(freq, startTime, { velocity = 0.22, tremolo = false } = {}) {
     if (!ctx || !bgmBus) return;
-    const t0 = Math.max(ctx.currentTime + 0.005, startTime);
-    const hits = tremolo ? [0, 0.075, 0.148] : [0];
+    const t0 = Math.max(ctx.currentTime + 0.02, startTime);
+    const hits = tremolo ? [0, 0.115] : [0];
 
     for (let hIdx = 0; hIdx < hits.length; hIdx++) {
       const at = t0 + hits[hIdx];
-      const v = velocity * (hIdx === 0 ? 1 : 0.72 - hIdx * 0.12);
-      const dur = tremolo ? 0.65 : 1.35;
+      const v = velocity * (hIdx === 0 ? 1 : 0.68);
+      const dur = tremolo ? 0.78 : 1.35;
+      const stopAt = at + dur + 0.06;
 
+      // Warm triangle fundamental + pure sine harmonic (zero harsh sawtooth edge)
       const osc1 = ctx.createOscillator();
-      osc1.type = 'sawtooth';
+      osc1.type = 'triangle';
       osc1.frequency.setValueAtTime(freq, at);
 
       const osc2 = ctx.createOscillator();
-      osc2.type = 'triangle';
+      osc2.type = 'sine';
       osc2.frequency.setValueAtTime(freq * 2, at);
 
-      // Pear-wood soundboard resonant formant filter
-      const bodyFilter = ctx.createBiquadFilter();
-      bodyFilter.type = 'bandpass';
-      bodyFilter.frequency.setValueAtTime(Math.min(3600, Math.max(820, freq * 2.4)), at);
-      bodyFilter.Q.value = 1.65;
+      const osc3 = ctx.createOscillator();
+      osc3.type = 'sine';
+      osc3.frequency.setValueAtTime(freq * 3, at);
 
+      // Warm pear-wood soundboard lowpass shaping
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.setValueAtTime(Math.min(5400, freq * 6.5), at);
-      lp.frequency.exponentialRampToValueAtTime(Math.max(380, freq * 1.7), at + 0.24);
+      lp.frequency.setValueAtTime(Math.min(3600, freq * 4.6), at);
+      lp.frequency.exponentialRampToValueAtTime(Math.max(360, freq * 1.55), at + 0.32);
+      lp.Q.value = 1.1;
 
       const env = ctx.createGain();
-      env.gain.setValueAtTime(0.0001, at);
-      env.gain.linearRampToValueAtTime(v, at + 0.003);
-      env.gain.exponentialRampToValueAtTime(v * 0.24, at + 0.18);
-      env.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+      env.gain.setValueAtTime(0, at);
+      env.gain.linearRampToValueAtTime(v, at + 0.018);
+      env.gain.exponentialRampToValueAtTime(Math.max(0.0005, v * 0.28), at + 0.24);
+      env.gain.exponentialRampToValueAtTime(0.0002, at + dur);
+      env.gain.linearRampToValueAtTime(0, stopAt - 0.02);
 
+      const g1 = ctx.createGain();
+      g1.gain.value = 0.76;
       const g2 = ctx.createGain();
-      g2.gain.value = 0.35;
+      g2.gain.value = 0.28;
+      const g3 = ctx.createGain();
+      g3.gain.value = 0.08;
 
-      osc1.connect(bodyFilter);
+      osc1.connect(g1);
       osc2.connect(g2);
-      g2.connect(bodyFilter);
-      bodyFilter.connect(lp);
+      osc3.connect(g3);
+      g1.connect(lp);
+      g2.connect(lp);
+      g3.connect(lp);
       lp.connect(env);
       env.connect(bgmBus);
 
-      // Crisp fingernail/plectrum bite transient
+      // Subtle ultra-soft 0.06 silk string touch with 15ms smooth attack/decay
       if (noiseBuffer) {
         const snap = ctx.createBufferSource();
         snap.buffer = noiseBuffer;
         const bp = ctx.createBiquadFilter();
         bp.type = 'bandpass';
-        bp.frequency.value = 2650 + nextRand() * 600;
-        bp.Q.value = 2.8;
+        bp.frequency.value = 1950 + nextRand() * 350;
+        bp.Q.value = 2.0;
         const ng = ctx.createGain();
-        ng.gain.setValueAtTime(v * 0.38, at);
-        ng.gain.exponentialRampToValueAtTime(0.0001, at + 0.014);
+        ng.gain.setValueAtTime(0, at);
+        ng.gain.linearRampToValueAtTime(v * 0.06, at + 0.008);
+        ng.gain.linearRampToValueAtTime(0, at + 0.023);
         snap.connect(bp);
         bp.connect(ng);
         ng.connect(bgmBus);
-        snap.start(at, nextRand() * 1.4, 0.025);
+        snap.start(at, nextRand() * 1.8, 0.035);
       }
 
       osc1.start(at);
       osc2.start(at);
-      osc1.stop(at + dur + 0.04);
-      osc2.stop(at + dur + 0.04);
+      osc3.start(at);
+      osc1.stop(stopAt);
+      osc2.stop(stopAt);
+      osc3.stop(stopAt);
     }
   }
 
@@ -1053,20 +1099,22 @@ export function createImperialAudioEngine(options = {}) {
     const t0 = Math.max(ctx.currentTime + 0.02, startTime);
     const notes = [scale[3], scale[5] || scale[2], scale[7] || scale[4]];
     for (let i = 0; i < notes.length; i++) {
-      const at = t0 + i * (0.14 + nextRand() * 0.06);
+      const at = t0 + i * (0.18 + nextRand() * 0.08);
       const hz = notes[i] * (notes[i] < 440 ? 2 : 1);
+      const stopAt = at + 1.52;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.setValueAtTime(hz * 0.992, at);
-      osc.frequency.exponentialRampToValueAtTime(hz, at + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(hz, at + 0.05);
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.linearRampToValueAtTime(0.095 - i * 0.015, at + 0.012);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 1.45);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(0.08 - i * 0.012, at + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0002, at + 1.45);
+      g.gain.linearRampToValueAtTime(0, stopAt - 0.02);
       osc.connect(g);
       g.connect(bgmBus);
       osc.start(at);
-      osc.stop(at + 1.52);
+      osc.stop(stopAt);
     }
   }
 
@@ -1078,23 +1126,25 @@ export function createImperialAudioEngine(options = {}) {
     const t0 = Math.max(ctx.currentTime + 0.02, startTime);
 
     function fireWoodBang(at, amp) {
+      const stopAt = at + 0.14;
       const o1 = ctx.createOscillator();
       o1.type = 'triangle';
-      o1.frequency.setValueAtTime(940, at);
-      o1.frequency.exponentialRampToValueAtTime(760, at + 0.045);
+      o1.frequency.setValueAtTime(920, at);
+      o1.frequency.exponentialRampToValueAtTime(750, at + 0.05);
 
       const o2 = ctx.createOscillator();
       o2.type = 'sine';
-      o2.frequency.setValueAtTime(1560, at);
+      o2.frequency.setValueAtTime(1520, at);
 
       const lp = ctx.createBiquadFilter();
       lp.type = 'lowpass';
-      lp.frequency.value = 1850; // Soft distant air attenuation
+      lp.frequency.value = 1700; // Soft distant air attenuation
 
       const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, at);
-      g.gain.linearRampToValueAtTime(amp, at + 0.003);
-      g.gain.exponentialRampToValueAtTime(0.0001, at + 0.085);
+      g.gain.setValueAtTime(0, at);
+      g.gain.linearRampToValueAtTime(amp, at + 0.018);
+      g.gain.exponentialRampToValueAtTime(0.0002, at + 0.095);
+      g.gain.linearRampToValueAtTime(0, stopAt - 0.02);
 
       o1.connect(lp);
       o2.connect(lp);
@@ -1102,17 +1152,17 @@ export function createImperialAudioEngine(options = {}) {
       g.connect(bgmBus);
       o1.start(at);
       o2.start(at);
-      o1.stop(at + 0.11);
-      o2.stop(at + 0.11);
+      o1.stop(stopAt);
+      o2.stop(stopAt);
     }
 
     // Two gentle distant wooden clapper beats ("梆—梆")
-    fireWoodBang(t0, 0.11);
-    fireWoodBang(t0 + 0.34, 0.09);
+    fireWoodBang(t0, 0.09);
+    fireWoodBang(t0 + 0.36, 0.075);
 
     // Distant muted brass hand-gong ("铛…")
-    playBianzhongBell(IMPERIAL_AUDIO_NOTES.E3, t0 + 0.68, {
-      velocity: 0.075,
+    playBianzhongBell(IMPERIAL_AUDIO_NOTES.E3, t0 + 0.72, {
+      velocity: 0.065,
       duration: 2.8,
       targetBus: bgmBus,
     });
@@ -1128,18 +1178,20 @@ export function createImperialAudioEngine(options = {}) {
     }
 
     const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[state.mood] || IMPERIAL_AUDIO_MOOD_CONFIGS.map;
+    const minMs = Math.max(4200, cfg.phraseMinMs || 4200);
+    const maxMs = Math.max(minMs + 400, Math.min(6800, cfg.phraseMaxMs || 6800));
 
     if (ctx && ctx.state === 'running' && !state.muted && !tabHidden) {
       phraseCounter += 1;
-      const now = ctx.currentTime + 0.05;
+      const now = ctx.currentTime + 0.28;
       const motif = pick(cfg.motifs);
       const scale = cfg.scale;
 
       // Grounding bass open-string pluck
-      if (phraseCounter % 2 === 1 || nextRand() < 0.65) {
+      if (phraseCounter % 2 === 1 || nextRand() < 0.55) {
         const bassHz = pick(cfg.bass);
         playGuqinNote(bassHz, now, {
-          velocity: state.mood === 'palace' ? 0.2 : 0.31,
+          velocity: state.mood === 'palace' ? 0.17 : 0.24,
           duration: 3.4,
           harmonic: false,
           slide: 'none',
@@ -1147,19 +1199,19 @@ export function createImperialAudioEngine(options = {}) {
         });
       }
 
-      // Expressive pentatonic guqin / pipa melody phrase
-      let cursor = now + 0.12;
-      const stepCount = Math.min(motif.length, 3 + Math.floor(nextRand() * 3));
+      // Expressive serene pentatonic guqin / pipa melody phrase (max 3-4 notes)
+      let cursor = now + 0.18;
+      const stepCount = Math.min(4, Math.min(motif.length, 3 + Math.floor(nextRand() * 2)));
       const usePipaLead = Boolean(cfg.pipaChance && nextRand() < cfg.pipaChance);
       for (let i = 0; i < stepCount; i++) {
         const idx = motif[i] % scale.length;
         const hz = scale[idx];
         if (usePipaLead) {
           playPipaNote(hz, cursor, {
-            velocity: 0.22 * (0.85 + nextRand() * 0.25),
-            tremolo: i === stepCount - 1 && nextRand() < 0.42,
+            velocity: 0.19 * (0.85 + nextRand() * 0.22),
+            tremolo: i === stepCount - 1 && nextRand() < 0.32,
           });
-          cursor += 0.32 + nextRand() * 0.34;
+          cursor += 0.44 + nextRand() * 0.34;
         } else {
           const useHarmonic = nextRand() < cfg.harmonicChance;
           const slideRoll = nextRand();
@@ -1169,52 +1221,43 @@ export function createImperialAudioEngine(options = {}) {
               ? 'up'
               : slideRoll < 0.34
                 ? 'down'
-                : slideRoll < 0.52
+                : slideRoll < 0.5
                   ? 'vibrato'
                   : 'none';
 
           playGuqinNote(hz, cursor, {
-            velocity: (useHarmonic ? 0.24 : 0.3) * (0.85 + nextRand() * 0.28),
-            duration: useHarmonic ? 2.9 : 2.3 + nextRand() * 1.2,
+            velocity: (useHarmonic ? 0.21 : 0.25) * (0.86 + nextRand() * 0.22),
+            duration: useHarmonic ? 2.9 : 2.4 + nextRand() * 1.1,
             harmonic: useHarmonic,
             slide,
             tone: cfg.guqinTone,
           });
-          cursor += (state.mood === 'war' ? 0.36 : 0.48) + nextRand() * 0.42;
+          cursor += (state.mood === 'war' ? 0.46 : 0.58) + nextRand() * 0.38;
         }
       }
 
-      // Afternoon imperial garden water-ripple harmonics (御花园水韵)
+      // Choose at most one subtle atmospheric ornament per phrase so voices stay clean & serene
       if (cfg.waterRippleChance && nextRand() < cfg.waterRippleChance) {
-        playWaterRippleCascade(now + 1.15 + nextRand() * 0.6, scale);
-      }
-
-      // Haunting Dongxiao phrase overlay
-      if (nextRand() < cfg.xiaoChance) {
+        playWaterRippleCascade(now + 1.45 + nextRand() * 0.5, scale);
+      } else if (nextRand() < cfg.xiaoChance) {
         const xiaoIdx = Math.min(scale.length - 1, Math.max(2, pick(motif)));
         const xiaoHz = scale[xiaoIdx] * (scale[xiaoIdx] < 180 ? 2 : 1);
-        playDongxiaoNote(xiaoHz, now + 0.65 + nextRand() * 0.5, {
-          velocity: state.mood === 'shadow' ? 0.12 : 0.15,
-          duration: 3.1 + nextRand() * 1.4,
+        playDongxiaoNote(xiaoHz, now + 0.85 + nextRand() * 0.45, {
+          velocity: state.mood === 'shadow' ? 0.1 : 0.13,
+          duration: 3.1 + nextRand() * 1.2,
         });
-      }
-
-      // Distant bronze Bianzhong resonance
-      if (nextRand() < cfg.bellChance) {
+      } else if (nextRand() < cfg.bellChance) {
         const bellHz = pick([IMPERIAL_AUDIO_NOTES.F3, IMPERIAL_AUDIO_NOTES.C4, IMPERIAL_AUDIO_NOTES.G3, IMPERIAL_AUDIO_NOTES.D3]);
-        playBianzhongBell(bellHz, now + 0.2 + nextRand() * 0.8, {
-          velocity: state.mood === 'court' ? 0.19 : 0.11,
-          duration: 4.1,
+        playBianzhongBell(bellHz, now + 0.35 + nextRand() * 0.7, {
+          velocity: state.mood === 'court' ? 0.16 : 0.1,
+          duration: 3.9,
         });
-      }
-
-      // Distant Ming Beijing night-watchman clapper & gong (微服夜行/夜宴远方轻打更)
-      if (cfg.nightWatchChance && phraseCounter % 3 === 0 && nextRand() < cfg.nightWatchChance + 0.25) {
-        playNightWatchClapper(now + 1.4 + nextRand() * 0.5);
+      } else if (cfg.nightWatchChance && phraseCounter % 3 === 0 && nextRand() < cfg.nightWatchChance + 0.25) {
+        playNightWatchClapper(now + 1.55 + nextRand() * 0.45);
       }
     }
 
-    const delayMs = cfg.phraseMinMs + Math.floor(nextRand() * (cfg.phraseMaxMs - cfg.phraseMinMs));
+    const delayMs = minMs + Math.floor(nextRand() * (maxMs - minMs));
     phraseTimer = setTimeout(scheduleNextPhrase, delayMs);
   }
 
@@ -1227,24 +1270,24 @@ export function createImperialAudioEngine(options = {}) {
 
     const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[state.mood];
     if (cfg && cfg.drumCadence && ctx && ctx.state === 'running' && !state.muted && !tabHidden) {
-      const now = ctx.currentTime + 0.03;
+      const now = ctx.currentTime + 0.24;
       // 4-step ominous frontier cadence: DONG ... dong-da ... DONG ...
       const step = drumBeatStep % 4;
       drumBeatStep += 1;
       if (step === 0) {
-        playWarDrumHit(now, { velocity: 0.36, accent: true });
+        playWarDrumHit(now, { velocity: 0.3, accent: true });
       } else if (step === 2) {
-        playWarDrumHit(now, { velocity: 0.25, accent: false });
-        playWarDrumHit(now + 0.26, { velocity: 0.31, accent: true });
-      } else if (step === 3 && nextRand() < 0.45) {
-        playWarDrumHit(now + 0.14, { velocity: 0.19, accent: false });
+        playWarDrumHit(now, { velocity: 0.21, accent: false });
+        playWarDrumHit(now + 0.3, { velocity: 0.26, accent: true });
+      } else if (step === 3 && nextRand() < 0.4) {
+        playWarDrumHit(now + 0.16, { velocity: 0.16, accent: false });
       }
-      drumTimer = setTimeout(scheduleWarDrums, 780);
+      drumTimer = setTimeout(scheduleWarDrums, 960);
       return;
     }
 
     // Idle check when not in war mood
-    drumTimer = setTimeout(scheduleWarDrums, 1200);
+    drumTimer = setTimeout(scheduleWarDrums, 1400);
   }
 
   function startScheduler() {
@@ -1785,21 +1828,21 @@ export function createImperialAudioEngine(options = {}) {
       // Gentle atmospheric transition cue when shifting across distinct halls
       if (ctx.state === 'running' && !state.muted && !tabHidden && prevMood !== nextMood) {
         const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[nextMood];
-        const t0 = ctx.currentTime + 0.06;
+        const t0 = ctx.currentTime + 0.14;
         if (nextMood === 'court') {
-          playBianzhongBell(IMPERIAL_AUDIO_NOTES.F3, t0, { velocity: 0.14, duration: 3.2 });
+          playBianzhongBell(IMPERIAL_AUDIO_NOTES.F3, t0, { velocity: 0.13, duration: 3.2 });
         } else if (nextMood === 'palace') {
-          playGuqinNote(IMPERIAL_AUDIO_NOTES.G4, t0, { velocity: 0.22, duration: 2.8, harmonic: true });
-          playGuqinNote(IMPERIAL_AUDIO_NOTES.C5, t0 + 0.36, { velocity: 0.2, duration: 2.8, harmonic: true });
+          playGuqinNote(IMPERIAL_AUDIO_NOTES.G4, t0, { velocity: 0.19, duration: 2.8, harmonic: true });
+          playGuqinNote(IMPERIAL_AUDIO_NOTES.C5, t0 + 0.4, { velocity: 0.17, duration: 2.8, harmonic: true });
         } else if (nextMood === 'garden') {
           playWaterRippleCascade(t0, cfg.scale);
         } else if (nextMood === 'night_street') {
-          playPipaNote(IMPERIAL_AUDIO_NOTES.A3, t0, { velocity: 0.2, tremolo: false });
-          playPipaNote(IMPERIAL_AUDIO_NOTES.E4, t0 + 0.22, { velocity: 0.18, tremolo: true });
+          playPipaNote(IMPERIAL_AUDIO_NOTES.A3, t0, { velocity: 0.17, tremolo: false });
+          playPipaNote(IMPERIAL_AUDIO_NOTES.E4, t0 + 0.28, { velocity: 0.15, tremolo: false });
         } else if (nextMood === 'war') {
-          playWarDrumHit(t0, { velocity: 0.28, accent: true });
+          playWarDrumHit(t0, { velocity: 0.24, accent: true });
         } else if (cfg && cfg.scale.length > 0) {
-          playGuqinNote(cfg.scale[0], t0, { velocity: 0.22, duration: 2.6, tone: cfg.guqinTone });
+          playGuqinNote(cfg.scale[0], t0, { velocity: 0.19, duration: 2.6, tone: cfg.guqinTone });
         }
       }
     }
@@ -1971,7 +2014,6 @@ export function createImperialAudioEngine(options = {}) {
     bgmBus = null;
     sfxBus = null;
     reverbSend = null;
-    reverbNode = null;
     windSource = null;
     windFilter = null;
     windGain = null;

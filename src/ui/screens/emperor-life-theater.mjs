@@ -476,11 +476,40 @@ function emperorLifeFormatSimpleMonth(monthNum) {
   return typeof formatLunarMonth === 'function' ? formatLunarMonth(monthNum || 11) : `${monthNum || 11}月`;
 }
 
-function emperorLifeFormatTopDate(cal, dayNumber, periodLabel) {
+function emperorLifeFormatTopDate(cal, weekOfMonth, periodLabel) {
   const era = cal?.eraName || '崇祯';
   const yr = typeof formatEraYearLabel === 'function' ? formatEraYearLabel(cal?.eraYear || 1) : `${cal?.eraYear || 1}年`;
   const mo = emperorLifeFormatSimpleMonth(cal?.month || 11);
-  return `${era}${yr} ${mo} · 第${dayNumber}日 · ${periodLabel}`;
+  return `${era}${yr} ${mo} · 第${weekOfMonth}周 · ${periodLabel}`;
+}
+
+function emperorLifeClassifyImpactPill(text) {
+  const s = String(text || '').trim();
+  const hasLeadingEmoji = /^[\u{1F300}-\u{1FAFF}\u{2600}-\u{27BF}]/u.test(s);
+  const hasMinus = /[-－−]\s*\d|下降|减少|跌|怒|流失|扣|损|亏/.test(s);
+  const hasPlus = /[+＋]\s*\d|提升|大振|增|获|追|补|喜|倾心/.test(s);
+  const isBadMetric = /贪腐|劳心|戒心|醋意|嫉妒|欠饷|危机|怨/.test(s);
+
+  let tone = 'gold';
+  if (isBadMetric && hasMinus) tone = 'jade';
+  else if (isBadMetric && hasPlus) tone = 'crimson';
+  else if (hasMinus) tone = 'crimson';
+  else if (/圣眷|好感|亲密|信赖|民心|军心|龙体|威望|恩宠|和睦|归心/.test(s)) tone = 'jade';
+  else if (/银|两|内帑|国库|太仓|饷|粮|赋|税/.test(s)) tone = 'gold';
+  else if (hasPlus) tone = 'jade';
+
+  let prefix = '';
+  if (!hasLeadingEmoji) {
+    if (/银|两|内帑|国库|太仓|饷|赋|税/.test(s)) prefix = '💰 ';
+    else if (/圣眷|好感|亲密|恩宠|信赖/.test(s)) prefix = '💗 ';
+    else if (/贪腐|暗账|把柄|厂卫|密/.test(s)) prefix = '🕵 ';
+    else if (/军|兵|战|边|粮/.test(s)) prefix = '⚔ ';
+    else if (/民心|自耕农|流民/.test(s)) prefix = '🌾 ';
+    else if (/劳心|龙体|安康/.test(s)) prefix = '🌿 ';
+    else if (/威望|帝威|心术|圣学|武略|玄修/.test(s)) prefix = '✦ ';
+  }
+
+  return { tone, label: `${prefix}${s}` };
 }
 
 function emperorLifeExtractEffects(raw) {
@@ -617,6 +646,11 @@ function emperorLifeNormalizeView(data) {
   const sleepDream = ev.sleepDream || emp.sleepDream || null;
   const dailyLog = Array.isArray(ev.dailyLog || emp.dailyLog) ? ev.dailyLog || emp.dailyLog : [];
   const dayNumber = Math.max(1, Number(ev.dayNumber ?? emp.dayNumber ?? 1) || 1);
+  const rawWeekOfMonth = Number(ev.weekOfMonth ?? emp.weekOfMonth);
+  const weekOfMonth =
+    Number.isFinite(rawWeekOfMonth) && rawWeekOfMonth >= 1
+      ? Math.min(4, Math.max(1, Math.round(rawWeekOfMonth)))
+      : Math.min(4, Math.floor((dayNumber - 1) / 7) + 1);
 
   return {
     name: ev.name || emp.name || '朱由检',
@@ -654,6 +688,7 @@ function emperorLifeNormalizeView(data) {
     sleepDream,
     dailyLog,
     dayNumber,
+    weekOfMonth,
     absentCourtStreak: Math.max(0, Number(ev.absentCourtStreak ?? emp.absentCourtStreak ?? 0) || 0),
     haremDaysStreak: Math.max(0, Number(ev.haremDaysStreak ?? emp.haremDaysStreak ?? 0) || 0),
   };
@@ -2320,9 +2355,10 @@ const EMPEROR_LIFE_THEATER_CSS = `
 }
 .tm12-scroll-title {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   gap: 8px;
   min-width: 0;
+  flex-wrap: wrap;
 }
 .tm12-scroll-title strong {
   font-size: 16px;
@@ -2330,10 +2366,78 @@ const EMPEROR_LIFE_THEATER_CSS = `
   color: #221911;
   white-space: nowrap;
 }
-.tm12-scroll-source {
-  font-size: 12px;
-  color: #745B3E;
+.tm12-status-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
   white-space: nowrap;
+}
+.tm12-status-badge.llm {
+  background: rgba(34, 102, 86, 0.14);
+  border: 1px solid rgba(36, 114, 94, 0.45);
+  color: #1B5B4B;
+}
+.tm12-status-badge.fallback {
+  background: rgba(188, 112, 18, 0.16);
+  border: 1px solid rgba(188, 112, 18, 0.56);
+  color: #8E4B0A;
+  cursor: pointer;
+}
+.tm12-status-badge.fallback:hover:enabled {
+  background: rgba(188, 112, 18, 0.28);
+}
+.tm12-fallback-banner {
+  flex: none;
+  margin: 8px 16px 0;
+  padding: 7px 11px;
+  background: rgba(196, 122, 24, 0.13);
+  border: 1px solid rgba(186, 112, 20, 0.42);
+  border-left: 3px solid #B86B14;
+  border-radius: 4px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: #6B3C0C;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.tm12-impact-strip {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 3px;
+}
+.tm12-impact-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+.tm12-impact-pill.jade {
+  background: rgba(30, 108, 88, 0.13);
+  border: 1px solid rgba(34, 116, 94, 0.42);
+  color: #165445;
+}
+.tm12-impact-pill.gold {
+  background: rgba(176, 124, 34, 0.15);
+  border: 1px solid rgba(176, 124, 34, 0.45);
+  color: #6E470A;
+}
+.tm12-impact-pill.crimson {
+  background: rgba(164, 34, 27, 0.12);
+  border: 1px solid rgba(164, 34, 27, 0.42);
+  color: #8E1B14;
 }
 .tm12-scroll-head-actions {
   display: flex;
@@ -2732,7 +2836,7 @@ export function createEmperorLifeScreens({
     const cal = data?.calendar || {};
     const dynastyName = String(cal.dynastyName || data?.dynastyName || '大明');
     const dynastySealText = dynastyName.slice(0, 2);
-    const topDateLabel = emperorLifeFormatTopDate(cal, ev.dayNumber, ev.periodLabel);
+    const topDateLabel = emperorLifeFormatTopDate(cal, ev.weekOfMonth, ev.periodLabel);
 
     const ministers = Object.values(data?.courtView?.ministers || {});
     const activeMinisters = ministers.filter(m => m.officeId);
@@ -2912,7 +3016,7 @@ export function createEmperorLifeScreens({
       setLocalNotice('');
       const cost = Number(venue.energyCost ?? 1);
       if (ev.energy < cost && cost > 0) {
-        setLocalNotice('今日精力已略显不足，您仍可随心移驾，或点击右下角「安寝进入次日」恢复精力。');
+        setLocalNotice('本周精力已略显不足，您仍可随心移驾，或点击右下角「安寝 · 推进一周」恢复精力。');
       }
 
       const payload = { venueId: venue.id };
@@ -3000,7 +3104,7 @@ export function createEmperorLifeScreens({
       {
         id: 'hall_debate',
         title: '奉天殿 · 早朝听政',
-        desc: '六部奏事、当廷批奏、百官廷议，也可全权委政丞相或罢朝',
+        desc: '临轩受百官劝谏、御前自由宣谕、当廷批奏与六部司务',
         seal: '朝',
         art: 'bg_22_forbidden_city_hall.jpg',
         badge: govBadge,
@@ -3328,11 +3432,11 @@ export function createEmperorLifeScreens({
           ),
           h(
             'div',
-            { className: 'tm11-time-pill', title: '行动会自动推进时辰，也可点击右侧箭头手动推进一个时段' },
+            { className: 'tm11-time-pill', title: '每周四重节奏，安寝推进一周，满四周自动进入下月结报' },
             h(
               'span',
               null,
-              `${cal.eraName || '崇祯'}${typeof formatEraYearLabel === 'function' ? formatEraYearLabel(cal.eraYear || 1) : `${cal.eraYear || 1}年`} ${emperorLifeFormatSimpleMonth(cal.month || 11)} · 第${ev.dayNumber}日 · `,
+              `${cal.eraName || '崇祯'}${typeof formatEraYearLabel === 'function' ? formatEraYearLabel(cal.eraYear || 1) : `${cal.eraYear || 1}年`} ${emperorLifeFormatSimpleMonth(cal.month || 11)} · 第${ev.weekOfMonth}周 · `,
               h('span', { className: 'tm11-time-period' }, ev.periodLabel)
             ),
             h(
@@ -3445,7 +3549,7 @@ export function createEmperorLifeScreens({
             {
               type: 'button',
               className: 'tm11-stat-pill' + (ev.energy <= 1 ? ' warn' : ''),
-              title: '今日行动精力，安寝进入次日即可回满',
+              title: '本周行动精力，安寝推进一周即可回满',
               onClick: () => {
                 fireSfx('click', props);
                 setLeftTab('todo');
@@ -4363,9 +4467,9 @@ export function createEmperorLifeScreens({
               className: 'tm11-footer-btn sleep',
               disabled: busy,
               onClick: handleSleepAndDream,
-              title: '回寝宫安寝，恢复精力、触发梦兆并进入次日',
+              title: '安寝恢复满精力并推进一周；满4周自动进入下月结报',
             },
-            '☾ 安寝进入次日'
+            '☾ 安寝 · 推进一周'
           ),
           h(
             'button',
@@ -4925,10 +5029,8 @@ export function createEmperorLifeScreens({
       scene.summary ||
       `是日圣驾游历${scene.venueTitle || venueMeta?.title || '宫苑'}，与${partnerName}深谈数合，起居注已录其始末。`;
 
-    const aiSourceBadge =
-      scene.source === 'llm' || scene.source === 'agent' || scene.directorSource === 'llm'
-        ? '在线模型 · 角色子代理'
-        : '本地演义';
+    const isLiveLlm = scene.source === 'llm' || scene.source === 'agent' || scene.directorSource === 'llm';
+    const aiFallbackReason = String(scene.aiFallbackReason || latestTurn?.aiFallbackReason || '').trim();
 
     const sceneVersions = Array.isArray(scene.versions) && scene.versions.length > 0 ? scene.versions : [];
     const activeVerIdx = Math.max(
@@ -5093,7 +5195,21 @@ export function createEmperorLifeScreens({
                 'div',
                 { className: 'tm12-scroll-title' },
                 h('strong', null, `${partnerName} · ${partnerTitle}`),
-                h('span', { className: 'tm12-scroll-source' }, aiSourceBadge)
+                isLiveLlm
+                  ? h('span', { className: 'tm12-status-badge llm', title: '由酒馆实时大模型直写演绎' }, '✨ 实时 AI 演绎')
+                  : h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm12-status-badge fallback',
+                        disabled: busy || isConcluded,
+                        title: aiFallbackReason || '模型未响应，点此可重写重试',
+                        onClick: () => {
+                          if (!busy && !isConcluded) handleTavernAction('regenerate');
+                        },
+                      },
+                      '⚠ 本地兜底'
+                    )
               ),
               h(
                 'div',
@@ -5132,6 +5248,27 @@ export function createEmperorLifeScreens({
               )
             ),
 
+            // Transparent AI Fallback Notice Banner when model fell back offline
+            !isLiveLlm && aiFallbackReason
+              ? h(
+                  'div',
+                  { className: 'tm12-fallback-banner', role: 'status' },
+                  h('span', null, `⚠ 本回合已回退至本地兜底演绎：${aiFallbackReason}`),
+                  !isConcluded
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tm12-paper-link active',
+                          disabled: busy,
+                          onClick: () => handleTavernAction('regenerate'),
+                        },
+                        '↻ 重试 AI'
+                      )
+                    : null
+                )
+              : null,
+
             // Optional Inline Heart-Reading Slip
             insightOpen
               ? h(
@@ -5168,6 +5305,11 @@ export function createEmperorLifeScreens({
                 const pText = turn.playerAction?.text || turn.playerSpeech || '';
                 const sDir = isLatest ? stageDirection : turn.stageDirection || '';
                 const prose = isLatest ? dialogueText : turn.npcSpeech || turn.text || '';
+                const turnEffects = emperorLifeExtractEffects(
+                  turn.worldEffectsSummary ||
+                    turn.effects ||
+                    (isLatest ? scene.worldEffectsSummary || scene.effectsSummary : null)
+                );
                 return h(
                   'article',
                   { key: `${turn.turn || idx}-${idx}`, className: 'tm12-story-turn' },
@@ -5206,6 +5348,22 @@ export function createEmperorLifeScreens({
                         )
                       )
                     : h('div', { className: 'tm12-prose-body tm12-dialogue-text' }, prose),
+
+                  // Crisp Dialogue Impact Pills right underneath each NPC turn
+                  turnEffects.length > 0
+                    ? h(
+                        'div',
+                        { className: 'tm12-impact-strip', 'aria-label': '对话实效回响' },
+                        turnEffects.map((effText, eIdx) => {
+                          const pill = emperorLifeClassifyImpactPill(effText);
+                          return h(
+                            'span',
+                            { key: eIdx, className: `tm12-impact-pill ${pill.tone}` },
+                            pill.label
+                          );
+                        })
+                      )
+                    : null,
 
                   // Micro-Tools right under the latest reply
                   isLatest && !isConcluded && !editingProse
@@ -5286,10 +5444,7 @@ export function createEmperorLifeScreens({
                             },
                             '✎ 改文'
                           )
-                        ),
-                        effectTags.length > 0
-                          ? h('span', { style: { fontSize: '12px', color: '#8A6B46' } }, effectTags[0])
-                          : null
+                        )
                       )
                     : null
                 );

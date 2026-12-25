@@ -8,6 +8,7 @@ import {
   generateRandomEncounter,
   generateAudienceResponse,
   generateCourtDebate,
+  generateMorningCourtAudience,
   generateHistorianPolish,
   designCustomReformNode,
   composeImperialDream,
@@ -122,11 +123,151 @@ export const INTENT_KINDS = Object.freeze({
   COMPILE_TEMPLE_VERDICT: 'COMPILE_TEMPLE_VERDICT',
   UPDATE_AI_CONFIG: 'UPDATE_AI_CONFIG',
   CONVENE_COURT_DEBATE: 'CONVENE_COURT_DEBATE',
+  SPEAK_IN_MORNING_COURT: 'SPEAK_IN_MORNING_COURT',
+  RECRUIT_GARRISON_TROOPS: 'RECRUIT_GARRISON_TROOPS',
+  TRAIN_EQUIP_GARRISON: 'TRAIN_EQUIP_GARRISON',
+  LAUNCH_GARRISON_OFFENSIVE: 'LAUNCH_GARRISON_OFFENSIVE',
   DELEGATE_COURT_GOVERNANCE: 'DELEGATE_COURT_GOVERNANCE',
   MORNING_COURT_ACTION: 'MORNING_COURT_ACTION',
   AUDIENCE_SPEAK: 'AUDIENCE_SPEAK',
   END_MONTH: 'END_MONTH',
 });
+
+async function runMonthlySettlementPipeline({
+  engine,
+  workingState,
+  gameId,
+  agent,
+  acceptAgent,
+}) {
+  const beforePerceived = engine.project(workingState);
+  const { state: settledState, turnReport } = engine.endMonthlyTurn(workingState);
+  let finalState = settledState;
+  const extraEvents = [];
+
+  // 7a. Deterministic Monthly Macro Realm Pulse (agriculture/trade/river/frontier/scholarly monthly developments)
+  const realmPulse = simulateMonthlyRealmPulse(
+    beforePerceived,
+    engine.project(finalState),
+    turnReport.events
+  );
+  if (realmPulse && Array.isArray(realmPulse.ops) && realmPulse.ops.length > 0) {
+    const pulseRes = engine.executeOperations(finalState, realmPulse.ops, {
+      actorRole: ACTOR_ROLES.SYSTEM,
+    });
+    if (pulseRes.committed) {
+      finalState = pulseRes.state;
+      extraEvents.push(...pulseRes.events);
+    }
+  }
+
+  // 7b. Inject 1 fresh Emergent Twist Memorial (or detonate due Foreshadow Thread!) & Comprehensive Monthly Gazette
+  const settledPerceived = engine.project(finalState);
+  const seenTwistIds = Array.isArray(finalState.chronicle?.seenTwistIds)
+    ? finalState.chronicle.seenTwistIds
+    : [];
+  const dueForeshadow = tryDetonateDueForeshadow(finalState, { tickDays: true });
+  let emergent;
+  let polishedCommentary = null;
+  const monthAiCfg = finalState.emperor?.aiConfig || null;
+  if (dueForeshadow?.memorial) {
+    emergent = {
+      memorial: dueForeshadow.memorial,
+      twistId: dueForeshadow.memorial.templateId,
+      source: 'foreshadow_payoff',
+    };
+    const resFs = engine.executeOperations(
+      finalState,
+      [{ type: 'PLANT_FORESHADOW_THREAD', resolveThreadId: dueForeshadow.thread.id }],
+      { actorRole: ACTOR_ROLES.SYSTEM }
+    );
+    if (resFs.committed) finalState = resFs.state;
+    if (typeof agent === 'function') {
+      polishedCommentary = await generateHistorianPolish(settledPerceived, {
+        gameId,
+        agent,
+        acceptAgent,
+        aiConfig: monthAiCfg,
+      });
+    }
+  } else if (typeof agent === 'function') {
+    [emergent, polishedCommentary] = await Promise.all([
+      generateEmergentMonthlyMemorial(settledPerceived, turnReport.events, {
+        gameId,
+        agent,
+        acceptAgent,
+        seenTwistIds,
+        aiConfig: monthAiCfg,
+      }),
+      generateHistorianPolish(settledPerceived, {
+        gameId,
+        agent,
+        acceptAgent,
+        aiConfig: monthAiCfg,
+      }),
+    ]);
+  } else {
+    emergent = await generateEmergentMonthlyMemorial(settledPerceived, turnReport.events, {
+      gameId,
+      agent,
+      acceptAgent,
+      seenTwistIds,
+      aiConfig: monthAiCfg,
+    });
+  }
+
+  if (emergent?.memorial) {
+    const memRes = engine.executeOperations(
+      finalState,
+      [{ type: 'INJECT_EMERGENT_MEMORIAL', memorial: emergent.memorial }],
+      { actorRole: ACTOR_ROLES.SYSTEM }
+    );
+    if (memRes.committed) {
+      finalState = memRes.state;
+      extraEvents.push(...memRes.events);
+    }
+  }
+
+  const postMemoPerceived = engine.project(finalState);
+  const gazette = buildMonthlyGazette(postMemoPerceived, [...turnReport.events, ...extraEvents], {
+    beforePerceivedView: beforePerceived,
+    emergentMemorial: emergent?.memorial || null,
+    realmPulse,
+    source: emergent?.source || 'offline_deck',
+  });
+  const gazRes = engine.executeOperations(
+    finalState,
+    [
+      {
+        type: 'RECORD_MONTHLY_GAZETTE',
+        gazette,
+        seenTwistId: emergent?.twistId || null,
+      },
+    ],
+    { actorRole: ACTOR_ROLES.SYSTEM }
+  );
+  if (gazRes.committed) {
+    finalState = gazRes.state;
+    extraEvents.push(...gazRes.events);
+  }
+
+  if (polishedCommentary) {
+    const polRes = engine.executeOperations(
+      finalState,
+      [{ type: 'APPEND_HISTORIAN_COMMENTARY', commentary: polishedCommentary }],
+      { actorRole: ACTOR_ROLES.SYSTEM }
+    );
+    if (polRes.committed) finalState = polRes.state;
+  }
+
+  return {
+    state: finalState,
+    events: [...turnReport.events, ...extraEvents],
+    turnReport,
+    aiAdvisorHints: buildAiImperialCounsel(engine.project(finalState)),
+    turnEnd: true,
+  };
+}
 
 export async function dispatchPlayerIntent({
   engine,
@@ -153,6 +294,13 @@ export async function dispatchPlayerIntent({
       return rawAgent({ ...callArgs, signal });
     };
     wrappedAgent.__abortSignal = signal;
+    wrappedAgent.__rawAgent = rawAgent;
+    if (typeof rawAgent.__getLastError === 'function') {
+      wrappedAgent.__getLastError = () => rawAgent.__getLastError();
+    }
+    if (typeof rawAgent.__hasDistinctBgModel === 'function') {
+      wrappedAgent.__hasDistinctBgModel = () => rawAgent.__hasDistinctBgModel();
+    }
     agent = wrappedAgent;
   }
   const safeHostPrefix = typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 3800) : '';
@@ -607,6 +755,27 @@ export async function dispatchPlayerIntent({
       nextState = recRes.state;
       allEvents.push(...recRes.events);
       allReceipts.push(...recRes.receipts);
+    }
+
+    // Weekly cycle rollover: sleeping at Week 4 automatically settles the entire month!
+    if (nextState.emperor?.completedMonthCycleBySleep === true) {
+      const settled = await runMonthlySettlementPipeline({
+        engine,
+        workingState: nextState,
+        gameId,
+        agent,
+        acceptAgent,
+      });
+      return {
+        state: settled.state,
+        events: [...allEvents, ...settled.events],
+        receipts: allReceipts,
+        sleepDream: dream,
+        turnReport: settled.turnReport,
+        aiAdvisorHints: settled.aiAdvisorHints,
+        monthCompletedBySleep: true,
+        turnEnd: true,
+      };
     }
 
     return {
@@ -1559,8 +1728,12 @@ export async function dispatchPlayerIntent({
       aiConfig: workingState.emperor?.aiConfig || null,
     });
 
+    const prevHistory = Array.isArray(workingState.chronicle?.activeDebate?.history)
+      ? workingState.chronicle.activeDebate.history
+      : [];
+    const debateToStore = { ...debate, history: prevHistory };
     const systemOps = [
-      { type: 'RECORD_COURT_DEBATE', debate },
+      { type: 'RECORD_COURT_DEBATE', debate: debateToStore },
       ...debate.speeches.map(sp => ({
         type: 'RECORD_AUDIENCE_LINE',
         speaker: `${sp.speaker}（${sp.stance || sp.officeTitle}）`,
@@ -1573,6 +1746,280 @@ export async function dispatchPlayerIntent({
       state: res.state,
       events: res.events,
       receipts: res.receipts,
+      turnEnd: false,
+    };
+  }
+
+  // 5b. Live Solemn Morning Court Audience (奉天殿早朝 · 皇帝临轩发言 + 群臣劝谏奏对 + 实效落地)
+  if (kind === INTENT_KINDS.SPEAK_IN_MORNING_COURT) {
+    const text = String(payload.text || payload.speech || '').trim() || '诸卿奏明今月太仓、九边与四海民情虚实。';
+    const perceived = engine.project(workingState);
+    const prevDebate = workingState.chronicle?.activeDebate || null;
+    const prevHistory = Array.isArray(prevDebate?.history) ? prevDebate.history : [];
+
+    const audience = await generateMorningCourtAudience({
+      playerSpeech: text,
+      perceivedView: perceived,
+      history: prevHistory,
+      gameId,
+      agent,
+      acceptAgent,
+      aiConfig: workingState.emperor?.aiConfig || null,
+      hostStoryPrefix: safeHostPrefix,
+    });
+
+    let nextState = workingState;
+    const allEvents = [];
+    const allReceipts = [];
+    const executedSummaries = [];
+
+    if (Array.isArray(audience.safeOps) && audience.safeOps.length > 0) {
+      for (const sop of audience.safeOps) {
+        const opRes = engine.executeOperations(nextState, [sop], { actorRole: ACTOR_ROLES.PLAYER });
+        if (opRes.committed) {
+          nextState = opRes.state;
+          allEvents.push(...opRes.events);
+          allReceipts.push(...opRes.receipts);
+          const s = opRes.receipts?.[0]?.summary;
+          if (s) executedSummaries.push(s);
+        }
+      }
+    }
+
+    const combinedEffects = [
+      ...new Set([
+        ...(Array.isArray(audience.effectsSummary) ? audience.effectsSummary : []),
+        ...executedSummaries,
+      ]),
+    ]
+      .filter(Boolean)
+      .slice(0, 6);
+
+    const turnEntry = {
+      id: `mc_${workingState.meta.turn}_${prevHistory.length + 1}`,
+      kind: 'morning_court',
+      topicSummary: audience.topicSummary || text.slice(0, 22),
+      emperorLine: audience.emperorLine || text,
+      emperorSpeech: audience.emperorLine || text,
+      speeches: Array.isArray(audience.speeches) ? audience.speeches : [],
+      outcomeSummary: audience.outcomeSummary || '',
+      effectsSummary: combinedEffects,
+      source: audience.source || 'offline_court',
+      aiError: audience.aiError || null,
+    };
+    const nextHistory = [...prevHistory, turnEntry].slice(-10);
+
+    const recordOps = [
+      {
+        type: 'RECORD_COURT_DEBATE',
+        debate: {
+          ...(prevDebate && typeof prevDebate === 'object' ? prevDebate : {}),
+          kind: 'morning_court',
+          topic: turnEntry.topicSummary,
+          emperorLine: turnEntry.emperorLine,
+          speeches: turnEntry.speeches,
+          outcomeSummary: turnEntry.outcomeSummary,
+          effectsSummary: turnEntry.effectsSummary,
+          source: turnEntry.source,
+          aiError: turnEntry.aiError,
+          history: nextHistory,
+        },
+      },
+      {
+        type: 'RECORD_AUDIENCE_LINE',
+        speaker: `圣谕临轩（${perceived.emperor?.name || '天子'}）`,
+        text: turnEntry.emperorLine,
+        emotion: '威严',
+      },
+      ...turnEntry.speeches.slice(0, 3).map(sp => ({
+        type: 'RECORD_AUDIENCE_LINE',
+        speaker: `${sp.speaker}（${sp.stance || sp.officeTitle || '廷臣'}）`,
+        text: sp.text,
+        emotion: sp.emotion || '激昂',
+      })),
+    ];
+
+    const recRes = engine.executeOperations(nextState, recordOps, { actorRole: ACTOR_ROLES.SYSTEM });
+    if (recRes.committed) {
+      nextState = recRes.state;
+      allEvents.push(...recRes.events);
+      allReceipts.push(...recRes.receipts);
+    }
+
+    return {
+      state: nextState,
+      events: allEvents,
+      receipts: allReceipts,
+      morningCourtTurn: turnEntry,
+      turnEnd: false,
+    };
+  }
+
+  // 5c. Military Warfare — Recruit Garrison Troops (兵部 · 招兵扩军: -6万两, -5万石, +1.5万精兵)
+  if (kind === INTENT_KINDS.RECRUIT_GARRISON_TROOPS) {
+    const garrisonId = String(payload.garrisonId || '').trim();
+    const garrison = workingState.military?.garrisons?.[garrisonId];
+    if (!garrison) throw new Error('九边兵册查无此军镇');
+    const silverCost = 60000;
+    const grainCost = 50000;
+    if ((workingState.fiscal?.treasuryTrue ?? 0) < silverCost) {
+      throw new Error('太仓库银不足 6.0 万两，难以募兵扩编');
+    }
+    if ((workingState.fiscal?.granaryTrue ?? 0) < grainCost) {
+      throw new Error('太仓存粮不足 5.0 万石，难以供给新募兵卒');
+    }
+    const troopsGain = Math.max(3000, Math.min(50000, Math.round(Number(payload.troopsGain ?? 15000))));
+    const ops = [
+      {
+        type: 'APPLY_FISCAL_OUTCOME',
+        treasuryDelta: -silverCost,
+        granaryDelta: -grainCost,
+        reason: `兵部为${garrison.name}募兵扩编`,
+      },
+      {
+        type: 'RECRUIT_GARRISON_TROOPS',
+        garrisonId,
+        troopsGain,
+      },
+    ];
+    const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.PLAYER });
+    if (!res.committed) {
+      const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '募兵扩编受阻';
+      throw new Error(reason);
+    }
+    return {
+      state: res.state,
+      events: res.events,
+      receipts: res.receipts,
+      turnEnd: false,
+    };
+  }
+
+  // 5d. Military Warfare — Train & Equip Firearms (兵部 · 练兵列装火器: -8万两, 训练+12, 换装+1阶)
+  if (kind === INTENT_KINDS.TRAIN_EQUIP_GARRISON) {
+    const garrisonId = String(payload.garrisonId || '').trim();
+    const garrison = workingState.military?.garrisons?.[garrisonId];
+    if (!garrison) throw new Error('九边兵册查无此军镇');
+    const silverCost = 80000;
+    if ((workingState.fiscal?.treasuryTrue ?? 0) < silverCost) {
+      throw new Error('太仓库银不足 8.0 万两，难以操演战阵与列装新式火器');
+    }
+    const ops = [
+      {
+        type: 'APPLY_FISCAL_OUTCOME',
+        treasuryDelta: -silverCost,
+        reason: `兵部督令${garrison.name}练兵列装火器`,
+      },
+      {
+        type: 'TRAIN_EQUIP_GARRISON',
+        garrisonId,
+        trainingGain: Math.max(4, Math.min(25, Math.round(Number(payload.trainingGain ?? 12)))),
+        upgradeEquipment: payload.upgradeEquipment !== false,
+      },
+    ];
+    const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.PLAYER });
+    if (!res.committed) {
+      const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '练兵列装受阻';
+      throw new Error(reason);
+    }
+    return {
+      state: res.state,
+      events: res.events,
+      receipts: res.receipts,
+      turnEnd: false,
+    };
+  }
+
+  // 5e. Military Warfare — Launch Garrison Offensive (兵部 · 挥师进攻 + 缴获战利品 + 完整战报弹窗)
+  if (kind === INTENT_KINDS.LAUNCH_GARRISON_OFFENSIVE) {
+    const garrisonId = String(payload.garrisonId || '').trim();
+    const garrison = workingState.military?.garrisons?.[garrisonId];
+    if (!garrison) throw new Error('九边兵册查无此军镇');
+
+    const res = engine.executeOperations(
+      workingState,
+      [{ type: 'LAUNCH_GARRISON_OFFENSIVE', garrisonId }],
+      { actorRole: ACTOR_ROLES.PLAYER }
+    );
+    if (!res.committed) {
+      const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '当前兵粮士气不足，难以主动出击';
+      throw new Error(reason);
+    }
+
+    let nextState = res.state;
+    const allEvents = [...res.events];
+    const allReceipts = [...res.receipts];
+    const evt = res.events.find(e => e.type === 'GARRISON_OFFENSIVE_RESOLVED')?.payload || null;
+
+    if (evt) {
+      const postOps = [];
+      if (evt.lootSilver > 0 || evt.lootGrain > 0) {
+        postOps.push({
+          type: 'APPLY_FISCAL_OUTCOME',
+          treasuryDelta: evt.lootSilver || 0,
+          granaryDelta: evt.lootGrain || 0,
+          reason: `${evt.garrisonName}出击${evt.tier}缴获军资`,
+        });
+      }
+      postOps.push({
+        type: 'APPLY_EMPEROR_DELTA',
+        prestigeDelta: evt.prestigeDelta || 0,
+        talentKey: 'martial',
+        talentDelta: evt.tier === '大捷' ? 3 : evt.tier === '险胜' ? 2 : 1,
+        mood: evt.tier === '大捷' || evt.tier === '险胜' ? '振奋' : '沉凝',
+        reason: `${evt.garrisonName}挥师出击战果「${evt.tier}」`,
+      });
+
+      const narrativeMap = {
+        大捷: `${evt.garrisonName}三军闻旨誓师出塞，火器齐发、步骑并进，一举击破敌锋！敌军狼狈北遁，我军缴获大批牛羊银粮，边关敌压骤降至 ${evt.enemyPressureAfter}！`,
+        险胜: `${evt.garrisonName}将士浴血死战，虽损兵 ${(evt.casualties / 10000).toFixed(2)} 万，终凭锐气与火器击退敌骑，夺获敌营辎重，敌压压减至 ${evt.enemyPressureAfter}。`,
+        僵持: `${evt.garrisonName}出击遇敌顽抗，双方于关外拉锯十日各有死伤，虽稍挫敌锋（敌压 ${evt.enemyPressureAfter}），仍须续补粮草、加紧练兵以图大举。`,
+        失利: `${evt.garrisonName}轻进遇伏，粮道受阻而折兵 ${(evt.casualties / 10000).toFixed(2)} 万，敌军气焰复炽（敌压升至 ${evt.enemyPressureAfter}），请陛下速筹援饷火器以重整旗鼓！`,
+      };
+      const effectsParts = [
+        `战果：${evt.tier}（预估胜率 ${evt.winChance}%）`,
+        `敌压：${evt.enemyPressureAfter}`,
+        `战损：${evt.casualties} 人`,
+        `消耗存粮 10 日`,
+      ];
+      if (evt.lootSilver > 0) effectsParts.push(`缴获军银 +${(evt.lootSilver / 10000).toFixed(1)} 万两`);
+      if (evt.lootGrain > 0) effectsParts.push(`缴获军粮 +${(evt.lootGrain / 10000).toFixed(1)} 万石`);
+      if (evt.prestigeDelta) effectsParts.push(`圣望 ${evt.prestigeDelta > 0 ? '+' : ''}${evt.prestigeDelta}`);
+
+      postOps.push({
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          kind: 'military_offensive',
+          decreeText: `敕令${evt.garrisonName}挥师主动出击`,
+          outcomeTier: `边关战报 · ${evt.tier}`,
+          headline: `【${evt.tier}】${evt.garrisonName}关外会战捷报`,
+          narrative: narrativeMap[evt.tier] || res.receipts?.[0]?.summary || '边关战报已星夜递至御前。',
+          effectsSummary: effectsParts.join(' · '),
+          courtReaction: {
+            speaker: garrison.commanderName || '边镇总兵',
+            title: `${evt.garrisonName}主将`,
+            line:
+              evt.tier === '大捷' || evt.tier === '险胜'
+                ? '托陛下洪福与火器军饷之利，三军死战破敌，谨献露布捷报！'
+                : '臣指挥失察致三军受挫，恳请陛下宽限整军、增拨火炮粮饷，臣必戴罪立功！',
+          },
+          source: 'military_kernel',
+        },
+      });
+
+      const postRes = engine.executeOperations(nextState, postOps, { actorRole: ACTOR_ROLES.SYSTEM });
+      if (postRes.committed) {
+        nextState = postRes.state;
+        allEvents.push(...postRes.events);
+        allReceipts.push(...postRes.receipts);
+      }
+    }
+
+    return {
+      state: nextState,
+      events: allEvents,
+      receipts: allReceipts,
+      battleReport: evt,
       turnEnd: false,
     };
   }
@@ -1871,135 +2318,13 @@ export async function dispatchPlayerIntent({
 
   // 7. Advance Monthly Turn (12-Step Settlement + Monthly Realm Pulse + AI Drama Director + Comprehensive Monthly Report)
   if (kind === INTENT_KINDS.END_MONTH) {
-    const beforePerceived = engine.project(workingState);
-    const { state: settledState, turnReport } = engine.endMonthlyTurn(workingState);
-    let finalState = settledState;
-    const extraEvents = [];
-
-    // 7a. Deterministic Monthly Macro Realm Pulse (agriculture/trade/river/frontier/scholarly monthly developments)
-    const realmPulse = simulateMonthlyRealmPulse(
-      beforePerceived,
-      engine.project(finalState),
-      turnReport.events
-    );
-    if (realmPulse && Array.isArray(realmPulse.ops) && realmPulse.ops.length > 0) {
-      const pulseRes = engine.executeOperations(finalState, realmPulse.ops, {
-        actorRole: ACTOR_ROLES.SYSTEM,
-      });
-      if (pulseRes.committed) {
-        finalState = pulseRes.state;
-        extraEvents.push(...pulseRes.events);
-      }
-    }
-
-    // 7b. Inject 1 fresh Emergent Twist Memorial (or detonate due Foreshadow Thread!) & Comprehensive Monthly Gazette
-    const settledPerceived = engine.project(finalState);
-    const seenTwistIds = Array.isArray(finalState.chronicle?.seenTwistIds)
-      ? finalState.chronicle.seenTwistIds
-      : [];
-    const dueForeshadow = tryDetonateDueForeshadow(finalState, { tickDays: true });
-    let emergent;
-    let polishedCommentary = null;
-    const monthAiCfg = finalState.emperor?.aiConfig || null;
-    if (dueForeshadow?.memorial) {
-      emergent = {
-        memorial: dueForeshadow.memorial,
-        twistId: dueForeshadow.memorial.templateId,
-        source: 'foreshadow_payoff',
-      };
-      const resFs = engine.executeOperations(
-        finalState,
-        [{ type: 'PLANT_FORESHADOW_THREAD', resolveThreadId: dueForeshadow.thread.id }],
-        { actorRole: ACTOR_ROLES.SYSTEM }
-      );
-      if (resFs.committed) finalState = resFs.state;
-      if (typeof agent === 'function') {
-        polishedCommentary = await generateHistorianPolish(settledPerceived, {
-          gameId,
-          agent,
-          acceptAgent,
-          aiConfig: monthAiCfg,
-        });
-      }
-    } else if (typeof agent === 'function') {
-      // Run emergent memorial + royal historian polish concurrently to halve month-end latency!
-      [emergent, polishedCommentary] = await Promise.all([
-        generateEmergentMonthlyMemorial(settledPerceived, turnReport.events, {
-          gameId,
-          agent,
-          acceptAgent,
-          seenTwistIds,
-          aiConfig: monthAiCfg,
-        }),
-        generateHistorianPolish(settledPerceived, {
-          gameId,
-          agent,
-          acceptAgent,
-          aiConfig: monthAiCfg,
-        }),
-      ]);
-    } else {
-      emergent = await generateEmergentMonthlyMemorial(settledPerceived, turnReport.events, {
-        gameId,
-        agent,
-        acceptAgent,
-        seenTwistIds,
-        aiConfig: monthAiCfg,
-      });
-    }
-
-    if (emergent?.memorial) {
-      const memRes = engine.executeOperations(
-        finalState,
-        [{ type: 'INJECT_EMERGENT_MEMORIAL', memorial: emergent.memorial }],
-        { actorRole: ACTOR_ROLES.SYSTEM }
-      );
-      if (memRes.committed) {
-        finalState = memRes.state;
-        extraEvents.push(...memRes.events);
-      }
-    }
-
-    const postMemoPerceived = engine.project(finalState);
-    const gazette = buildMonthlyGazette(postMemoPerceived, [...turnReport.events, ...extraEvents], {
-      beforePerceivedView: beforePerceived,
-      emergentMemorial: emergent?.memorial || null,
-      realmPulse,
-      source: emergent?.source || 'offline_deck',
+    return runMonthlySettlementPipeline({
+      engine,
+      workingState,
+      gameId,
+      agent,
+      acceptAgent,
     });
-    const gazRes = engine.executeOperations(
-      finalState,
-      [
-        {
-          type: 'RECORD_MONTHLY_GAZETTE',
-          gazette,
-          seenTwistId: emergent?.twistId || null,
-        },
-      ],
-      { actorRole: ACTOR_ROLES.SYSTEM }
-    );
-    if (gazRes.committed) {
-      finalState = gazRes.state;
-      extraEvents.push(...gazRes.events);
-    }
-
-    if (polishedCommentary) {
-      const polRes = engine.executeOperations(
-        finalState,
-        [{ type: 'APPEND_HISTORIAN_COMMENTARY', commentary: polishedCommentary }],
-        { actorRole: ACTOR_ROLES.SYSTEM }
-      );
-      if (polRes.committed) finalState = polRes.state;
-    }
-
-    // 4.99. Refresh actionable AI Imperial Counsel on return if caller wants it
-    return {
-      state: finalState,
-      events: [...turnReport.events, ...extraEvents],
-      turnReport,
-      aiAdvisorHints: buildAiImperialCounsel(engine.project(finalState)),
-      turnEnd: true,
-    };
   }
 
   throw new Error(`未知的行动意图类型: ${String(kind)}`);

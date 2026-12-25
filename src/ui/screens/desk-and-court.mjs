@@ -1,13 +1,257 @@
-import { V4_SCREENS, createPlayerIntent, formatSilverWan } from '../contracts.mjs';
+import {
+  V4_SCREENS,
+  createPlayerIntent,
+  formatEraYearLabel,
+  formatSilverWan,
+  formatGrainWan,
+  computePopularMorale,
+  computeArmyMorale,
+} from '../contracts.mjs';
 
 /**
  * Layer 4a V4 Museum-Grade Inner Scrolls — Part 1:
- * - 02 御案批红 (bg_02_imperial_desk.jpg · Vertical-rl Concertina Memorial + Cinnabar Brush Preview)
+ * - 02 御案批红 (bg_02_imperial_desk.jpg · Crisp Horizontal Xuan Folio + AI Handwritten Rescript)
  * - 03 奉天殿·内阁六部水墨官制谱 (bg_03_court_palace.jpg · Octagonal Network + Stitched Assessment Folio)
- * - 04 金銮廷议·三立轴争鸣与黄绫颁诏台 (bg_04_golden_hall.jpg · 3 Silk Hanging Scrolls + Yellow Edict Scroll)
+ * - 04 奉天殿早朝·临轩听政 (bg_22_forbidden_city_hall.jpg · Sacred Golden Throne Hall, Live Remonstrance & Six Ministries)
  *
  * Strictly decoupled from Layer 1/2/3/4b. All top-level identifiers globally unique for build.mjs bundling.
  */
+
+const DESK_COURT_MONTH_NAMES = Object.freeze([
+  '正月',
+  '二月',
+  '三月',
+  '四月',
+  '五月',
+  '六月',
+  '七月',
+  '八月',
+  '九月',
+  '十月',
+  '十一月',
+  '腊月',
+]);
+
+const DESK_COURT_THRONE_PROMPTS = Object.freeze([
+  Object.freeze({
+    id: 'prompt_silver',
+    label: '问计太仓筹饷',
+    speech: '众卿以为，如今太仓钱粮紧张、边饷待支，当如何开源节流而不伤民本？',
+  }),
+  Object.freeze({
+    id: 'prompt_faction',
+    label: '严斥百官党争',
+    speech: '朕观近日朝堂党同伐异、弹章纷飞，诸卿不思报国安民，反行门户之私，该当何罪？',
+  }),
+  Object.freeze({
+    id: 'prompt_military',
+    label: '议北伐强军之策',
+    speech: '辽东与九边烽烟未息，兵部与群臣速议整军练兵、筹措粮械、图谋克敌之方略！',
+  }),
+  Object.freeze({
+    id: 'prompt_relief',
+    label: '宣旨轻徭赈灾',
+    speech: '天下黎民久苦苛捐灾荒，朕意轻徭薄赋、开仓赈济，户部与内阁可有异议？',
+  }),
+]);
+
+function deskCourtFormatSimpleMonth(monthNum) {
+  const idx = Number(monthNum) - 1;
+  if (idx >= 0 && idx < DESK_COURT_MONTH_NAMES.length) {
+    return DESK_COURT_MONTH_NAMES[idx];
+  }
+  return `${monthNum || 11}月`;
+}
+
+function deskCourtClassifyStance(stance) {
+  const s = String(stance || '');
+  if (/苦谏|直谏|哭谏|叩首|死谏|切谏|弹劾|忧谏|进谏/.test(s)) return 'remonstrate';
+  if (/力赞|附议|领命|遵旨|颂圣|赞同|奉旨|称善|归心/.test(s)) return 'endorse';
+  if (/针锋|驳议|争辩|辩难|反对|力争|质疑|抗声|反驳/.test(s)) return 'clash';
+  return 'report';
+}
+
+function deskCourtExtractEffects(raw) {
+  if (!raw) return [];
+  if (Array.isArray(raw)) {
+    return raw
+      .map(item => (typeof item === 'string' ? item.trim() : item?.label || item?.summary || ''))
+      .filter(Boolean);
+  }
+  if (typeof raw === 'string') {
+    return raw
+      .split(/[·；;、，,]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
+  }
+  return [];
+}
+
+function deskCourtClassifyEffectTone(text) {
+  const s = String(text || '');
+  const hasMinus = /[-－−]\s*\d|下降|减少|亏|跌|怒|哗变|积欠/.test(s);
+  const hasPlus = /[+＋]\s*\d|提升|大振|增|归心|追赃|充|稳|解/.test(s);
+  const isBadMetric = /贪腐|劳心|戒心|欠饷|流民|危机|醋意|怨/.test(s);
+  if (isBadMetric && hasMinus) return 'jade';
+  if (isBadMetric && hasPlus) return 'crimson';
+  if (hasMinus) return 'crimson';
+  if (/银|两|内帑|国库|太仓|饷|赋|粮|石/.test(s)) return 'gold';
+  if (hasPlus) return 'jade';
+  return 'gold';
+}
+
+function deskCourtNormalizeMorningLog(data) {
+  const cv = data?.courtView || {};
+  const ad = cv.activeDebate || null;
+  const rawSource =
+    (Array.isArray(cv.morningCourtLog) && cv.morningCourtLog) ||
+    (Array.isArray(cv.morningAudienceLog) && cv.morningAudienceLog) ||
+    (Array.isArray(cv.morningCourtHistory) && cv.morningCourtHistory) ||
+    (Array.isArray(cv.courtSpeechLog) && cv.courtSpeechLog) ||
+    (Array.isArray(cv.morningCourtSpeeches) && cv.morningCourtSpeeches) ||
+    (Array.isArray(cv.morningSpeeches) && cv.morningSpeeches) ||
+    (Array.isArray(cv.morningCourtSession?.entries) && cv.morningCourtSession.entries) ||
+    (Array.isArray(cv.morningCourtSession?.turns) && cv.morningCourtSession.turns) ||
+    (Array.isArray(cv.morningCourtSession?.log) && cv.morningCourtSession.log) ||
+    (Array.isArray(cv.morningCourtSession?.history) && cv.morningCourtSession.history) ||
+    (Array.isArray(ad?.history) && ad.history) ||
+    (Array.isArray(ad?.turns) && ad.turns) ||
+    (Array.isArray(ad?.morningCourtLog) && ad.morningCourtLog) ||
+    (Array.isArray(data?.chronicleView?.morningCourtLog) && data.chronicleView.morningCourtLog) ||
+    (Array.isArray(data?.chronicleView?.morningAudienceLog) && data.chronicleView.morningAudienceLog) ||
+    (ad && (ad.kind === 'morning_court' || ad.mode === 'morning_court' || ad.emperorLine || ad.emperorSpeech) ? [ad] : []);
+
+  if (rawSource.length > 0) {
+    const turns = [];
+    let currentFlatTurn = null;
+    for (let i = 0; i < rawSource.length; i++) {
+      const item = rawSource[i];
+      if (!item || typeof item !== 'object') continue;
+      // Grouped turn object (matches generateMorningCourtAudience & common backend schemas)
+      const rawResps =
+        (Array.isArray(item.responses) && item.responses) ||
+        (Array.isArray(item.ministers) && item.ministers) ||
+        (Array.isArray(item.replies) && item.replies) ||
+        (Array.isArray(item.remonstrances) && item.remonstrances) ||
+        (Array.isArray(item.speeches) && item.speeches) ||
+        null;
+      if (rawResps || item.emperorSpeech || item.emperorLine || item.playerSpeech || item.playerText || item.decreeText) {
+        currentFlatTurn = null;
+        turns.push({
+          id: item.id || `mc_turn_${i}`,
+          topicSummary: String(item.topicSummary || '').trim(),
+          emperorSpeech: String(
+            item.emperorLine || item.emperorSpeech || item.playerSpeech || item.playerText || item.decreeText || ''
+          ).trim(),
+          responses: (rawResps || [])
+            .filter(r => r && typeof r === 'object')
+            .map((r, rIdx) => ({
+              id: r.speakerId || r.id || r.ministerId || `resp_${i}_${rIdx}`,
+              ministerId: r.speakerId || r.ministerId || r.id || null,
+              speaker: String(r.speaker || r.name || r.ministerName || '廷臣').trim(),
+              officeTitle: String(r.officeTitle || r.title || r.office || '朝臣').trim(),
+              stance: String(r.stance || r.attitude || r.tag || '出班奏对').trim(),
+              text: String(r.text || r.speech || r.reply || r.line || r.content || '').trim(),
+            }))
+            .filter(r => r.text),
+          effectsSummary: deskCourtExtractEffects(
+            item.effectsSummary || item.worldEffectsSummary || item.effects || item.impactSummary
+          ),
+          summaryNote: String(item.outcomeSummary || item.summaryNote || item.summary || item.narrative || '').trim(),
+          source: String(item.source || '').trim(),
+          aiError: String(item.aiError || item.aiFallbackReason || '').trim(),
+        });
+        continue;
+      }
+
+      // Flat speaker rows
+      const role = String(item.role || item.kind || '').toLowerCase();
+      if (role === 'emperor' || role === 'player') {
+        currentFlatTurn = {
+          id: item.id || `mc_flat_${i}`,
+          topicSummary: '',
+          emperorSpeech: String(item.text || item.speech || item.content || '').trim(),
+          responses: [],
+          effectsSummary: deskCourtExtractEffects(item.effectsSummary || item.effects),
+          summaryNote: '',
+          source: String(item.source || '').trim(),
+          aiError: String(item.aiError || item.aiFallbackReason || '').trim(),
+        };
+        turns.push(currentFlatTurn);
+      } else {
+        if (!currentFlatTurn) {
+          currentFlatTurn = {
+            id: item.id || `mc_flat_${i}`,
+            topicSummary: '',
+            emperorSpeech: '',
+            responses: [],
+            effectsSummary: [],
+            summaryNote: '',
+            source: String(item.source || '').trim(),
+            aiError: String(item.aiError || item.aiFallbackReason || '').trim(),
+          };
+          turns.push(currentFlatTurn);
+        }
+        const text = String(item.text || item.speech || item.reply || item.line || item.content || '').trim();
+        if (text) {
+          currentFlatTurn.responses.push({
+            id: item.speakerId || item.id || item.ministerId || `flat_r_${i}`,
+            ministerId: item.speakerId || item.ministerId || null,
+            speaker: String(item.speaker || item.name || item.ministerName || '廷臣').trim(),
+            officeTitle: String(item.officeTitle || item.title || item.office || '朝臣').trim(),
+            stance: String(item.stance || item.attitude || item.tag || '出班奏对').trim(),
+            text,
+          });
+        }
+        const extraEff = deskCourtExtractEffects(item.effectsSummary || item.worldEffectsSummary || item.effects);
+        if (extraEff.length > 0) {
+          currentFlatTurn.effectsSummary = [...currentFlatTurn.effectsSummary, ...extraEff];
+        }
+      }
+    }
+    if (turns.length > 0) return turns;
+  }
+
+  // Fallback if backend wrote latestDecreeOutcome with kind === 'morning_court'
+  const out = data?.latestDecreeOutcome;
+  if (out && (out.kind === 'morning_court' || out.kind === 'court_speech')) {
+    const resps = Array.isArray(out.responses)
+      ? out.responses.map((r, idx) => ({
+          id: r.speakerId || r.id || `out_r_${idx}`,
+          ministerId: r.speakerId || r.ministerId || null,
+          speaker: String(r.speaker || r.name || '廷臣'),
+          officeTitle: String(r.officeTitle || r.title || '朝臣'),
+          stance: String(r.stance || '出班奏对'),
+          text: String(r.text || r.speech || r.line || ''),
+        }))
+      : out.courtReaction
+        ? [
+            {
+              id: 'out_react_0',
+              ministerId: null,
+              speaker: typeof out.courtReaction === 'string' ? '百官公卿' : out.courtReaction.speaker || '百官公卿',
+              officeTitle: typeof out.courtReaction === 'string' ? '奉天殿群臣' : out.courtReaction.title || '当廷重臣',
+              stance: '出班奏对',
+              text: typeof out.courtReaction === 'string' ? out.courtReaction : out.courtReaction.line || out.narrative || '',
+            },
+          ]
+        : [];
+    return [
+      {
+        id: out.id || 'mc_latest_outcome',
+        topicSummary: String(out.topicSummary || '').trim(),
+        emperorSpeech: String(out.decreeText || out.emperorLine || out.emperorSpeech || '').trim(),
+        responses: resps.filter(r => r.text),
+        effectsSummary: deskCourtExtractEffects(out.effectsSummary),
+        summaryNote: String(out.outcomeSummary || out.narrative || '').trim(),
+        source: String(out.source || '').trim(),
+        aiError: String(out.aiError || out.aiFallbackReason || '').trim(),
+      },
+    ];
+  }
+
+  return [];
+}
 
 const DESK_COURT_OCTAGON_NODES = Object.freeze([
   { officeId: 'grand_secretary', title: '内阁首辅', x: 27, y: 20, side: 'left' },
@@ -302,149 +546,670 @@ const DESK_COURT_CSS = `
   line-height: 1.45;
 }
 
-/* ========== 04 奉天殿早朝 · 全功能上朝大厅新增样式 ========== */
-.tm04-mode-strip {
+/* ========== 04 奉天殿早朝 · 临轩听政庄严殿堂样式 ========== */
+@keyframes tm04-incense-pulse {
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
+}
+.tm04-gold-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 50% 24%, rgba(255, 224, 152, 0.20) 0%, rgba(196, 146, 62, 0.08) 38%, rgba(14, 10, 7, 0.56) 84%, rgba(8, 6, 4, 0.80) 100%),
+    linear-gradient(180deg, rgba(13, 9, 6, 0.60) 0%, rgba(13, 9, 6, 0.04) 22%, rgba(13, 9, 6, 0.06) 50%, rgba(10, 7, 5, 0.82) 100%);
+}
+.tm04-ritual-header {
   position: relative;
-  z-index: 22;
+  z-index: 26;
+  min-height: 58px;
   flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
-  padding: 8px 22px;
-  background: rgba(18, 15, 11, 0.92);
-  border-bottom: 1px solid rgba(196, 160, 90, 0.36);
+  gap: 12px;
+  padding: 7px 18px;
+  background: linear-gradient(180deg, rgba(15, 11, 8, 0.94) 0%, rgba(20, 15, 10, 0.86) 100%);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid rgba(212, 174, 98, 0.52);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.52);
 }
-.tm04-tab-group {
+.tm04-ritual-brand {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 10px;
+  min-width: 0;
+  flex-shrink: 0;
+}
+.tm04-imperial-seal-mini {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 4px;
+  background: linear-gradient(155deg, #B92C21 0%, #7C150F 100%);
+  border: 1.5px solid #EAC77C;
+  box-shadow: inset 0 0 0 1px rgba(255, 240, 206, 0.34), 0 3px 10px rgba(0, 0, 0, 0.5);
+  color: #FFF6E8;
+  font-family: var(--tm-display, "KaiTi", "STKaiti", serif);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.05;
+  display: grid;
+  place-items: center;
+  text-align: center;
+}
+.tm04-ritual-title-col {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.tm04-ritual-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.tm04-ritual-sub {
+  font-size: 11.5px;
+  color: #D7C298;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tm04-mode-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   flex-wrap: wrap;
+  justify-content: center;
 }
 .tm04-tab-btn {
   font-family: inherit;
   font-size: 13px;
   font-weight: 700;
-  padding: 6px 14px;
-  border-radius: 5px;
-  background: rgba(42, 34, 25, 0.86);
+  padding: 6px 13px;
+  border-radius: 999px;
+  background: rgba(34, 26, 18, 0.84);
   color: #E7D5B0;
-  border: 1px solid rgba(196, 160, 90, 0.42);
+  border: 1px solid rgba(198, 162, 92, 0.42);
   cursor: pointer;
-  transition: background 0.14s ease, border-color 0.14s ease;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
 }
 .tm04-tab-btn:hover {
-  border-color: #EBC878;
-  color: #FFF7E8;
+  border-color: #F2D284;
+  color: #FFF9EE;
+  transform: translateY(-1px);
 }
 .tm04-tab-btn.active {
   background: linear-gradient(180deg, #B52C22 0%, #801811 100%);
-  border-color: #F0CE82;
-  color: #FFF6E8;
+  border-color: #F4D284;
+  color: #FFF8EC;
+  box-shadow: 0 3px 12px rgba(158, 34, 27, 0.45);
+}
+.tm04-ritual-right {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+.tm04-stat-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 11px;
+  border-radius: 999px;
+  background: rgba(24, 18, 13, 0.82);
+  border: 1px solid rgba(204, 168, 98, 0.36);
+  font-size: 12px;
+  color: #EAD8B4;
+  white-space: nowrap;
+}
+.tm04-stat-strip strong {
+  color: #FCE6B0;
+  font-variant-numeric: tabular-nums;
 }
 .tm04-gov-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 11px;
-  border-radius: 14px;
-  font-size: 12px;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11px;
   font-weight: 700;
   background: rgba(198, 156, 78, 0.18);
   border: 1px solid rgba(226, 186, 106, 0.56);
   color: #F6DFAD;
+  white-space: nowrap;
 }
 .tm04-gov-badge.delegated {
-  background: rgba(168, 42, 30, 0.32);
-  border-color: #E89E68;
-  color: #FFE4C8;
+  background: rgba(168, 42, 30, 0.38);
+  border-color: #F2A876;
+  color: #FFE7CE;
 }
-.tm04-panel-wrap {
+
+/* Default Tab: 临轩听政 (Open Golden Throne + 2 Flanking Ministers + Obsidian-Gold Audience Scroll) */
+.tm04-throne-stage {
   position: relative;
   z-index: 10;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  overflow: hidden;
+  padding: 0 20px 14px;
+}
+.tm04-flank-minister {
+  position: absolute;
+  bottom: 0;
+  z-index: 6;
+  width: clamp(190px, 22vw, 315px);
+  height: clamp(68%, 82%, 90%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  transition: filter 0.3s ease, transform 0.3s ease, opacity 0.3s ease;
+}
+.tm04-flank-minister.left {
+  left: clamp(6px, 2.2vw, 38px);
+}
+.tm04-flank-minister.right {
+  right: clamp(6px, 2.2vw, 38px);
+}
+.tm04-flank-minister.speaking {
+  z-index: 8;
+  filter: drop-shadow(0 0 26px rgba(242, 194, 96, 0.42));
+  transform: translateY(-4px);
+}
+.tm04-flank-minister.idle {
+  opacity: 0.90;
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.65));
+}
+.tm04-flank-sprite {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.tm04-flank-sprite img {
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  display: block;
+}
+.tm04-flank-tag {
+  position: absolute;
+  top: 14%;
+  padding: 4px 10px;
+  border-radius: 4px;
+  background: rgba(16, 12, 9, 0.80);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(212, 174, 98, 0.56);
+  color: #F4E6C8;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.55);
+}
+.tm04-flank-minister.left .tm04-flank-tag {
+  left: 10px;
+}
+.tm04-flank-minister.right .tm04-flank-tag {
+  right: 10px;
+}
+.tm04-flank-minister.speaking .tm04-flank-tag {
+  background: linear-gradient(90deg, rgba(146, 30, 22, 0.92), rgba(78, 22, 16, 0.88));
+  border-color: #F7D88A;
+  color: #FFF8EA;
+}
+
+/* Lower-Center Translucent Obsidian-Gold Imperial Audience Scroll */
+.tm04-audience-scroll {
+  position: relative;
+  z-index: 16;
+  width: min(920px, calc(100% - 36px));
+  height: clamp(292px, 54%, 438px);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: linear-gradient(180deg, rgba(16, 12, 9, 0.84) 0%, rgba(11, 8, 6, 0.92) 100%);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(212, 174, 98, 0.58);
+  border-top: 2px solid rgba(236, 198, 118, 0.84);
+  border-radius: 8px;
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.74),
+    inset 0 1px 0 rgba(255, 238, 198, 0.16);
+  color: #F7EEDD;
+}
+.tm04-scroll-subbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 14px;
+  background: rgba(24, 18, 13, 0.78);
+  border-bottom: 1px solid rgba(206, 170, 98, 0.30);
+}
+.tm04-scroll-subbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #F5DCA2;
+}
+.tm04-scroll-subbar-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.tm04-mini-gold-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: 999px;
+  color: #FAF0DC;
+  background: rgba(44, 33, 22, 0.88);
+  border: 1px solid rgba(218, 180, 104, 0.62);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.tm04-mini-gold-btn:hover:enabled {
+  background: #8F221A;
+  border-color: #F7D88A;
+  color: #FFF8EC;
+}
+.tm04-mini-gold-btn.alert {
+  background: rgba(154, 34, 24, 0.82);
+  border-color: #F2B89A;
+}
+
+.tm04-court-feed {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 11px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.tm04-emperor-decree {
+  padding: 8px 13px;
+  background: linear-gradient(90deg, rgba(158, 34, 27, 0.34) 0%, rgba(88, 28, 18, 0.22) 100%);
+  border: 1px solid rgba(236, 192, 108, 0.56);
+  border-left: 3.5px solid #E5B75B;
+  border-radius: 5px;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #FFF6E4;
+}
+.tm04-emperor-decree strong {
+  color: #FCE09B;
+  margin-right: 4px;
+}
+.tm04-minister-reply {
+  padding: 9px 13px;
+  background: rgba(28, 22, 16, 0.72);
+  border: 1px solid rgba(206, 170, 98, 0.26);
+  border-radius: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.tm04-minister-reply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.tm04-minister-who {
+  font-size: 13px;
+  font-weight: 700;
+  color: #F4DA9E;
+}
+.tm04-stance-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 8px;
+  border-radius: 999px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.tm04-stance-pill.remonstrate {
+  background: rgba(164, 34, 26, 0.78);
+  border: 1px solid rgba(244, 172, 148, 0.68);
+  color: #FFF2EA;
+}
+.tm04-stance-pill.endorse {
+  background: rgba(32, 86, 74, 0.82);
+  border: 1px solid rgba(142, 212, 190, 0.68);
+  color: #E8FBF4;
+}
+.tm04-stance-pill.clash {
+  background: rgba(142, 82, 20, 0.82);
+  border: 1px solid rgba(244, 198, 114, 0.72);
+  color: #FFF4DC;
+}
+.tm04-stance-pill.report {
+  background: rgba(68, 52, 32, 0.78);
+  border: 1px solid rgba(212, 174, 98, 0.56);
+  color: #F6E6C4;
+}
+.tm04-minister-text {
+  font-size: 13.5px;
+  line-height: 1.68;
+  color: #F3E9D6;
+  white-space: pre-line;
+}
+.tm04-effect-echo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 6px 10px;
+  background: rgba(24, 36, 30, 0.62);
+  border: 1px solid rgba(154, 206, 182, 0.36);
+  border-radius: 5px;
+  font-size: 12px;
+}
+.tm04-effect-echo-label {
+  font-weight: 700;
+  color: #EBD296;
+  margin-right: 2px;
+}
+.tm04-effect-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 700;
+}
+.tm04-effect-pill.gold {
+  background: rgba(164, 118, 38, 0.34);
+  border: 1px solid rgba(236, 198, 114, 0.62);
+  color: #FCE6AD;
+}
+.tm04-effect-pill.jade {
+  background: rgba(34, 96, 80, 0.42);
+  border: 1px solid rgba(132, 214, 188, 0.62);
+  color: #D9F9EE;
+}
+.tm04-effect-pill.crimson {
+  background: rgba(158, 36, 28, 0.42);
+  border: 1px solid rgba(244, 146, 134, 0.62);
+  color: #FFDCD4;
+}
+.tm04-busy-pulse {
+  padding: 8px 12px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  color: #F5DA9A;
+  background: rgba(38, 28, 18, 0.68);
+  border: 1px dashed rgba(226, 186, 106, 0.5);
+  border-radius: 5px;
+  animation: tm04-incense-pulse 1.6s ease-in-out infinite;
+}
+
+/* Direct Throne Speech Input Bar */
+.tm04-throne-compose {
+  flex: none;
+  padding: 8px 14px 10px;
+  background: rgba(18, 14, 10, 0.90);
+  border-top: 1px solid rgba(206, 170, 98, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.tm04-prompt-chips {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.tm04-prompt-chip {
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(42, 32, 22, 0.85);
+  border: 1px solid rgba(208, 172, 102, 0.42);
+  color: #EBD8B4;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.tm04-prompt-chip:hover:enabled {
+  background: rgba(146, 32, 24, 0.78);
+  border-color: #F4D284;
+  color: #FFF8EC;
+}
+.tm04-prompt-chip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.tm04-compose-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.tm04-throne-input {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 13px;
+  font-family: inherit;
+  font-size: 14px;
+  color: #FFF8EB;
+  background: rgba(255, 244, 222, 0.08);
+  border: 1px solid rgba(212, 174, 98, 0.56);
+  border-radius: 5px;
+  outline: none;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+.tm04-throne-input:focus {
+  border-color: #F7D88A;
+  background: rgba(255, 244, 222, 0.13);
+}
+.tm04-throne-input::placeholder {
+  color: #BCA989;
+}
+.tm04-proclaim-btn {
+  flex: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 9px 20px;
+  border-radius: 5px;
+  color: #FFF8EC;
+  background: linear-gradient(180deg, #BA2E23 0%, #821710 100%);
+  border: 1.5px solid #F0CE80;
+  box-shadow: 0 4px 14px rgba(158, 34, 27, 0.48);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.12s ease, filter 0.14s ease;
+}
+.tm04-proclaim-btn:hover:enabled {
+  transform: translateY(-1px);
+  filter: brightness(1.08);
+}
+.tm04-proclaim-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* Dark-Lacquer Glass Panels for 六部司务 / 当廷批奏 / 委政与罢朝 (Zero Blinding White Cards!) */
+.tm04-panel-wrap {
+  position: relative;
+  z-index: 12;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
   padding: 16px 24px 20px;
 }
 .tm04-cards-grid {
+  max-width: 1160px;
+  margin: 0 auto;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 14px;
 }
 .tm04-cards-grid.two-col {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.25fr);
 }
-@media (max-width: 960px) {
+@media (max-width: 980px) {
   .tm04-cards-grid,
   .tm04-cards-grid.two-col {
     grid-template-columns: 1fr;
   }
+  .tm04-flank-minister {
+    width: 155px;
+    opacity: 0.65;
+  }
+  .tm04-stat-strip {
+    display: none;
+  }
 }
-.tm04-xuan-card {
-  background: linear-gradient(180deg, rgba(246, 238, 222, 0.96) 0%, rgba(232, 218, 192, 0.96) 100%);
-  border: 1.5px solid #6E5636;
-  border-radius: 6px;
-  padding: 15px 16px;
-  color: #211810;
+.tm04-lacquer-card {
+  background: linear-gradient(168deg, rgba(22, 16, 12, 0.88) 0%, rgba(14, 10, 8, 0.93) 100%);
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
+  border: 1px solid rgba(212, 174, 98, 0.52);
+  border-top: 2px solid rgba(232, 194, 114, 0.76);
+  border-radius: 7px;
+  padding: 14px 16px;
+  color: #F6ECDA;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.62);
 }
-.tm04-xuan-card-head {
+.tm04-lacquer-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px dashed rgba(118, 92, 56, 0.38);
+  border-bottom: 1px solid rgba(206, 170, 98, 0.28);
   padding-bottom: 8px;
 }
-.tm04-xuan-card-title {
+.tm04-lacquer-card-title {
   margin: 0;
   font-size: 15.5px;
   font-weight: 700;
-  color: #6B1A14;
+  color: #FCE2A4;
+}
+.tm04-lacquer-meta {
+  font-size: 12px;
+  color: #D4C09A;
 }
 .tm04-order-btn {
   width: 100%;
   text-align: left;
   font-family: inherit;
-  padding: 9px 11px;
-  background: rgba(255, 251, 242, 0.85);
-  border: 1px solid rgba(128, 98, 60, 0.44);
+  padding: 9px 12px;
+  background: rgba(34, 26, 19, 0.84);
+  border: 1px solid rgba(206, 170, 98, 0.36);
   border-radius: 5px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  color: #231910;
-  transition: border-color 0.14s ease, transform 0.12s ease;
+  gap: 3px;
+  color: #FAF2E4;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
 }
 .tm04-order-btn:hover:enabled {
-  border-color: #9E221B;
-  background: #FFFDF8;
+  border-color: #F2CE80;
+  background: rgba(58, 42, 26, 0.92);
   transform: translateY(-1px);
 }
 .tm04-order-btn:disabled {
   opacity: 0.45;
   cursor: default;
 }
+.tm04-order-btn.active {
+  background: rgba(146, 32, 24, 0.38);
+  border-color: #F4CE80;
+}
 .tm04-order-btn.primary {
-  background: linear-gradient(180deg, #AA2920 0%, #7C1710 100%);
-  border-color: #E8C577;
-  color: #FFF7EB;
+  background: linear-gradient(180deg, #B22B21 0%, #7E1710 100%);
+  border-color: #ECC97B;
+  color: #FFF8EC;
 }
 .tm04-order-btn.primary small {
-  color: #F7DEC0;
+  color: #F9E2C4;
 }
 .tm04-order-btn strong {
   font-size: 13.5px;
+  color: inherit;
 }
 .tm04-order-btn small {
   font-size: 11.5px;
-  color: #67523A;
+  color: #CEBC9B;
+  line-height: 1.45;
+}
+.tm04-dark-note {
+  padding: 9px 11px;
+  background: rgba(42, 32, 22, 0.72);
+  border: 1px solid rgba(206, 170, 98, 0.32);
+  border-left: 3px solid #D9B05B;
+  border-radius: 4px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #EDE0C6;
+}
+.tm04-dark-textarea {
+  width: 100%;
+  min-height: 76px;
+  resize: vertical;
+  padding: 9px 11px;
+  background: rgba(255, 244, 222, 0.08);
+  border: 1px solid rgba(212, 174, 98, 0.5);
+  border-radius: 5px;
+  font-family: inherit;
+  font-size: 13.5px;
+  line-height: 1.65;
+  color: #FFF7E8;
+  outline: none;
+  box-sizing: border-box;
+}
+.tm04-dark-textarea:focus {
+  border-color: #F5D68A;
+  background: rgba(255, 244, 222, 0.12);
+}
+.tm04-dark-textarea::placeholder {
+  color: #B8A484;
+}
+.tm04-debate-subbar {
+  position: relative;
+  z-index: 20;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 24px;
+  background: rgba(16, 12, 9, 0.84);
+  border-bottom: 1px solid rgba(206, 170, 98, 0.32);
 }
 
 /* Bottom Minimal Lacquer Bar (1:1 vs concept 02 bottom) */
@@ -1184,15 +1949,13 @@ const DESK_COURT_CSS = `
   color: #FFF7EA;
 }
 
-/* Right 36% Hanging Yellow Silk Imperial Edict Scroll (imperial woven brocade damask + warm vignette) */
+/* Right 36% Hanging Yellow Silk Imperial Edict Scroll (smooth warm brocade silk, zero harsh grid lines) */
 .tm04-edict-scroll {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   background:
-    repeating-linear-gradient(135deg, rgba(142, 102, 32, 0.06) 0 1px, transparent 1px 8px),
-    repeating-linear-gradient(45deg, rgba(142, 102, 32, 0.045) 0 1px, transparent 1px 8px),
     radial-gradient(circle at 50% 24%, rgba(255, 248, 220, 0.48), transparent 62%),
     linear-gradient(180deg, #E5CE91 0%, #D7B971 52%, #C4A053 100%);
   border: 2px solid #7C5E28;
@@ -2505,7 +3268,7 @@ export function createDeskAndCourtScreens({
   }
 
   // =========================================================================
-  // 04 奉天殿早朝 · 全功能上朝模拟器（百官廷议 / 当廷批奏 / 六部奏事 / 委政丞相与罢朝）
+  // 04 奉天殿早朝 · 临轩听政（庄严金銮殿舞台 · 御前自由宣谕劝谏 · 六部司务 · 当廷批奏 · 委政罢朝）
   // =========================================================================
   function CourtDebateScreen(props) {
     const { data, busy, onIntent, onNavigate, onPreviewFreeform } = props;
@@ -2518,7 +3281,8 @@ export function createDeskAndCourtScreens({
     const governanceMode = data?.courtView?.governanceMode || 'personal';
     const delegatedMonths = Number(data?.courtView?.delegatedMonths || 0);
 
-    const [courtTab, setCourtTab] = React.useState('ministries'); // 'ministries' | 'debate' | 'memorials' | 'delegate'
+    const [courtTab, setCourtTab] = React.useState('throne'); // 'throne' | 'memorials' | 'ministries' | 'delegate' | 'debate'
+    const [throneSpeech, setThroneSpeech] = React.useState('');
     const [selectedScrollIdx, setSelectedScrollIdx] = React.useState(1);
     const [selectedDispatchId, setSelectedDispatchId] = React.useState('inner_silver');
     const [customEdict, setCustomEdict] = React.useState('');
@@ -2527,19 +3291,169 @@ export function createDeskAndCourtScreens({
     const [previewNote, setPreviewNote] = React.useState('');
     const [inlineMemIdx, setInlineMemIdx] = React.useState(0);
     const [inlineHandwrite, setInlineHandwrite] = React.useState('');
+    const feedEndRef = React.useRef(null);
 
-    const bgUrl = assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
+    const hallBgUrl =
+      assetUrl('bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
+      assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
 
-    const pillarCabinet = ministersMap[officesMap.grand_secretary] || allMinisters[0];
-    const pillarWar = ministersMap[officesMap.ministry_war] || ministersMap[officesMap.ministry_revenue] || allMinisters[1] || pillarCabinet;
-    const pillarEunuch = ministersMap[officesMap.ceremonial_eunuch] || allMinisters[2] || pillarCabinet;
+    const pillarCabinet = ministersMap[officesMap.grand_secretary] || allMinisters[0] || null;
+    const pillarRevenue = ministersMap[officesMap.ministry_revenue] || pillarCabinet;
+    const pillarWar = ministersMap[officesMap.ministry_war] || allMinisters[1] || pillarCabinet;
+    const pillarEunuch = ministersMap[officesMap.ceremonial_eunuch] || allMinisters[2] || pillarWar;
+    const pillarCensor =
+      ministersMap[officesMap.ministry_justice] ||
+      allMinisters.find(m => m.factionId === 'qingliu' && m.id !== pillarCabinet?.id) ||
+      pillarCabinet;
+
+    const cal = data?.calendar || {};
+    const eraName = cal.eraName || '崇祯';
+    const eraYearLabel = typeof formatEraYearLabel === 'function' ? formatEraYearLabel(cal.eraYear || 1) : `${cal.eraYear || 1}年`;
+    const monthLabel = deskCourtFormatSimpleMonth(cal.month || 11);
+    const dayNumber = Math.max(1, Number(data?.emperorView?.dayNumber ?? data?.emperor?.dayNumber ?? 1) || 1);
+    const rawWeek = Number(data?.emperorView?.weekOfMonth ?? data?.emperor?.weekOfMonth);
+    const weekOfMonth =
+      Number.isFinite(rawWeek) && rawWeek >= 1
+        ? Math.min(4, Math.max(1, Math.round(rawWeek)))
+        : Math.min(4, Math.floor((dayNumber - 1) / 7) + 1);
+
+    const treasuryReported = Number(data?.fiscalView?.treasuryReported);
+    const granaryReported = Number(data?.fiscalView?.granaryReported);
+    const arrearsReported = Number(data?.fiscalView?.arrearsReported || 0);
+    const innerTreasury = Number(data?.fiscalView?.innerTreasury || 0);
+    const popularMorale =
+      typeof computePopularMorale === 'function'
+        ? computePopularMorale(data?.strataView?.psiEstimate)
+        : 50;
+    const armyMorale =
+      typeof computeArmyMorale === 'function' ? computeArmyMorale(data?.militaryView) : 55;
 
     const govModeBadge =
       governanceMode === 'chancellor'
-        ? `📜 全权委政首辅 · ${pillarCabinet?.name || '内阁首辅'}（第${Math.max(1, delegatedMonths)}月）`
+        ? `首辅代政 · ${pillarCabinet?.name || '内阁首辅'}（第${Math.max(1, delegatedMonths)}月）`
         : governanceMode === 'eunuch'
-          ? `🏮 司礼监代批 · ${pillarEunuch?.name || '司礼掌印'}（第${Math.max(1, delegatedMonths)}月）`
-          : '👑 皇帝亲政 · 乾纲独断';
+          ? `司礼代批 · ${pillarEunuch?.name || '司礼掌印'}（第${Math.max(1, delegatedMonths)}月）`
+          : '天子亲政';
+
+    // Normalize live morning court speeches from backend
+    const liveMorningTurns = deskCourtNormalizeMorningLog(data);
+    const lastTurn = liveMorningTurns.length > 0 ? liveMorningTurns[liveMorningTurns.length - 1] : null;
+    const lastResp =
+      lastTurn && lastTurn.responses.length > 0 ? lastTurn.responses[lastTurn.responses.length - 1] : null;
+    const lastSpeakerName = lastResp?.speaker || '';
+    const lastSpeakerOffice = lastResp?.officeTitle || '';
+
+    React.useEffect(() => {
+      try {
+        if (courtTab === 'throne' && feedEndRef.current && typeof feedEndRef.current.scrollIntoView === 'function') {
+          feedEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        }
+      } catch {
+        // Headless safe
+      }
+    }, [courtTab, liveMorningTurns.length, busy]);
+
+    // Determine Left & Right Standing Stage Ministers + Spotlight on last speaker
+    const RIGHT_OFFICES = new Set(['ministry_war', 'ceremonial_eunuch', 'ministry_justice', 'jinyiwei_commander']);
+
+    let leftStageMinister = pillarCabinet || pillarRevenue;
+    let rightStageMinister = pillarWar || pillarEunuch;
+    let leftSpeaking = false;
+    let rightSpeaking = false;
+
+    if (lastResp) {
+      const matched =
+        (lastResp.ministerId && ministersMap[lastResp.ministerId]) ||
+        allMinisters.find(m => m.name === lastSpeakerName) ||
+        allMinisters.find(m => lastSpeakerOffice && m.officeTitle === lastSpeakerOffice) ||
+        null;
+      if (matched) {
+        if (RIGHT_OFFICES.has(matched.officeId) || matched.factionId === 'military_nobles' || matched.factionId === 'eunuch') {
+          rightStageMinister = matched;
+          rightSpeaking = true;
+        } else {
+          leftStageMinister = matched;
+          leftSpeaking = true;
+        }
+      } else if (/兵部|司礼|锦衣|总兵|都督|提督|御史/.test(lastSpeakerOffice)) {
+        rightSpeaking = true;
+      } else {
+        leftSpeaking = true;
+      }
+    }
+
+    // Synthesize 3 real-state initial Morning Court Reports & Remonstrances when no live speech yet
+    const garrisonsList = Object.values(data?.militaryView?.garrisons || {});
+    const worstGarrison =
+      garrisonsList
+        .slice()
+        .sort(
+          (a, b) =>
+            (Number(b?.arrearsMonths || 0) - Number(a?.arrearsMonths || 0)) ||
+            (Number(a?.supplyDays ?? 45) - Number(b?.supplyDays ?? 45)) ||
+            (Number(a?.morale ?? 60) - Number(b?.morale ?? 60))
+        )[0] || null;
+    const absentStreak = Number(data?.emperorView?.absentCourtStreak ?? data?.emperor?.absentCourtStreak ?? 0);
+    const haremStreak = Number(data?.emperorView?.haremDaysStreak ?? data?.emperor?.haremDaysStreak ?? 0);
+    const cabBal = Number(data?.courtView?.cabinetVsEunuchBalance ?? 50);
+
+    const initialMorningBriefings = [
+      {
+        id: 'init_revenue',
+        speaker: pillarRevenue?.name || '毕自严',
+        officeTitle: pillarRevenue?.officeTitle || '户部尚书',
+        stance: arrearsReported > 0 || treasuryReported < 600000 ? '叩首苦谏' : '出班奏报',
+        text:
+          arrearsReported > 0 || treasuryReported < 600000
+            ? `启奏陛下！太仓实存库银仅余 ${formatSilverWan(treasuryReported)}，九边积欠军饷已达 ${formatSilverWan(arrearsReported)}，京师仓粮尚存 ${formatGrainWan(granaryReported)}。若不早定筹饷、核账或发帑之策，恐生度支断绝之虞！`
+            : `启奏陛下！太仓现存银 ${formatSilverWan(treasuryReported)}、存粮 ${formatGrainWan(granaryReported)}，御用内帑 ${formatSilverWan(innerTreasury)}，本月钱粮尚足支应，伏请圣裁兴利新政。`,
+      },
+      {
+        id: 'init_war',
+        speaker: pillarWar?.name || '袁崇焕',
+        officeTitle: pillarWar?.officeTitle || '兵部尚书',
+        stance:
+          worstGarrison && (Number(worstGarrison.arrearsMonths || 0) >= 3 || Number(worstGarrison.supplyDays ?? 45) < 25)
+            ? '急奏边情'
+            : '出班奏报',
+        text: worstGarrison
+          ? Number(worstGarrison.arrearsMonths || 0) >= 3 || Number(worstGarrison.supplyDays ?? 45) < 25
+            ? `臣急奏边警！${worstGarrison.name}现驻军 ${((Number(worstGarrison.troops) || 30000) / 10000).toFixed(1)} 万，军饷积欠 ${worstGarrison.arrearsMonths} 月、存粮仅余 ${worstGarrison.supplyDays} 日，军心已跌至 ${worstGarrison.morale}，乞陛下速发粮饷以防哗变！`
+            : `臣禀报防务：九边各镇平均军心 ${armyMorale}，${worstGarrison.name}驻军 ${((Number(worstGarrison.troops) || 30000) / 10000).toFixed(1)} 万、存粮 ${worstGarrison.supplyDays} 日。若陛下有意整军北伐，臣请旨加紧操练军械！`
+          : `臣禀报军情：天下各镇军心 ${armyMorale}，边关哨骑日夜巡防，静候陛下圣训。`,
+      },
+      {
+        id: 'init_remonstrate',
+        speaker: pillarCensor?.name || pillarCabinet?.name || '刘宗周',
+        officeTitle: pillarCensor?.officeTitle || '都察院御史',
+        stance: '叩首苦谏',
+        text:
+          absentStreak >= 2 || haremStreak >= 2
+            ? `臣冒死直谏！陛下近日久留深宫、连日疏于临轩，外朝清流颇多非议。今四海民心仅 ${popularMorale}，案头尚有 ${pendingMemorials.length} 折候旨，伏望陛下节制后宫、勤政亲贤！`
+            : popularMorale < 50
+              ? `臣叩首苦谏！如今四境民心仅余 ${popularMorale}，州县催科甚急，流民日众；兼之朝中内阁与内廷权衡（${cabBal}:${100 - cabBal}）暗流未息。恳请陛下轻徭安民、严饬党争！`
+              : `臣谨劝圣躬：今日奉天殿尚有 ${pendingMemorials.length} 道急奏待决，四海民心 ${popularMorale}。陛下可直接当廷宣谕垂询，臣等必披沥肝胆、据实回奏！`,
+      },
+    ];
+
+    async function handleSpeakInCourt(overrideText = null) {
+      const clean = String(overrideText !== null ? overrideText : throneSpeech).trim();
+      if (!clean || busy) return;
+      if (overrideText === null) setThroneSpeech('');
+      await onIntent(createPlayerIntent('SPEAK_IN_MORNING_COURT', { text: clean }), {
+        sfx: 'bell',
+        sealText: '',
+      });
+    }
+
+    function returnToPalaceHub() {
+      sound('scroll', props.playSfx);
+      if (typeof onNavigate === 'function') {
+        onNavigate(V4_SCREENS.AFTER_COURT || 'after_court');
+        return;
+      }
+      goBackMap(props);
+    }
 
     const fallbackScrolls = [
       {
@@ -2575,7 +3489,7 @@ export function createDeskAndCourtScreens({
         ruling: {
           id: 'default_r2',
           label: '发御用内帑二十万两充入太仓',
-          ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, data?.fiscalView?.innerTreasury || 200000) }],
+          ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, innerTreasury || 200000) }],
         },
       },
     ];
@@ -2605,7 +3519,7 @@ export function createDeskAndCourtScreens({
       {
         id: 'inner_silver',
         label: '发内帑济边',
-        ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, Math.max(50000, data?.fiscalView?.innerTreasury || 0)) }],
+        ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, Math.max(50000, innerTreasury || 0)) }],
       },
       {
         id: 'sea_policy',
@@ -2679,10 +3593,7 @@ export function createDeskAndCourtScreens({
       await onIntent(createPlayerIntent('EXECUTE_OPS', { ops: d.ops }), { sfx: 'seal', sealText: d.label });
     };
 
-    const headingTopic = activeDebate?.topic
-      ? activeDebate.topic.slice(0, 16)
-      : '奉天殿临朝理政';
-
+    const headingTopic = activeDebate?.topic ? activeDebate.topic.slice(0, 16) : '奉天殿廷议国策';
     const formatTopicShort = rawTitle => {
       const clean = String(rawTitle || '')
         .split(/[：:]/)[0]
@@ -2694,104 +3605,101 @@ export function createDeskAndCourtScreens({
     const safeInlineMemIdx = pendingMemorials.length > 0 ? Math.min(inlineMemIdx, pendingMemorials.length - 1) : 0;
     const inlineMem = pendingMemorials[safeInlineMemIdx] || null;
 
+    function renderFlankMinister(minister, side, isSpeaking) {
+      if (!minister) return null;
+      const spriteUrl = assetUrl(resolveSprite(minister), props.resolveAssetUrl);
+      const cls = `tm04-flank-minister ${side} ${isSpeaking ? 'speaking' : 'idle'}`;
+      return h(
+        'div',
+        { className: cls, 'aria-hidden': 'true' },
+        h('div', { className: 'tm04-flank-tag' }, `${minister.officeTitle || '廷臣'} · ${minister.name}`),
+        h(
+          'div',
+          { className: 'tm04-flank-sprite' },
+          SpriteAura && spriteUrl
+            ? h(SpriteAura, {
+                src: spriteUrl,
+                alt: `${minister.officeTitle || ''} ${minister.name}`,
+                mood: 'court',
+                speaking: isSpeaking,
+                dim: !isSpeaking && Boolean(lastResp),
+                height: '100%',
+                maxWidth: '100%',
+              })
+            : spriteUrl
+              ? h('img', {
+                  src: spriteUrl,
+                  alt: minister.name,
+                  className: 'tm-stage-sprite-img ' + (isSpeaking ? 'tm-sprite-speaking' : 'tm-sprite-breathe'),
+                })
+              : null
+        )
+      );
+    }
+
     return h(
       'section',
-      { className: 'tm04-root tm-scene-stage', 'aria-label': '奉天殿早朝大厅' },
+      { className: 'tm04-root tm-scene-stage', 'aria-label': '奉天殿早朝 · 临轩听政' },
       h('style', null, DESK_COURT_CSS),
       h('div', {
         className: 'tm-v4-bg-plate',
-        style: bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined,
+        style: hallBgUrl
+          ? { backgroundImage: `url("${hallBgUrl}")`, backgroundPosition: 'center 32%' }
+          : undefined,
       }),
+      h('div', { className: 'tm04-gold-veil', 'aria-hidden': 'true' }),
+      SmokeFx
+        ? h(
+            React.Fragment,
+            null,
+            h(SmokeFx, { position: 'desk', x: '29%', y: '18%', width: 96, height: 180 }),
+            h(SmokeFx, { position: 'desk', x: '68%', y: '18%', width: 96, height: 180 })
+          )
+        : null,
 
-      // Top Dark Lacquer Header
+      // SOLEMN RITUAL TOP BAR (Clean Obsidian-Gold)
       h(
         'header',
-        { className: 'tm04-header' },
-        h('div', { className: 'tm04-title' }, `奉天殿早朝 · ${courtTab === 'debate' ? headingTopic : '临朝听政大厅'}`),
-        courtTab === 'debate'
-          ? h(
-              'div',
-              { className: 'tm04-topic-bar' },
-              topics.slice(0, 3).map(tp =>
-                h(
-                  'button',
-                  {
-                    key: tp.id,
-                    type: 'button',
-                    className: 'tm04-topic-chip' + (activeDebate?.topic === tp.prompt ? ' active' : ''),
-                    disabled: busy,
-                    title: String(tp.title || '').replace(/海禁开[圈阖]/g, '海禁开关'),
-                    onClick: () => conveneDebate(tp.prompt),
-                  },
-                  formatTopicShort(tp.title)
-                )
-              ),
-              showCustomTopic
-                ? h(
-                    'span',
-                    { style: { display: 'inline-flex', gap: '4px' } },
-                    h('input', {
-                      type: 'text',
-                      value: customTopic,
-                      placeholder: '亲书廷议辩题…',
-                      onChange: e => setCustomTopic(e.target.value),
-                      onKeyDown: e => {
-                        if (e.key === 'Enter') conveneDebate(customTopic);
-                      },
-                      style: {
-                        width: '150px',
-                        padding: '3px 7px',
-                        background: '#F4EBDA',
-                        border: '1px solid #B8954F',
-                        fontFamily: 'inherit',
-                        fontSize: '12px',
-                      },
-                    }),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'tm04-topic-chip active',
-                        disabled: busy || !customTopic.trim(),
-                        onClick: () => conveneDebate(customTopic),
-                      },
-                      '鸣鞭开议'
-                    )
-                  )
-                : h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm04-topic-chip',
-                      disabled: busy,
-                      onClick: () => setShowCustomTopic(true),
-                    },
-                    '自拟辩题'
-                  )
-            )
-          : h('span', { className: 'tm04-gov-badge' + (governanceMode !== 'personal' ? ' delegated' : '') }, govModeBadge),
-        renderReturnSeal({ label: '退朝回宫', variant: 'inline', onClick: () => goBackMap(props) })
-      ),
-
-      // Morning Court 4-Mode Navigation Strip
-      h(
-        'div',
-        { className: 'tm04-mode-strip' },
+        { className: 'tm04-ritual-header' },
         h(
           'div',
-          { className: 'tm04-tab-group' },
+          { className: 'tm04-ritual-brand' },
+          h('div', { className: 'tm04-imperial-seal-mini', 'aria-hidden': 'true' }, h('span', null, '奉天')),
+          h(
+            'div',
+            { className: 'tm04-ritual-title-col' },
+            h(
+              'div',
+              { className: 'tm04-ritual-title-row' },
+              h('div', { className: 'tm04-title' }, '奉天殿早朝'),
+              governanceMode !== 'personal'
+                ? h('span', { className: 'tm04-gov-badge delegated' }, govModeBadge)
+                : null
+            ),
+            h(
+              'div',
+              { className: 'tm04-ritual-sub' },
+              `${eraName}${eraYearLabel} ${monthLabel} · 第${weekOfMonth}周 · 净鞭三响，百官山呼万岁`
+            )
+          )
+        ),
+
+        // Center Slim Mode Pills (4 crisp modes, default 'throne')
+        h(
+          'nav',
+          { className: 'tm04-mode-pills', 'aria-label': '早朝仪程切换' },
           [
-            { id: 'ministries', label: '🏛 六部奏事（钱粮·战事·吏治）' },
+            { id: 'throne', label: '🏛 临轩听政' },
             { id: 'memorials', label: `📜 当廷批奏 (${pendingMemorials.length})` },
-            { id: 'debate', label: '⚖️ 百官廷议与颁诏' },
-            { id: 'delegate', label: '👑 委政丞相与罢朝' },
+            { id: 'ministries', label: '⚖️ 六部司务' },
+            { id: 'delegate', label: '👑 委政与罢朝' },
           ].map(tab =>
             h(
               'button',
               {
                 key: tab.id,
                 type: 'button',
-                className: 'tm04-tab-btn' + (courtTab === tab.id ? ' active' : ''),
+                className: 'tm04-tab-btn' + (courtTab === tab.id || (courtTab === 'debate' && tab.id === 'throne') ? ' active' : ''),
                 onClick: () => {
                   sound('click', props.playSfx);
                   setCourtTab(tab.id);
@@ -2801,206 +3709,229 @@ export function createDeskAndCourtScreens({
             )
           )
         ),
+
+        // Right: Live Concise Treasury/Grain/Morale Readout + 退朝回宫
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '12px', fontSize: '12.5px', color: '#E8D6B2' } },
-          h('span', null, `国库 ${formatSilverWan(data?.fiscalView?.treasuryReported)}`),
-          h('span', null, `内帑 ${formatSilverWan(data?.fiscalView?.innerTreasury)}`),
-          h('span', null, `欠饷 ${formatSilverWan(data?.fiscalView?.arrearsReported)}`)
+          { className: 'tm04-ritual-right' },
+          h(
+            'div',
+            { className: 'tm04-stat-strip' },
+            h('span', null, '国库 ', h('strong', null, formatSilverWan(treasuryReported))),
+            h('span', { style: { opacity: 0.4 } }, '·'),
+            h('span', null, '存粮 ', h('strong', null, formatGrainWan(granaryReported))),
+            h('span', { style: { opacity: 0.4 } }, '·'),
+            h('span', null, '民心 ', h('strong', null, popularMorale))
+          ),
+          renderReturnSeal({ label: '退朝回宫', variant: 'inline', onClick: returnToPalaceHub })
         )
       ),
 
-      // TAB 1: 六部奏事（所有日常重大治国调整都在上朝时办！）
-      courtTab === 'ministries'
+      // ==================== MODE 1 (DEFAULT): 🏛 临轩听政 ====================
+      courtTab === 'throne'
         ? h(
             'div',
-            { className: 'tm04-panel-wrap' },
+            { className: 'tm04-throne-stage' },
+            // 2 Frameless Standing Minister Stage Sprites Flanking Golden Throne
+            renderFlankMinister(leftStageMinister, 'left', leftSpeaking),
+            renderFlankMinister(rightStageMinister, 'right', rightSpeaking),
+
+            // Lower-Center Translucent Obsidian-Gold Imperial Audience Scroll
             h(
-              'div',
-              { className: 'tm04-cards-grid' },
-              // Card 1: 户部钱粮与国策
+              'section',
+              { className: 'tm04-audience-scroll', 'aria-label': '奉天殿御前奏对与百官劝谏' },
               h(
-                'article',
-                { className: 'tm04-xuan-card' },
+                'div',
+                { className: 'tm04-scroll-subbar' },
                 h(
                   'div',
-                  { className: 'tm04-xuan-card-head' },
-                  h('h3', { className: 'tm04-xuan-card-title' }, '💰 户部奏事 · 钱粮与国策'),
-                  h('span', { style: { fontSize: '12px', color: '#6B5236' } }, `库银 ${formatSilverWan(data?.fiscalView?.treasuryReported)}`)
+                  { className: 'tm04-scroll-subbar-left' },
+                  h('span', null, '⚜ 奉天殿御前奏对'),
+                  lastTurn?.source === 'llm'
+                    ? h('span', { className: 'tm04-effect-pill jade' }, '✨ 实时 AI 朝议')
+                    : lastTurn
+                      ? h(
+                          'span',
+                          {
+                            className: 'tm04-effect-pill gold',
+                            title: lastTurn.aiError || '当前由本地朝议引擎响应',
+                          },
+                          lastTurn.aiError ? '⚠ 本地兜底朝议' : '百官已出班奏对'
+                        )
+                      : h(
+                          'span',
+                          { style: { fontSize: '11.5px', color: '#CBB998', fontWeight: 500 } },
+                          '百官肃立丹墀 · 静候圣谕'
+                        )
                 ),
                 h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'tax_relief' }), { sfx: 'seal', sealText: '减税赈荒' }),
-                  },
-                  h('strong', null, '当廷减税赈荒安民'),
-                  h('small', null, '拨银 4万两 · 自耕农+7 · 流民+6 · 圣望+5')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy || (data?.fiscalView?.innerTreasury || 0) < 50000,
-                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'inner_fund' }), { sfx: 'seal', sealText: '发帑济国' }),
-                  },
-                  h('strong', null, '发皇帝内帑补贴太仓'),
-                  h('small', null, `将大内私银转入国库太仓（内帑现存 ${formatSilverWan(data?.fiscalView?.innerTreasury)}）`)
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }] }), { sfx: 'seal', sealText: seaOpen ? '重申海禁' : '开海通商' }),
-                  },
-                  h('strong', null, seaOpen ? '重申海禁 · 整饬海防' : '弛禁开海 · 市舶抽税'),
-                  h('small', null, seaOpen ? '当前已开海，可收紧海禁稳固士绅' : '开放东南海贸赚取美洲白银与商税')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn primary',
-                    onClick: () => {
-                      sound('scroll', props.playSfx);
-                      onNavigate?.(V4_SCREENS.PLUM_REFORM);
+                  'div',
+                  { className: 'tm04-scroll-subbar-right' },
+                  pendingMemorials.length > 0
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tm04-mini-gold-btn alert',
+                          onClick: () => {
+                            sound('scroll', props.playSfx);
+                            setCourtTab('memorials');
+                          },
+                        },
+                        `待批急奏 ${pendingMemorials.length} 折 ›`
+                      )
+                    : null,
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm04-mini-gold-btn',
+                      disabled: busy,
+                      title: '鸣鞭开启三方重臣正式廷议与黄绫颁诏台',
+                      onClick: () => {
+                        sound('bell', props.playSfx);
+                        setCourtTab('debate');
+                      },
                     },
-                  },
-                  h('strong', null, '展开户部算珠账册与红梅国策树 →'),
-                  h('small', null, '细调田赋盐税、查看暗账，并在梅花枝头点亮/AI续枝国策')
+                    '🔥 激辩国题'
+                  )
                 )
               ),
 
-              // Card 2: 兵部战事与边防
+              // Morning Court Briefing & Live Ministers' Remonstrance Log
               h(
-                'article',
-                { className: 'tm04-xuan-card' },
+                'div',
+                { className: 'tm04-court-feed' },
+                liveMorningTurns.length === 0
+                  ? initialMorningBriefings.map(item =>
+                      h(
+                        'article',
+                        { key: item.id, className: 'tm04-minister-reply' },
+                        h(
+                          'div',
+                          { className: 'tm04-minister-reply-head' },
+                          h('span', { className: 'tm04-minister-who' }, `${item.officeTitle} · ${item.speaker}`),
+                          h(
+                            'span',
+                            { className: `tm04-stance-pill ${deskCourtClassifyStance(item.stance)}` },
+                            item.stance
+                          )
+                        ),
+                        h('div', { className: 'tm04-minister-text' }, item.text)
+                      )
+                    )
+                  : liveMorningTurns.map((turn, tIdx) =>
+                      h(
+                        'div',
+                        { key: turn.id || tIdx, style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
+                        turn.emperorSpeech
+                          ? h(
+                              'div',
+                              { className: 'tm04-emperor-decree' },
+                              h('strong', null, '👑 圣谕宣示：'),
+                              h('span', null, `「${turn.emperorSpeech}」`)
+                            )
+                          : null,
+                        turn.responses.map((resp, rIdx) =>
+                          h(
+                            'article',
+                            { key: resp.id || `${tIdx}_${rIdx}`, className: 'tm04-minister-reply' },
+                            h(
+                              'div',
+                              { className: 'tm04-minister-reply-head' },
+                              h('span', { className: 'tm04-minister-who' }, `${resp.officeTitle} · ${resp.speaker}`),
+                              h(
+                                'span',
+                                { className: `tm04-stance-pill ${deskCourtClassifyStance(resp.stance)}` },
+                                resp.stance
+                              )
+                            ),
+                            h('div', { className: 'tm04-minister-text' }, resp.text)
+                          )
+                        ),
+                        turn.summaryNote
+                          ? h('div', { className: 'tm04-dark-note' }, turn.summaryNote)
+                          : null,
+                        turn.effectsSummary.length > 0
+                          ? h(
+                              'div',
+                              { className: 'tm04-effect-echo' },
+                              h('span', { className: 'tm04-effect-echo-label' }, '「朝议实效回响」'),
+                              turn.effectsSummary.map((eff, eIdx) =>
+                                h(
+                                  'span',
+                                  {
+                                    key: eIdx,
+                                    className: `tm04-effect-pill ${deskCourtClassifyEffectTone(eff)}`,
+                                  },
+                                  eff
+                                )
+                              )
+                            )
+                          : null
+                      )
+                    ),
+                busy
+                  ? h('div', { className: 'tm04-busy-pulse' }, '✦ 文武百官俯伏听宣，正拟奏对…')
+                  : null,
+                h('div', { ref: feedEndRef })
+              ),
+
+              // Direct Throne Speech Input Bar
+              h(
+                'form',
+                {
+                  className: 'tm04-throne-compose',
+                  onSubmit: e => {
+                    e.preventDefault();
+                    handleSpeakInCourt();
+                  },
+                },
                 h(
                   'div',
-                  { className: 'tm04-xuan-card-head' },
-                  h('h3', { className: 'tm04-xuan-card-title' }, '⚔️ 兵部奏事 · 战事与粮饷'),
-                  h(
-                    'span',
-                    { style: { fontSize: '12px', color: '#6B5236' } },
-                    `运河完好 ${(() => {
-                      const raw = Number(data?.militaryView?.canalIntegrity ?? 78);
-                      return raw <= 1 ? Math.round(raw * 100) : Math.round(raw);
-                    })()}%`
+                  { className: 'tm04-prompt-chips' },
+                  DESK_COURT_THRONE_PROMPTS.map(p =>
+                    h(
+                      'button',
+                      {
+                        key: p.id,
+                        type: 'button',
+                        className: 'tm04-prompt-chip',
+                        disabled: busy,
+                        title: `宣谕：「${p.speech}」`,
+                        onClick: () => handleSpeakInCourt(p.speech),
+                      },
+                      `✦ ${p.label}`
+                    )
                   )
                 ),
                 h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'military_aid' }), { sfx: 'drum', sealText: '犒赏三军' }),
-                  },
-                  h('strong', null, '当廷拨银犒赏三军'),
-                  h('small', null, '拨银 6万两 · 全军军心+10 · 军户+6，力防哗变')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }] }), { sfx: 'drum', sealText: '星夜援辽' }),
-                  },
-                  h('strong', null, '星夜调粮驰援辽东前线'),
-                  h('small', null, '紧急补足辽东宁锦镇军粮存日并稳住守军')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'DREDGE_GRAND_CANAL' }] }), { sfx: 'seal', sealText: '疏浚运河' }),
-                  },
-                  h('strong', null, '敕令工部疏浚京杭漕运'),
-                  h('small', null, '恢复南北粮道通畅，保障京师与边关补给')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn primary',
-                    onClick: () => {
-                      sound('drum', props.playSfx);
-                      onNavigate?.(V4_SCREENS.FRONTIER_WAR);
-                    },
-                  },
-                  h('strong', null, '展开兵部战事沙盘（可缩放查看全战区） →'),
-                  h('small', null, '逐镇督战、议和、犒军，或直赴海外战局')
-                )
-              ),
-
-              // Card 3: 吏部百官与厂卫考成
-              h(
-                'article',
-                { className: 'tm04-xuan-card' },
-                h(
                   'div',
-                  { className: 'tm04-xuan-card-head' },
-                  h('h3', { className: 'tm04-xuan-card-title' }, '⚖️ 吏部与厂卫 · 官制肃贪'),
-                  h('span', { style: { fontSize: '12px', color: '#6B5236' } }, `在朝 ${allMinisters.length} 位重臣`)
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
+                  { className: 'tm04-compose-row' },
+                  h('input', {
+                    type: 'text',
+                    className: 'tm04-throne-input',
+                    value: throneSpeech,
                     disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'crackdown' }), { sfx: 'seal', sealText: '考成肃贪' }),
-                  },
-                  h('strong', null, '奉天殿当廷考成 · 铁腕肃贪'),
-                  h('small', null, '追赃 +5万两 · 贪腐-5 · 帝威+6 · 劳心+6')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('HOLD_IMPERIAL_EXAM', {}), { sfx: 'bell', sealText: '金榜题名' }),
-                  },
-                  h('strong', null, '即刻开科取士 · 殿试拔才'),
-                  h('small', null, 'AI 现场生成寒门新科进士入朝任职，充实六部')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn',
-                    disabled: busy,
-                    onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }] }), { sfx: 'whisper', sealText: '厂卫核账' }),
-                  },
-                  h('strong', null, '遣锦衣卫全朝清核暗账'),
-                  h('small', null, '提升暗账核查覆盖率，揭露户部虚报与官员私心')
-                ),
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    className: 'tm04-order-btn primary',
-                    onClick: () => {
-                      sound('scroll', props.playSfx);
-                      onNavigate?.(V4_SCREENS.COURT_SCROLL);
+                    maxLength: 260,
+                    placeholder: '陛下御前宣谕：可直接质问、斥责、安抚、画饼、或当廷定策（百官将据实回奏劝谏）…',
+                    'aria-label': '奉天殿御前宣谕输入框',
+                    onChange: e => setThroneSpeech(e.target.value),
+                  }),
+                  h(
+                    'button',
+                    {
+                      type: 'submit',
+                      className: 'tm04-proclaim-btn',
+                      disabled: busy || !throneSpeech.trim(),
                     },
-                  },
-                  h('strong', null, '展开内阁六部官制谱（任免 / 下狱 / 私晤） →'),
-                  h('small', null, '查看每位大臣忠奸政绩、调换官职或邀入乾清夜宴')
+                    busy ? '百官奏对中…' : '宣谕百官'
+                  )
                 )
               )
             )
           )
-        : // TAB 2: 当廷批奏（直接在早朝现场批折或 AI 手写批复）
+        : // ==================== MODE 2: 📜 当廷批奏 ====================
           courtTab === 'memorials'
             ? h(
                 'div',
@@ -3008,17 +3939,36 @@ export function createDeskAndCourtScreens({
                 pendingMemorials.length === 0
                   ? h(
                       'div',
-                      { className: 'tm04-xuan-card', style: { maxWidth: '680px', margin: '18px auto' } },
-                      h('h3', { className: 'tm04-xuan-card-title' }, '今日朝堂已无积压奏折'),
-                      h('p', { style: { margin: 0, fontSize: '14px', lineHeight: 1.75 } }, '百官呈递的本章俱已批结！您可切至「百官廷议」或「六部奏事」颁行新政，或去「委政与罢朝」自由游玩，也可退朝推进下月。'),
+                      { className: 'tm04-lacquer-card', style: { maxWidth: '680px', margin: '18px auto' } },
+                      h('h3', { className: 'tm04-lacquer-card-title' }, '今日朝堂已无积压奏折'),
                       h(
-                        'button',
-                        {
-                          type: 'button',
-                          className: 'tm04-order-btn primary',
-                          onClick: () => onNavigate?.(V4_SCREENS.MEMORIAL_DESK),
-                        },
-                        h('strong', null, '前往乾清宫御案 · 自由手写圣旨 →')
+                        'p',
+                        { style: { margin: 0, fontSize: '14px', lineHeight: 1.75, color: '#E8DAC0' } },
+                        '百官呈递的本章俱已批结！陛下可返回「临轩听政」御前训谕百官，或在「六部司务」颁行新政，亦可前往御案自由手写圣旨。'
+                      ),
+                      h(
+                        'div',
+                        { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn primary',
+                            style: { flex: 1 },
+                            onClick: () => onNavigate?.(V4_SCREENS.MEMORIAL_DESK),
+                          },
+                          h('strong', null, '前往乾清宫御案 · 自由手写圣旨 →')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            style: { flex: 1 },
+                            onClick: () => setCourtTab('throne'),
+                          },
+                          h('strong', null, '返回奉天殿 · 临轩听政')
+                        )
                       )
                     )
                   : h(
@@ -3026,16 +3976,16 @@ export function createDeskAndCourtScreens({
                       { className: 'tm04-cards-grid two-col' },
                       h(
                         'div',
-                        { className: 'tm04-xuan-card' },
+                        { className: 'tm04-lacquer-card' },
                         h(
                           'div',
-                          { className: 'tm04-xuan-card-head' },
-                          h('h3', { className: 'tm04-xuan-card-title' }, `待批奏折列表（共 ${pendingMemorials.length} 折）`),
+                          { className: 'tm04-lacquer-card-head' },
+                          h('h3', { className: 'tm04-lacquer-card-title' }, `待批奏折列表（共 ${pendingMemorials.length} 折）`),
                           h(
                             'button',
                             {
                               type: 'button',
-                              className: 'tm02-chip',
+                              className: 'tm04-mini-gold-btn',
                               onClick: () => onNavigate?.(V4_SCREENS.MEMORIAL_DESK),
                             },
                             '移驾御案全屏细阅 →'
@@ -3047,40 +3997,39 @@ export function createDeskAndCourtScreens({
                             {
                               key: m.id,
                               type: 'button',
-                              className: 'tm02-opt-card' + (idx === safeInlineMemIdx ? ' active' : ''),
+                              className: 'tm04-order-btn' + (idx === safeInlineMemIdx ? ' active' : ''),
                               onClick: () => {
                                 setInlineMemIdx(idx);
                                 setInlineHandwrite('');
                               },
                             },
-                            h('div', { className: 'tm02-opt-card-title' }, `${m.urgency === 'urgent' ? '🔥 ' : ''}${m.title}`),
-                            h('div', { className: 'tm02-opt-card-sub' }, `${m.authorName || '廷臣'} · ${String(m.excerpt || '').slice(0, 44)}…`)
+                            h('strong', null, `${m.urgency === 'urgent' ? '🔥 ' : ''}${m.title}`),
+                            h('small', null, `${m.authorName || '廷臣'} · ${String(m.excerpt || '').slice(0, 46)}…`)
                           )
                         )
                       ),
                       inlineMem
                         ? h(
                             'div',
-                            { className: 'tm04-xuan-card' },
+                            { className: 'tm04-lacquer-card' },
                             h(
                               'div',
-                              { className: 'tm04-xuan-card-head' },
-                              h('h3', { className: 'tm04-xuan-card-title' }, inlineMem.title),
-                              h('span', { style: { fontSize: '12px', color: '#6A5338' } }, inlineMem.authorName || '廷臣')
+                              { className: 'tm04-lacquer-card-head' },
+                              h('h3', { className: 'tm04-lacquer-card-title' }, inlineMem.title),
+                              h('span', { className: 'tm04-lacquer-meta' }, inlineMem.authorName || '廷臣')
                             ),
-                            h('div', { style: { fontSize: '13.5px', lineHeight: 1.78, color: '#241B12' } }, inlineMem.excerpt),
+                            h('div', { style: { fontSize: '13.5px', lineHeight: 1.78, color: '#F4EAD6' } }, inlineMem.excerpt),
                             h(
                               'div',
-                              { className: 'tm02-cabinet-card' },
-                              h('strong', { style: { color: '#7A251B' } }, '内阁票拟：'),
+                              { className: 'tm04-dark-note' },
+                              h('strong', { style: { color: '#FCE09B' } }, '内阁票拟：'),
                               h('span', null, String(inlineMem.cabinetDraft || '').replace(/^内阁票拟[:：]\s*/, ''))
                             ),
                             h('textarea', {
-                              className: 'tm02-ai-textarea',
-                              style: { minHeight: '72px' },
+                              className: 'tm04-dark-textarea',
                               value: inlineHandwrite,
                               disabled: busy,
-                              placeholder: '✍ 或直接手写朱批（AI 实时裁决并批结此折）…',
+                              placeholder: '✍ 或直接御笔手写朱批（AI 实时裁决并批结此折）…',
                               onChange: e => setInlineHandwrite(e.target.value),
                             }),
                             inlineHandwrite.trim()
@@ -3129,121 +4078,88 @@ export function createDeskAndCourtScreens({
                         : null
                     )
               )
-            : // TAB 4: 委政丞相与罢朝（皇帝成长计划自由治国方式！）
-              courtTab === 'delegate'
+            : // ==================== MODE 3: ⚖️ 六部司务 (Dark-Lacquer Glass) ====================
+              courtTab === 'ministries'
                 ? h(
                     'div',
                     { className: 'tm04-panel-wrap' },
-                    governanceMode !== 'personal'
-                      ? h(
-                          'div',
-                          {
-                            className: 'tm04-xuan-card',
-                            style: {
-                              marginBottom: '14px',
-                              borderColor: '#A6221A',
-                              background: 'linear-gradient(90deg, rgba(168,38,28,0.16), rgba(246,236,216,0.96))',
-                              flexDirection: 'row',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              flexWrap: 'wrap',
-                            },
-                          },
-                          h(
-                            'div',
-                            null,
-                            h('strong', { style: { fontSize: '15px', color: '#8A1A13' } }, `当前处于「${govModeBadge}」状态`),
-                            h('div', { style: { fontSize: '12.5px', color: '#4B3926', marginTop: '3px' } }, '您随时可以收回大权恢复亲政，防止权臣或阉党尾大不掉！')
-                          ),
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'tm02-lacquer-btn crimson',
-                              style: { padding: '8px 18px', fontSize: '13.5px' },
-                              disabled: busy,
-                              onClick: () =>
-                                onIntent(createPlayerIntent('DELEGATE_COURT_GOVERNANCE', { mode: 'personal', permanent: true, handlePendingNow: false }), {
-                                  sfx: 'bell',
-                                  sealText: '收回亲政',
-                                }),
-                            },
-                            '👑 收回乾纲 · 恢复皇帝亲政'
-                          )
-                        )
-                      : null,
                     h(
                       'div',
                       { className: 'tm04-cards-grid' },
-                      // Playstyle 1: 全权委政首辅（丞相代政）
+                      // Card 1: 户部钱粮与国策
                       h(
                         'article',
-                        { className: 'tm04-xuan-card' },
+                        { className: 'tm04-lacquer-card' },
                         h(
                           'div',
-                          { className: 'tm04-xuan-card-head' },
-                          h('h3', { className: 'tm04-xuan-card-title' }, '📜 全权委政首辅（丞相代政）'),
-                          h('span', { style: { fontSize: '12px', color: '#6B4E2A', fontWeight: 700 } }, pillarCabinet?.name || '内阁首辅')
+                          { className: 'tm04-lacquer-card-head' },
+                          h('h3', { className: 'tm04-lacquer-card-title' }, '💰 户部司务 · 钱粮与国策'),
+                          h('span', { className: 'tm04-lacquer-meta' }, `库银 ${formatSilverWan(treasuryReported)}`)
                         ),
                         h(
-                          'div',
-                          { style: { fontSize: '13px', lineHeight: 1.65, color: '#33261A' } },
-                          `将朝堂奏折与日常政务全权托付给内阁首辅「${pillarCabinet?.name || '首辅'}」（治政 ${pillarCabinet?.governance ?? 78} · 威望 ${pillarCabinet?.prestige ?? 75}）。贤相代政可保库银丰盈、为你大减劳心；但久委则首辅党羽坐大，小心变成权相专权！`
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'tax_relief' }), { sfx: 'seal', sealText: '减税赈荒' }),
+                          },
+                          h('strong', null, '当廷减税赈荒安民'),
+                          h('small', null, '拨银 4万两 · 自耕农+7 · 流民+6 · 圣望+5')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy || innerTreasury < 50000,
+                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'inner_fund' }), { sfx: 'seal', sealText: '发帑济国' }),
+                          },
+                          h('strong', null, '发皇帝内帑补贴太仓'),
+                          h('small', null, `将大内私银转入国库太仓（内帑现存 ${formatSilverWan(innerTreasury)}）`)
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }] }), { sfx: 'seal', sealText: seaOpen ? '重申海禁' : '开海通商' }),
+                          },
+                          h('strong', null, seaOpen ? '重申海禁 · 整饬海防' : '弛禁开海 · 市舶抽税'),
+                          h('small', null, seaOpen ? '当前已开海，可收紧海禁稳固士绅' : '开放东南海贸赚取美洲白银与商税')
                         ),
                         h(
                           'button',
                           {
                             type: 'button',
                             className: 'tm04-order-btn primary',
-                            disabled: busy,
-                            onClick: () =>
-                              onIntent(
-                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
-                                  mode: 'chancellor',
-                                  permanent: false,
-                                  handlePendingNow: true,
-                                }),
-                                { sfx: 'seal', sealText: '首辅代政' }
-                              ),
+                            onClick: () => {
+                              sound('scroll', props.playSfx);
+                              onNavigate?.(V4_SCREENS.PLUM_REFORM);
+                            },
                           },
-                          h('strong', null, `本月交给首辅「${pillarCabinet?.name || '首辅'}」全权处理`),
-                          h('small', null, `立刻代批当前全部 ${pendingMemorials.length} 份奏折 · 劳心 -14 · 留出精力去后宫/出宫`)
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy,
-                            onClick: () =>
-                              onIntent(
-                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
-                                  mode: 'chancellor',
-                                  permanent: true,
-                                  handlePendingNow: true,
-                                }),
-                                { sfx: 'seal', sealText: '垂拱委政' }
-                              ),
-                          },
-                          h('strong', null, '开启「长期委政首辅 · 垂拱而治」'),
-                          h('small', null, '今后每月自动由首辅代行常政（可随时收回亲政）')
+                          h('strong', null, '展开户部算珠账册与红梅国策树 →'),
+                          h('small', null, '细调田赋盐税、查看暗账，并在梅花枝头点亮/AI续枝国策')
                         )
                       ),
 
-                      // Playstyle 2: 司礼监代批（以阉制文）
+                      // Card 2: 兵部战事与边防
                       h(
                         'article',
-                        { className: 'tm04-xuan-card' },
+                        { className: 'tm04-lacquer-card' },
                         h(
                           'div',
-                          { className: 'tm04-xuan-card-head' },
-                          h('h3', { className: 'tm04-xuan-card-title' }, '🏮 司礼监秉笔代批（内廷制衡）'),
-                          h('span', { style: { fontSize: '12px', color: '#6B4E2A', fontWeight: 700 } }, pillarEunuch?.name || '司礼掌印')
-                        ),
-                        h(
-                          'div',
-                          { style: { fontSize: '13px', lineHeight: 1.65, color: '#33261A' } },
-                          `将朱笔批红权交予司礼监掌印「${pillarEunuch?.name || '王承恩'}」代行。内廷行事决断、可借矿税榷关替你搜罗大量内帑私银并压制东林清流，但贪腐与阉党权势亦会同步抬头。`
+                          { className: 'tm04-lacquer-card-head' },
+                          h('h3', { className: 'tm04-lacquer-card-title' }, '⚔️ 兵部司务 · 战事与粮饷'),
+                          h(
+                            'span',
+                            { className: 'tm04-lacquer-meta' },
+                            `运河完好 ${(() => {
+                              const raw = Number(data?.militaryView?.canalIntegrity ?? 78);
+                              return raw <= 1 ? Math.round(raw * 100) : Math.round(raw);
+                            })()}%`
+                          )
                         ),
                         h(
                           'button',
@@ -3251,18 +4167,10 @@ export function createDeskAndCourtScreens({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
-                            onClick: () =>
-                              onIntent(
-                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
-                                  mode: 'eunuch',
-                                  permanent: false,
-                                  handlePendingNow: true,
-                                }),
-                                { sfx: 'seal', sealText: '司礼代批' }
-                              ),
+                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'military_aid' }), { sfx: 'drum', sealText: '犒赏三军' }),
                           },
-                          h('strong', null, `本月交司礼监「${pillarEunuch?.name || '掌印'}」代批`),
-                          h('small', null, `立刻代决全部 ${pendingMemorials.length} 份奏折 · 内帑 +6.5万两 · 压制清流`)
+                          h('strong', null, '当廷拨银犒赏三军'),
+                          h('small', null, '拨银 6万两 · 全军军心+10 · 军户+6，力防哗变')
                         ),
                         h(
                           'button',
@@ -3270,35 +4178,46 @@ export function createDeskAndCourtScreens({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
-                            onClick: () =>
-                              onIntent(
-                                createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
-                                  mode: 'eunuch',
-                                  permanent: true,
-                                  handlePendingNow: true,
-                                }),
-                                { sfx: 'seal', sealText: '内廷秉笔' }
-                              ),
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }] }), { sfx: 'drum', sealText: '星夜援辽' }),
                           },
-                          h('strong', null, '开启「长期司礼监秉笔代政」'),
-                          h('small', null, '效仿深宫垂拱之制，以内廷压制外朝文官')
+                          h('strong', null, '星夜调粮驰援辽东前线'),
+                          h('small', null, '紧急补足辽东宁锦镇军粮存日并稳住守军')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'DREDGE_GRAND_CANAL' }] }), { sfx: 'seal', sealText: '疏浚运河' }),
+                          },
+                          h('strong', null, '敕令工部疏浚京杭漕运'),
+                          h('small', null, '恢复南北粮道通畅，保障京师与边关补给')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn primary',
+                            onClick: () => {
+                              sound('drum', props.playSfx);
+                              onNavigate?.(V4_SCREENS.FRONTIER_WAR);
+                            },
+                          },
+                          h('strong', null, '展开兵部战事沙盘（募兵·整备·北伐） →'),
+                          h('small', null, '逐镇督战、扩军列装、主动出击或驰援边关')
                         )
                       ),
 
-                      // Playstyle 3: 今日罢朝 · 逍遥皇帝
+                      // Card 3: 吏部百官与厂卫考成
                       h(
                         'article',
-                        { className: 'tm04-xuan-card' },
+                        { className: 'tm04-lacquer-card' },
                         h(
                           'div',
-                          { className: 'tm04-xuan-card-head' },
-                          h('h3', { className: 'tm04-xuan-card-title' }, '🥂 今日罢朝 · 逍遥享乐'),
-                          h('span', { style: { fontSize: '12px', color: '#6B4E2A', fontWeight: 700 } }, '万历/正德风范')
-                        ),
-                        h(
-                          'div',
-                          { style: { fontSize: '13px', lineHeight: 1.65, color: '#33261A' } },
-                          '不想听百官在金銮殿上争吵？直接传旨今日免朝，令午门外候驾群臣散去！你是皇帝，想沉迷后宫、西苑围猎还是微服出宫，全凭圣心做主。'
+                          { className: 'tm04-lacquer-card-head' },
+                          h('h3', { className: 'tm04-lacquer-card-title' }, '⚖️ 吏部与厂卫 · 考成肃贪'),
+                          h('span', { className: 'tm04-lacquer-meta' }, `在朝 ${allMinisters.length} 位重臣`)
                         ),
                         h(
                           'button',
@@ -3306,16 +4225,10 @@ export function createDeskAndCourtScreens({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
-                            onClick: async () => {
-                              await onIntent(createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'harem' }), {
-                                sfx: 'goblet',
-                                sealText: '罢朝入宫',
-                              });
-                              onNavigate?.(V4_SCREENS.HAREM_JADE);
-                            },
+                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'crackdown' }), { sfx: 'seal', sealText: '考成肃贪' }),
                           },
-                          h('strong', null, '🏮 今日免朝 · 径入后宫寻欢'),
-                          h('small', null, '直奔坤宁宫翻牌侍寝与 AI 互动，大幅舒压')
+                          h('strong', null, '奉天殿当廷考成 · 铁腕肃贪'),
+                          h('small', null, '追赃 +5万两 · 贪腐-5 · 帝威+6 · 劳心+6')
                         ),
                         h(
                           'button',
@@ -3323,189 +4236,511 @@ export function createDeskAndCourtScreens({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
-                            onClick: async () => {
-                              await onIntent(createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'incognito' }), {
-                                sfx: 'lantern',
-                                sealText: '罢朝微服',
-                              });
-                              onNavigate?.(V4_SCREENS.AFTER_COURT);
+                            onClick: () => onIntent(createPlayerIntent('HOLD_IMPERIAL_EXAM', {}), { sfx: 'bell', sealText: '金榜题名' }),
+                          },
+                          h('strong', null, '即刻开科取士 · 殿试拔才'),
+                          h('small', null, 'AI 现场生成寒门新科进士入朝任职，充实六部')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn',
+                            disabled: busy,
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }] }), { sfx: 'whisper', sealText: '厂卫核账' }),
+                          },
+                          h('strong', null, '遣锦衣卫全朝清核暗账'),
+                          h('small', null, '提升暗账核查覆盖率，揭露户部虚报与官员私心')
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm04-order-btn primary',
+                            onClick: () => {
+                              sound('scroll', props.playSfx);
+                              onNavigate?.(V4_SCREENS.COURT_SCROLL);
                             },
                           },
-                          h('strong', null, '🐎 今日免朝 · 出宫巡游微服'),
-                          h('small', null, '换上常服出宫逛京师东市、秋狝围猎或访奇才')
+                          h('strong', null, '展开内阁六部官制谱（任免 / 下狱 / 私晤） →'),
+                          h('small', null, '查看每位大臣忠奸政绩、调换官职或邀入乾清夜宴')
                         )
                       )
                     )
                   )
-                : // TAB 3: 百官廷议与颁诏（Original 3-pillar stage debate + Yellow Silk Edict Platform）
-                  h(
-                    'div',
-                    { className: 'tm04-body' },
-                    h(
-                      'div',
-                      { className: 'tm04-scrolls-trio' },
-                      scrolls.map((sc, idx) => {
-                        const isSel = idx === safeIdx;
-                        const spriteFile = resolveSprite(sc.minister || { officeTitle: sc.officeTitle, id: sc.speaker });
-                        const spriteUrl = assetUrl(spriteFile, props.resolveAssetUrl);
-                        const actorNode = SpriteAura
-                          ? h(SpriteAura, {
-                              src: spriteUrl,
-                              alt: `${sc.officeTitle} ${sc.speaker}`,
-                              mood: 'court',
-                              speaking: isSel,
-                              dim: !isSel,
-                              height: '100%',
-                              maxWidth: '100%',
-                            })
-                          : spriteUrl
-                            ? h('img', {
-                                src: spriteUrl,
-                                alt: `${sc.officeTitle} ${sc.speaker}`,
-                                className: 'tm-stage-sprite-img ' + (isSel ? 'tm-sprite-speaking' : 'tm-sprite-dim'),
-                              })
-                            : null;
-
-                        return h(
-                          'article',
-                          {
-                            key: `${sc.speaker}_${idx}`,
-                            className: 'tm04-stage-actor' + (isSel ? ' selected' : ''),
-                            onClick: () => {
-                              sound('click', props.playSfx);
-                              setSelectedScrollIdx(idx);
-                            },
-                          },
-                          h(
-                            'div',
-                            { className: 'tm04-actor-vtags' },
-                            h('div', { className: 'tm04-voffice' }, sc.officeTitle),
-                            h('div', { className: 'tm04-vstance' }, sc.stance)
-                          ),
-                          h('div', { className: 'tm04-actor-sprite-slot' }, actorNode),
-                          h(
-                            'div',
-                            { className: 'tm04-actor-plaque' },
-                            h('div', { className: 'tm04-actor-name' }, sc.speaker),
-                            h('div', { className: 'tm04-scroll-summary', title: sc.text }, sc.text),
-                            h(
-                              'button',
+                : // ==================== MODE 4: 👑 委政与罢朝 (Dark-Lacquer Glass) ====================
+                  courtTab === 'delegate'
+                    ? h(
+                        'div',
+                        { className: 'tm04-panel-wrap' },
+                        governanceMode !== 'personal'
+                          ? h(
+                              'div',
                               {
-                                type: 'button',
-                                className: 'tm04-adopt-btn',
-                                disabled: busy,
-                                onClick: e => {
-                                  e.stopPropagation();
-                                  sound('click', props.playSfx);
-                                  setSelectedScrollIdx(idx);
+                                className: 'tm04-lacquer-card',
+                                style: {
+                                  maxWidth: '1160px',
+                                  margin: '0 auto 14px',
+                                  borderColor: '#E89268',
+                                  background: 'linear-gradient(90deg, rgba(146, 30, 22, 0.44), rgba(22, 16, 12, 0.90))',
+                                  flexDirection: 'row',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  flexWrap: 'wrap',
                                 },
                               },
-                              isSel ? '已采此议' : '采纳此议'
+                              h(
+                                'div',
+                                null,
+                                h('strong', { style: { fontSize: '15px', color: '#FFE4BA' } }, `当前处于「${govModeBadge}」状态`),
+                                h('div', { style: { fontSize: '12.5px', color: '#E8D5B4', marginTop: '3px' } }, '您随时可以收回大权恢复亲政，防止权臣或阉党尾大不掉！')
+                              ),
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tm04-proclaim-btn',
+                                  disabled: busy,
+                                  onClick: () =>
+                                    onIntent(createPlayerIntent('DELEGATE_COURT_GOVERNANCE', { mode: 'personal', permanent: true, handlePendingNow: false }), {
+                                      sfx: 'bell',
+                                      sealText: '收回亲政',
+                                    }),
+                                },
+                                '👑 收回乾纲 · 恢复皇帝亲政'
+                              )
                             )
-                          )
-                        );
-                      })
-                    ),
-
-                    // Right 36%: Hanging Yellow Silk Edict Platform
-                    h(
-                      'aside',
-                      { className: 'tm04-edict-scroll' },
-                      h(
-                        'div',
-                        null,
-                        h('div', { className: 'tm04-step-title' }, '壹 · 批答奏疏'),
+                          : null,
                         h(
                           'div',
-                          { className: 'tm04-step-box' },
-                          h('div', { style: { fontWeight: 700, marginBottom: '2px' } }, chosenScroll?.ruling?.label || headingTopic),
-                          h('div', { style: { fontSize: '12px', color: '#5A4326' } }, `主议：${chosenScroll?.speaker}（${chosenScroll?.stance}）`),
-                          h('span', { className: 'tm04-red-stamp-tag' }, '已批红')
-                        )
-                      ),
-
-                      h(
-                        'div',
-                        null,
-                        h('div', { className: 'tm04-step-title' }, '贰 · 政令调度'),
-                        h(
-                          'div',
-                          { className: 'tm04-dispatch-row' },
-                          quickDispatches.map(d =>
+                          { className: 'tm04-cards-grid' },
+                          // Playstyle 1: 全权委政首辅
+                          h(
+                            'article',
+                            { className: 'tm04-lacquer-card' },
+                            h(
+                              'div',
+                              { className: 'tm04-lacquer-card-head' },
+                              h('h3', { className: 'tm04-lacquer-card-title' }, '📜 全权委政首辅（丞相代政）'),
+                              h('span', { className: 'tm04-lacquer-meta' }, pillarCabinet?.name || '内阁首辅')
+                            ),
+                            h(
+                              'div',
+                              { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
+                              `将朝堂奏折与日常政务全权托付给内阁首辅「${pillarCabinet?.name || '首辅'}」（治政 ${pillarCabinet?.governance ?? 78} · 威望 ${pillarCabinet?.prestige ?? 75}）。贤相代政可保库银丰盈、为你大减劳心；但久委则首辅党羽坐大，小心变成权相专权！`
+                            ),
                             h(
                               'button',
                               {
-                                key: d.id,
                                 type: 'button',
-                                className: 'tm04-dispatch-pill' + (selectedDispatchId === d.id ? ' active' : ''),
+                                className: 'tm04-order-btn primary',
                                 disabled: busy,
-                                onClick: () => handleQuickDispatch(d),
+                                onClick: () =>
+                                  onIntent(
+                                    createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                      mode: 'chancellor',
+                                      permanent: false,
+                                      handlePendingNow: true,
+                                    }),
+                                    { sfx: 'seal', sealText: '首辅代政' }
+                                  ),
                               },
-                              d.label
+                              h('strong', null, `本月交给首辅「${pillarCabinet?.name || '首辅'}」全权处理`),
+                              h('small', null, `立刻代批当前全部 ${pendingMemorials.length} 份奏折 · 劳心 -14 · 留出精力去后宫/出宫`)
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-order-btn',
+                                disabled: busy,
+                                onClick: () =>
+                                  onIntent(
+                                    createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                      mode: 'chancellor',
+                                      permanent: true,
+                                      handlePendingNow: true,
+                                    }),
+                                    { sfx: 'seal', sealText: '垂拱委政' }
+                                  ),
+                              },
+                              h('strong', null, '开启「长期委政首辅 · 垂拱而治」'),
+                              h('small', null, '今后每月自动由首辅代行常政，安寝后直接于紫禁皇城醒来')
+                            )
+                          ),
+
+                          // Playstyle 2: 司礼监代批
+                          h(
+                            'article',
+                            { className: 'tm04-lacquer-card' },
+                            h(
+                              'div',
+                              { className: 'tm04-lacquer-card-head' },
+                              h('h3', { className: 'tm04-lacquer-card-title' }, '🏮 司礼监秉笔代批（内廷制衡）'),
+                              h('span', { className: 'tm04-lacquer-meta' }, pillarEunuch?.name || '司礼掌印')
+                            ),
+                            h(
+                              'div',
+                              { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
+                              `将朱笔批红权交予司礼监掌印「${pillarEunuch?.name || '王承恩'}」代行。内廷行事决断、可借矿税榷关替你搜罗大量内帑私银并压制东林清流，但贪腐与阉党权势亦会同步抬头。`
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-order-btn primary',
+                                disabled: busy,
+                                onClick: () =>
+                                  onIntent(
+                                    createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                      mode: 'eunuch',
+                                      permanent: false,
+                                      handlePendingNow: true,
+                                    }),
+                                    { sfx: 'seal', sealText: '司礼代批' }
+                                  ),
+                              },
+                              h('strong', null, `本月交司礼监「${pillarEunuch?.name || '掌印'}」代批`),
+                              h('small', null, `立刻代决全部 ${pendingMemorials.length} 份奏折 · 内帑 +6.5万两 · 压制清流`)
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-order-btn',
+                                disabled: busy,
+                                onClick: () =>
+                                  onIntent(
+                                    createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
+                                      mode: 'eunuch',
+                                      permanent: true,
+                                      handlePendingNow: true,
+                                    }),
+                                    { sfx: 'seal', sealText: '内廷秉笔' }
+                                  ),
+                              },
+                              h('strong', null, '开启「长期司礼监秉笔代政」'),
+                              h('small', null, '效仿深宫垂拱之制，以内廷压制外朝文官')
+                            )
+                          ),
+
+                          // Playstyle 3: 退朝 / 今日罢朝
+                          h(
+                            'article',
+                            { className: 'tm04-lacquer-card' },
+                            h(
+                              'div',
+                              { className: 'tm04-lacquer-card-head' },
+                              h('h3', { className: 'tm04-lacquer-card-title' }, '🥂 罢朝游宴 · 退朝回宫'),
+                              h('span', { className: 'tm04-lacquer-meta' }, '率性御极')
+                            ),
+                            h(
+                              'div',
+                              { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
+                              '今日朝议已毕，或倦听百官争吵？可传旨退朝回紫禁皇城，亦可径入坤宁宫翻牌侍寝或微服出宫巡游，全凭圣心做主。'
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-order-btn primary',
+                                disabled: busy,
+                                onClick: returnToPalaceHub,
+                              },
+                              h('strong', null, '🏛 礼毕退朝 · 返回紫禁皇城主殿'),
+                              h('small', null, '正常结束早朝仪程，展开九殿理政、后宫或出宫巡游')
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-order-btn',
+                                disabled: busy,
+                                onClick: async () => {
+                                  await onIntent(createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'harem' }), {
+                                    sfx: 'goblet',
+                                    sealText: '罢朝入宫',
+                                  });
+                                  onNavigate?.(V4_SCREENS.HAREM_JADE);
+                                },
+                              },
+                              h('strong', null, '🏮 今日免朝 · 径入后宫寻欢'),
+                              h('small', null, '直奔坤宁宫翻牌侍寝与 AI 互动，大幅舒压')
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-order-btn',
+                                disabled: busy,
+                                onClick: async () => {
+                                  await onIntent(createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'incognito' }), {
+                                    sfx: 'lantern',
+                                    sealText: '罢朝微服',
+                                  });
+                                  onNavigate?.(V4_SCREENS.AFTER_COURT);
+                                },
+                              },
+                              h('strong', null, '🐎 今日免朝 · 出宫巡游微服'),
+                              h('small', null, '换上常服出宫逛京师东市、秋狝围猎或访奇才')
                             )
                           )
                         )
-                      ),
-
+                      )
+                    : // ==================== SUB-MODE: 🔥 激辩国题 (CONVENE_COURT_DEBATE + Yellow Silk Edict) ====================
                       h(
-                        'div',
+                        React.Fragment,
                         null,
-                        h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令（AI 自由手写圣旨）'),
-                        h('input', {
-                          type: 'text',
-                          className: 'tm04-edict-input',
-                          value: customEdict,
-                          disabled: busy,
-                          placeholder: '御笔亲拟任意圣旨（留空则依所采廷议颁诏）…',
-                          'aria-label': '御笔亲拟补充圣旨',
-                          onChange: async e => {
-                            const val = e.target.value;
-                            setCustomEdict(val);
-                            if (val.trim().length >= 4 && typeof onPreviewFreeform === 'function') {
-                              try {
-                                const prev = await onPreviewFreeform(val.trim());
-                                const firstR = prev?.receipts?.[0];
-                                if (firstR) {
-                                  setPreviewNote(firstR.summary || firstR.reason || '');
-                                }
-                              } catch {
-                                setPreviewNote('');
-                              }
-                            } else {
-                              setPreviewNote('');
-                            }
-                          },
-                          onKeyDown: e => {
-                            if (e.key === 'Enter') handlePromulgate();
-                          },
-                        }),
                         h(
                           'div',
-                          { className: 'tm04-preview-line' },
-                          previewNote
-                            ? `预核回执：${previewNote} · 执行度 ${estExecPct}%`
-                            : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(data?.fiscalView?.treasuryReported)} · 执行度 ${estExecPct}%`
-                        )
-                      ),
-
-                      h(
-                        'div',
-                        { className: 'tm04-seal-submit-wrap' },
+                          { className: 'tm04-debate-subbar' },
+                          h(
+                            'div',
+                            { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm04-mini-gold-btn',
+                                onClick: () => {
+                                  sound('click', props.playSfx);
+                                  setCourtTab('throne');
+                                },
+                              },
+                              '← 返回临轩听政'
+                            ),
+                            h('span', { style: { fontSize: '13px', fontWeight: 700, color: '#F6DCA0' } }, `当前廷议：${headingTopic}`)
+                          ),
+                          h(
+                            'div',
+                            { className: 'tm04-topic-bar' },
+                            topics.slice(0, 3).map(tp =>
+                              h(
+                                'button',
+                                {
+                                  key: tp.id,
+                                  type: 'button',
+                                  className: 'tm04-topic-chip' + (activeDebate?.topic === tp.prompt ? ' active' : ''),
+                                  disabled: busy,
+                                  title: String(tp.title || '').replace(/海禁开[圈阖]/g, '海禁开关'),
+                                  onClick: () => conveneDebate(tp.prompt),
+                                },
+                                formatTopicShort(tp.title)
+                              )
+                            ),
+                            showCustomTopic
+                              ? h(
+                                  'span',
+                                  { style: { display: 'inline-flex', gap: '4px' } },
+                                  h('input', {
+                                    type: 'text',
+                                    value: customTopic,
+                                    placeholder: '亲书廷议辩题…',
+                                    onChange: e => setCustomTopic(e.target.value),
+                                    onKeyDown: e => {
+                                      if (e.key === 'Enter') conveneDebate(customTopic);
+                                    },
+                                    style: {
+                                      width: '150px',
+                                      padding: '3px 7px',
+                                      background: '#F4EBDA',
+                                      border: '1px solid #B8954F',
+                                      fontFamily: 'inherit',
+                                      fontSize: '12px',
+                                    },
+                                  }),
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'tm04-topic-chip active',
+                                      disabled: busy || !customTopic.trim(),
+                                      onClick: () => conveneDebate(customTopic),
+                                    },
+                                    '鸣鞭开议'
+                                  )
+                                )
+                              : h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tm04-topic-chip',
+                                    disabled: busy,
+                                    onClick: () => setShowCustomTopic(true),
+                                  },
+                                  '自拟辩题'
+                                )
+                          )
+                        ),
                         h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-seal-submit',
-                            disabled: busy,
-                            onClick: handlePromulgate,
-                            title: '钤盖御宝颁降圣旨',
-                          },
-                          h('span', null, '用宝'),
-                          h('span', null, '颁诏')
+                          'div',
+                          { className: 'tm04-body' },
+                          h(
+                            'div',
+                            { className: 'tm04-scrolls-trio' },
+                            scrolls.map((sc, idx) => {
+                              const isSel = idx === safeIdx;
+                              const spriteFile = resolveSprite(sc.minister || { officeTitle: sc.officeTitle, id: sc.speaker });
+                              const spriteUrl = assetUrl(spriteFile, props.resolveAssetUrl);
+                              const actorNode = SpriteAura
+                                ? h(SpriteAura, {
+                                    src: spriteUrl,
+                                    alt: `${sc.officeTitle} ${sc.speaker}`,
+                                    mood: 'court',
+                                    speaking: isSel,
+                                    dim: !isSel,
+                                    height: '100%',
+                                    maxWidth: '100%',
+                                  })
+                                : spriteUrl
+                                  ? h('img', {
+                                      src: spriteUrl,
+                                      alt: `${sc.officeTitle} ${sc.speaker}`,
+                                      className: 'tm-stage-sprite-img ' + (isSel ? 'tm-sprite-speaking' : 'tm-sprite-dim'),
+                                    })
+                                  : null;
+
+                              return h(
+                                'article',
+                                {
+                                  key: `${sc.speaker}_${idx}`,
+                                  className: 'tm04-stage-actor' + (isSel ? ' selected' : ''),
+                                  onClick: () => {
+                                    sound('click', props.playSfx);
+                                    setSelectedScrollIdx(idx);
+                                  },
+                                },
+                                h(
+                                  'div',
+                                  { className: 'tm04-actor-vtags' },
+                                  h('div', { className: 'tm04-voffice' }, sc.officeTitle),
+                                  h('div', { className: 'tm04-vstance' }, sc.stance)
+                                ),
+                                h('div', { className: 'tm04-actor-sprite-slot' }, actorNode),
+                                h(
+                                  'div',
+                                  { className: 'tm04-actor-plaque' },
+                                  h('div', { className: 'tm04-actor-name' }, sc.speaker),
+                                  h('div', { className: 'tm04-scroll-summary', title: sc.text }, sc.text),
+                                  h(
+                                    'button',
+                                    {
+                                      type: 'button',
+                                      className: 'tm04-adopt-btn',
+                                      disabled: busy,
+                                      onClick: e => {
+                                        e.stopPropagation();
+                                        sound('click', props.playSfx);
+                                        setSelectedScrollIdx(idx);
+                                      },
+                                    },
+                                    isSel ? '已采此议' : '采纳此议'
+                                  )
+                                )
+                              );
+                            })
+                          ),
+
+                          // Right 36%: Hanging Yellow Silk Edict Platform
+                          h(
+                            'aside',
+                            { className: 'tm04-edict-scroll' },
+                            h(
+                              'div',
+                              null,
+                              h('div', { className: 'tm04-step-title' }, '壹 · 批答奏疏'),
+                              h(
+                                'div',
+                                { className: 'tm04-step-box' },
+                                h('div', { style: { fontWeight: 700, marginBottom: '2px' } }, chosenScroll?.ruling?.label || headingTopic),
+                                h('div', { style: { fontSize: '12px', color: '#5A4326' } }, `主议：${chosenScroll?.speaker}（${chosenScroll?.stance}）`),
+                                h('span', { className: 'tm04-red-stamp-tag' }, '已批红')
+                              )
+                            ),
+
+                            h(
+                              'div',
+                              null,
+                              h('div', { className: 'tm04-step-title' }, '贰 · 政令调度'),
+                              h(
+                                'div',
+                                { className: 'tm04-dispatch-row' },
+                                quickDispatches.map(d =>
+                                  h(
+                                    'button',
+                                    {
+                                      key: d.id,
+                                      type: 'button',
+                                      className: 'tm04-dispatch-pill' + (selectedDispatchId === d.id ? ' active' : ''),
+                                      disabled: busy,
+                                      onClick: () => handleQuickDispatch(d),
+                                    },
+                                    d.label
+                                  )
+                                )
+                              )
+                            ),
+
+                            h(
+                              'div',
+                              null,
+                              h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令（AI 自由手写圣旨）'),
+                              h('input', {
+                                type: 'text',
+                                className: 'tm04-edict-input',
+                                value: customEdict,
+                                disabled: busy,
+                                placeholder: '御笔亲拟任意圣旨（留空则依所采廷议颁诏）…',
+                                'aria-label': '御笔亲拟补充圣旨',
+                                onChange: async e => {
+                                  const val = e.target.value;
+                                  setCustomEdict(val);
+                                  if (val.trim().length >= 4 && typeof onPreviewFreeform === 'function') {
+                                    try {
+                                      const prev = await onPreviewFreeform(val.trim());
+                                      const firstR = prev?.receipts?.[0];
+                                      if (firstR) {
+                                        setPreviewNote(firstR.summary || firstR.reason || '');
+                                      }
+                                    } catch {
+                                      setPreviewNote('');
+                                    }
+                                  } else {
+                                    setPreviewNote('');
+                                  }
+                                },
+                                onKeyDown: e => {
+                                  if (e.key === 'Enter') handlePromulgate();
+                                },
+                              }),
+                              h(
+                                'div',
+                                { className: 'tm04-preview-line' },
+                                previewNote
+                                  ? `预核回执：${previewNote} · 执行度 ${estExecPct}%`
+                                  : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(treasuryReported)} · 执行度 ${estExecPct}%`
+                              )
+                            ),
+
+                            h(
+                              'div',
+                              { className: 'tm04-seal-submit-wrap' },
+                              h(
+                                'button',
+                                {
+                                  type: 'button',
+                                  className: 'tm04-seal-submit',
+                                  disabled: busy,
+                                  onClick: handlePromulgate,
+                                  title: '钤盖御宝颁降圣旨',
+                                },
+                                h('span', null, '用宝'),
+                                h('span', null, '颁诏')
+                              )
+                            )
+                          )
                         )
                       )
-                    )
-                  )
     );
   }
 

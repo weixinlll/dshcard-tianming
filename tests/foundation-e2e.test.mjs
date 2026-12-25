@@ -105,7 +105,7 @@ test('Foundation E2E 1: DSH Plugin registers gameMode, enforces intra-month turn
   });
   assert.equal(step3.turnEnd, false);
   state = step3.state;
-  assert.equal(state.fiscal.reforms.kaocheng.progress, 20);
+  assert.equal(state.fiscal.reforms.kaocheng.progress, 34);
   assert.equal(state.diplomacy.seaBanPolicy, 'licensed_trade');
 
   // 5. Warm Pavilion Audience dialogue -> turnEnd: false & appends stable lines to projection
@@ -133,7 +133,7 @@ test('Foundation E2E 1: DSH Plugin registers gameMode, enforces intra-month turn
   assert.equal(step5.turnEnd, true);
   assert.equal(step5.state.meta.turn, 2);
   assert.equal(step5.state.calendar.month, 12);
-  assert.equal(step5.state.fiscal.reforms.kaocheng.progress, 35);
+  assert.equal(step5.state.fiscal.reforms.kaocheng.progress, 68);
 });
 
 test('Foundation E2E 2: Custom Fictional Dynasty Generator is deterministic and preserves outer-court <-> harem clan linkage', async () => {

@@ -12,6 +12,104 @@ const SEASONS_BY_MONTH = Object.freeze({
   10: '冬', 11: '冬', 12: '冬',
 });
 
+const QUIET_MONTH_FALLBACK_CLAUSE = '宫府静谧，百司循例奏事，按月征解钱粮';
+
+function sanitizeChronicleClause(text) {
+  return String(text || '')
+    .trim()
+    .replace(/[。；;，,]+$/g, '')
+    .trim();
+}
+
+function normalizeChronicleProse(text) {
+  let s = String(text || '').trim();
+  if (!s) return '';
+  s = s
+    .replace(/[；;]+/g, '；')
+    .replace(/；+([。！？])/g, '$1')
+    .replace(/([。！？])；+/g, '$1')
+    .replace(/。{2,}/g, '。')
+    .replace(/！{2,}/g, '！')
+    .replace(/？{2,}/g, '？')
+    .replace(/([！？])。+/g, '$1')
+    .replace(/，+([。；！？])/g, '$1')
+    .replace(/^[；，。]+/, '')
+    .trim();
+  if (s && !/[。！？」』]$/.test(s)) {
+    s += '。';
+  }
+  return s;
+}
+
+function extractBodyClauses(literaryProse, eraLabel) {
+  let body = String(literaryProse || '').trim();
+  if (!body) return [];
+  const prefixRe = new RegExp(`^${String(eraLabel || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}（[^）]*），?`);
+  body = body.replace(prefixRe, '').trim();
+  return body
+    .split(/[；;]/)
+    .map(sanitizeChronicleClause)
+    .filter(c => c && c !== QUIET_MONTH_FALLBACK_CLAUSE);
+}
+
+function mergeMonthlyHighlights(existingList, incomingList, limit = 8) {
+  const merged = [];
+  const seen = new Set();
+  for (const item of [...(Array.isArray(existingList) ? existingList : []), ...(Array.isArray(incomingList) ? incomingList : [])]) {
+    if (!item || typeof item !== 'object') continue;
+    const key = item.id ? `id:${item.id}` : `sig:${item.type}:${JSON.stringify(item.payload || {})}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    merged.push(item);
+  }
+  return merged.slice(-limit);
+}
+
+function getChronicleMonthKey(entry) {
+  if (!entry || typeof entry !== 'object') return '';
+  if (Number.isFinite(Number(entry.year)) && Number.isFinite(Number(entry.month))) {
+    return `ym:${Number(entry.year)}-${Number(entry.month)}`;
+  }
+  if (Number.isFinite(Number(entry.eraYear)) && Number.isFinite(Number(entry.month))) {
+    return `eym:${Number(entry.eraYear)}-${Number(entry.month)}`;
+  }
+  return `lbl:${String(entry.eraLabel || '').trim()}`;
+}
+
+function isSameChronicleMonth(entry, calendar, eraLabel) {
+  if (!entry || typeof entry !== 'object') return false;
+  if (entry.eraLabel && entry.eraLabel === eraLabel) return true;
+  if (
+    Number.isFinite(Number(entry.eraYear)) &&
+    Number.isFinite(Number(entry.month)) &&
+    Number(entry.eraYear) === Number(calendar.eraYear) &&
+    Number(entry.month) === Number(calendar.month)
+  ) {
+    return true;
+  }
+  if (
+    Number.isFinite(Number(entry.year)) &&
+    Number.isFinite(Number(entry.month)) &&
+    Number(entry.year) === Number(calendar.year) &&
+    Number(entry.month) === Number(calendar.month)
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function sortChronicleEntries(entries) {
+  return [...entries].sort((a, b) => {
+    const ya = Number(a?.year ?? 0);
+    const yb = Number(b?.year ?? 0);
+    if (ya !== yb) return ya - yb;
+    const eya = Number(a?.eraYear ?? 0);
+    const eyb = Number(b?.eraYear ?? 0);
+    if (eya !== eyb) return eya - eyb;
+    return Number(a?.month ?? 0) - Number(b?.month ?? 0);
+  });
+}
+
 export function compileClassicalEventSentence(evt) {
   const p = evt.payload || {};
   switch (evt.type) {
@@ -488,9 +586,9 @@ export const CalendarChronicleModule = Object.freeze({
         chronicle.latestGazette = {
           eraLabel: String(raw.eraLabel || `${state.calendar.eraName}${state.calendar.eraYear}年${state.calendar.month}月`).slice(0, 32),
           headline: String(raw.headline).trim().slice(0, 80),
-          twistSummary: String(raw.twistSummary || '').trim().slice(0, 260),
+          twistSummary: normalizeChronicleProse(String(raw.twistSummary || '').trim()).slice(0, 260),
           bullets: Array.isArray(raw.bullets)
-            ? raw.bullets.map(b => String(b).trim().slice(0, 140)).filter(Boolean).slice(0, 6)
+            ? raw.bullets.map(b => normalizeChronicleProse(String(b).trim()).slice(0, 140)).filter(Boolean).slice(0, 6)
             : [],
           kpis: Array.isArray(raw.kpis)
             ? raw.kpis.slice(0, 8).map(k => ({
@@ -580,11 +678,21 @@ export const CalendarChronicleModule = Object.freeze({
       },
       apply(state, op) {
         const chronicle = structuredClone(state.chronicle);
-        const last = chronicle.entries?.at(-1);
+        const entries = Array.isArray(chronicle.entries) ? chronicle.entries : [];
+        let target = null;
+        if (op.eraLabel) {
+          target = entries.find(e => e?.eraLabel === op.eraLabel) || null;
+        } else if (Number.isFinite(Number(op.eraYear)) && Number.isFinite(Number(op.month))) {
+          target =
+            entries.find(
+              e => Number(e?.eraYear) === Number(op.eraYear) && Number(e?.month) === Number(op.month)
+            ) || null;
+        }
+        const last = target || entries.at(-1);
         if (last) {
-          last.historianCommentary = op.commentary.trim().slice(0, 500);
+          last.historianCommentary = normalizeChronicleProse(op.commentary).slice(0, 500);
           if (op.literaryProse) {
-            last.literaryProse = String(op.literaryProse).trim().slice(0, 800);
+            last.literaryProse = normalizeChronicleProse(op.literaryProse).slice(0, 800);
           }
         }
         return {
@@ -642,32 +750,105 @@ export const CalendarChronicleModule = Object.freeze({
       const calendar = structuredClone(state.calendar);
       const chronicle = structuredClone(state.chronicle);
       if (!Array.isArray(chronicle.audienceLines)) chronicle.audienceLines = [];
+      if (!Array.isArray(chronicle.entries)) chronicle.entries = [];
 
       const publicSummaryFacts = turnEvents
         .filter(e => e.visibility === VISIBILITY_LEVELS.PUBLIC || e.visibility === VISIBILITY_LEVELS.COURT)
         .map(e => ({ id: e.id, type: e.type, payload: e.payload }));
 
-      const proseSentences = turnEvents
+      const rawClauses = turnEvents
         .filter(e => e.visibility === VISIBILITY_LEVELS.PUBLIC || e.visibility === VISIBILITY_LEVELS.COURT)
         .map(compileClassicalEventSentence)
+        .map(sanitizeChronicleClause)
         .filter(Boolean);
+      const proseSentences = [...new Set(rawClauses)];
 
       const eraLabel = `${calendar.eraName}${calendar.eraYear}年${calendar.month}月`;
-      const literaryProse =
-        proseSentences.length > 0
-          ? `${eraLabel}（${calendar.season}），${proseSentences.slice(0, 6).join('；')}。`
-          : `${eraLabel}（${calendar.season}），宫府静谧，百司循例奏事，按月征解钱粮。`;
-      const historianCommentary = compileHistorianAppraisal(state, proseSentences);
+      const seasonLabel = calendar.season || SEASONS_BY_MONTH[calendar.month] || '春';
 
-      chronicle.entries.push({
-        eraLabel,
-        year: calendar.year,
-        month: calendar.month,
-        factCount: publicSummaryFacts.length,
-        literaryProse,
-        historianCommentary,
-        highlights: publicSummaryFacts.slice(0, 8),
-      });
+      // Strictly enforce ONE entry per (eraYear, month): collapse any pre-existing same-month duplicates first
+      const deduped = [];
+      const byMonthKey = new Map();
+      for (const item of chronicle.entries) {
+        if (!item || typeof item !== 'object') continue;
+        const mKey = getChronicleMonthKey(item);
+        const existing = byMonthKey.get(mKey);
+        if (existing) {
+          existing.highlights = mergeMonthlyHighlights(existing.highlights, item.highlights, 8);
+          existing.factCount = Math.max(Number(existing.factCount) || 0, existing.highlights.length);
+          const mergedBody = [
+            ...new Set([
+              ...extractBodyClauses(existing.literaryProse, existing.eraLabel),
+              ...extractBodyClauses(item.literaryProse, item.eraLabel || existing.eraLabel),
+            ]),
+          ].slice(0, 6);
+          if (mergedBody.length > 0) {
+            const eSeason = SEASONS_BY_MONTH[existing.month] || seasonLabel;
+            existing.literaryProse = normalizeChronicleProse(
+              `${existing.eraLabel}（${eSeason}），${mergedBody.join('；')}。`
+            );
+          }
+          if (item.historianCommentary) {
+            existing.historianCommentary = normalizeChronicleProse(item.historianCommentary);
+          }
+        } else {
+          const normalizedItem = {
+            ...item,
+            literaryProse: normalizeChronicleProse(item.literaryProse),
+            historianCommentary: item.historianCommentary
+              ? normalizeChronicleProse(item.historianCommentary)
+              : item.historianCommentary,
+          };
+          byMonthKey.set(mKey, normalizedItem);
+          deduped.push(normalizedItem);
+        }
+      }
+
+      const existingIdx = deduped.findIndex(e => isSameChronicleMonth(e, calendar, eraLabel));
+      let literaryProse = '';
+
+      if (existingIdx >= 0) {
+        const cur = deduped[existingIdx];
+        const combinedClauses = [
+          ...new Set([...extractBodyClauses(cur.literaryProse, cur.eraLabel || eraLabel), ...proseSentences]),
+        ].slice(0, 6);
+        literaryProse = normalizeChronicleProse(
+          combinedClauses.length > 0
+            ? `${eraLabel}（${seasonLabel}），${combinedClauses.join('；')}。`
+            : `${eraLabel}（${seasonLabel}），${QUIET_MONTH_FALLBACK_CLAUSE}。`
+        );
+        const mergedHighlights = mergeMonthlyHighlights(cur.highlights, publicSummaryFacts, 8);
+        deduped[existingIdx] = {
+          ...cur,
+          eraLabel,
+          year: calendar.year,
+          eraYear: calendar.eraYear,
+          month: calendar.month,
+          factCount: Math.max((Number(cur.factCount) || 0) + publicSummaryFacts.length, mergedHighlights.length),
+          literaryProse,
+          historianCommentary: normalizeChronicleProse(compileHistorianAppraisal(state, combinedClauses)),
+          highlights: mergedHighlights,
+        };
+      } else {
+        literaryProse = normalizeChronicleProse(
+          proseSentences.length > 0
+            ? `${eraLabel}（${seasonLabel}），${proseSentences.slice(0, 6).join('；')}。`
+            : `${eraLabel}（${seasonLabel}），${QUIET_MONTH_FALLBACK_CLAUSE}。`
+        );
+        const historianCommentary = normalizeChronicleProse(compileHistorianAppraisal(state, proseSentences));
+        deduped.push({
+          eraLabel,
+          year: calendar.year,
+          eraYear: calendar.eraYear,
+          month: calendar.month,
+          factCount: publicSummaryFacts.length,
+          literaryProse,
+          historianCommentary,
+          highlights: publicSummaryFacts.slice(0, 8),
+        });
+      }
+
+      chronicle.entries = sortChronicleEntries(deduped);
 
       if (calendar.month >= 12) {
         calendar.month = 1;

@@ -73,7 +73,7 @@ function resolveReformNode(state, rawId) {
       parentIds: [...(legacyMeta.prereqs || [])].map(normalizeCanonicalId),
       exclusiveWith: [],
       costSilver: null,
-      durationMonths: 6,
+      durationMonths: 2,
       effectSummary: '',
       poeticLine: '',
       monthlySilverDelta: 0,
@@ -142,16 +142,17 @@ function computeInitialProgress(node, balanceConfig) {
   if (LEGACY_CORE_IDS.has(node.id) || LEGACY_CORE_IDS.has(node.legacyAlias)) {
     return balanceConfig.fiscal.reformInitialProgress;
   }
-  const dur = clamp(Math.round(Number(node.durationMonths) || 5), 2, 10);
-  return clamp(Math.round(100 / (dur + 0.5)), 14, 34);
+  const dur = clamp(Math.round(Number(node.durationMonths) || 2), 1, 4);
+  return clamp(Math.round(100 / (dur + 1)), 20, 50);
 }
 
 function computeMonthlyStep(node, balanceConfig) {
   if (!node || LEGACY_CORE_IDS.has(node.id) || LEGACY_CORE_IDS.has(node.legacyAlias)) {
     return balanceConfig.fiscal.reformMonthlyProgressStep;
   }
-  const dur = clamp(Math.round(Number(node.durationMonths) || 5), 2, 10);
-  return clamp(Math.round(85 / dur), 11, 32);
+  const dur = clamp(Math.round(Number(node.durationMonths) || 2), 1, 4);
+  const initial = clamp(Math.round(100 / (dur + 1)), 20, 50);
+  return clamp(Math.ceil((100 - initial) / dur), 20, 55);
 }
 
 /** Deterministic string hash (FNV-1a 32-bit) for stable custom reform IDs. */
@@ -508,7 +509,7 @@ export const FiscalReformsModule = Object.freeze({
         const autoCoords = computeChildCoords(parent, siblingCount);
 
         const costSilver = clamp(Math.round(Number(op.costSilver) || 160000), 60000, 320000);
-        const durationMonths = clamp(Math.round(Number(op.durationMonths) || 4), 2, 10);
+        const durationMonths = clamp(Math.round(Number(op.durationMonths) || 2), 1, 4);
         const monthlySilverDelta = clamp(Math.round(Number(op.monthlySilverDelta) || 16000), -30000, 60000);
         const taxEfficiencyDelta = Number(
           clamp(Number.isFinite(Number(op.taxEfficiencyDelta)) ? Number(op.taxEfficiencyDelta) : 0.02, -0.04, 0.08).toFixed(3)

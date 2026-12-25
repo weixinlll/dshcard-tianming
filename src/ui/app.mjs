@@ -30,14 +30,18 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   RESOLVE_MEMORIAL_OPTION: '司礼监已遵旨朱批用印，发交六科奉行。',
   FREEFORM_EDICT: '黄绫圣旨已钤宝颁行。',
   CONVENE_COURT_DEBATE: '皇极门鸣鞭开议，三方重臣已呈奏争鸣。',
+  SPEAK_IN_MORNING_COURT: '',
   DELEGATE_COURT_GOVERNANCE: '朝政托付圣旨已颁，百司各遵新制。',
   MORNING_COURT_ACTION: '奉天殿当廷裁断已下发六部遵办。',
+  RECRUIT_GARRISON_TROOPS: '兵部已按旨募兵扩军。',
+  TRAIN_EQUIP_GARRISON: '军镇整军列装，战力大增！',
+  LAUNCH_GARRISON_OFFENSIVE: '',
   AUDIENCE_SPEAK: '暖阁召对已录起居注。',
   END_MONTH: '新月颁朔毕功，国史馆已呈递本月邸报。',
   TRIGGER_RANDOM_ENCOUNTER: '微服听风归来，京师市井密闻已入御案。',
   SET_DAY_PHASE: '宫漏移辰，仪仗已转。',
   ADVANCE_SHICHEN: '时辰已转，侍臣奉呈新刻起居。',
-  SLEEP_END_DAY: '龙床安寝，静待晨曦新日。',
+  SLEEP_END_DAY: '龙床安寝，静待新周晨曦早朝。',
   START_AFTER_COURT_SCENE: '驾临别苑，兴致方浓。',
   SCENE_INTERACT: '',
   CONCLUDE_SCENE: '起驾回宫，今夕兴尽而归。',
@@ -162,8 +166,12 @@ function tianmingAppInferFeedback(intent) {
   if (kind === 'RESOLVE_MEMORIAL_OPTION') return { sfx: 'seal', sealText: '御览准奏' };
   if (kind === 'FREEFORM_EDICT') return { sfx: 'seal', sealText: '钦此颁旨' };
   if (kind === 'CONVENE_COURT_DEBATE') return { sfx: 'bell', sealText: '' };
+  if (kind === 'SPEAK_IN_MORNING_COURT') return { sfx: 'bell', sealText: '' };
   if (kind === 'DELEGATE_COURT_GOVERNANCE') return { sfx: 'seal', sealText: '敕旨委政' };
   if (kind === 'MORNING_COURT_ACTION') return { sfx: 'seal', sealText: '奉天圣裁' };
+  if (kind === 'RECRUIT_GARRISON_TROOPS') return { sfx: 'drum', sealText: '奉旨募兵' };
+  if (kind === 'TRAIN_EQUIP_GARRISON') return { sfx: 'drum', sealText: '整军列装' };
+  if (kind === 'LAUNCH_GARRISON_OFFENSIVE') return { sfx: 'drum', sealText: '出师克敌' };
   if (kind === 'END_MONTH') return { sfx: 'bell', sealText: '颁朔新月' };
   if (kind === 'SELECT_SCENARIO') return { sfx: 'bell', sealText: '奉天登极' };
   if (kind === 'TRIGGER_RANDOM_ENCOUNTER') return { sfx: 'whisper', sealText: '' };
@@ -294,8 +302,12 @@ export function createTianmingUi({
       onToggleOsFullscreen = null,
     } = props;
 
-    const [activeScreen, setActiveScreen] = React.useState(
-      WORKSPACES[V4_SCREENS.AFTER_COURT] ? V4_SCREENS.AFTER_COURT : V4_SCREENS.INK_MAP
+    const [activeScreen, setActiveScreen] = React.useState(() =>
+      (data?.courtView?.governanceMode || 'personal') === 'personal' && WORKSPACES[V4_SCREENS.COURT_DEBATE]
+        ? V4_SCREENS.COURT_DEBATE
+        : WORKSPACES[V4_SCREENS.AFTER_COURT]
+          ? V4_SCREENS.AFTER_COURT
+          : V4_SCREENS.INK_MAP
     );
     const [navFocus, setNavFocus] = React.useState(null);
     const [showSetupModal, setShowSetupModal] = React.useState(false);
@@ -432,6 +444,7 @@ export function createTianmingUi({
         lastGazetteKeyRef.current = gKey;
         if (expectGazetteRef.current) {
           expectGazetteRef.current = false;
+          setActiveDreamModal(null);
           setActiveGazetteModal(gazette);
         }
       }
@@ -491,8 +504,10 @@ export function createTianmingUi({
       const sfxKind = opts.sfx !== undefined ? opts.sfx : inferred.sfx;
       const sealLabel = opts.sealText !== undefined ? opts.sealText : inferred.sealText;
 
-      if (finalIntent?.kind === 'END_MONTH') {
+      if (finalIntent?.kind === 'END_MONTH' || finalIntent?.kind === 'SLEEP_END_DAY') {
         expectGazetteRef.current = true;
+      } else {
+        expectGazetteRef.current = false;
       }
       const autoOpenHarem = data?.emperorView?.aiConfig?.autoOpenHaremTheater !== false;
       const isDirectHaremTheater =
@@ -505,6 +520,7 @@ export function createTianmingUi({
         finalIntent?.kind === 'FREEFORM_EDICT' ||
         finalIntent?.kind === 'DELEGATE_COURT_GOVERNANCE' ||
         finalIntent?.kind === 'MORNING_COURT_ACTION' ||
+        finalIntent?.kind === 'LAUNCH_GARRISON_OFFENSIVE' ||
         finalIntent?.kind === 'TRIGGER_RANDOM_ENCOUNTER' ||
         finalIntent?.kind === 'WORLD_REGION_ACTION' ||
         (finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' && !isDirectHaremTheater) ||
@@ -523,6 +539,14 @@ export function createTianmingUi({
       try {
         const res = await advance(finalIntent);
         if (res !== false) {
+          if (finalIntent?.kind === 'SLEEP_END_DAY') {
+            const govModeNow = data?.courtView?.governanceMode || 'personal';
+            if (govModeNow === 'personal' && WORKSPACES[V4_SCREENS.COURT_DEBATE]) {
+              setActiveScreen(V4_SCREENS.COURT_DEBATE);
+            } else if (WORKSPACES[V4_SCREENS.AFTER_COURT]) {
+              setActiveScreen(V4_SCREENS.AFTER_COURT);
+            }
+          }
           const echoLabel = TIANMING_APP_ECHO_LABELS[finalIntent?.kind];
           if (echoLabel === undefined) {
             flashEcho('钦此下发施行。');
@@ -608,7 +632,13 @@ export function createTianmingUi({
                 const ok = await sendIntent(intent);
                 if (ok !== false) {
                   setShowSetupModal(false);
-                  setActiveScreen(WORKSPACES[V4_SCREENS.AFTER_COURT] ? V4_SCREENS.AFTER_COURT : V4_SCREENS.INK_MAP);
+                  setActiveScreen(
+                    WORKSPACES[V4_SCREENS.COURT_DEBATE]
+                      ? V4_SCREENS.COURT_DEBATE
+                      : WORKSPACES[V4_SCREENS.AFTER_COURT]
+                        ? V4_SCREENS.AFTER_COURT
+                        : V4_SCREENS.INK_MAP
+                  );
                 }
               },
             })
@@ -722,9 +752,12 @@ export function createTianmingUi({
           subtitle: activeGazetteModal?.headline || '天下月度风云总览',
           badgeText: activeGazetteModal?.mandateStatus || '国运新朔',
           sealText: data?.meta?.sealText || '受命于天',
-          primaryLabel: '开启新月理政',
+          primaryLabel:
+            (data?.courtView?.governanceMode || 'personal') === 'personal'
+              ? '径赴奉天殿早朝'
+              : '回紫禁城',
           extraAction:
-            (data?.courtView?.pendingMemorials?.length || 0) > 0
+            (data?.courtView?.governanceMode || 'personal') === 'personal'
               ? h(
                   'button',
                   {
@@ -733,15 +766,33 @@ export function createTianmingUi({
                     onClick: () => {
                       playSfx('scroll');
                       setActiveGazetteModal(null);
-                      handleNavigate(V4_SCREENS.MEMORIAL_DESK);
+                      handleNavigate(V4_SCREENS.AFTER_COURT);
                     },
                   },
-                  `径赴御案批阅急奏（${data.courtView.pendingMemorials.length}）`
+                  '回紫禁城'
                 )
-              : null,
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm-lacquer-btn',
+                    onClick: () => {
+                      playSfx('bell');
+                      setActiveGazetteModal(null);
+                      handleNavigate(V4_SCREENS.COURT_DEBATE);
+                    },
+                  },
+                  '径赴奉天殿早朝'
+                ),
           onClose: () => {
-            playSfx('scroll');
+            const isPersonalGov = (data?.courtView?.governanceMode || 'personal') === 'personal';
+            playSfx(isPersonalGov ? 'bell' : 'scroll');
             setActiveGazetteModal(null);
+            handleNavigate(
+              isPersonalGov && WORKSPACES[V4_SCREENS.COURT_DEBATE]
+                ? V4_SCREENS.COURT_DEBATE
+                : V4_SCREENS.AFTER_COURT
+            );
           },
         },
         activeGazetteModal
@@ -839,10 +890,35 @@ export function createTianmingUi({
           subtitle: activeDreamModal?.omen || '枕边微梦 · 伏笔回响',
           badgeText: activeDreamModal?.aiTag || '天命梦兆',
           sealText: '夙夜匪懈',
-          primaryLabel: '晨起理妆',
+          primaryLabel:
+            (data?.courtView?.governanceMode || 'personal') === 'personal'
+              ? '晨起 · 径赴奉天殿早朝'
+              : '晨起回紫禁城',
+          extraAction:
+            (data?.courtView?.governanceMode || 'personal') === 'personal'
+              ? h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm-lacquer-btn',
+                    onClick: () => {
+                      playSfx('lantern');
+                      setActiveDreamModal(null);
+                      handleNavigate(V4_SCREENS.AFTER_COURT);
+                    },
+                  },
+                  '回紫禁城'
+                )
+              : null,
           onClose: () => {
-            playSfx('lantern');
+            const isPersonalGov = (data?.courtView?.governanceMode || 'personal') === 'personal';
+            playSfx(isPersonalGov ? 'bell' : 'lantern');
             setActiveDreamModal(null);
+            handleNavigate(
+              isPersonalGov && WORKSPACES[V4_SCREENS.COURT_DEBATE]
+                ? V4_SCREENS.COURT_DEBATE
+                : V4_SCREENS.AFTER_COURT
+            );
           },
         },
         activeDreamModal

@@ -116,6 +116,12 @@ function projectEmperorView(state) {
   const prestige = clamp100(Math.round(Number(emp.prestige ?? 55)));
   const dread = clamp100(Math.round(Number(emp.dread ?? 35)));
   const dayNumber = Math.max(1, Math.round(Number(emp.dayNumber ?? 1)));
+  const rawWeekOfMonth = Number(emp.weekOfMonth);
+  const weekOfMonth =
+    Number.isFinite(rawWeekOfMonth) && rawWeekOfMonth >= 1
+      ? Math.max(1, Math.min(4, Math.round(rawWeekOfMonth)))
+      : Math.max(1, Math.min(4, (Math.floor((dayNumber - 1) / 7) % 4) + 1));
+  const completedMonthCycleBySleep = Boolean(emp.completedMonthCycleBySleep);
 
   const healthLabel =
     health >= 80 ? '龙体康健' : health >= 60 ? '圣躬尚可' : health >= 40 ? '龙体微恙' : '圣躬危殆';
@@ -310,6 +316,9 @@ function projectEmperorView(state) {
     dread,
     dayNumber,
     dayLabel: `御极第 ${dayNumber} 日`,
+    weekOfMonth,
+    weekLabel: `第 ${weekOfMonth} 周`,
+    completedMonthCycleBySleep,
     dayPhase,
     dayPhaseLabel: dayPhaseMeta.label,
     dayPhaseShortLabel: dayPhaseMeta.shortLabel,
@@ -795,6 +804,9 @@ export function projectPlayerView(state, balanceConfig) {
       pendingMemorials: visibleMemorials,
       queuedEdicts: structuredClone(state.court.queuedEdicts),
       activeDebate,
+      morningCourtLog: Array.isArray(activeDebate?.history)
+        ? structuredClone(activeDebate.history)
+        : [],
     },
     strataView: {
       psiEstimate,
@@ -808,7 +820,24 @@ export function projectPlayerView(state, balanceConfig) {
       missions: structuredClone(state.espionage.missions),
       hooks: structuredClone(hooks),
     },
-    militaryView: structuredClone(state.military),
+    militaryView: (() => {
+      const mil = structuredClone(state.military || {});
+      const defaultPressureMap = { liaodong: 76, xuanda: 62, shaanxi: 58 };
+      const garrisons = mil.garrisons && typeof mil.garrisons === 'object' ? mil.garrisons : {};
+      for (const [gid, g] of Object.entries(garrisons)) {
+        if (!g || typeof g !== 'object') continue;
+        g.training = clamp100(Math.round(Number(g.training ?? 55)));
+        g.equipmentLevel = Math.max(
+          1,
+          Math.min(4, Math.round(Number(g.equipmentLevel ?? (g.equippedCannons ? 3 : 1))))
+        );
+        g.enemyPressure = clamp100(
+          Math.round(Number(g.enemyPressure ?? defaultPressureMap[gid] ?? 55))
+        );
+      }
+      mil.garrisons = garrisons;
+      return mil;
+    })(),
     diplomacyView: projectDiplomacyView(state),
     haremView: projectHaremView(state),
     chronicleView: {

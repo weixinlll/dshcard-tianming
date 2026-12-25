@@ -3,9 +3,17 @@ import { buildAiWorldContext, buildLifestyleDramaHint, buildAiImperialCounsel } 
 import { clamp, clamp100 } from '../kernel/invariants.mjs';
 import {
   directAiTheaterTurn,
+  getLastAiError,
   sanitizeAiOps,
   validateAndSanitizeMemorial,
 } from './ports.mjs';
+
+function resolveAiFallbackReason(agent) {
+  if (typeof agent !== 'function') return null;
+  const err = agent.__getLastError?.() || getLastAiError(agent);
+  if (err && String(err).trim()) return String(err).trim().slice(0, 180);
+  return '模型响应超时或未配置，已切本地兜底';
+}
 
 /**
  * Layer 3 Multi-Turn AI Immersive Drama Theater Director (`src/ai/scene-director.mjs`)
@@ -1034,7 +1042,7 @@ function buildOpeningOfflineDrama(venueId, partner, snap, perceivedView) {
     return {
       title: `观象丹台 · 夜测荧惑问天命`,
       stageDirection: `夜色苍茫，青铜浑天仪在星光下泛着冷辉，丹炉松香袅袅升腾。${partner.name}仰观西北天际微红星芒，拂尘一顿，神色忽明忽暗。`,
-      npcSpeech: `启禀圣上：今夜紫微垣明暗交织，西北隐见赤芒微动。外间方士或言宜炼秘丹祈祥、或言当斋戒改政以应天心；奴婢/微臣不敢妄断，只觉今夜星象恰映九边与四海民心（当前民心 ${snap.morale}）……`,
+      npcSpeech: `启禀圣上：今夜紫微垣明暗交织，西北隐见赤芒微动。外间方士或言宜炼秘丹祈祥、或言当斋戒改政以应天心；${partner.officeId === 'ceremonial_eunuch' || partner.factionId === 'eunuch' ? '奴婢' : '微臣'}不敢妄断，只觉今夜星象恰映九边与四海民心（当前民心 ${snap.morale}）……`,
       partnerMood: '深不可测',
       innerThought: `（星象本可两解，全看圣上今夜心境倾向玄修清静，还是借天命之说压服朝堂异议。）`,
       trust: 52,
@@ -1329,7 +1337,7 @@ function buildOpeningOfflineDrama(venueId, partner, snap, perceivedView) {
   return {
     title: `太液秋波 · 御花园听${partner.name}抚琴`,
     stageDirection: `暮色金光洒满太液池残荷，水榭红灯初亮。${partner.name}轻抚焦尾古琴，正奏《梅花三弄》，忽听「铮」的一声商弦骤断，曲音戛然而止！`,
-    npcSpeech: `呀，惊扰圣驾了！臣妾/微臣心绪不宁竟崩断琴弦……方才闻宫墙外风声萧瑟，想起天下百姓与朝中纷争，一时失神。这琴囊夹层里，还藏着一首坊间流传的奇诗，陛下可愿一观？`,
+    npcSpeech: `呀，惊扰圣驾了！${partner.kind === 'consort' ? '妾身' : '微臣'}心绪不宁竟崩断琴弦……方才闻宫墙外风声萧瑟，想起天下百姓与朝中纷争，一时失神。这琴囊夹层里，还藏着一首坊间流传的奇诗，陛下可愿一观？`,
     partnerMood: '眸光微闪',
     innerThought: `（这首借古讽今的诗正点中朝中大弊，若陛下宽容雅量，便能借风雅之名进一番忠言。）`,
     trust: 58,
@@ -1370,15 +1378,17 @@ function buildOpeningOfflineDrama(venueId, partner, snap, perceivedView) {
 
 function classifyPlayerSpeechIntent(text, tone) {
   const raw = String(text || '');
-  if (/龙佩|天子|朕乃|拿人|锦衣卫|侍卫|斩|抄家|下狱|亮明/.test(raw)) return 'royal_reveal';
-  if (/查账|贪墨|私庄|银子|欠饷|贿|把柄|黑账|盐引|冰敬|吃空饷/.test(raw)) return 'probe_secret';
-  if (/赏|封|恩宠|提拔|加官|赐酒|抚慰|莫怕|放心|体恤|并肩/.test(raw)) return 'bestow_warmth';
-  if (/辽东|边关|后金|骑射|火炮|军令|练兵|杀敌|兵|战/.test(raw)) return 'military_talk';
+  if (/龙佩|天子|朕乃|拿人|锦衣卫|侍卫|斩|抄家|下狱|亮明|冷宫|废黜|拖出去/.test(raw)) return 'royal_reveal';
+  if (/银|钱|首饰|嫁妆|私蓄|私房|贴补|捐|内帑|库银|拿钱|借钱|筹钱|给钱|资助|献银|变卖|骗.*钱|要.*钱/.test(raw)) return 'coax_money';
+  if (/侍寝|宠幸|做爱|欢好|红帐|温存|抱|亲|吻|留宿|宽衣|同榻|床|爱妃|想你|美人|娇/.test(raw)) return 'romance_intimate';
+  if (/把柄|秘闻|密账|贪污|贪墨|勾结|实情|坦白|告发|弹劾|黑料|查账|私庄|贿|盐引|冰敬|吃空饷|谁在|是谁/.test(raw)) return 'probe_secret';
+  if (/番使|西洋|荷兰|日本|朝鲜|海贸|开海|通商|海外|远征|使团|番银/.test(raw)) return 'diplomacy_foreign';
+  if (/打仗|出兵|练兵|军饷|北伐|杀敌|犒赏|辽东|边关|后金|骑射|火炮|军令|兵|战/.test(raw)) return 'military_talk';
   if (/百姓|流民|减税|赈|粮价|漕运|隐田|变法|新政|考成/.test(raw)) return 'statecraft_reform';
-  if (/琴|诗|雪|棋|酒|丹|星|歇息|散心|风景|赏花/.test(raw)) return 'leisure_bond';
+  if (/哈哈|笑话|逗|好玩|打赌|猜|吹牛|琴|诗|雪|棋|酒|丹|星|歇息|散心|风景|赏花/.test(raw)) return 'jokes_banter';
   if (tone === '拍案震怒') return 'stern_pressure';
   if (tone === '笑里藏刀') return 'probe_secret';
-  if (tone === '随性戏谑') return 'leisure_bond';
+  if (tone === '随性戏谑') return 'jokes_banter';
   return 'bestow_warmth';
 }
 
@@ -1549,20 +1559,24 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
   };
 }
 
-function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedView }) {
-  const nextTurn = (activeScene.turnCount || 1) + 1;
-  const maxTurns = activeScene.maxTurns || 4;
+function buildOfflineTheaterReply({
+  activeScene,
+  playerText,
+  tone,
+  intent,
+  snippet,
+  snap,
+  rng,
+  nextTurn,
+}) {
   const venueId = activeScene.venueId;
-  const partner = activeScene.partner;
-  const seed = perceivedView?.meta?.seed ?? 20261225;
-  const rng = new SeededRng(seed).fork(
-    `theater:${activeScene.id}:act${nextTurn}:${tone}:${String(playerText).slice(0, 24)}`
-  );
-  const ctx = buildAiWorldContext(perceivedView);
-  const snap = getWorldCrisisSnapshot(perceivedView);
-  const lifestyleHint = buildLifestyleDramaHint(ctx.emperor);
-  const intent = classifyPlayerSpeechIntent(playerText, tone);
-  const snippet = String(playerText || '').replace(/[「」"']/g, '').trim().slice(0, 22);
+  const partner = activeScene.partner || { name: '近臣', kind: 'minister' };
+  const isConsort = partner.kind === 'consort' || venueId === 'harem_night';
+  const isEunuch = partner.officeId === 'ceremonial_eunuch' || partner.factionId === 'eunuch';
+  const selfPronoun = isConsort ? '妾身' : isEunuch ? '奴婢' : '臣';
+  const isStreetVenue = venueId === 'incognito_beijing' || venueId === 'capital_market';
+  const curTrust = Number(activeScene.trust ?? partner.favor ?? 55);
+  const curFear = Number(activeScene.fear ?? 30);
 
   let trustDelta = 0;
   let fearDelta = 0;
@@ -1573,20 +1587,144 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
   let innerThought = '';
   const safeOps = [];
   const effectsSummary = [];
-  let followUpMemorial = null;
 
-  // Apply tone & intent dynamics
-  if (intent === 'royal_reveal') {
+  if (intent === 'coax_money') {
+    const coerced = tone === '拍案震怒' || /逼|骗|抄|拿来|交出/.test(String(playerText || ''));
+    if (isConsort) {
+      if (curTrust >= 45 || curFear >= 55) {
+        const rankBonus =
+          partner.rankId === 'empress'
+            ? 25000
+            : partner.rankId === 'imperial_noble_consort'
+              ? 15000
+              : partner.rankId === 'consort'
+                ? 8000
+                : 0;
+        const statBonus = Math.round(clamp((Math.max(curTrust, curFear) - 35) / 65, 0, 1) * 35000);
+        const rawAmt = 35000 + rng.nextInt(0, 25) * 1000 + rankBonus + statBonus;
+        const amount = clamp(Math.round(rawAmt / 5000) * 5000, 35000, 120000);
+        const wanStr = (amount / 10000).toFixed(1);
+        trustDelta = coerced ? -6 : 6;
+        fearDelta = coerced ? 12 : -2;
+        tensionDelta = coerced ? 10 : 4;
+        partnerMood = coerced ? '惊惶献奁' : '解囊相助';
+        stageDirection = coerced
+          ? `${partner.name}听罢「${snippet}」，指尖骤然微颤，赶忙转身命贴身宫女抬出妆台下的紫檀百宝箱，亲手捧出地契银票与成匣东珠首饰跪呈御前。`
+          : `红烛映照下，${partner.name}轻叹一声，笑意里带着三分娇嗔与七分疼惜，亲自取来钥匙打开妆奁暗格，将攒下的私房银票与几支点翠赤金步摇悉数推到天子面前。`;
+        npcSpeech = coerced
+          ? `陛下既开口提及「${snippet}」，${selfPronoun}岂敢私藏半分！这是${selfPronoun}历年积攒的私蓄与外家陪嫁首饰，折银足有 ${wanStr} 万两，悉数奉入内帑，只求陛下息怒莫再疑心${selfPronoun}！`
+          : `陛下呀陛下，连${selfPronoun}这几匣压箱底的嫁妆体己都惦记上了？听您说「${snippet}」，叫人怎么狠得下心推辞——这 ${wanStr} 万两银票与南洋东珠便拿去贴补内帑急用罢，往后可不许薄待了${selfPronoun}！`;
+        innerThought = coerced
+          ? `（圣意莫测，破财免灾要紧！先把这笔私房银交上去稳住圣心再说。）`
+          : `（银子散尽还能再攒，若借这笔体己银叫皇上记着我这份体贴情分，六宫之中谁还争得过我？）`;
+        safeOps.push({
+          type: 'APPLY_FISCAL_OUTCOME',
+          innerTreasuryDelta: amount,
+          reason: `${partner.name}奉上私蓄/首饰贴补内帑`,
+        });
+        if (partner.id) {
+          safeOps.push({
+            type: 'APPLY_HAREM_TWIST',
+            consortId: partner.id,
+            favorDelta: coerced ? -5 : 5,
+            ...(coerced ? { schemingDelta: 4 } : {}),
+            reason: coerced ? `${partner.name}慑于圣威交出私蓄` : `${partner.name}倾心献银贴补内帑`,
+          });
+        }
+        effectsSummary.push(`💰 ${partner.name}献出私蓄：内帑 +${wanStr}万两`, coerced ? '圣眷 -5 · 戒心上升' : '圣眷 +5');
+      } else {
+        trustDelta = -4;
+        fearDelta = 4;
+        tensionDelta = 8;
+        partnerMood = '眸光警觉';
+        stageDirection = `${partner.name}听见「${snippet}」，端茶的手指微微一顿，眉梢挑起一丝不易察觉的防备，旋即掩唇轻叹。`;
+        npcSpeech = `陛下说笑了，${selfPronoun}平日深居简出、连月例脂粉都时常紧巴巴的，听陛下提起「${snippet}」，倒叫${selfPronoun}好生惶恐——如今情分尚浅，陛下若真缺银两，不如先与${selfPronoun}多亲近些，再容${selfPronoun}慢慢向娘家打听门路罢？`;
+        innerThought = `（皇上平日没怎么来过我宫里，一开口就打我私房钱的主意，若不拿捏几分，岂不白白吃亏？）`;
+        effectsSummary.push('暂未松口献银（需先增圣眷或施压）');
+      }
+    } else {
+      const statBonus = Math.round(clamp((Math.max(curTrust, curFear) - 30) / 70, 0, 1) * 40000);
+      const rawAmt = 45000 + rng.nextInt(0, 30) * 1000 + statBonus;
+      const amount = clamp(Math.round(rawAmt / 5000) * 5000, 45000, 120000);
+      const wanStr = (amount / 10000).toFixed(1);
+      trustDelta = coerced ? -5 : 5;
+      fearDelta = coerced ? 14 : 3;
+      tensionDelta = 11;
+      partnerMood = coerced ? '冷汗应承' : '慷慨报效';
+      stageDirection = `${partner.name}听罢圣上这句「${snippet}」，神色骤然凝重，权衡片刻后拱手深揖，立刻从袖中取出几张京城大票号的现银汇单。`;
+      npcSpeech = isStreetVenue
+        ? `公子开口提及「${snippet}」，小人岂敢不识抬举！商帮愿当场凑出 ${wanStr} 万两银票报效官家军饷，只求往后南北水陆商路行个方便！`
+        : `陛下既明言「${snippet}」，${selfPronoun}敢不倾囊报效朝廷！${selfPronoun}即刻变卖几处庄田并联络同乡清流/商号，三日内筹足 ${wanStr} 万两现银解入太仓，以纾九边燃眉之急！`;
+      innerThought = `（天子亲自开口要银子，绝不可装穷敷衍！痛快掏出这笔报效银，反倒能保住身家前程。）`;
+      safeOps.push({
+        type: 'APPLY_FISCAL_OUTCOME',
+        treasuryDelta: amount,
+        corruptionDelta: -2,
+        reason: `${partner.name}感念/慑于圣威捐输报效`,
+      });
+      if (partner.kind === 'minister' && partner.id) {
+        safeOps.push({
+          type: 'SHIFT_COURT_FACTION',
+          ministerId: partner.id,
+          loyaltyDelta: coerced ? -3 : 5,
+        });
+      }
+      effectsSummary.push(`💰 筹得报效银：国库 +${wanStr}万两`, '贪腐 -2');
+    }
+  } else if (intent === 'romance_intimate') {
+    if (isConsort) {
+      trustDelta = 14;
+      fearDelta = -6;
+      tensionDelta = 8;
+      partnerMood = '情动微醺';
+      stageDirection = `红烛轻爆出一朵金花，暖香愈发缱绻。${partner.name}闻听圣上低语「${snippet}」，双颊瞬间飞起一层绯红，眼波流转似春水荡漾，柔声轻唤着缓缓靠入天子怀中，青丝垂落龙袍袖侧。`;
+      npcSpeech = `陛下……夜深人静了，您偏说「${snippet}」这般撩人的话，叫${selfPronoun}一颗心都乱跳起来。外头风雪再大、前朝事再繁，今夜红帐之内便只有您与${selfPronoun}二人——陛下可莫要再起身去碰那些冷冰冰的奏折了，容${selfPronoun}亲手替您解衣温酒罢……`;
+      innerThought = `（红烛摇影，圣上此刻卸下所有冷峻防备，这份偏宠与温存，正是深宫长夜里最难得的真心。）`;
+      safeOps.push(
+        ...(partner.id
+          ? [
+              {
+                type: 'APPLY_HAREM_TWIST',
+                consortId: partner.id,
+                favorDelta: 10,
+                healthDelta: 2,
+                reason: `与${partner.name}深宫温存圣眷倍增`,
+              },
+            ]
+          : []),
+        {
+          type: 'APPLY_EMPEROR_DELTA',
+          stressDelta: -10,
+          mood: '温润',
+          reason: `与${partner.name}深宫温存大舒圣怀`,
+        }
+      );
+      effectsSummary.push('💗 圣眷 +10 · 😌 劳心 -10');
+    } else {
+      trustDelta = 4;
+      fearDelta = 2;
+      tensionDelta = 5;
+      partnerMood = '啼笑皆非';
+      stageDirection = `${partner.name}听闻「${snippet}」不由一怔，随即垂首拱手失笑，神态拘谨中透着几分不敢接话的窘迫。`;
+      npcSpeech = `陛下莫拿${selfPronoun}打趣了！这等风月温存之语还是留给六宫娘娘们听罢，${selfPronoun}一个粗人/老臣可消受不起——不过见陛下今夜兴致如此舒展，${selfPronoun}也替圣躬高兴！`;
+      innerThought = `（皇上难得露出年轻人的顽心，看来今夜龙颜大悦，正是进言的好时机。）`;
+      safeOps.push({
+        type: 'APPLY_EMPEROR_DELTA',
+        stressDelta: -6,
+        mood: '愉悦',
+        reason: '殿中笑谈放松心神',
+      });
+      effectsSummary.push('劳心 -6');
+    }
+  } else if (intent === 'royal_reveal') {
     fearDelta = 24;
     tensionDelta = 22;
-    const isStreetVenue = venueId === 'incognito_beijing' || venueId === 'capital_market';
     trustDelta = isStreetVenue && partner.archetype === 'prodigy_scholar' ? 12 : -4;
     partnerMood = '骇然跪伏';
     stageDirection = `话音未落，满室空气骤然凝结！${partner.name}望见天子寒芒慑人的眼神，手中茶盏哐当落地，双膝一软轰然叩伏在地，额头冷汗涔涔。`;
-    npcSpeech =
-      isStreetVenue
-        ? `草民有眼不识泰山，竟敢在圣驾面前妄言！罪该万死！陛下息怒，小人这就把私藏的账簿与京中勾连名单双手奉上，只求饶过一家老小性命！`
-        : `陛下息雷霆之怒！臣/妾闻听圣谕「${snippet}」，肝胆俱裂！微臣不敢再有半字隐瞒，这就将暗中听闻的实情和盘托出！`;
+    npcSpeech = isStreetVenue
+      ? `草民有眼不识泰山，竟敢在圣驾面前妄言！罪该万死！陛下息怒，小人这就把私藏的账簿与京中勾连名单双手奉上，只求饶过一家老小性命！`
+      : `陛下息雷霆之怒！${selfPronoun}闻听圣谕「${snippet}」，肝胆俱裂！${selfPronoun}不敢再有半字隐瞒，这就将暗中知晓的实情和盘托出，只求陛下开恩明鉴！`;
     innerThought = `（完了！天子今日根本不是来消遣的，早已胸有成竹布下天罗地网，唯有立刻交出底牌方能保命！）`;
     safeOps.push({
       type: 'APPLY_EMPEROR_DELTA',
@@ -1621,74 +1759,52 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
     trustDelta = tone === '笑里藏刀' ? 3 : -2;
     partnerMood = '眸光微闪';
     stageDirection = `烛焰轻轻一跳。${partner.name}听罢圣上那句「${snippet}」，袖中手指不易察觉地收紧，沉默三息方缓缓抬眼，声音压得极低。`;
-    npcSpeech =
-      partner.kind === 'consort'
-        ? `陛下果然洞若观火……妾身方才犹自踌躇，既然圣上问起，实不相瞒：前日有盐商托外家递话，想借江南田赋之机买通部曹，账目疑窦皆指向${snap.rival.name}门下！`
-        : venueId === 'incognito_beijing'
-          ? `公子问得如此直白，倒叫小人暗惊！实话告诉你，通州仓与两淮盐引的漏子全出在「耗羡折银」上，每月平白漏掉十余万两，京里大人物人人有份！`
-          : `陛下既问到此处，臣便冒死直言！如今太仓明账光鲜，暗里却被几家勋戚与江南大户吃掉了三成正赋，若陛下敢动真格，臣愿密呈一张实单！`;
+    npcSpeech = isConsort
+      ? `陛下果然洞若观火……${selfPronoun}方才犹自踌躇，既然圣上问起「${snippet}」，实不相瞒：前日有盐商托外家递话，想借江南田赋之机买通部曹，账目疑窦皆指向${snap.rival.name}门下！`
+      : isStreetVenue
+        ? `公子问得如此直白，倒叫小人暗惊！实话告诉你，通州仓与两淮盐引的漏子全出在「耗羡折银」上，每月平白漏掉十余万两，京里大人物人人有份！`
+        : `陛下既问到「${snippet}」，${selfPronoun}便冒死直言！如今太仓明账光鲜，暗里却被${snap.rival.name}一系与江南大户吃掉了三成正赋，若陛下敢动真格，${selfPronoun}愿密呈一张实单！`;
     innerThought = `（陛下话里有话、句句直指要害！与其将来被锦衣卫牵连，不如趁今夜先把别人卖给天子作投名状！）`;
-    safeOps.push({
-      type: 'APPLY_EMPEROR_DELTA',
-      talentKey: 'statecraft',
-      talentDelta: 4,
-      dreadDelta: 2,
-      mood: '深沉',
-      reason: '言语机锋套出朝野密闻',
-    });
-    effectsSummary.push('帝王心术 +4', '帝威 +2');
-    if (nextTurn >= 3) {
-      safeOps.push({
+    safeOps.push(
+      {
         type: 'APPLY_FISCAL_OUTCOME',
         corruptionDelta: -3,
-        treasuryDelta: 65000,
-        reason: '顺藤摸瓜追回隐匿羡余',
-      });
-      effectsSummary.push('贪腐 -3', '太仓实银 +6.5万两');
-    }
-  } else if (intent === 'bestow_warmth') {
-    trustDelta = 16;
-    fearDelta = -8;
-    tensionDelta = -6;
-    partnerMood = partner.kind === 'consort' ? '含情动容' : '感泣拱手';
-    stageDirection = `暖灯映照下，${partner.name}原本紧绷的肩头缓缓松弛，眼眶微微泛红，起身离座深深一拜，语气再无半分遮掩。`;
-    npcSpeech =
-      partner.kind === 'consort'
-        ? `听陛下一席温言「${snippet}」，妾身心中大石方才落地！陛下日理万机犹如此体恤，妾身愿省下宫中一应例银贴补内帑，并细心教导皇嗣，绝不令外家生事负了圣恩！`
-        : venueId === 'incognito_beijing'
-          ? `这位公子仁厚坦诚，听君一席话胜读十年书！小人这就把亲手整理的民间米价实录与漕运积弊图赠予公子，盼能上达天听，救一方黎庶！`
-          : `陛下推心置腹至此，臣${partner.name}纵肝脑涂地亦不足报万一！方才所隐未言的实情，臣今夜尽数向陛下倾吐：只要稳住${snap.worstGarrison.name}军心、先清部院耗蠹，不出一年国库必转盈！`;
-    innerThought = `（明君如此待我，何愁不能大展抱负？从今往后，我这条性命与前程便彻底系于圣上一身了！）`;
+        ...(nextTurn >= 3 ? { treasuryDelta: 65000 } : {}),
+        reason: '私晤套得朝中隐情震慑贪墨',
+      },
+      {
+        type: 'APPLY_EMPEROR_DELTA',
+        prestigeDelta: 2,
+        talentKey: 'statecraft',
+        talentDelta: 2,
+        dreadDelta: 2,
+        mood: '深沉',
+        reason: '言语机锋套出朝野密闻',
+      }
+    );
+    effectsSummary.push(
+      '🕵 套出秘闻：贪腐 -3 · 权术 +2',
+      ...(nextTurn >= 3 ? ['太仓实银 +6.5万两'] : [])
+    );
+  } else if (intent === 'diplomacy_foreign') {
+    trustDelta = 9;
+    fearDelta = 1;
+    tensionDelta = 7;
+    partnerMood = '目露奇光';
+    stageDirection = `${partner.name}闻及海外万国之事眼前一亮，略微前倾身子，目光落在案角舆图之上。`;
+    npcSpeech = isConsort
+      ? `陛下提及「${snippet}」，${selfPronoun}倒想起江南商船常带回泰西自鸣钟与南洋香料，听闻西洋番银堆积如山——陛下胸怀四海，真乃千古罕见之气象！`
+      : `陛下洞悉海外大势，一句「${snippet}」发人深省！今泰西红夷巨炮与吕宋番银正改易天下格局，若我朝善用海贸通商与远洋使团，既可充盈太仓，亦能掣肘关外强敌！`;
+    innerThought = `（圣上眼光早已越过宫墙直指四海万国，日后海政与外交必成大计！）`;
     safeOps.push({
       type: 'APPLY_EMPEROR_DELTA',
-      stressDelta: -8,
-      prestigeDelta: 3,
-      mood: '欣慰',
-      reason: '推心置腹收服人心',
+      prestigeDelta: 2,
+      talentKey: 'statecraft',
+      talentDelta: 3,
+      mood: '明敏',
+      reason: '纵论四海邦交开阔圣略',
     });
-    effectsSummary.push('劳心 -8', '圣望 +3');
-    if (partner.kind === 'consort' && partner.id) {
-      safeOps.push({
-        type: 'APPLY_HAREM_TWIST',
-        consortId: partner.id,
-        favorDelta: 10,
-        healthDelta: 3,
-        heirTalentDelta: 3,
-        reason: '椒房温语深得圣眷',
-      });
-      effectsSummary.push(`${partner.name}恩宠 +10`, '皇嗣器识 +3');
-    } else if (partner.kind === 'minister' && partner.id) {
-      safeOps.push({
-        type: 'SHIFT_COURT_FACTION',
-        ministerId: partner.id,
-        loyaltyDelta: 10,
-        prestigeDelta: 3,
-      });
-      effectsSummary.push(`${partner.name}忠诚 +10`);
-    } else {
-      safeOps.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 5 });
-      effectsSummary.push('自耕农民心 +5');
-    }
+    effectsSummary.push('圣望 +2', '心术 +3');
   } else if (intent === 'military_talk') {
     trustDelta = 12;
     fearDelta = 4;
@@ -1696,20 +1812,20 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
     partnerMood = '慨然请缨';
     stageDirection = `${partner.name}闻言双眉一扬，步至灯下以茶代墨在案几上勾画辽东山川，声若洪钟，满室豪气顿生！`;
     npcSpeech = `陛下谈及「${snippet}」，正中边防七寸！今${snap.worstGarrison.name}将士最盼天子明察前线疾苦——若能以红夷火器固城、清查吃空饷并厚赏敢死哨探，敌骑岂敢轻叩山海关！`;
-    innerThought = `（天子非深宫妇人手下之主，竟如此洞悉兵机！有此雄主在朝，九边大有可为！）`;
+    innerThought = `（天子非深宫柔弱之主，竟如此洞悉兵机！有此雄主在朝，九边大有可为！）`;
     safeOps.push(
       {
         type: 'APPLY_EMPEROR_DELTA',
         talentKey: 'martial',
-        talentDelta: 4,
+        talentDelta: 3,
         prestigeDelta: 2,
         dreadDelta: 2,
         mood: '豪迈',
         reason: '夜论边防大增武略',
       },
-      { type: 'BOOST_GARRISON_MORALE', bonus: 7 }
+      { type: 'BOOST_GARRISON_MORALE', bonus: 6 }
     );
-    effectsSummary.push('武略 +4', '九边士气 +7', '圣望 +2');
+    effectsSummary.push('⚔ 振奋军心 +6 · 武略 +3', '圣望 +2');
   } else if (intent === 'statecraft_reform') {
     trustDelta = 10;
     fearDelta = 2;
@@ -1741,7 +1857,9 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
     tensionDelta = 16;
     partnerMood = '噤若寒蝉';
     stageDirection = `殿中骤然鸦雀无声，只有漏刻滴水清晰可闻。${partner.name}伏地不起，背脊微湿，半晌才战栗作答。`;
-    npcSpeech = `臣/妾惶恐万分！圣上斥责「${snippet}」字字如雷霆惊心。臣回去后立刻自查门下、严饬属吏补齐缺额，绝不敢再有半分敷衍塞责！`;
+    npcSpeech = isConsort
+      ? `${selfPronoun}惶恐万分！听陛下震怒喝问「${snippet}」，${selfPronoun}魂飞魄散，绝不敢再有半分妄言！求陛下息怒，${selfPronoun}定严束宫人、警醒外家，唯圣意是从！`
+      : `${selfPronoun}惶恐万分！圣上斥责「${snippet}」字字如雷霆惊心。${selfPronoun}回去后立刻自查门下、严饬属吏补齐缺额，绝不敢再有半分敷衍塞责！`;
     innerThought = `（天子喜怒难测、威势日重，日后行事唯有百倍小心，万不可撞在御前刀口上！）`;
     safeOps.push({
       type: 'APPLY_EMPEROR_DELTA',
@@ -1760,14 +1878,15 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
       });
       effectsSummary.push(`${partner.name}野心 -9`);
     }
-  } else {
-    // leisure_bond / 随性戏谑
+  } else if (intent === 'jokes_banter') {
     trustDelta = 11;
     fearDelta = -10;
     tensionDelta = -10;
     partnerMood = '展颜轻笑';
-    stageDirection = `一室紧绷骤然化作满堂春风。${partner.name}忍不住掩袖/抚须失笑，亲手添了一炉沉水香，松弛地陪天子谈笑风生。`;
-    npcSpeech = `陛下今日好雅兴，一句「${snippet}」倒把满殿肃杀之气都吹散了！古人云「一张一弛，文武之道」，陛下难得偷得浮生半日闲，且尽此杯，把那些烦心俗务暂抛九霄云外罢！`;
+    stageDirection = `一室紧绷骤然化作满堂春风。${partner.name}忍不住${isConsort ? '掩袖' : '抚须'}失笑，亲手添了一炉沉水香，松弛地陪天子谈笑风生。`;
+    npcSpeech = isConsort
+      ? `噗嗤——陛下可真会逗人开心！方才一句「${snippet}」把${selfPronoun}都说愣了。平日里见您批折总是拧着眉头，难得今夜这般风趣洒脱，且再陪${selfPronoun}多喝半盏梅花酿、说说宫外趣事罢！`
+      : `陛下今日好雅兴，一句「${snippet}」倒把满殿肃杀之气都吹散了！古人云「一张一弛，文武之道」，陛下难得偷得浮生半日闲，且尽此杯，把那些烦心俗务暂抛九霄云外罢！`;
     innerThought = `（原以为天子终日冷面苦撑，不想亦有如此洒脱风雅的一面，伴君竟也生出几分真情实意。）`;
     safeOps.push({
       type: 'APPLY_EMPEROR_DELTA',
@@ -1779,7 +1898,7 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
       reason: '燕居风雅大舒圣怀',
     });
     effectsSummary.push('劳心 -12', '龙体 +3', venueId === 'alchemy_stargaze' ? '玄修 +3' : '圣学 +3');
-    if (partner.kind === 'consort' && partner.id) {
+    if (isConsort && partner.id) {
       safeOps.push({
         type: 'APPLY_HAREM_TWIST',
         consortId: partner.id,
@@ -1789,7 +1908,105 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
       });
       effectsSummary.push(`${partner.name}恩宠 +8`);
     }
+  } else {
+    // bestow_warmth / natural responsive conversation (NO canned silver-saving cliché!)
+    trustDelta = 14;
+    fearDelta = -7;
+    tensionDelta = -5;
+    partnerMood = isConsort ? '含情动容' : '感泣拱手';
+    stageDirection = `暖灯映照下，${partner.name}原本微敛的神色渐渐柔和下来，静静听完圣上这番「${snippet}」，眸底漾起一层真挚暖意。`;
+    const consortWarmLines = [
+      `听陛下亲口说出「${snippet}」，${selfPronoun}心里头竟比喝了热参汤还要暖上三分。深宫高墙寂寥，平日里谁不揣着七八分小心过日子？唯有在陛下面前，${selfPronoun}才敢吐露这几句肺腑真心话。`,
+      `陛下这句「${snippet}」，${selfPronoun}可记在心坎里了。外头都说帝王心如深海难测，今日近身听您娓娓道来，反倒觉得陛下肩上担着万里江山，也不过盼着有个知冷知热的人能静静说几句贴心话罢了。`,
+    ];
+    npcSpeech = isConsort
+      ? consortWarmLines[nextTurn % consortWarmLines.length]
+      : isStreetVenue
+        ? `这位公子仁厚坦诚，一番「${snippet}」听得小人佩服万分！小人这就把亲手整理的民间米价实录与漕运积弊细细说与公子，盼能上达天听，救一方黎庶！`
+        : `陛下推心置腹言及「${snippet}」，${selfPronoun}${partner.name}纵肝脑涂地亦不足报万一！方才尚有几分顾忌未敢尽言，今夜${selfPronoun}便直言相告：只要稳住${snap.worstGarrison.name}军心、清核部院耗蠹，大局必有转机！`;
+    innerThought = isConsort
+      ? `（陛下愿同我说这些掏心窝的话，可见待我非同寻常，今夜须更加贴心伺候。）`
+      : `（明君如此待我，何愁不能大展抱负？从今往后，我这条性命与前程便彻底系于圣上一身了！）`;
+    safeOps.push({
+      type: 'APPLY_EMPEROR_DELTA',
+      stressDelta: -8,
+      prestigeDelta: 3,
+      mood: '欣慰',
+      reason: '推心置腹收服人心',
+    });
+    effectsSummary.push('劳心 -8', '圣望 +3');
+    if (isConsort && partner.id) {
+      safeOps.push({
+        type: 'APPLY_HAREM_TWIST',
+        consortId: partner.id,
+        favorDelta: 9,
+        healthDelta: 3,
+        reason: '深宫温语深得圣眷',
+      });
+      effectsSummary.push(`${partner.name}恩宠 +9`);
+    } else if (partner.kind === 'minister' && partner.id) {
+      safeOps.push({
+        type: 'SHIFT_COURT_FACTION',
+        ministerId: partner.id,
+        loyaltyDelta: 10,
+        prestigeDelta: 3,
+      });
+      effectsSummary.push(`${partner.name}忠诚 +10`);
+    } else {
+      safeOps.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 5 });
+      effectsSummary.push('自耕农民心 +5');
+    }
   }
+
+  return {
+    trustDelta,
+    fearDelta,
+    tensionDelta,
+    partnerMood,
+    stageDirection,
+    npcSpeech,
+    innerThought,
+    safeOps,
+    effectsSummary,
+  };
+}
+
+function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedView }) {
+  const nextTurn = (activeScene.turnCount || 1) + 1;
+  const maxTurns = activeScene.maxTurns || 4;
+  const venueId = activeScene.venueId;
+  const partner = activeScene.partner;
+  const isConsort = partner?.kind === 'consort' || venueId === 'harem_night';
+  const seed = perceivedView?.meta?.seed ?? 20261225;
+  const rng = new SeededRng(seed).fork(
+    `theater:${activeScene.id}:act${nextTurn}:${tone}:${String(playerText).slice(0, 24)}`
+  );
+  const snap = getWorldCrisisSnapshot(perceivedView);
+  const intent = classifyPlayerSpeechIntent(playerText, tone);
+  const snippet = String(playerText || '').replace(/[「」"']/g, '').trim().slice(0, 26);
+
+  const built = buildOfflineTheaterReply({
+    activeScene,
+    playerText,
+    tone,
+    intent,
+    snippet,
+    snap,
+    rng,
+    nextTurn,
+  });
+  const {
+    trustDelta,
+    fearDelta,
+    tensionDelta,
+    partnerMood,
+    stageDirection,
+    npcSpeech,
+    innerThought,
+    safeOps,
+    effectsSummary,
+  } = built;
+  let followUpMemorial = null;
 
   const nextTrust = clamp100((activeScene.trust ?? 50) + trustDelta);
   const nextFear = clamp100((activeScene.fear ?? 30) + fearDelta);
@@ -1823,7 +2040,7 @@ function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perceivedVie
     }
 
     if (nextTrust >= 70) {
-      conclusionSummary = `【起居注】${activeScene.venueTitle}与${partner.name}深谈甚欢，君臣/君妃肺腑相照，圣怀大畅而归。`;
+      conclusionSummary = `【起居注】${activeScene.venueTitle}与${partner.name}深谈甚欢，${isConsort ? '君妃' : '君臣'}肺腑相照，圣怀大畅而归。`;
     } else if (nextFear >= 68) {
       conclusionSummary = `【起居注】${activeScene.venueTitle}天子雷霆立威，${partner.name}战栗俯首吐露实情，暗流尽入圣目。`;
     } else {
@@ -2025,6 +2242,7 @@ export async function openAfterCourtScene({
   let title = `${venueMeta.title} · ${partner.name}`;
   let safeOps = [];
   let worldEffectsSummary = [];
+  let aiFallbackReason = null;
 
   if (opening) {
     title = opening.title || title;
@@ -2034,6 +2252,7 @@ export async function openAfterCourtScene({
     safeOps = opening.safeOps || [];
     worldEffectsSummary = opening.worldEffectsSummary || [];
   } else {
+    aiFallbackReason = resolveAiFallbackReason(agent);
     const offline = buildOpeningOfflineDrama(spec.id, partner, snap, perceivedView);
     title = offline.title;
     trust = memTrust !== null ? Math.round(memTrust * 0.65 + offline.trust * 0.35) : offline.trust;
@@ -2044,7 +2263,7 @@ export async function openAfterCourtScene({
       openingSpeech = `（天子此番特为「${cleanTopic}」召晤。）${openingSpeech}`;
     }
     if (recalledMemoryQuote) {
-      openingSpeech = `「陛下……臣/妾至今还记得前回陛下亲口说过『${recalledMemoryQuote.slice(0, 26)}』，故而今日绝不敢相欺。」${openingSpeech}`;
+      openingSpeech = `「陛下……${partner.kind === 'consort' ? '妾身' : '臣'}至今还记得前回陛下亲口说过『${recalledMemoryQuote.slice(0, 26)}』，故而今日绝不敢相欺。」${openingSpeech}`;
     } else if (lifestyleHint && (spec.id === 'harem_night' || spec.id === 'private_banquet')) {
       openingSpeech = `${
         ctx.emperor.absentCourtStreak >= 2
@@ -2139,6 +2358,7 @@ export async function openAfterCourtScene({
     concluded: false,
     conclusionSummary: null,
     followUpMemorialTitle: null,
+    aiFallbackReason,
     source: opening.source || 'offline_director',
   };
 
@@ -2153,6 +2373,7 @@ export async function openAfterCourtScene({
       summary: `退朝赴「${venueMeta.title}」，与${partner.title}·${partner.name}对晤`,
     },
     openingSafeOps: safeOps,
+    aiFallbackReason,
     source: scene.source,
   };
 }
@@ -2289,6 +2510,7 @@ export function buildHaremTheaterSceneFromChamber({
     concluded: false,
     conclusionSummary: null,
     followUpMemorialTitle: null,
+    aiFallbackReason: chamberScene?.aiFallbackReason || null,
     source: chamberScene?.source || 'offline_romance',
   };
 }
@@ -2440,6 +2662,7 @@ export async function advanceAfterCourtScene({
       : `殿内炉火噼啪轻响，茶烟袅袅散开。${partnerName}略一沉吟，复又趋前半步压低嗓音道：「陛下圣明洞鉴，方才臣尚有一句紧要隐情未敢直言——此事牵涉盘根错节，若圣上真欲雷霆一击，臣愿暗中先行查清脉络，再呈密折御览。」`;
 
     const addedText = (llmCont?.npcSpeech || offlineCont).trim();
+    const aiFallbackReason = llmCont ? null : resolveAiFallbackReason(agent);
     const combined = existingProse ? `${existingProse}\n\n${addedText}` : addedText;
     const versions = ensureVersions(nextScene);
     const curIdx = Math.max(0, Math.min(versions.length - 1, Number(nextScene.activeVersionIndex) || 0));
@@ -2458,6 +2681,11 @@ export async function advanceAfterCourtScene({
     nextScene.partnerMood = versions[curIdx].partnerMood;
     nextScene.innerThought = versions[curIdx].innerThought;
     if (versions[curIdx].choices?.length) nextScene.choices = versions[curIdx].choices;
+    if (Array.isArray(llmCont?.worldEffectsSummary) && llmCont.worldEffectsSummary.length > 0) {
+      nextScene.worldEffectsSummary = llmCont.worldEffectsSummary;
+      nextScene.cumulativeEffects = [...(nextScene.cumulativeEffects || []), ...llmCont.worldEffectsSummary].slice(-12);
+    }
+    nextScene.aiFallbackReason = aiFallbackReason;
     nextScene.source = llmCont?.source || nextScene.source;
     if (Array.isArray(nextScene.history) && nextScene.history.length > 0) {
       const last = nextScene.history[nextScene.history.length - 1];
@@ -2468,6 +2696,7 @@ export async function advanceAfterCourtScene({
       scene: nextScene,
       safeOps: llmCont?.safeOps || [],
       followUpMemorial: null,
+      aiFallbackReason,
       source: llmCont ? 'llm' : 'offline_continue',
     };
   }
@@ -2574,6 +2803,7 @@ export async function advanceAfterCourtScene({
 
     const updatedVersions = [...versions, newVersion].slice(-5);
     const newIdx = updatedVersions.length - 1;
+    const aiFallbackReason = llmRegen ? null : resolveAiFallbackReason(agent);
     nextScene.versions = updatedVersions;
     nextScene.activeVersionIndex = newIdx;
     nextScene.npcSpeech = newVersion.npcSpeech;
@@ -2582,6 +2812,7 @@ export async function advanceAfterCourtScene({
     nextScene.partnerMood = newVersion.partnerMood;
     nextScene.innerThought = newVersion.innerThought;
     if (newVersion.choices?.length) nextScene.choices = newVersion.choices;
+    nextScene.aiFallbackReason = aiFallbackReason;
     nextScene.source = newVersion.source;
     if (Array.isArray(nextScene.history) && nextScene.history.length > 0) {
       const last = nextScene.history[nextScene.history.length - 1];
@@ -2594,6 +2825,7 @@ export async function advanceAfterCourtScene({
       scene: nextScene,
       safeOps: [],
       followUpMemorial: null,
+      aiFallbackReason,
       source: newVersion.source,
     };
   }
@@ -2671,7 +2903,9 @@ export async function advanceAfterCourtScene({
     acceptAgent
   );
 
+  let aiFallbackReason = null;
   if (!turnResult) {
+    aiFallbackReason = resolveAiFallbackReason(agent);
     turnResult = advanceOfflineTheaterTurn(activeScene, {
       playerText,
       tone: chosenTone,
@@ -2837,6 +3071,7 @@ export async function advanceAfterCourtScene({
     concluded: Boolean(turnResult.concluded),
     conclusionSummary: turnResult.conclusionSummary || null,
     followUpMemorialTitle: followUpMemorial?.title || activeScene.followUpMemorialTitle || null,
+    aiFallbackReason,
     source: turnResult.source || 'offline_director',
   };
 
@@ -2847,6 +3082,7 @@ export async function advanceAfterCourtScene({
     plantedForeshadow: shouldPlantForeshadow ? plantedForeshadow : null,
     dailyLogLine: `${activeScene.venueTitle}：以「${chosenTone}」晤${activeScene.partner?.name || '近臣'}（${quoteSnippet.length > 26 ? `「${quoteSnippet.slice(0, 26)}…」` : `「${quoteSnippet}」`}）`,
     followUpMemorial,
+    aiFallbackReason,
     source: nextScene.source,
   };
 }

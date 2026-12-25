@@ -141,11 +141,42 @@ export function formatForegroundSummary(data) {
   return parts.join('\n\n');
 }
 
+function normalizeHostSelection(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const provider = String(raw.provider || '').trim();
+  const model = String(raw.model || raw.id || '').trim();
+  if (!provider || !model) return null;
+  const reasoningEffort = String(raw.reasoningEffort || '').trim();
+  return reasoningEffort ? { provider, model, reasoningEffort } : { provider, model };
+}
+
+function extractTextResponse(raw) {
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    return trimmed ? { text: trimmed } : null;
+  }
+  if (raw && typeof raw === 'object') {
+    const txt =
+      typeof raw.text === 'string'
+        ? raw.text
+        : typeof raw.content === 'string'
+          ? raw.content
+          : '';
+    if (txt.trim()) {
+      return raw.text === txt ? raw : { ...raw, text: txt };
+    }
+  }
+  return null;
+}
+
 export function createGameModeController({
   engine = createTianmingEngine(),
   useConversation = false,
   getHostStoryPrefix = null,
   resolveHostPresetText = null,
+  resolveForegroundModel = null,
+  resolveBackgroundModel = null,
+  runHostTask = null,
 } = {}) {
   const gameModeSpec = {
     name: GAME_MODE_NAME,
@@ -201,15 +232,52 @@ export function createGameModeController({
       }
       const hostStoryPrefix = prefixChunks.join('\n\n').slice(0, 3800);
 
-      // Strict DSH Tavern v8 adapter:
+      // Strict DSH Tavern v8 3-Tier Bridge:
       // 1. Enforces `keyPattern = /^[a-z][a-z0-9._-]{0,63}$/` on every call id.
-      // 2. Routes stateless calls with explicit `selection` to native `modelText(...)` (true Dual-Model Routing).
-      // 3. Only forwards `acceptAgent(res)` for conversational `agent({ ..., conversation })` turns,
-      //    preventing DSH's `Error('玩法角色回复不属于当前历史')` on stateless / modelText responses.
+      // 2. Lazily resolves & caches host `foregroundModel` / `backgroundModel` per advance() call so
+      //    players' selected chat model (e.g. gemini-4-neon-high) is ALWAYS attached cleanly even when
+      //    custom Dual-Model Routing overrides are blank.
+      // 3. Tier 1 (Conversational Persona `agent({ ..., conversation })`) -> Tier 2 (Explicit Model
+      //    `modelText` or `runHostTask`) -> Tier 3 (Stateless `agent`), recording `lastAiError` cleanly.
+      // 4. Only forwards `acceptAgent(res)` for actual Tier 1 conversational `agent({ ..., conversation })`
+      //    responses, preventing DSH's `Error('玩法角色回复不属于当前历史')` on stateless / modelText / runTask responses.
       const conversationalResults = new WeakSet();
-      const hasHostAi = typeof agent === 'function' || typeof modelText === 'function';
+      const hasHostAi =
+        typeof agent === 'function' ||
+        typeof modelText === 'function' ||
+        typeof runHostTask === 'function';
+
+      let modelsResolved = false;
+      let cachedFgModel = null;
+      let cachedBgModel = null;
+      let lastAiError = null;
+
+      const ensureHostModels = async () => {
+        if (modelsResolved) return { fgModel: cachedFgModel, bgModel: cachedBgModel };
+        modelsResolved = true;
+        const [fgRaw, bgRaw] = await Promise.all([
+          typeof resolveForegroundModel === 'function'
+            ? Promise.resolve(resolveForegroundModel({ gameId, state, input })).catch(() => null)
+            : Promise.resolve(null),
+          typeof resolveBackgroundModel === 'function'
+            ? Promise.resolve(resolveBackgroundModel({ gameId, state, input })).catch(() => null)
+            : Promise.resolve(null),
+        ]);
+        cachedFgModel = normalizeHostSelection(fgRaw);
+        cachedBgModel = normalizeHostSelection(bgRaw);
+        return { fgModel: cachedFgModel, bgModel: cachedBgModel };
+      };
+
       const adaptedAgent = hasHostAi
         ? async callArgs => {
+            if (signal?.aborted) {
+              throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+            }
+            const { fgModel, bgModel } = await ensureHostModels();
+            if (signal?.aborted) {
+              throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+            }
+
             const safeId = normalizeDshAgentId(
               callArgs?.id,
               callArgs?.conversation ? 'persona' : 'logic'
@@ -218,45 +286,128 @@ export function createGameModeController({
             const prompt = String(callArgs?.prompt || '');
             const onText = typeof callArgs?.onText === 'function' ? callArgs.onText : undefined;
 
+            const explicitSel = normalizeHostSelection(callArgs?.selection);
+            const convSel = normalizeHostSelection(callArgs?.conversation?.selection);
+            const isWriterTrack = Boolean(callArgs?.conversation || callArgs?.track === 'writer');
+            const effectiveSelection =
+              explicitSel ||
+              convSel ||
+              (isWriterTrack ? fgModel || bgModel : bgModel || fgModel);
+
+            // Tier 1: Conversational Persona (`agent({ id, system, prompt, conversation })`)
             if (callArgs?.conversation && typeof agent === 'function') {
-              const res = await agent({
-                id: safeId,
-                system,
-                prompt,
-                conversation: callArgs.conversation,
-                ...(onText ? { onText } : {}),
-              });
-              if (res && typeof res === 'object') conversationalResults.add(res);
-              return res;
+              const convObj = { ...callArgs.conversation };
+              if (effectiveSelection && !normalizeHostSelection(convObj.selection)) {
+                convObj.selection = effectiveSelection;
+              }
+              try {
+                const res = await agent({
+                  id: safeId,
+                  system,
+                  prompt,
+                  conversation: convObj,
+                  ...(onText ? { onText } : {}),
+                });
+                if (res && typeof res === 'object' && typeof res.text === 'string' && res.text.trim()) {
+                  conversationalResults.add(res);
+                  lastAiError = null;
+                  return res;
+                }
+                lastAiError = '角色对话模型返回空内容';
+              } catch (err) {
+                if (signal?.aborted || err?.name === 'AbortError') throw err;
+                lastAiError = err?.message || String(err);
+              }
             }
 
-            if (
-              callArgs?.selection &&
-              callArgs.selection.provider &&
-              callArgs.selection.model &&
-              typeof modelText === 'function'
-            ) {
-              return await modelText({
-                id: safeId,
-                selection: callArgs.selection,
-                system,
-                prompt,
-                ...(onText ? { onText } : {}),
-              });
+            // Tier 2: Explicit Model (`modelText` or host `runTask`)
+            if (effectiveSelection?.provider && effectiveSelection?.model) {
+              if (typeof modelText === 'function') {
+                try {
+                  const raw = await modelText({
+                    id: safeId,
+                    selection: effectiveSelection,
+                    system,
+                    prompt,
+                    ...(onText ? { onText } : {}),
+                  });
+                  const res = extractTextResponse(raw);
+                  if (res) {
+                    lastAiError = null;
+                    return res;
+                  }
+                  lastAiError = '模型接口(modelText)返回空内容';
+                } catch (err) {
+                  if (signal?.aborted || err?.name === 'AbortError') throw err;
+                  lastAiError = err?.message || String(err);
+                }
+              }
+
+              if (typeof runHostTask === 'function') {
+                try {
+                  const raw = await runHostTask({
+                    gameId,
+                    selection: effectiveSelection,
+                    system,
+                    prompt,
+                    signal,
+                    ...(Number.isFinite(callArgs?.temperature)
+                      ? { temperature: callArgs.temperature }
+                      : {}),
+                  });
+                  const res = extractTextResponse(raw);
+                  if (res) {
+                    lastAiError = null;
+                    return res;
+                  }
+                  lastAiError = '宿主任务接口(runTask)返回空内容';
+                } catch (err) {
+                  if (signal?.aborted || err?.name === 'AbortError') throw err;
+                  lastAiError = err?.message || String(err);
+                }
+              }
             }
 
+            // Tier 3: Stateless `agent`
             if (typeof agent === 'function') {
-              return await agent({
-                id: safeId,
-                system,
-                prompt,
-                ...(onText ? { onText } : {}),
-              });
+              try {
+                const raw = await agent({
+                  id: safeId,
+                  system,
+                  prompt,
+                  ...(onText ? { onText } : {}),
+                });
+                const res = extractTextResponse(raw);
+                if (res) {
+                  lastAiError = null;
+                  return res;
+                }
+                lastAiError = lastAiError || '默认模型返回空内容';
+                return raw;
+              } catch (err) {
+                if (signal?.aborted || err?.name === 'AbortError') throw err;
+                lastAiError = err?.message || String(err);
+                throw err;
+              }
             }
 
+            if (lastAiError) {
+              throw new Error(lastAiError);
+            }
             return null;
           }
         : null;
+
+      if (adaptedAgent) {
+        adaptedAgent.__getLastError = () => lastAiError;
+        adaptedAgent.__hasDistinctBgModel = () =>
+          Boolean(
+            cachedBgModel &&
+              (!cachedFgModel ||
+                cachedBgModel.provider !== cachedFgModel.provider ||
+                cachedBgModel.model !== cachedFgModel.model)
+          );
+      }
 
       const adaptedAcceptAgent =
         typeof acceptAgent === 'function'
