@@ -1,4 +1,10 @@
-import { V4_SCREENS, createPlayerIntent, resolvePortraitFile } from '../contracts.mjs';
+import {
+  V4_SCREENS,
+  V4_NARRATIVE_STYLES,
+  createPlayerIntent,
+  resolvePortraitFile,
+  resolveSpriteFile,
+} from '../contracts.mjs';
 import { createPlumPolicyTree } from '../components/plum-policy-tree.mjs';
 import { createDeskAndCourtScreens } from './desk-and-court.mjs';
 import { createFiscalAndShadowScreens } from './fiscal-and-shadow.mjs';
@@ -224,6 +230,87 @@ export function createWorkspaceScreens({
       ? createPlumPolicyTree({ React, resolveAssetUrl })
       : null;
 
+  function resolveSpriteSafe(person) {
+    if (!person) return 'sprite_elder_cabinet.webp';
+    if (typeof person === 'string') {
+      if (person.endsWith('.webp') || person.endsWith('.png')) {
+        if (person === 'sprite_consort_tian.webp') return 'sprite_consort_noble.webp';
+        if (person === 'sprite_consort_yuan.webp') return 'sprite_consort_scholar.webp';
+        return person;
+      }
+      if (person === 'emperor' || person === 'emperorYoung') return 'sprite_emperor_young.webp';
+    }
+    const obj = typeof person === 'object' ? person : { id: String(person) };
+    const rawKey = String(obj.spriteKey || '');
+    if (rawKey.endsWith('.webp') || rawKey.endsWith('.png')) {
+      if (rawKey === 'sprite_consort_tian.webp') return 'sprite_consort_noble.webp';
+      if (rawKey === 'sprite_consort_yuan.webp') return 'sprite_consort_scholar.webp';
+      return rawKey;
+    }
+    const id = String(obj.id || '');
+    const rankId = String(obj.rankId || '');
+    const role = String(obj.role || obj.kind || '');
+    const officeId = String(obj.officeId || '');
+    const factionId = String(obj.factionId || '');
+    const arch = String(obj.personaArchetype || '');
+    const name = String(obj.name || '');
+
+    if (role === 'emperor' || id === 'emperor' || id === 'emperor_self') return 'sprite_emperor_young.webp';
+
+    // Strictly guard harem checks so ministers like m_wang_chengen ("chen") or m_yuan_chonghuan ("yuan"/"袁") never get consort sprites.
+    const isHarem = Boolean(rankId) || role === 'consort' || id.startsWith('c_') || (arch && arch !== 'default');
+    if (isHarem) {
+      if (rankId === 'empress' || id.includes('empress') || name.includes('周皇后')) return 'sprite_empress_zhou.webp';
+      if (arch === 'exotic_dancer' || id === 'c_consort_chen' || name.includes('陈良妃')) return 'sprite_consort_dancer.webp';
+      if (rankId === 'imperial_noble_consort' || id.includes('tian') || name.includes('田贵妃')) return 'sprite_consort_noble.webp';
+      if (id === 'c_consort_yuan' || arch === 'gentle_scholar' || name.includes('袁淑妃') || rankId === 'consort' || rankId === 'concubine') {
+        return 'sprite_consort_scholar.webp';
+      }
+      return 'sprite_consort_noble.webp';
+    }
+
+    if (officeId === 'grand_secretary' || id === 'm_han_kuang') {
+      return 'sprite_elder_cabinet.webp';
+    }
+    if (officeId === 'ceremonial_eunuch' || factionId === 'eunuch' || id === 'm_wang_chengen' || role === 'eunuch') {
+      return 'sprite_eunuch_seal.webp';
+    }
+    if (
+      officeId === 'ministry_war' ||
+      officeId === 'jinyiwei_commander' ||
+      factionId === 'military_nobles' ||
+      id === 'm_yuan_chonghuan' ||
+      id === 'm_luo_yangxing'
+    ) {
+      return 'sprite_war_general.webp';
+    }
+    if (officeId === 'ministry_revenue' || officeId === 'ministry_rites' || id === 'm_bi_ziyan' || id === 'm_xu_guangqi') {
+      return 'sprite_revenue_scholar.webp';
+    }
+    if (
+      officeId === 'ministry_works' ||
+      officeId === 'ministry_justice' ||
+      officeId === 'ministry_personnel' ||
+      factionId === 'qingliu' ||
+      factionId === 'consort_kin' ||
+      id === 'm_liu_zongzhou' ||
+      id === 'm_zhou_kui' ||
+      id === 'm_wang_yongguang'
+    ) {
+      return 'sprite_censor_qingliu.webp';
+    }
+    return 'sprite_elder_cabinet.webp';
+  }
+
+  const narrativeStyleList = Array.isArray(V4_NARRATIVE_STYLES) && V4_NARRATIVE_STYLES.length > 0
+    ? V4_NARRATIVE_STYLES
+    : [
+        { id: 'chronicle', label: '史传古雅', shortLabel: '史传' },
+        { id: 'palace_romance', label: '旖旎深宫', shortLabel: '深宫' },
+        { id: 'political_noir', label: '权谋冷峻', shortLabel: '权谋' },
+        { id: 'tavern_longform', label: '酒馆长文', shortLabel: '长文' },
+      ];
+
   const sharedDeps = {
     React,
     primitives,
@@ -233,6 +320,8 @@ export function createWorkspaceScreens({
     playSfx,
     triggerSealFx,
     resolvePortrait: resolvePortraitSafe,
+    resolveSprite: resolveSpriteSafe,
+    narrativeStyles: narrativeStyleList,
     renderReturnSeal,
     renderStatBar,
   };

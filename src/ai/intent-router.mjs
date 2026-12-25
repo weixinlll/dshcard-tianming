@@ -16,8 +16,9 @@ import {
   generateImperialExamCandidate,
   generateHaremSelectionCandidate,
   polishTempleVerdictComment,
+  composeHaremChamberScene,
 } from './ports.mjs';
-import { buildAiWorldContext } from './context-builder.mjs';
+import { buildAiWorldContext, buildAiImperialCounsel } from './context-builder.mjs';
 import {
   openAfterCourtScene,
   advanceAfterCourtScene,
@@ -111,6 +112,7 @@ export const INTENT_KINDS = Object.freeze({
   SCENE_INTERACT: 'SCENE_INTERACT',
   CONCLUDE_SCENE: 'CONCLUDE_SCENE',
   SKIP_COURT_INDULGE: 'SKIP_COURT_INDULGE',
+  HAREM_CHAMBER_INTIMATE: 'HAREM_CHAMBER_INTIMATE',
   WORLD_REGION_ACTION: 'WORLD_REGION_ACTION',
   SPROUT_AI_REFORM: 'SPROUT_AI_REFORM',
   HOLD_IMPERIAL_EXAM: 'HOLD_IMPERIAL_EXAM',
@@ -129,7 +131,9 @@ export async function dispatchPlayerIntent({
   agent = null,
   acceptAgent = null,
   useConversation = false,
+  hostStoryPrefix = '',
 }) {
+  const safeHostPrefix = typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 1800) : '';
   const kind = intent?.kind;
   const payload = intent?.payload || {};
 
@@ -582,6 +586,9 @@ export async function dispatchPlayerIntent({
       venueId,
       partnerId: payload.partnerId || null,
       partnerKind: payload.partnerKind || null,
+      narrativeStyle: payload.narrativeStyle || 'chronicle',
+      customAuthorNote: payload.customAuthorNote || '',
+      hostStoryPrefix: safeHostPrefix,
       perceivedView: perceived,
       gameId,
       agent,
@@ -667,6 +674,9 @@ export async function dispatchPlayerIntent({
       speech: payload.speech ?? payload.text ?? '',
       tone: payload.tone || null,
       revealInsight: Boolean(payload.revealInsight),
+      narrativeStyle: payload.narrativeStyle || activeScene.narrativeStyle || 'chronicle',
+      customAuthorNote: payload.customAuthorNote || '',
+      hostStoryPrefix: safeHostPrefix,
       perceivedView: perceived,
       gameId,
       agent,
@@ -893,6 +903,109 @@ export async function dispatchPlayerIntent({
       events: allEvents,
       receipts: allReceipts,
       outcome,
+      turnEnd: false,
+    };
+  }
+
+  // 4.93. Rich Literary Harem Chamber Intimate Action (`HAREM_CHAMBER_INTIMATE`)
+  if (kind === INTENT_KINDS.HAREM_CHAMBER_INTIMATE) {
+    const consortId = String(payload.consortId || '').trim();
+    const action = String(payload.action || 'wine').trim();
+    const validActions = ['bathe', 'bedchamber', 'wine', 'gift', 'promote', 'pillow_talk', 'cold_palace'];
+    if (!validActions.includes(action)) {
+      throw new Error('未知后宫宣召仪节');
+    }
+    const consort = workingState.harem?.consorts?.[consortId] || Object.values(workingState.harem?.consorts || {})[0];
+    if (!consort) throw new Error('六宫玉牒查无此妃');
+
+    let nextState = workingState;
+    const allEvents = [];
+    const allReceipts = [];
+
+    const actRes = engine.executeOperations(
+      nextState,
+      [{ type: 'INTIMATE_CHAMBER_ACTION', consortId: consort.id, action }],
+      { actorRole: ACTOR_ROLES.PLAYER }
+    );
+    if (actRes.committed) {
+      nextState = actRes.state;
+      allEvents.push(...actRes.events);
+      allReceipts.push(...actRes.receipts);
+    }
+
+    const updatedConsort = nextState.harem?.consorts?.[consort.id] || consort;
+    const chamberEvt = actRes.events?.find(e => e.type === 'HAREM_CHAMBER_ACTION')?.payload || {};
+    const sceneText = await composeHaremChamberScene(
+      {
+        consort: updatedConsort,
+        action,
+        perceivedView: engine.project(nextState),
+        narrativeStyle: payload.narrativeStyle || 'palace_romance',
+        customAuthorNote: payload.customAuthorNote || '',
+        hostStoryPrefix: safeHostPrefix,
+        playerNote: payload.playerNote || payload.note || '',
+        outcomeMeta: chamberEvt,
+        gameId,
+      },
+      agent,
+      acceptAgent
+    );
+
+    const sysOps = [
+      {
+        type: 'UPDATE_NPC_MEMORY',
+        personId: consort.id,
+        name: updatedConsort.name,
+        kind: 'consort',
+        impression: action === 'cold_palace' ? '惊惧凄凉，心存幽怨' : '红烛恩浓，情愫渐深',
+        trust: Math.min(100, (updatedConsort.favor ?? 70)),
+        fear: action === 'cold_palace' ? 78 : 24,
+        bond: Math.min(100, (updatedConsort.intimacy ?? 55) + 6),
+        lastTopic: sceneText.headline,
+        rememberedQuote: sceneText.memoryQuote,
+        secretKnown: action === 'pillow_talk',
+      },
+      {
+        type: 'RECORD_DAILY_LOG',
+        text: `${sceneText.headline}（${sceneText.memoryQuote}）`,
+      },
+      {
+        type: 'RECORD_DECREE_OUTCOME',
+        outcome: {
+          kind: 'harem_chamber',
+          decreeText: payload.playerNote ? `「${String(payload.playerNote).slice(0, 48)}」` : `${consort.name} · ${sceneText.styleLabel}`,
+          outcomeTier: sceneText.styleLabel || '旖旎深宫',
+          headline: sceneText.headline,
+          narrative: sceneText.narrative,
+          effectsSummary:
+            actRes.receipts?.[0]?.summary ||
+            `恩宠 ${updatedConsort.favor} · 情愫 ${updatedConsort.intimacy ?? '—'} · 醋意 ${updatedConsort.jealousy ?? '—'}`,
+          courtReaction: {
+            speaker: updatedConsort.name,
+            title: updatedConsort.title || '宫妃',
+            line: sceneText.whisperLine,
+          },
+          source: sceneText.source,
+        },
+      },
+    ];
+    if (sceneText.foreshadow) {
+      sysOps.push({ type: 'PLANT_FORESHADOW_THREAD', ...sceneText.foreshadow });
+    }
+    for (const sop of sysOps) {
+      const sr = engine.executeOperations(nextState, [sop], { actorRole: ACTOR_ROLES.SYSTEM });
+      if (sr.committed) {
+        nextState = sr.state;
+        allEvents.push(...sr.events);
+        allReceipts.push(...sr.receipts);
+      }
+    }
+
+    return {
+      state: nextState,
+      events: allEvents,
+      receipts: allReceipts,
+      chamberScene: sceneText,
       turnEnd: false,
     };
   }
@@ -1414,10 +1527,12 @@ export async function dispatchPlayerIntent({
       }
     }
 
+    // 4.99. Refresh actionable AI Imperial Counsel on return if caller wants it
     return {
       state: finalState,
       events: [...turnReport.events, ...extraEvents],
       turnReport,
+      aiAdvisorHints: buildAiImperialCounsel(engine.project(finalState)),
       turnEnd: true,
     };
   }

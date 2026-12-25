@@ -13,14 +13,14 @@ import { createWorkspaceScreens } from './screens/workspace-screens.mjs';
 import { createStageBridge } from './stage-adapter.mjs';
 
 /**
- * Layer 4a Root Presentation Factory (`createTianmingUi`) — V4.5 Museum Edition
+ * Layer 4a Root Presentation Factory (`createTianmingUi`) — Phase 6 Stage-Sprite & Tavern-Prose Edition
  * Mounts inside an isolated Shadow DOM (zero CSS leakage with DSH Tavern host or standalone browser).
  * Strictly decoupled: consumes `PerceivedView` (`props.data`) and emits `PlayerIntent` via `props.advance(intent)`.
  * Integrates:
  * - Song-Ming Web Audio Yayue & Foley Engine (`createImperialAudioEngine` — 7 moods, 11 SFX)
- * - Jade Seal Stamp, DayPhase Atmospheric Veil & Micro-FX (`createAtmosphereFx`)
- * - Full-Screen 01 Ink Map Hub, 02..10 Inner Scrolls, 11 Emperor's Day (`after_court`), 12 AI Theater (`ai_theater`)
- * - Emergent Decree Outcome Scroll (`latestDecreeOutcome`), Monthly Gazette (`latestGazette`), & AI Dream (`sleepDream`)
+ * - Jade Seal Stamp, DayPhase Atmospheric Veil & Stage-Sprite FX (`createAtmosphereFx`)
+ * - Full-Screen 01 Ink Map / Kunyu World Map, 02..10 Inner Scrolls, 11 Emperor's Day, 12 AI Drama Theater
+ * - Inherits DSH Tavern's native story context cleanly without duplicating host author-note UI
  */
 
 const TIANMING_APP_ECHO_LABELS = Object.freeze({
@@ -40,6 +40,10 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   SPROUT_AI_REFORM: '御笔续枝已成，新梅国策萌芽于古干之上！',
   WORLD_REGION_ACTION: '鸿书远渡重洋，坤舆四海已有回响。',
   SKIP_COURT_INDULGE: '罢朝游宴，天子自适其性。',
+  HAREM_CHAMBER_INTIMATE: '红烛暖帐，起居已录内庭。',
+  HOLD_IMPERIAL_EXAM: '金榜题名，新科状元已奉旨入朝。',
+  HOLD_HAREM_SELECTION: '玉牒添芳，新晋妃嫔已迁入六宫。',
+  COMPILE_TEMPLE_VERDICT: '国史馆已拟定庙号与春秋谥评。',
   EXECUTE_OPS: '圣裁政令已下达各该衙署遵办。',
 });
 
@@ -83,6 +87,18 @@ function tianmingAppInferFeedback(intent) {
   if (kind === 'SPROUT_AI_REFORM') return { sfx: 'bloom', sealText: '御笔续枝' };
   if (kind === 'WORLD_REGION_ACTION') return { sfx: 'scroll', sealText: '远交国书' };
   if (kind === 'SKIP_COURT_INDULGE') return { sfx: 'goblet', sealText: '暂罢早朝' };
+  if (kind === 'HOLD_IMPERIAL_EXAM') return { sfx: 'bell', sealText: '钦点状元' };
+  if (kind === 'HOLD_HAREM_SELECTION') return { sfx: 'lantern', sealText: '钦选秀女' };
+  if (kind === 'COMPILE_TEMPLE_VERDICT') return { sfx: 'seal', sealText: '史官拟谥' };
+  if (kind === 'HAREM_CHAMBER_INTIMATE') {
+    const act = intent?.payload?.action || '';
+    if (act === 'wine') return { sfx: 'goblet', sealText: '合卺微醺' };
+    if (act === 'promote') return { sfx: 'seal', sealText: '晋封册宝' };
+    if (act === 'gift') return { sfx: 'bloom', sealText: '赏赐珠翠' };
+    if (act === 'cold_palace') return { sfx: 'whisper', sealText: '禁足冷宫' };
+    if (act === 'pillow_talk') return { sfx: 'whisper', sealText: '' };
+    return { sfx: 'lantern', sealText: act === 'bedchamber' ? '翻牌侍寝' : '' };
+  }
   if (kind === 'EXECUTE_OPS') {
     const firstOp = intent?.payload?.ops?.[0]?.type || '';
     if (firstOp === 'ADJUST_FISCAL_LEVER') return { sfx: 'abacus', sealText: '' };
@@ -222,7 +238,6 @@ export function createTianmingUi({
       }
     };
 
-    // Sync scene Yayue audio mood on screen, day-phase, or theater-venue transitions
     React.useEffect(() => {
       const mood = tianmingAppResolveMood(activeScreen, data);
       try {
@@ -232,7 +247,6 @@ export function createTianmingUi({
       }
     }, [activeScreen, data?.emperorView?.dayPhase, data?.emperorView?.activeScene?.venueId]);
 
-    // Auto-route smoothly into AI Theater when an activeScene spawns, and back to After Court when concluded/cleared
     React.useEffect(() => {
       const currentScene = data?.emperorView?.activeScene || null;
       const currentId = currentScene?.id || null;
@@ -251,7 +265,6 @@ export function createTianmingUi({
       }
     }, [props.revision, data?.emperorView?.activeScene?.id, activeScreen]);
 
-    // Detect newly arrived AI Emergent Decree Outcome (`latestDecreeOutcome`)
     React.useEffect(() => {
       const outcome = data?.latestDecreeOutcome;
       if (!outcome) return;
@@ -265,7 +278,6 @@ export function createTianmingUi({
       }
     }, [props.revision, data?.latestDecreeOutcome?.id, data?.latestDecreeOutcome?.headline]);
 
-    // Detect newly arrived Monthly Imperial Gazette (`latestGazette`) after END_MONTH
     React.useEffect(() => {
       const gazette = data?.latestGazette;
       if (!gazette) return;
@@ -279,7 +291,6 @@ export function createTianmingUi({
       }
     }, [props.revision, data?.meta?.turn, data?.latestGazette?.headline]);
 
-    // Detect newly arrived Imperial Sleep Dream (`emperorView.sleepDream`) after SLEEP_END_DAY
     React.useEffect(() => {
       const dream = data?.emperorView?.sleepDream;
       if (!dream) return;
@@ -327,17 +338,26 @@ export function createTianmingUi({
 
     const sendIntent = async (intent, opts = {}) => {
       setLocalError('');
-      const inferred = tianmingAppInferFeedback(intent);
+      const finalIntent = intent;
+
+      const inferred = tianmingAppInferFeedback(finalIntent);
       const sfxKind = opts.sfx !== undefined ? opts.sfx : inferred.sfx;
       const sealLabel = opts.sealText !== undefined ? opts.sealText : inferred.sealText;
 
-      if (intent?.kind === 'END_MONTH') {
+      if (finalIntent?.kind === 'END_MONTH') {
         expectGazetteRef.current = true;
       }
-      if (intent?.kind === 'FREEFORM_EDICT' || intent?.kind === 'TRIGGER_RANDOM_ENCOUNTER' || intent?.kind === 'WORLD_REGION_ACTION') {
+      if (
+        finalIntent?.kind === 'FREEFORM_EDICT' ||
+        finalIntent?.kind === 'TRIGGER_RANDOM_ENCOUNTER' ||
+        finalIntent?.kind === 'WORLD_REGION_ACTION' ||
+        finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' ||
+        finalIntent?.kind === 'HOLD_IMPERIAL_EXAM' ||
+        finalIntent?.kind === 'HOLD_HAREM_SELECTION'
+      ) {
         expectOutcomeRef.current = true;
       }
-      if (intent?.kind === 'SLEEP_END_DAY') {
+      if (finalIntent?.kind === 'SLEEP_END_DAY') {
         expectDreamRef.current = true;
       }
 
@@ -345,9 +365,9 @@ export function createTianmingUi({
       if (sealLabel) triggerSeal(sealLabel);
 
       try {
-        const res = await advance(intent);
+        const res = await advance(finalIntent);
         if (res !== false) {
-          const echoLabel = TIANMING_APP_ECHO_LABELS[intent?.kind];
+          const echoLabel = TIANMING_APP_ECHO_LABELS[finalIntent?.kind];
           if (echoLabel === undefined) {
             flashEcho('钦此下发施行。');
           } else if (echoLabel) {
@@ -432,15 +452,15 @@ export function createTianmingUi({
               })
             : h(ActiveWorkspaceComponent, sharedScreenProps),
 
-      // 5-Phase Imperial Day-Time Atmospheric Veil (non-blocking ambient tint across dawn/morning/midday/dusk/night)
+      // 5-Phase Imperial Day-Time Atmospheric Veil
       !isSetupPhase && data && DayPhaseTintOverlay
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      // Heavy Jade Seal Stamp FX Overlay (never blocks pointer events)
+      // Heavy Jade Seal Stamp FX Overlay
       h(JadeSealStampFx, { activeKey: sealFx.key, text: sealFx.text }),
 
-      // Non-blocking floating Error / Status Echo pill
+      // Non-blocking floating Error / Status Echo pill (bottom-left whisper pill)
       displayError || paused
         ? h(
             'div',
@@ -467,7 +487,7 @@ export function createTianmingUi({
             )
           : null,
 
-      // Emergent AI Decree / Encounter Outcome Scroll Modal (`御旨回响 · 天命推演`)
+      // Emergent AI Decree / Encounter / Chamber Outcome Scroll Modal
       h(
         ImperialScrollModal,
         {
@@ -501,7 +521,7 @@ export function createTianmingUi({
           ? h(
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '14px', lineHeight: 1.8 } },
-              activeOutcomeModal.narrative ? h('p', { style: { margin: 0 } }, activeOutcomeModal.narrative) : null,
+              activeOutcomeModal.narrative ? h('p', { style: { margin: 0, whiteSpace: 'pre-line' } }, activeOutcomeModal.narrative) : null,
               activeOutcomeModal.effectsSummary
                 ? h('div', { className: 'tm-rescript-quote', style: { margin: 0 } }, activeOutcomeModal.effectsSummary)
                 : null,
@@ -519,7 +539,7 @@ export function createTianmingUi({
           : null
       ),
 
-      // Monthly Imperial Gazette Modal (`《大明邸报》月度风云总结`)
+      // Monthly Imperial Gazette Modal
       h(
         ImperialScrollModal,
         {
@@ -572,7 +592,7 @@ export function createTianmingUi({
           : null
       ),
 
-      // AI Imperial Night Dream & Foreshadow Echo Scroll Modal (`乾清夜半梦兆`)
+      // AI Imperial Night Dream & Foreshadow Echo Scroll Modal
       h(
         ImperialScrollModal,
         {

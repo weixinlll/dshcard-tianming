@@ -1,5 +1,5 @@
 import { SeededRng } from '../kernel/rng.mjs';
-import { buildAiWorldContext, buildLifestyleDramaHint } from './context-builder.mjs';
+import { buildAiWorldContext, buildLifestyleDramaHint, buildAiImperialCounsel } from './context-builder.mjs';
 import { clamp, clamp100 } from '../kernel/invariants.mjs';
 import {
   directAiTheaterTurn,
@@ -225,6 +225,34 @@ function pickPortraitForMinister(m) {
   return 'portrait_censor_qingliu.jpg';
 }
 
+function resolveSpriteForPartner(partner) {
+  if (!partner) return 'sprite_elder_cabinet.webp';
+  if (partner.kind === 'consort') {
+    if (partner.personaArchetype === 'exotic_dancer' || String(partner.name || '').includes('陈')) {
+      return 'sprite_consort_dancer.webp';
+    }
+    if (partner.rankId === 'empress' || String(partner.name || '').includes('皇后')) {
+      return 'sprite_empress_zhou.webp';
+    }
+    if (String(partner.name || '').includes('田')) {
+      return 'sprite_consort_noble.webp';
+    }
+    return 'sprite_consort_scholar.webp';
+  }
+  if (partner.officeId === 'grand_secretary') return 'sprite_elder_cabinet.webp';
+  if (partner.officeId === 'ministry_revenue') return 'sprite_revenue_scholar.webp';
+  if (partner.officeId === 'ministry_war' || partner.factionId === 'military_nobles') {
+    return 'sprite_war_general.webp';
+  }
+  if (partner.officeId === 'ceremonial_eunuch' || partner.factionId === 'eunuch') {
+    return 'sprite_eunuch_seal.webp';
+  }
+  if (partner.factionId === 'consort_kin' || partner.archetype === 'salt_merchant') {
+    return 'sprite_censor_qingliu.webp';
+  }
+  return 'sprite_censor_qingliu.webp';
+}
+
 function pickPortraitForConsort(c) {
   if (!c) return 'portrait_empress_zhou.jpg';
   if (c.rankId === 'empress' || String(c.name || '').includes('皇后')) return 'portrait_empress_zhou.jpg';
@@ -245,10 +273,16 @@ function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceivedView,
         id: c.id,
         name: c.name,
         title: c.title || '六宫宫妃',
+        rankId: c.rankId || 'consort',
+        personaArchetype: c.personaArchetype || null,
         factionName: '六宫内廷',
         clanId: c.clanId || null,
         favor: c.favor ?? 70,
+        intimacy: c.intimacy ?? 50,
+        jealousy: c.jealousy ?? 15,
+        pregnancyMonths: c.pregnancyMonths ?? 0,
         portraitFile: pickPortraitForConsort(c),
+        spriteKey: resolveSpriteForPartner({ ...c, kind: 'consort' }),
         bio: c.bio || '温婉端方，深谙宫闱进退。',
       };
     }
@@ -258,12 +292,14 @@ function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceivedView,
         kind: 'minister',
         id: m.id,
         name: m.name,
+        officeId: m.officeId || null,
         title: m.officeTitle || '朝堂重臣',
         factionId: m.factionId || 'qingliu',
         factionName: m.factionName || '朝堂重臣',
         clanId: m.clanId || null,
         blackmailed: Boolean(m.blackmailed),
         portraitFile: pickPortraitForMinister(m),
+        spriteKey: resolveSpriteForPartner({ ...m, kind: 'minister' }),
         bio: m.bio || '历事朝堂，老练持重。',
       };
     }
@@ -1420,6 +1456,9 @@ export async function openAfterCourtScene({
   venueId,
   partnerId = null,
   partnerKind = null,
+  narrativeStyle = 'chronicle',
+  customAuthorNote = '',
+  hostStoryPrefix = '',
   perceivedView,
   gameId = 'local',
   agent = null,
@@ -1487,6 +1526,9 @@ export async function openAfterCourtScene({
       npcMemory: existingMem,
       recalledMemoryQuote,
       lifestyleHint,
+      narrativeStyle,
+      customAuthorNote,
+      hostStoryPrefix,
     },
     agent,
     acceptAgent
@@ -1542,6 +1584,7 @@ export async function openAfterCourtScene({
     aiBadges.push('暗线伏笔联动');
   }
 
+  const counselHints = buildAiImperialCounsel(perceivedView);
   const scene = {
     id: `scene_t${turn}_${spec.id}_${doneCount + 1}`,
     venueId: spec.id,
@@ -1551,7 +1594,12 @@ export async function openAfterCourtScene({
     atmosphereKind: spec.atmosphereKind,
     turnCount: 1,
     maxTurns: spec.maxTurns,
-    partner,
+    partner: {
+      ...partner,
+      spriteKey: partner.spriteKey || resolveSpriteForPartner(partner),
+    },
+    spriteKey: partner.spriteKey || resolveSpriteForPartner(partner),
+    narrativeStyle,
     partnerMood: opening.partnerMood,
     trust,
     fear,
@@ -1572,6 +1620,7 @@ export async function openAfterCourtScene({
       : null,
     plantedForeshadow: null,
     aiBadges,
+    aiAdvisorHints: counselHints,
     history: [
       {
         turn: 1,
@@ -1618,6 +1667,9 @@ export async function advanceAfterCourtScene({
   speech = '',
   tone = null,
   revealInsight = false,
+  narrativeStyle = null,
+  customAuthorNote = '',
+  hostStoryPrefix = '',
   perceivedView,
   gameId = 'local',
   agent = null,
@@ -1688,6 +1740,9 @@ export async function advanceAfterCourtScene({
       history: activeScene.history || [],
       playerInput: playerText,
       playerTone: chosenTone,
+      narrativeStyle: narrativeStyle || activeScene.narrativeStyle || 'chronicle',
+      customAuthorNote,
+      hostStoryPrefix,
     },
     agent,
     acceptAgent

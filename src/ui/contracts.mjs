@@ -74,7 +74,26 @@ export const V4_ART_ASSETS = Object.freeze({
     consortNoble: 'portrait_consort_noble.jpg',
     emperorYoung: 'portrait_emperor_young.jpg',
   }),
+  sprites: Object.freeze({
+    emperorYoung: 'sprite_emperor_young.webp',
+    empressZhou: 'sprite_empress_zhou.webp',
+    consortNoble: 'sprite_consort_noble.webp',
+    consortDancer: 'sprite_consort_dancer.webp',
+    consortScholar: 'sprite_consort_scholar.webp',
+    elderCabinet: 'sprite_elder_cabinet.webp',
+    revenueScholar: 'sprite_revenue_scholar.webp',
+    warGeneral: 'sprite_war_general.webp',
+    eunuchSeal: 'sprite_eunuch_seal.webp',
+    censorQingliu: 'sprite_censor_qingliu.webp',
+  }),
 });
+
+export const V4_NARRATIVE_STYLES = Object.freeze([
+  Object.freeze({ id: 'chronicle', label: '史传古雅', hint: '仿明史起居注，典雅克制，春秋微言。' }),
+  Object.freeze({ id: 'palace_romance', label: '旖旎深宫', hint: '红烛罗帐，暗香眼波，偏重情愫与醋意拉扯。' }),
+  Object.freeze({ id: 'political_noir', label: '权谋冷峻', hint: '机锋暗涌，刀光唇枪，偏重派系与把柄博弈。' }),
+  Object.freeze({ id: 'tavern_longform', label: '酒馆长文沉浸', hint: '详写氛围神态与心理转折，发挥酒馆大模型长文特色。' }),
+]);
 
 export const V4_DAY_PHASES = Object.freeze({
   dawn_wake: Object.freeze({
@@ -290,4 +309,75 @@ export function resolvePortraitFile(personOrRole) {
     return P.censorQingliu;
   }
   return P.elderCabinet;
+}
+
+export function resolveSpriteFile(personOrRole) {
+  const S = V4_ART_ASSETS.sprites;
+  if (!personOrRole) return S.elderCabinet;
+  if (typeof personOrRole === 'string') {
+    if (personOrRole.endsWith('.webp') || personOrRole.endsWith('.png')) return personOrRole;
+    if (personOrRole === 'emperor' || personOrRole === 'emperorYoung') return S.emperorYoung;
+  }
+  const obj = typeof personOrRole === 'object' ? personOrRole : { id: String(personOrRole) };
+  if (obj.spriteKey && typeof obj.spriteKey === 'string') {
+    const key = obj.spriteKey;
+    if (key === 'sprite_consort_tian.webp') return S.consortNoble;
+    if (key === 'sprite_consort_yuan.webp') return S.consortScholar;
+    return key;
+  }
+
+  const id = String(obj.id || '');
+  const role = String(obj.role || obj.kind || '');
+  const archetype = String(obj.personaArchetype || '');
+  const officeId = String(obj.officeId || '');
+  const factionId = String(obj.factionId || '');
+  const rankId = String(obj.rankId || '');
+  const name = String(obj.name || '');
+
+  // Young Emperor
+  if (role === 'emperor' || id === 'emperor' || id === 'emperor_self') return S.emperorYoung;
+
+  // Consorts / Harem (STRICTLY guarded by isHarem so ministers like 王承恩 / 袁崇焕 NEVER match!)
+  const isHarem =
+    Boolean(rankId) ||
+    id.startsWith('c_') ||
+    role === 'consort' ||
+    role === 'empress' ||
+    role === 'harem' ||
+    archetype === 'dignified_empress' ||
+    archetype === 'talented_rival' ||
+    archetype === 'gentle_scholar' ||
+    archetype === 'exotic_dancer';
+  if (isHarem) {
+    if (rankId === 'empress' || id.includes('empress') || name.includes('周皇后')) return S.empressZhou;
+    if (archetype === 'exotic_dancer' || id.includes('chen') || name.includes('陈良妃')) return S.consortDancer;
+    if (archetype === 'gentle_scholar' || id.includes('yuan') || name.includes('淑妃')) return S.consortScholar;
+    return S.consortNoble;
+  }
+
+  // Ministers & Eunuchs (`grand_secretary` checked BEFORE `qingliu` faction!)
+  if (officeId === 'grand_secretary' || id === 'm_han_kuang' || role === 'elder') return S.elderCabinet;
+  if (officeId === 'ceremonial_eunuch' || factionId === 'eunuch' || id === 'm_wang_chengen' || role === 'eunuch') {
+    return S.eunuchSeal;
+  }
+  if (
+    officeId === 'ministry_war' ||
+    officeId === 'jinyiwei_commander' ||
+    factionId === 'military_nobles' ||
+    id === 'm_yuan_chonghuan' ||
+    id === 'm_luo_yangxing' ||
+    role === 'general'
+  ) {
+    return S.warGeneral;
+  }
+  if (officeId === 'ministry_revenue' || officeId === 'ministry_rites' || id === 'm_bi_ziyan' || id === 'm_xu_guangqi') {
+    return S.revenueScholar;
+  }
+  if (officeId === 'ministry_works' || officeId === 'ministry_justice' || factionId === 'qingliu' || id === 'm_liu_zongzhou') {
+    return S.censorQingliu;
+  }
+  if (factionId === 'consort_kin' || id === 'm_zhou_kui' || id === 'm_wang_yongguang' || role === 'merchant') {
+    return S.censorQingliu;
+  }
+  return S.elderCabinet;
 }

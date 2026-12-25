@@ -154,46 +154,18 @@ const PALACE_WAR_CSS = `
   border-left-color: #E7C278;
 }
 
-/* Summoned Minister/Consort Palace Scroll Portrait Frame (harmonized with candlelit Warm Pavilion) */
+/* Frameless Transparent Stage Sprite (07 Warm Pavilion) */
 .tm07-actor-stage {
   position: absolute;
-  left: 10.5%;
-  bottom: 196px;
-  height: 58%;
-  width: min(23vw, 292px);
+  left: 6%;
+  bottom: 158px;
+  height: 76%;
+  width: min(38vw, 460px);
   z-index: 12;
   pointer-events: none;
   display: flex;
   align-items: flex-end;
   justify-content: center;
-}
-.tm07-actor-frame {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1.5px solid rgba(196, 158, 86, 0.78);
-  border-top: 10px solid #352417;
-  border-bottom: 10px solid #2A1C12;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.72), 0 0 26px rgba(184, 149, 79, 0.22);
-  background: #241A12;
-}
-.tm07-actor-frame::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 42px 14px rgba(28, 19, 12, 0.62), inset 0 0 0 3px rgba(212, 174, 96, 0.28);
-  background: linear-gradient(180deg, rgba(28, 19, 12, 0.14) 0%, rgba(28, 19, 12, 0) 35%, rgba(20, 14, 10, 0.42) 100%);
-}
-.tm07-actor-frame img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  filter: brightness(0.86) sepia(0.22) contrast(1.06);
-  display: block;
 }
 
 /* History Popover */
@@ -349,42 +321,175 @@ const PALACE_WAR_CSS = `
   background: linear-gradient(180deg, #16212C 0%, #243342 100%);
   font-family: var(--tm-serif, "Noto Serif SC", "Songti SC", serif);
 }
+/* Frameless Full-Height Stage Consort Sprite (08 Kunning Palace Snow Night) */
 .tm08-consort-figure {
   position: absolute;
-  left: 11%;
+  left: 5.5%;
   bottom: 0;
-  height: 78%;
-  width: min(35vw, 430px);
+  height: 88%;
+  width: min(44vw, 520px);
   z-index: 12;
   pointer-events: none;
   display: flex;
   align-items: flex-end;
   justify-content: center;
 }
-.tm08-consort-frame {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  border-radius: 170px 170px 0 0;
-  overflow: hidden;
-  box-shadow: 0 0 38px rgba(10, 18, 28, 0.62);
-  border: 1px solid rgba(215, 182, 112, 0.38);
-  -webkit-mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
-  mask-image: linear-gradient(to right, transparent 0%, black 10%, black 90%, transparent 100%);
-}
-.tm08-consort-frame::after {
-  content: "";
+.tm08-consort-badges {
   position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 36px 10px rgba(14, 22, 32, 0.45);
+  left: 24px;
+  top: 22px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
 }
-.tm08-consort-frame img {
+.tm08-heart-whisper {
+  font-family: var(--tm-kaiti, "STKaiti", "KaiTi", serif);
+  font-size: 12px;
+  line-height: 1.48;
+  font-style: italic;
+  color: #8E1F17;
+  background: linear-gradient(90deg, rgba(255, 246, 236, 0.92), rgba(246, 232, 206, 0.72));
+  border-left: 3px solid #A8281E;
+  border-radius: 0 4px 4px 0;
+  padding: 5px 10px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tm08-heart-whisper.locked {
+  font-style: normal;
+  color: #6B563F;
+  background: rgba(232, 220, 194, 0.52);
+  border-left-color: #B49A6A;
+}
+.tm08-echo-slip {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #413122;
+  background: rgba(250, 243, 226, 0.88);
+  border: 1px solid rgba(182, 148, 86, 0.55);
+  border-radius: 4px;
+  padding: 5px 9px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.tm08-echo-slip.alert {
+  border-color: rgba(176, 48, 36, 0.72);
+  background: linear-gradient(90deg, rgba(255, 241, 235, 0.92), rgba(250, 241, 222, 0.88));
+}
+.tm08-echo-slip strong {
+  color: #9A2219;
+  font-weight: 700;
+  margin-right: 4px;
+}
+.tm08-tavern-hint {
+  font-size: 11px;
+  line-height: 1.45;
+  color: #6B5741;
+  text-align: center;
+  padding: 2px 6px 0;
+  opacity: 0.88;
+  letter-spacing: 0.03em;
+}
+.tm08-status-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
+}
+.tm08-status-chip.pregnant {
+  background: linear-gradient(180deg, #B92D22, #861B13);
+  color: #FFF4DC;
+  border: 1px solid #F2D186;
+}
+.tm08-status-chip.cold {
+  background: rgba(54, 72, 92, 0.9);
+  color: #DCE9F5;
+  border: 1px solid #96B5CF;
+}
+.tm08-action-grid-sub {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.tm08-sub-btn {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 6px 4px;
+  background: linear-gradient(180deg, #4B6B62 0%, #2C453E 100%);
+  color: #F6EFE0;
+  border: 1px solid #C6A258;
+  border-radius: 3px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.tm08-sub-btn:hover:enabled {
+  filter: brightness(1.12);
+}
+.tm08-sub-btn:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+.tm08-drawer-toggle {
+  font-family: inherit;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  filter: brightness(0.96) contrast(1.04);
+  background: rgba(112, 86, 52, 0.14);
+  color: #4A3826;
+  border: 1px dashed #8E7247;
+  border-radius: 3px;
+  cursor: pointer;
+}
+.tm08-detail-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 8px 10px;
+  background: rgba(248, 241, 226, 0.72);
+  border: 1px solid rgba(142, 114, 71, 0.45);
+  border-radius: 3px;
+  font-size: 12px;
+  color: #2E2318;
+}
+.tm08-consort-roster {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.tm08-roster-dot {
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 8px;
+  background: rgba(34, 48, 56, 0.85);
+  color: #E6D8BC;
+  border: 1px solid rgba(196, 160, 88, 0.52);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.tm08-roster-dot.active {
+  background: #9E221B;
+  color: #FFF4E2;
+  border-color: #F4D58D;
+}
+.tm08-mem-line {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: #4A3726;
+  padding-left: 6px;
+  border-left: 2px solid #9E221B;
 }
 
 /* Celadon-Brocade Double-Roller Hanging Scroll (玉牒 · 后宫与外戚录 — Silk damask + carved jade rollers) */
@@ -1096,10 +1201,15 @@ const PALACE_WAR_CSS = `
   align-items: center;
   justify-content: space-between;
   gap: 6px;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   color: #8F1E17;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.05em;
+}
+.tm10-verdict-head span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tm10-verdict-tags {
   display: flex;
@@ -1150,6 +1260,7 @@ export function createPalaceWarChronicleScreens({
   playSfx = () => {},
   triggerSealFx = () => {},
   resolvePortrait = () => 'portrait_elder_cabinet.jpg',
+  resolveSprite = () => 'sprite_elder_cabinet.webp',
   renderReturnSeal,
   renderStatBar,
 }) {
@@ -1157,6 +1268,7 @@ export function createPalaceWarChronicleScreens({
   const SmokeFx = atmosphereFx?.IncenseSmokeOverlay || atmosphereFx?.IncenseSmokeFx || null;
   const SnowFx = atmosphereFx?.SnowfallOverlay || null;
   const BeaconFx = atmosphereFx?.BeaconFireMarker || null;
+  const SpriteAura = atmosphereFx?.StageSpriteAura || null;
 
   function assetUrl(file, propResolver) {
     const fn = typeof propResolver === 'function' ? propResolver : resolveAssetUrl;
@@ -1247,7 +1359,7 @@ export function createPalaceWarChronicleScreens({
     const pool = subjectKind === 'consort' ? consorts : ministers;
     const activeSubject = pool.find(p => p.id === subjectId) || pool[0] || null;
     const bgUrl = assetUrl('bg_07_warm_pavilion.jpg', props.resolveAssetUrl);
-    const actorPortraitUrl = activeSubject ? assetUrl(resolvePortrait(activeSubject), props.resolveAssetUrl) : '';
+    const actorSpriteUrl = activeSubject ? assetUrl(resolveSprite(activeSubject), props.resolveAssetUrl) : '';
 
     const lines = data?.chronicleView?.audienceLines || [];
     const subjectLines = activeSubject
@@ -1372,18 +1484,28 @@ export function createPalaceWarChronicleScreens({
           )
         : null,
 
-      // Left Stage: Large Gongbi Character Portrait
+      // Left Stage: Frameless Transparent Stage Sprite (zero frame/box!)
       activeSubject
         ? h(
             'div',
             { className: 'tm07-actor-stage' },
-            h(
-              'div',
-              { className: 'tm07-actor-frame' },
-              actorPortraitUrl
-                ? h('img', { src: actorPortraitUrl, alt: activeSubject.name })
-                : h('div', { style: { height: '100%', display: 'grid', placeItems: 'center', fontSize: '24px' } }, activeSubject.name)
-            )
+            SpriteAura
+              ? h(SpriteAura, {
+                  src: actorSpriteUrl,
+                  alt: activeSubject.name,
+                  mood: 'candle',
+                  speaking: true,
+                  enterKey: activeSubject.id,
+                  height: '100%',
+                  maxWidth: '100%',
+                })
+              : actorSpriteUrl
+                ? h('img', {
+                    src: actorSpriteUrl,
+                    alt: activeSubject.name,
+                    className: 'tm-stage-sprite-img tm-sprite-speaking',
+                  })
+                : h('div', { style: { fontSize: '24px', color: '#F4E9D5' } }, activeSubject.name)
           )
         : null,
 
@@ -1571,18 +1693,25 @@ export function createPalaceWarChronicleScreens({
   }
 
   // =========================================================================
-  // 08 坤宁宫雪夜·工笔后宫与玉牒长卷
+  // 08 坤宁宫雪夜·无框舞台立绘与深度后宫玉牒
   // =========================================================================
   function HaremJadeScreen(props) {
     const { data, busy, onIntent, onNavigate } = props;
-    const harem = data?.haremView || { consorts: {}, heirs: [], clanPopulation: 0, annualClanStipendLoad: 0 };
+    const harem = data?.haremView || {
+      consorts: {},
+      heirs: [],
+      clanPopulation: 0,
+      annualClanStipendLoad: 0,
+      recentChamberEvents: [],
+    };
     const consorts = Object.values(harem.consorts || {});
     const ministers = Object.values(data?.courtView?.ministers || {});
 
     const [selectedConsortId, setSelectedConsortId] = React.useState(consorts[0]?.id || '');
+    const [detailsOpen, setDetailsOpen] = React.useState(false);
     const selected = consorts.find(c => c.id === selectedConsortId) || consorts[0] || null;
     const bgUrl = assetUrl('bg_08_kunning_snow.jpg', props.resolveAssetUrl);
-    const consortImgUrl = selected ? assetUrl(resolvePortrait(selected), props.resolveAssetUrl) : '';
+    const consortSpriteUrl = selected ? assetUrl(resolveSprite(selected), props.resolveAssetUrl) : '';
 
     const kinMinisters = selected?.clanId ? ministers.filter(m => m.clanId === selected.clanId) : [];
     const kinSummary =
@@ -1590,9 +1719,74 @@ export function createPalaceWarChronicleScreens({
         ? kinMinisters
             .map(k => `${k.name}（${k.officeId ? k.officeTitle : '闲住/革职'} · 威望 ${k.prestige}）`)
             .join('、')
-        : '清门出身 · 无前朝外戚干政';
+        : selected?.clanName
+          ? `门第：${selected.clanName}（暂无前朝显宦）`
+          : '清门出身 · 无前朝外戚干政';
 
     const heirs = harem.heirs || [];
+    const chamberMemories = Array.isArray(selected?.bedchamberMemories) ? selected.bedchamberMemories : [];
+    const recentEvents = Array.isArray(harem.recentChamberEvents) ? harem.recentChamberEvents : [];
+
+    const curIntimacy = Number(selected?.intimacy ?? 50);
+    const curFavor = Number(selected?.favor ?? 0);
+    const curJealousy = Number(selected?.jealousy ?? 0);
+    const curPreg = Number(selected?.pregnancyMonths ?? 0);
+    const whisperUnlocked = Boolean(selected && (curIntimacy >= 50 || curFavor >= 75));
+    const computeInnerWhisper = c => {
+      if (!c) return '';
+      const cid = String(c.id || '');
+      const arch = String(c.personaArchetype || '');
+      if ((c.pregnancyMonths || 0) > 0) {
+        return '腹中骨肉一日日稳了……只要陛下肯常来看臣妾，外头那些风言风语，皆不足挂齿。';
+      }
+      if (c.confined) {
+        return '窗外雪冷，殿里炭火早灰了……陛下当真忍心，连一句软话都不肯赐吗？';
+      }
+      if ((c.jealousy || 0) >= 60) {
+        if (cid.includes('empress') || arch === 'dignified_empress') return '后宫雨露本该均沾，偏陛下今夜才想起坤宁宫……旁人若恃宠越矩，臣妾可未必纵容。';
+        if (arch === 'exotic_dancer' || cid.includes('chen')) return '宫里姐姐们一个个端得那样庄重，可陛下看着奴家跳舞时，眸光明明滚烫得很呐……';
+        if (arch === 'gentle_scholar' || cid.includes('yuan')) return '臣妾不善争锋，只怕哪日连在廊下吹笛给陛下听的工夫，也叫旁人占了去。';
+        return '她凭什么事事压我一头？陛下今晚既然来了，可别再提那边的名字……';
+      }
+      if (cid.includes('empress') || arch === 'dignified_empress') {
+        return '前朝风波难测，臣妾只愿夜深炭暖时，替陛下把皱着的眉头轻轻抚平。';
+      }
+      if (arch === 'exotic_dancer' || cid.includes('chen')) {
+        return '这深宫的灯烛亮得出奇，可奴家最喜欢的，还是红纱帐落下时陛下压低的呼吸声。';
+      }
+      if (arch === 'gentle_scholar' || cid.includes('yuan')) {
+        return '陛下若烦闷，不妨来听半卷新诗、一曲清笛……臣妾不要凤印，只要这一盏共饮的灯。';
+      }
+      return '金步摇虽重，比不得陛下回眸一笑；只要圣心系在此处，满殿寒霜也作春风。';
+    };
+    const extractChamberText = entry => {
+      if (!entry) return '';
+      if (typeof entry === 'string') return entry;
+      if (typeof entry === 'object') {
+        const body = entry.summary || entry.note || entry.text || entry.label || entry.title || '';
+        const lbl = entry.actionLabel && entry.note && !entry.summary ? `${entry.actionLabel}：` : '';
+        return body ? `${lbl}${body}` : '';
+      }
+      return '';
+    };
+    const latestMemText = chamberMemories.length > 0 ? extractChamberText(chamberMemories.at(-1)) : '';
+    const latestEvtText = recentEvents.length > 0 ? extractChamberText(recentEvents.at(-1)) : '';
+    const latestEcho = latestMemText
+      ? { tag: '御前闺记', text: latestMemText }
+      : latestEvtText
+        ? { tag: '宫闱回响', text: latestEvtText }
+        : null;
+
+    const runChamberAction = (action, sfxKind, sealLabel) => {
+      if (!selected || busy) return;
+      onIntent(
+        createPlayerIntent('HAREM_CHAMBER_INTIMATE', {
+          consortId: selected.id,
+          action,
+        }),
+        { sfx: sfxKind, sealText: sealLabel }
+      );
+    };
 
     return h(
       'section',
@@ -1604,25 +1798,56 @@ export function createPalaceWarChronicleScreens({
       }),
       SnowFx ? h(SnowFx, { density: 42, intensity: 0.95 }) : null,
 
+      // Top-left Consort Quick Switcher Pills
+      h(
+        'div',
+        { className: 'tm08-consort-badges' },
+        consorts.map(c =>
+          h(
+            'button',
+            {
+              key: c.id,
+              type: 'button',
+              className: 'tm08-roster-dot' + (selected?.id === c.id ? ' active' : ''),
+              onClick: () => {
+                sound('scroll', props.playSfx);
+                setSelectedConsortId(c.id);
+              },
+            },
+            `${c.name}${(c.pregnancyMonths || 0) > 0 ? '·喜' : c.confined ? '·冷' : ''}`
+          )
+        )
+      ),
+
       // Top-Right Carved Return Seal
       renderReturnSeal({ label: '返回舆图', variant: 'square', onClick: () => goBackMap(props) }),
 
-      // Left Half: Full-Height Gongbi Consort Portrait
+      // Left Half: Frameless Full-Height Transparent Stage Sprite standing in the snow courtyard!
       selected
         ? h(
             'div',
             { className: 'tm08-consort-figure' },
-            h(
-              'div',
-              { className: 'tm08-consort-frame' },
-              consortImgUrl
-                ? h('img', { src: consortImgUrl, alt: selected.name })
-                : h('div', { style: { height: '100%', display: 'grid', placeItems: 'center', color: '#F5EBD8', fontSize: '24px' } }, selected.name)
-            )
+            SpriteAura
+              ? h(SpriteAura, {
+                  src: consortSpriteUrl,
+                  alt: selected.name,
+                  mood: 'moon',
+                  speaking: true,
+                  enterKey: selected.id,
+                  height: '100%',
+                  maxWidth: '100%',
+                })
+              : consortSpriteUrl
+                ? h('img', {
+                    src: consortSpriteUrl,
+                    alt: selected.name,
+                    className: 'tm-stage-sprite-img tm-sprite-speaking',
+                  })
+                : h('div', { style: { color: '#F5EBD8', fontSize: '24px' } }, selected.name)
           )
         : null,
 
-      // Right Half: Celadon-Brocade Double-Roller Hanging Scroll (玉牒 · 后宫与外戚录)
+      // Right Half: Celadon-Brocade Double-Roller Hanging Scroll (玉牒 · 六宫与宠幸仪注)
       h(
         'aside',
         { className: 'tm08-jade-scroll-wrap' },
@@ -1630,15 +1855,16 @@ export function createPalaceWarChronicleScreens({
         h(
           'div',
           { className: 'tm08-scroll-body' },
-          h('div', { className: 'tm08-scroll-banner' }, '玉牒 · 后宫与外戚录'),
+          h('div', { className: 'tm08-scroll-banner' }, '玉牒 · 后宫与宠幸'),
 
-          // Left-edge 4 vertical golden rank tabs (皇后 / 皇贵妃 / 四妃 / 九嫔)
+          // Left-edge 4 vertical golden rank tabs (supports switching across multiple consorts of same rank)
           h(
             'div',
             { className: 'tm08-rank-rail' },
             HAREM_V4_RANK_TABS.map(tab => {
-              const matched = consorts.find(c => c.rankId === tab.rankId);
-              const isActive = Boolean(selected && matched && selected.id === matched.id);
+              const matchedList = consorts.filter(c => c.rankId === tab.rankId);
+              const matched = matchedList[0] || null;
+              const isActive = Boolean(selected && matchedList.some(c => c.id === selected.id));
               return h(
                 'button',
                 {
@@ -1647,9 +1873,11 @@ export function createPalaceWarChronicleScreens({
                   className: 'tm08-rank-tab' + (isActive ? ' active' : ''),
                   disabled: !matched,
                   onClick: () => {
-                    if (!matched) return;
+                    if (!matchedList.length) return;
                     sound('scroll', props.playSfx);
-                    setSelectedConsortId(matched.id);
+                    const curIdx = matchedList.findIndex(c => c.id === selected?.id);
+                    const next = matchedList[(curIdx + 1) % matchedList.length];
+                    setSelectedConsortId(next.id);
                   },
                 },
                 tab.label
@@ -1657,23 +1885,21 @@ export function createPalaceWarChronicleScreens({
             })
           ),
 
-          // Inner Aged Xuan Jade Scroll Content
+          // Inner Aged Xuan Jade Scroll Content (clean primary surface + collapsible details drawer)
           selected
             ? h(
                 'div',
                 { className: 'tm08-xuan-inner' },
                 h(
                   'div',
-                  { className: 'tm08-consort-title' },
-                  h('span', null, `${selected.name} · ${selected.title || '六宫嫔御'}`),
-                  h(
-                    'span',
-                    {
-                      className: 'tm10-mini-red-seal',
-                      style: { width: '26px', height: '26px', fontSize: '10px', lineHeight: 1.1, flex: 'none' },
-                    },
-                    '玉牒'
-                  ),
+                  { className: 'tm08-consort-title', style: { flexWrap: 'wrap', gap: '7px' } },
+                  h('span', null, `${selected.name} · ${selected.title || selected.rankTitle || '六宫嫔御'}`),
+                  (selected.pregnancyMonths || 0) > 0
+                    ? h('span', { className: 'tm08-status-chip pregnant' }, `喜脉 · 第${selected.pregnancyMonths}月`)
+                    : null,
+                  selected.confined
+                    ? h('span', { className: 'tm08-status-chip cold' }, '冷宫禁足')
+                    : null,
                   h(
                     'button',
                     {
@@ -1693,169 +1919,158 @@ export function createPalaceWarChronicleScreens({
 
                 h(
                   'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
+                  { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
                   renderStatBar({ label: '恩宠', value: selected.favor, displayValue: String(selected.favor), tone: 'ink' }),
-                  renderStatBar({ label: '凤体', value: selected.health, displayValue: String(selected.health), tone: 'ink' }),
-                  renderStatBar({
-                    label: '心计',
-                    value: selected.scheming ?? 36,
-                    displayValue: String(selected.scheming ?? 36),
-                    tone: 'ink',
-                  })
+                  renderStatBar({ label: '情愫', value: selected.intimacy ?? 50, displayValue: String(selected.intimacy ?? 50), tone: 'cinnabar' }),
+                  renderStatBar({ label: '醋意', value: selected.jealousy ?? 20, displayValue: String(selected.jealousy ?? 20), tone: (selected.jealousy ?? 20) >= 60 ? 'cinnabar' : 'gold' }),
+                  renderStatBar({ label: '凤体', value: selected.health, displayValue: String(selected.health), tone: 'celadon' })
                 ),
 
-                // Double Cinnabar Frame: Outer-Court Clan Linkage
+                // Primary Bedchamber CTA + 4 Clean Chamber Actions
                 h(
                   'div',
-                  { className: 'tm08-kin-box' },
-                  h('strong', { style: { color: '#9E221B' } }, '外戚关联：'),
-                  h('span', null, kinSummary)
-                ),
-
-                // Circular Ink-Wash Heir Medallions + Royal Clan Stipend Strip
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                  { style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
                   h(
-                    'div',
-                    { className: 'tm08-heir-row' },
-                    h('strong', { style: { fontSize: '14px', letterSpacing: '0.12em' } }, '皇嗣储君'),
-                    h(
-                      'div',
-                      { className: 'tm08-heir-medallions' },
-                      heirs.length > 0
-                        ? heirs.map(hr =>
-                            h(
-                              'button',
-                              {
-                                key: hr.id,
-                                type: 'button',
-                                className: 'tm08-heir-roundel',
-                                disabled: busy,
-                                title: '点击开启文华殿经筵教习皇嗣',
-                                onClick: () => {
-                                  onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }] }), {
-                                    sfx: 'brush',
-                                  });
-                                },
-                              },
-                              `${hr.name} · 器识 ${hr.talent}`
-                            )
-                          )
-                        : h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'tm08-heir-roundel',
-                              disabled: busy,
-                              onClick: () =>
-                                onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }] }), {
-                                  sfx: 'brush',
-                                }),
-                            },
-                            '开经筵育储'
-                          )
-                    )
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm08-vintage-btn crimson',
+                      style: { width: '100%', padding: '10px 12px', fontSize: '15px', letterSpacing: '0.2em' },
+                      disabled: busy,
+                      onClick: () => runChamberAction('bedchamber', 'lantern', '红帐侍寝'),
+                    },
+                    selected.confined ? '诏赦出冷宫 · 红帐侍寝' : '红帐侍寝'
                   ),
                   h(
                     'div',
-                    { className: 'tm08-clan-strip' },
+                    { className: 'tm08-action-grid-sub' },
                     h(
-                      'span',
-                      null,
-                      `宗室 ${(harem.clanPopulation || 0).toLocaleString()} 口 · 岁耗宗禄 ${formatSilverWan(harem.annualClanStipendLoad)}`
+                      'button',
+                      { type: 'button', className: 'tm08-sub-btn', disabled: busy, onClick: () => runChamberAction('bathe', 'goblet', '赐浴更衣') },
+                      '赐浴更衣'
+                    ),
+                    h(
+                      'button',
+                      { type: 'button', className: 'tm08-sub-btn', disabled: busy, onClick: () => runChamberAction('wine', 'goblet', '合卺微醺') },
+                      '合卺微醺'
+                    ),
+                    h(
+                      'button',
+                      { type: 'button', className: 'tm08-sub-btn', disabled: busy, onClick: () => runChamberAction('pillow_talk', 'lantern', '枕边密语') },
+                      '枕边密语'
                     ),
                     h(
                       'button',
                       {
                         type: 'button',
-                        className: 'tm08-curb-seal',
-                        disabled: busy || (harem.annualClanStipendLoad || 0) < 80000,
-                        onClick: () => {
-                          onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'CURB_CLAN_STIPEND' }] }), {
-                            sfx: 'seal',
-                            sealText: '裁抑宗禄',
-                          });
+                        className: 'tm08-sub-btn',
+                        style: { background: 'linear-gradient(180deg, #9A2A22 0%, #6D1711 100%)' },
+                        disabled: busy,
+                        title: `直启与${selected.name}的椒房夜话多轮 AI 长剧`,
+                        onClick: async () => {
+                          if (data?.emperorView) {
+                            const ok = await onIntent(
+                              createPlayerIntent('START_AFTER_COURT_SCENE', {
+                                venueId: 'harem_night',
+                                partnerKind: 'consort',
+                                partnerId: selected.id,
+                              }),
+                              { sfx: 'lantern', sealText: '翻牌长剧' }
+                            );
+                            if (ok !== false) {
+                              onNavigate?.(V4_SCREENS.AI_THEATER || 'ai_theater', {
+                                venueId: 'harem_night',
+                                subjectKind: 'consort',
+                                subjectId: selected.id,
+                              });
+                            }
+                          }
                         },
                       },
-                      '裁抑宗禄'
+                      '翻牌长剧'
                     )
                   )
                 ),
 
-                // Bottom 3 Vintage Crimson/Celadon Buttons (翻牌宣召 directly launches harem_night AI multi-turn theater!)
+                // Phase 6.5: Unlocked Inner Whisper & Live Chamber Echo directly on main scroll
+                whisperUnlocked
+                  ? h('div', { className: 'tm08-heart-whisper' }, `心声：「${computeInnerWhisper(selected)}」`)
+                  : h('div', { className: 'tm08-heart-whisper locked' }, `🔒 情愫达 50 窥探心声（当前 ${Math.round(curIntimacy)}）`),
+                latestEcho && latestEcho.text
+                  ? h(
+                      'div',
+                      { className: 'tm08-echo-slip' + (curJealousy >= 60 || curPreg > 0 ? ' alert' : '') },
+                      h('strong', null, `${latestEcho.tag} ·`),
+                      String(latestEcho.text)
+                    )
+                  : null,
+
+                // Collapsible Details Drawer: Rites, Clan Links, Heirs, Chamber Memories & Rivalry Log
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm08-drawer-toggle',
+                    onClick: () => {
+                      sound('click', props.playSfx);
+                      setDetailsOpen(!detailsOpen);
+                    },
+                  },
+                  detailsOpen ? '收起礼制与玉牒详情 ▴' : '更多礼制与玉牒详情 ▾'
+                ),
+
+                detailsOpen
+                  ? h(
+                      'div',
+                      { className: 'tm08-detail-drawer' },
+                      h(
+                        'div',
+                        { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
+                        h('button', { type: 'button', className: 'tm08-curb-seal', disabled: busy, onClick: () => runChamberAction('gift', 'bell', '赏赐珠翠') }, '赏赐珠翠'),
+                        h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#9C7328' }, disabled: busy, onClick: () => runChamberAction('promote', 'seal', '晋封位分') }, '晋封位分'),
+                        h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#3F5266' }, disabled: busy, onClick: () => runChamberAction('cold_palace', 'drum', '禁足冷宫') }, '禁足冷宫'),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm08-curb-seal',
+                            style: { background: '#2E564C' },
+                            disabled: busy,
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }] }), { sfx: 'brush' }),
+                          },
+                          '经筵育储'
+                        ),
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm08-curb-seal',
+                            disabled: busy || (harem.annualClanStipendLoad || 0) < 80000,
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'CURB_CLAN_STIPEND' }] }), { sfx: 'seal', sealText: '裁抑宗禄' }),
+                          },
+                          '裁抑宗禄'
+                        )
+                      ),
+                      h('div', null, h('strong', { style: { color: '#9E221B' } }, '外戚关联：'), kinSummary),
+                      h(
+                        'div',
+                        null,
+                        h('strong', null, '皇嗣与宗禄：'),
+                        `${heirs.length ? heirs.map(hr => `${hr.name}(器识${hr.talent})`).join('、') : '尚待诞育'} · 宗禄 ${formatSilverWan(harem.annualClanStipendLoad)}`
+                      ),
+                      latestMemText
+                        ? h('div', { className: 'tm08-mem-line' }, `近夜闺记：${latestMemText}`)
+                        : null,
+                      latestEvtText
+                        ? h('div', { style: { fontSize: '11px', color: '#7D281E' } }, `宫闱风波：${latestEvtText}`)
+                        : null
+                    )
+                  : null,
+
                 h(
                   'div',
-                  { className: 'tm08-btn-trio' },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm08-vintage-btn crimson',
-                      disabled: busy,
-                      title: `翻牌宣召 ${selected.name}，直启椒房夜话多轮 AI 对手戏剧场`,
-                      onClick: async () => {
-                        if (data?.emperorView) {
-                          const ok = await onIntent(
-                            createPlayerIntent('START_AFTER_COURT_SCENE', {
-                              venueId: 'harem_night',
-                              partnerKind: 'consort',
-                              partnerId: selected.id,
-                            }),
-                            { sfx: 'lantern', sealText: '翻牌宣召' }
-                          );
-                          if (ok !== false) {
-                            onNavigate?.(V4_SCREENS.AI_THEATER || '12_ai_drama_theater', {
-                              venueId: 'harem_night',
-                              subjectKind: 'consort',
-                              subjectId: selected.id,
-                            });
-                          }
-                        } else {
-                          sound('scroll', props.playSfx);
-                          onNavigate?.(V4_SCREENS.STAGE_AUDIENCE, {
-                            subjectKind: 'consort',
-                            subjectId: selected.id,
-                          });
-                        }
-                      },
-                    },
-                    '翻牌宣召'
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm08-vintage-btn crimson',
-                      disabled: busy,
-                      onClick: () => {
-                        onIntent(
-                          createPlayerIntent('EXECUTE_OPS', {
-                            ops: [{ type: 'BESTOW_HAREM_FAVOR', consortId: selected.id }],
-                          }),
-                          { sfx: 'bell', sealText: '晋封赏赐' }
-                        );
-                      },
-                    },
-                    '晋封赏赐'
-                  ),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm08-vintage-btn',
-                      disabled: busy,
-                      onClick: () => {
-                        onIntent(
-                          createPlayerIntent('EXECUTE_OPS', {
-                            ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }],
-                          }),
-                          { sfx: 'brush' }
-                        );
-                      },
-                    },
-                    '经筵育储'
-                  )
+                  { className: 'tm08-tavern-hint' },
+                  '※ 已同步酒馆起居，特殊深演可点宿主「返回酒馆」直续正文'
                 )
               )
             : null

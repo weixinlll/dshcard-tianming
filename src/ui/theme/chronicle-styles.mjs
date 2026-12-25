@@ -667,6 +667,64 @@ export const CHRONICLE_CSS = `
   padding: 12px 14px;
 }
 
+/* =====================================================================
+ * 2B. FRAMELESS TRANSPARENT STAGE CHARACTER SPRITES (Galgame / Stage Quality)
+ * Replaces boxed portrait frames across 04 / 07 / 08 / 11 / 12
+ * ===================================================================== */
+.tm-stage-sprite-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 6;
+  overflow: hidden;
+}
+.tm-stage-sprite-anchor {
+  position: absolute;
+  bottom: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease, opacity 0.3s ease;
+}
+.tm-stage-sprite-anchor.align-left {
+  left: 4%;
+}
+.tm-stage-sprite-anchor.align-center {
+  left: 50%;
+  transform: translateX(-50%);
+}
+.tm-stage-sprite-anchor.align-right {
+  right: 4%;
+}
+.tm-stage-sprite-img {
+  display: block;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  object-position: bottom center;
+  filter: drop-shadow(0 16px 28px rgba(8, 6, 4, 0.62));
+  transform-origin: bottom center;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+.tm-stage-sprite-img.tm-sprite-dim {
+  filter: brightness(0.72) saturate(0.86) drop-shadow(0 12px 22px rgba(8, 6, 4, 0.56));
+}
+.tm-stage-sprite-img.tm-sprite-speaking {
+  filter: drop-shadow(0 0 18px rgba(242, 206, 132, 0.42)) drop-shadow(0 18px 30px rgba(8, 6, 4, 0.68));
+}
+.tm-stage-sprite-img.tm-sprite-candle {
+  filter: brightness(0.95) sepia(0.08) drop-shadow(0 0 22px rgba(235, 166, 92, 0.32)) drop-shadow(0 18px 30px rgba(8, 6, 4, 0.65));
+}
+.tm-stage-sprite-img.tm-sprite-moon {
+  filter: brightness(0.94) drop-shadow(0 0 22px rgba(164, 204, 232, 0.30)) drop-shadow(0 18px 30px rgba(8, 10, 18, 0.68));
+}
+
 /* Shared Venue & Theater Classes for Screen 11 & Screen 12 */
 .tm-venue-card {
   position: relative;

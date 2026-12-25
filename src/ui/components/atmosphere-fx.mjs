@@ -506,6 +506,132 @@ export const ATMOSPHERE_FX_CSS = `
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
 
+/* === 10. Frameless Transparent Stage Sprite Choreography & Rim-Light Halos === */
+@keyframes tm-sprite-breathe {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scaleY(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scaleY(1.008);
+  }
+}
+@keyframes tm-sprite-speaking-pulse {
+  0%, 100% {
+    filter:
+      drop-shadow(0 18px 34px rgba(0, 0, 0, 0.62))
+      drop-shadow(0 0 18px rgba(232, 186, 102, 0.42))
+      brightness(1.03) saturate(1.05);
+  }
+  50% {
+    filter:
+      drop-shadow(0 20px 38px rgba(0, 0, 0, 0.66))
+      drop-shadow(0 0 30px rgba(244, 202, 118, 0.62))
+      brightness(1.07) saturate(1.08);
+  }
+}
+@keyframes tm-sprite-enter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.965);
+    filter: blur(4px) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.4));
+  }
+  65% {
+    opacity: 0.96;
+    transform: translate3d(0, -2px, 0) scale(1.004);
+    filter: blur(0px) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.56));
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+@keyframes tm-sprite-halo-drift {
+  0%, 100% {
+    opacity: 0.68;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    opacity: 0.92;
+    transform: translate(-50%, -52%) scale(1.06);
+  }
+}
+
+.tm-sprite-figure {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  justify-content: center;
+  transform-origin: 50% 100%;
+  pointer-events: none;
+  user-select: none;
+}
+.tm-sprite-aura {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 96%;
+  height: 78%;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 0;
+  transform: translate(-50%, -50%);
+  animation: tm-sprite-halo-drift 6.4s ease-in-out infinite;
+}
+.tm-sprite-aura.moon {
+  background: radial-gradient(ellipse at 50% 42%, rgba(188, 214, 240, 0.24) 0%, rgba(112, 148, 192, 0.1) 42%, transparent 72%);
+}
+.tm-sprite-aura.candle {
+  background: radial-gradient(ellipse at 50% 46%, rgba(238, 148, 86, 0.28) 0%, rgba(186, 62, 46, 0.12) 44%, transparent 72%);
+}
+.tm-sprite-aura.court {
+  background: radial-gradient(ellipse at 50% 44%, rgba(226, 192, 118, 0.2) 0%, rgba(142, 116, 68, 0.08) 44%, transparent 72%);
+}
+.tm-sprite-aura.ink {
+  background: radial-gradient(ellipse at 50% 48%, rgba(64, 92, 96, 0.2) 0%, rgba(26, 34, 36, 0.1) 46%, transparent 74%);
+}
+.tm-sprite-breathe {
+  animation: tm-sprite-breathe 5.2s ease-in-out infinite;
+  transform-origin: 50% 100%;
+  will-change: transform;
+}
+.tm-sprite-enter {
+  animation: tm-sprite-enter 0.62s cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: 50% 100%;
+  will-change: transform, opacity;
+}
+.tm-sprite-enter .tm-sprite-breathe {
+  animation-delay: 0.62s;
+}
+.tm-sprite-speaking {
+  animation: tm-sprite-speaking-pulse 2.8s ease-in-out infinite;
+}
+.tm-sprite-rim-moon {
+  filter:
+    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.62))
+    drop-shadow(-6px -2px 20px rgba(176, 208, 240, 0.32))
+    drop-shadow(4px 4px 16px rgba(96, 130, 174, 0.2));
+}
+.tm-sprite-rim-candle {
+  filter:
+    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.64))
+    drop-shadow(6px -2px 22px rgba(242, 146, 82, 0.34))
+    drop-shadow(-4px 6px 18px rgba(176, 46, 36, 0.26));
+}
+.tm-sprite-rim-court {
+  filter:
+    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.6))
+    drop-shadow(0 -2px 18px rgba(224, 186, 112, 0.22));
+}
+.tm-sprite-rim-ink {
+  filter:
+    drop-shadow(0 18px 36px rgba(0, 0, 0, 0.68))
+    drop-shadow(0 0 14px rgba(58, 86, 89, 0.26));
+}
+.tm-sprite-dim {
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.58)) brightness(0.76) saturate(0.86);
+  opacity: 0.88;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .tm-fx-seal-stamp,
   .tm-fx-seal-ring,
@@ -517,7 +643,11 @@ export const ATMOSPHERE_FX_CSS = `
   .tm-fx-beacon-smoke-b,
   .tm-fx-beacon-halo,
   .tm-fx-ember-mote,
-  .tm-fx-petal-mote {
+  .tm-fx-petal-mote,
+  .tm-sprite-breathe,
+  .tm-sprite-enter,
+  .tm-sprite-speaking,
+  .tm-sprite-aura {
     animation: none !important;
     transition: none !important;
   }
@@ -1775,6 +1905,75 @@ export function createAtmosphereFx({ React } = {}) {
     );
   }
 
+  /**
+   * 10. Frameless Stage Sprite Aura & Rim-Light Wrapper (`<StageSpriteAura />`)
+   * Wraps any transparent WebP character sprite (`sprite_*.webp`) with soft breathing motion,
+   * silk veil entrance, speaking warm-gold focus glow, and cold-moon/red-candle environmental rim-light.
+   */
+  function StageSpriteAura({
+    src = '',
+    alt = '',
+    mood = 'candle', // 'moon' | 'candle' | 'court' | 'ink'
+    speaking = false,
+    dim = false,
+    enterKey = null,
+    height = '82%',
+    maxWidth = '42vw',
+    imgStyle = null,
+    style = null,
+    children = null,
+  } = {}) {
+    const moodKey = ['moon', 'candle', 'court', 'ink'].includes(String(mood || '').toLowerCase())
+      ? String(mood).toLowerCase()
+      : 'candle';
+
+    const imgClasses = [
+      speaking ? 'tm-sprite-speaking' : dim ? 'tm-sprite-dim' : `tm-sprite-rim-${moodKey}`,
+    ]
+      .filter(Boolean)
+      .join(' ');
+
+    const body = src
+      ? h('img', {
+          src,
+          alt,
+          draggable: false,
+          className: `tm-sprite-breathe ${imgClasses}`,
+          style: {
+            position: 'relative',
+            zIndex: 1,
+            display: 'block',
+            height: '100%',
+            width: 'auto',
+            maxWidth: '100%',
+            objectFit: 'contain',
+            objectPosition: 'bottom center',
+            transition: 'filter 0.35s ease, opacity 0.35s ease',
+            ...(imgStyle || {}),
+          },
+        })
+      : children;
+
+    return h(
+      'div',
+      {
+        key: enterKey !== null && enterKey !== undefined ? `sprite-${enterKey}` : undefined,
+        className: 'tm-sprite-figure tm-sprite-enter',
+        style: {
+          height,
+          maxWidth,
+          ...(style || {}),
+        },
+      },
+      h(AtmosphereFxStyles),
+      h('div', {
+        className: `tm-sprite-aura ${moodKey}`,
+        'aria-hidden': 'true',
+      }),
+      body
+    );
+  }
+
   return Object.freeze({
     AtmosphereFxStyles,
     JadeSealStampFx,
@@ -1787,5 +1986,6 @@ export function createAtmosphereFx({ React } = {}) {
     LanternEmbersOverlay,
     DayPhaseTintOverlay,
     SongMingFrameCorners,
+    StageSpriteAura,
   });
 }

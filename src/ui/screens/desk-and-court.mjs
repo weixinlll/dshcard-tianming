@@ -924,122 +924,140 @@ const DESK_COURT_CSS = `
   display: grid;
   grid-template-columns: 64% 36%;
   gap: 18px;
-  padding: 16px 26px 22px;
+  padding: 12px 26px 14px;
   align-items: stretch;
 }
+/* Frameless Full-Hall Three-Minister Debate Stage */
 .tm04-scrolls-trio {
+  position: relative;
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  align-items: stretch;
+  gap: 10px;
+  align-items: end;
   min-height: 0;
+  padding-bottom: 4px;
 }
-.tm04-silk-scroll {
+.tm04-stage-actor {
   position: relative;
+  height: 100%;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-  background:
-    repeating-linear-gradient(45deg, rgba(132, 102, 58, 0.045) 0 1px, transparent 1px 7px),
-    repeating-linear-gradient(-45deg, rgba(132, 102, 58, 0.035) 0 1px, transparent 1px 7px),
-    radial-gradient(ellipse at 50% 25%, rgba(255, 248, 230, 0.45), transparent 62%),
-    linear-gradient(180deg, #E9DDC2 0%, #D9C5A0 65%, #C6AE85 100%);
-  border: 2px solid #6E5636;
-  border-top: 13px solid #3C2A1A;
-  border-bottom: 14px solid #332214;
-  box-shadow:
-    0 18px 34px rgba(0, 0, 0, 0.65),
-    inset 0 0 28px rgba(74, 50, 24, 0.24),
-    inset 0 0 0 3px rgba(248, 238, 218, 0.5);
-  padding: 10px 10px 12px;
-  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
-  min-height: 0;
+  align-items: center;
+  justify-content: flex-end;
+  cursor: pointer;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.tm04-silk-scroll.selected {
+.tm04-stage-actor.selected {
   transform: translateY(-6px);
-  border-color: #E7BF68;
-  box-shadow: 0 22px 42px rgba(0, 0, 0, 0.74), 0 0 0 2px rgba(235, 192, 98, 0.72), inset 0 0 28px rgba(158, 34, 27, 0.12);
+  z-index: 8;
 }
-.tm04-scroll-visual {
+.tm04-actor-sprite-slot {
   position: relative;
   flex: 1;
-  min-height: 180px;
-  overflow: hidden;
-  border: 1px solid rgba(102, 78, 48, 0.55);
-  background: #DBCBA9;
-}
-.tm04-scroll-visual::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  box-shadow: inset 0 0 32px 8px rgba(48, 33, 18, 0.42);
-}
-.tm04-scroll-visual img {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-  filter: brightness(0.91) sepia(0.18) contrast(1.05);
+  min-height: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  margin-bottom: -26px;
+}
+.tm04-actor-vtags {
+  position: absolute;
+  top: 10px;
+  left: 6px;
+  right: 6px;
+  z-index: 10;
+  display: flex;
+  justify-content: space-between;
+  pointer-events: none;
 }
 .tm04-voffice {
-  position: absolute;
-  top: 10px;
-  left: 8px;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  padding: 5px 4px;
-  background: rgba(242, 232, 211, 0.9);
-  border: 1px solid #6E5838;
-  color: #261C14;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-}
-.tm04-vstance {
-  position: absolute;
-  top: 10px;
-  right: 8px;
   writing-mode: vertical-rl;
   text-orientation: upright;
   padding: 6px 5px;
-  background: #6D5836;
-  color: #FAF0DC;
-  border: 1px solid #DFC079;
+  background: rgba(18, 14, 10, 0.82);
+  border: 1px solid rgba(212, 174, 96, 0.7);
+  color: #F2E3C2;
   font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.14em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
 }
-.tm04-silk-scroll.selected .tm04-vstance {
+.tm04-vstance {
+  writing-mode: vertical-rl;
+  text-orientation: upright;
+  padding: 6px 5px;
+  background: rgba(68, 52, 32, 0.88);
+  color: #FAF0DC;
+  border: 1px solid #DFC079;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+.tm04-stage-actor.selected .tm04-vstance {
   background: #9E221B;
+  border-color: #F6D88C;
+}
+.tm04-actor-plaque {
+  position: relative;
+  z-index: 12;
+  width: 96%;
+  background: rgba(18, 14, 11, 0.84);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(184, 149, 79, 0.55);
+  border-top: 2px solid rgba(218, 178, 98, 0.75);
+  border-radius: 5px;
+  padding: 8px 10px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.68);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+.tm04-stage-actor.selected .tm04-actor-plaque {
+  background: rgba(30, 18, 14, 0.9);
+  border-color: #EBC470;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.75), 0 0 18px rgba(226, 172, 76, 0.28);
+}
+.tm04-actor-name {
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: #EED7A2;
 }
 .tm04-scroll-summary {
-  margin: 8px 0 10px;
-  font-size: 13px;
-  line-height: 1.55;
-  color: #211A14;
+  margin: 0;
+  font-size: 12.2px;
+  line-height: 1.5;
+  color: #F2E8D5;
   text-align: center;
-  max-height: 62px;
+  max-height: 56px;
   overflow-y: auto;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
 .tm04-adopt-btn {
-  width: 78%;
+  width: 82%;
   align-self: center;
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  padding: 7px 10px;
-  background: linear-gradient(180deg, #4B5B56 0%, #2F3E3A 100%);
+  padding: 6px 10px;
+  background: linear-gradient(180deg, #3C534E 0%, #243531 100%);
   color: #F4EBDA;
-  border: 1px solid #B8954F;
+  border: 1px solid #C6A258;
+  border-radius: 3px;
   cursor: pointer;
 }
-.tm04-silk-scroll.selected .tm04-adopt-btn,
+.tm04-stage-actor.selected .tm04-adopt-btn,
 .tm04-adopt-btn:hover:enabled {
-  background: linear-gradient(180deg, #AD2A21 0%, #7C1812 100%);
-  border-color: #E7C679;
+  background: linear-gradient(180deg, #B22C22 0%, #7C1812 100%);
+  border-color: #F0CE82;
   color: #FFF7EA;
 }
 
@@ -1189,12 +1207,14 @@ export function createDeskAndCourtScreens({
   playSfx = () => {},
   triggerSealFx = () => {},
   resolvePortrait = () => 'portrait_elder_cabinet.jpg',
+  resolveSprite = () => 'sprite_elder_cabinet.webp',
   renderReturnSeal,
   renderStatBar,
 }) {
   const h = React.createElement;
   const { CinnabarSeal } = primitives;
   const SmokeFx = atmosphereFx?.IncenseSmokeOverlay || atmosphereFx?.IncenseSmokeFx || null;
+  const SpriteAura = atmosphereFx?.StageSpriteAura || null;
 
   function assetUrl(file, propResolver) {
     const fn = typeof propResolver === 'function' ? propResolver : resolveAssetUrl;
@@ -2397,7 +2417,7 @@ export function createDeskAndCourtScreens({
         renderReturnSeal({ label: '返回舆图', variant: 'inline', onClick: () => goBackMap(props) })
       ),
 
-      // Main 64% Three Silk Hanging Scrolls | 36% Yellow Silk Imperial Edict Scroll
+      // Main 64% Frameless Transparent Stage Sprites | 36% Yellow Silk Imperial Edict Scroll
       h(
         'div',
         { className: 'tm04-body' },
@@ -2406,30 +2426,62 @@ export function createDeskAndCourtScreens({
           { className: 'tm04-scrolls-trio' },
           scrolls.map((sc, idx) => {
             const isSel = idx === safeIdx;
-            const pUrl = assetUrl(resolvePortrait(sc.minister || { officeTitle: sc.officeTitle }), props.resolveAssetUrl);
+            const spriteFile = resolveSprite(sc.minister || { officeTitle: sc.officeTitle, id: sc.speaker });
+            const spriteUrl = assetUrl(spriteFile, props.resolveAssetUrl);
+            const actorNode = SpriteAura
+              ? h(SpriteAura, {
+                  src: spriteUrl,
+                  alt: `${sc.officeTitle} ${sc.speaker}`,
+                  mood: 'court',
+                  speaking: isSel,
+                  dim: !isSel,
+                  height: '100%',
+                  maxWidth: '100%',
+                })
+              : spriteUrl
+                ? h('img', {
+                    src: spriteUrl,
+                    alt: `${sc.officeTitle} ${sc.speaker}`,
+                    className: 'tm-stage-sprite-img ' + (isSel ? 'tm-sprite-speaking' : 'tm-sprite-dim'),
+                  })
+                : null;
+
             return h(
               'article',
-              { key: `${sc.speaker}_${idx}`, className: 'tm04-silk-scroll tm-silk-scroll-card' + (isSel ? ' selected' : '') },
+              {
+                key: `${sc.speaker}_${idx}`,
+                className: 'tm04-stage-actor' + (isSel ? ' selected' : ''),
+                onClick: () => {
+                  sound('click', props.playSfx);
+                  setSelectedScrollIdx(idx);
+                },
+              },
               h(
                 'div',
-                { className: 'tm04-scroll-visual' },
-                pUrl ? h('img', { src: pUrl, alt: `${sc.officeTitle} ${sc.speaker}` }) : null,
+                { className: 'tm04-actor-vtags' },
                 h('div', { className: 'tm04-voffice' }, sc.officeTitle),
                 h('div', { className: 'tm04-vstance' }, sc.stance)
               ),
-              h('div', { className: 'tm04-scroll-summary', title: sc.text }, sc.text),
+              h('div', { className: 'tm04-actor-sprite-slot' }, actorNode),
               h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm04-adopt-btn',
-                  disabled: busy,
-                  onClick: () => {
-                    sound('click', props.playSfx);
-                    setSelectedScrollIdx(idx);
+                'div',
+                { className: 'tm04-actor-plaque' },
+                h('div', { className: 'tm04-actor-name' }, sc.speaker),
+                h('div', { className: 'tm04-scroll-summary', title: sc.text }, sc.text),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm04-adopt-btn',
+                    disabled: busy,
+                    onClick: e => {
+                      e.stopPropagation();
+                      sound('click', props.playSfx);
+                      setSelectedScrollIdx(idx);
+                    },
                   },
-                },
-                isSel ? '已采此议' : '采纳此议'
+                  isSel ? '已采此议' : '采纳此议'
+                )
               )
             );
           })

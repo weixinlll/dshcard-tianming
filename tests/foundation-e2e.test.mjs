@@ -304,11 +304,11 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   assert.equal(registeredViews[0].presentation, 'stage');
   assert.equal(registeredViews[0].name, 'imperial-chronicle');
 
-  // Build actual .dshcard file and inspect ZIP contents including all 27 Song-Ming art plates
+  // Build actual .dshcard file and inspect ZIP contents including all 37 Song-Ming art & RGBA stage sprite plates
   const outFile = resolve(here, '../dist/tianming-shanhe.dshcard');
   const buildInfo = await buildDshCard({ outputPath: outFile });
-  assert.ok(buildInfo.byteLength > 1000000 && buildInfo.byteLength < 15 * 1024 * 1024);
-  assert.ok(buildInfo.artCount >= 27, `Expected at least 27 art plates packaged, got ${buildInfo.artCount}`);
+  assert.ok(buildInfo.byteLength > 1500000 && buildInfo.byteLength < 18 * 1024 * 1024);
+  assert.ok(buildInfo.artCount >= 37, `Expected at least 37 art plates (incl. 10 RGBA sprites), got ${buildInfo.artCount}`);
 
   const zipBytes = await readFile(outFile);
   const entries = readZipEntries(zipBytes);
@@ -325,8 +325,9 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   const allArtFiles = [
     ...Object.values(V4_ART_ASSETS.backgrounds),
     ...Object.values(V4_ART_ASSETS.portraits),
+    ...Object.values(V4_ART_ASSETS.sprites || {}),
   ];
-  assert.ok(allArtFiles.length >= 27, `Expected V4_ART_ASSETS to register >= 27 art files, got ${allArtFiles.length}`);
+  assert.ok(allArtFiles.length >= 37, `Expected V4_ART_ASSETS to register >= 37 art files, got ${allArtFiles.length}`);
   for (const artFile of allArtFiles) {
     assert.ok(
       entries.has(`plugins/dsh-card-tianming/assets/art/${artFile}`),

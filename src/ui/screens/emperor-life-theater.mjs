@@ -2,6 +2,7 @@ import {
   V4_SCREENS,
   createPlayerIntent,
   resolvePortraitFile,
+  resolveSpriteFile,
   formatEraYearLabel,
   formatLunarMonth,
 } from '../contracts.mjs';
@@ -1226,6 +1227,41 @@ const EMPEROR_LIFE_THEATER_CSS = `
   border: 1px solid rgba(202, 166, 98, 0.42);
   border-radius: 3px;
 }
+.tm11-freedom-hook-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 4px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(232, 188, 102, 0.58);
+  background: linear-gradient(90deg, rgba(84, 34, 24, 0.62) 0%, rgba(44, 26, 18, 0.68) 100%);
+  color: #FCE6B2;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: transform 0.14s ease, border-color 0.14s ease, filter 0.14s ease;
+}
+.tm11-freedom-hook-btn:hover:enabled {
+  transform: translateY(-1px);
+  border-color: #F7D98A;
+  filter: brightness(1.1);
+}
+.tm11-freedom-hook-btn.alert {
+  border-color: rgba(242, 134, 118, 0.78);
+  background: linear-gradient(90deg, rgba(132, 32, 26, 0.74) 0%, rgba(72, 22, 20, 0.78) 100%);
+  color: #FFE4DC;
+}
+.tm11-freedom-hook-btn.joy {
+  border-color: rgba(246, 208, 116, 0.84);
+  background: linear-gradient(90deg, rgba(132, 82, 24, 0.74) 0%, rgba(74, 46, 18, 0.78) 100%);
+  color: #FFF0C4;
+}
 .tm11-right-prompt {
   font-size: 12.5px;
   letter-spacing: 0.08em;
@@ -1524,17 +1560,17 @@ const EMPEROR_LIFE_THEATER_CSS = `
   color: #F0E6D2;
 }
 
-/* ==================== SCREEN 12: AI IMMERSIVE MULTI-TURN THEATER ==================== */
+/* ==================== SCREEN 12: FLAGSHIP FRAMELESS SPRITE AI THEATER ==================== */
 .tm12-topbar {
   position: relative;
-  z-index: 26;
+  z-index: 28;
   display: flex;
   align-items: center;
   justify-content: space-between;
   flex-wrap: nowrap;
   gap: 10px;
-  height: 56px;
-  padding: 10px 22px 6px;
+  height: 54px;
+  padding: 10px 20px 6px;
 }
 .tm12-marquee {
   display: inline-flex;
@@ -1543,12 +1579,12 @@ const EMPEROR_LIFE_THEATER_CSS = `
   padding: 6px 14px;
   min-width: 0;
   max-width: 100%;
-  background: linear-gradient(95deg, rgba(15, 12, 9, 0.88) 0%, rgba(26, 20, 15, 0.78) 85%, rgba(26, 20, 15, 0.45) 100%);
+  background: linear-gradient(95deg, rgba(14, 11, 8, 0.86) 0%, rgba(24, 18, 13, 0.72) 85%, rgba(24, 18, 13, 0.42) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(208, 170, 98, 0.66);
+  border: 1px solid rgba(208, 170, 98, 0.64);
   border-radius: 3px;
-  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.46);
 }
 .tm12-act-seal {
   padding: 2px 8px;
@@ -1563,7 +1599,7 @@ const EMPEROR_LIFE_THEATER_CSS = `
   flex-shrink: 0;
 }
 .tm12-marquee-title {
-  font-size: clamp(14px, 1.25vw, 17px);
+  font-size: clamp(14px, 1.2vw, 17px);
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #F7EBCE;
@@ -1586,12 +1622,12 @@ const EMPEROR_LIFE_THEATER_CSS = `
   white-space: nowrap;
   flex-shrink: 0;
 }
-/* Floating causal ribbon anchored directly below topbar without pushing midground stage down */
+/* Floating causal ribbon anchored directly below topbar without pushing midground sprite stage */
 .tm12-causal-bar {
   position: absolute;
-  top: 58px;
-  left: 22px;
-  right: 22px;
+  top: 56px;
+  left: 20px;
+  right: 20px;
   z-index: 25;
   display: flex;
   align-items: center;
@@ -1606,95 +1642,86 @@ const EMPEROR_LIFE_THEATER_CSS = `
   gap: 6px;
   padding: 3px 11px;
   border-radius: 999px;
-  background: rgba(16, 28, 30, 0.84);
+  background: rgba(14, 26, 28, 0.80);
   backdrop-filter: blur(6px);
-  border: 1px solid rgba(146, 202, 184, 0.56);
+  border: 1px solid rgba(146, 202, 184, 0.52);
   color: #D9F2E8;
   font-size: 11px;
   letter-spacing: 0.05em;
-  max-width: 46vw;
+  max-width: 48vw;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.36);
 }
 
-/* Midground Character Spotlight — locked strictly inside upper 58% with >=14px clearance above bottom deck */
-.tm12-midstage {
-  position: absolute;
-  top: 64px;
-  bottom: calc(40% + 28px);
-  left: 22px;
-  right: 22px;
-  z-index: 16;
-  padding: 24px 2px 6px;
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-start;
-  gap: 16px;
-  pointer-events: none;
-}
-.tm12-partner-cluster {
-  pointer-events: auto;
-  display: flex;
-  align-items: flex-end;
-  gap: 12px;
-  max-width: 100%;
-  max-height: 100%;
-}
-/* Compact vertical Song-Ming portrait scroll ensuring 100% full face + hat + shoulders visible at 720p */
-.tm12-portrait-scroll {
-  position: relative;
-  width: 176px;
-  height: min(214px, calc(100vh - 418px));
-  min-height: 190px;
-  flex: none;
-  border-radius: 5px;
-  overflow: hidden;
-  border: 1.5px solid rgba(208, 170, 96, 0.78);
-  border-top: 7px solid #2E2015;
-  border-bottom: 7px solid #251910;
-  background: radial-gradient(circle at 50% 34%, #2B2118, #120E0B);
-  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.72), 0 0 22px rgba(204, 162, 86, 0.18);
-}
-.tm12-portrait-scroll::after {
-  content: "";
+/* Full-Bleed Frameless Stage Sprite Anchor (Zero Boxes / Zero Arch Cards!) */
+.tm12-sprite-stage-layer {
   position: absolute;
   inset: 0;
+  z-index: 12;
   pointer-events: none;
-  box-shadow: inset 0 0 24px 6px rgba(20, 14, 10, 0.5), inset 0 0 0 1.5px rgba(226, 188, 114, 0.26);
-  background: linear-gradient(180deg, rgba(20, 14, 10, 0.06) 0%, rgba(20, 14, 10, 0) 54%, rgba(14, 10, 8, 0.74) 100%);
+  overflow: hidden;
 }
-.tm12-portrait-scroll img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 10%;
-  filter: brightness(0.9) sepia(0.16) contrast(1.06);
-  display: block;
-}
-.tm12-portrait-caption {
+.tm12-sprite-anchor {
   position: absolute;
-  left: 8px;
-  right: 8px;
-  bottom: 7px;
-  z-index: 3;
+  left: 11%;
+  bottom: 22%;
+  height: 75%;
+  min-height: 410px;
+  max-height: 610px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+.tm12-sprite-standalone {
+  height: 100%;
+  width: auto;
+  max-width: 42vw;
+  object-fit: contain;
+  object-position: bottom center;
+  display: block;
+  user-select: none;
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.65)) drop-shadow(0 0 22px rgba(235, 192, 114, 0.16));
+}
+
+/* Compact Floating Character Nameplate + Three Filaments (Docked unobtrusively on right midstage) */
+.tm12-side-dock {
+  position: absolute;
+  right: 22px;
+  bottom: calc(39% + 16px);
+  z-index: 22;
+  width: 248px;
+  max-width: 28vw;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 3px;
+  gap: 7px;
+  align-items: stretch;
+}
+.tm12-nameplate-pill {
+  padding: 7px 11px;
+  background: rgba(14, 11, 8, 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(208, 170, 96, 0.56);
+  border-radius: 4px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.45);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
 }
 .tm12-partner-name-line {
   width: 100%;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 4px;
+  gap: 6px;
 }
 .tm12-partner-name {
-  font-size: 14.5px;
+  font-size: 15.5px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.12em;
   color: #FFF4DF;
   text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
@@ -1703,45 +1730,32 @@ const EMPEROR_LIFE_THEATER_CSS = `
   font-size: 10.5px;
   color: #DFC694;
   letter-spacing: 0.06em;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 100%;
 }
 .tm12-mood-pill {
-  padding: 1.5px 7px;
+  padding: 1.5px 8px;
   border-radius: 999px;
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.08em;
   color: #FFF2D8;
   background: linear-gradient(180deg, rgba(162, 42, 30, 0.92) 0%, rgba(108, 22, 16, 0.94) 100%);
   border: 1px solid rgba(238, 198, 118, 0.8);
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
-}
-
-/* Three Hairline Gilded Ink Relationship Filaments — docked cleanly beside portrait so nothing dips behind deck */
-.tm12-partner-side {
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 8px;
-  width: 248px;
-  max-height: 100%;
 }
 .tm12-filaments-card {
-  padding: 8px 11px;
-  background: rgba(14, 11, 9, 0.82);
+  padding: 7px 10px;
+  background: rgba(14, 11, 9, 0.78);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(198, 162, 92, 0.52);
+  border: 1px solid rgba(198, 162, 92, 0.46);
   border-radius: 4px;
   display: flex;
   flex-direction: column;
-  gap: 5px;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.52);
+  gap: 4px;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.48);
 }
 .tm12-filament-row {
   display: flex;
@@ -1778,43 +1792,56 @@ const EMPEROR_LIFE_THEATER_CSS = `
 .tm12-memory-echo-strip {
   font-size: 10.5px;
   color: #CDECE0;
-  background: rgba(34, 64, 60, 0.58);
+  background: rgba(34, 64, 60, 0.56);
   border-left: 2px solid #86C5AE;
-  padding: 3px 7px;
+  padding: 2.5px 7px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* Floating Toggleable Heart-Reading Secret Slip (察言观色·心声窥秘) */
+/* Floating Toggleable Heart-Reading Secret Slip & Utility Popovers */
 .tm12-insight-dock {
-  pointer-events: auto;
   width: 100%;
   display: flex;
   flex-direction: column;
   gap: 5px;
 }
+.tm12-dock-chip-row {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  flex-wrap: wrap;
+}
 .tm12-insight-toggle {
-  align-self: flex-start;
   font-family: inherit;
   font-size: 11px;
   font-weight: 700;
-  letter-spacing: 0.1em;
-  padding: 3.5px 10px;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
   color: #F7DF9F;
-  background: rgba(18, 14, 10, 0.86);
+  background: rgba(16, 13, 10, 0.84);
   backdrop-filter: blur(8px);
-  border: 1px solid rgba(218, 178, 98, 0.68);
+  border: 1px solid rgba(218, 178, 98, 0.64);
   border-radius: 999px;
   cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+.tm12-insight-toggle:hover,
+.tm12-insight-toggle.active {
+  background: rgba(126, 40, 28, 0.86);
+  border-color: #F5CF80;
+  color: #FFF7E6;
 }
 .tm12-insight-slip {
   position: relative;
   padding: 8px 11px;
-  background: linear-gradient(155deg, rgba(22, 17, 12, 0.88) 0%, rgba(16, 13, 10, 0.84) 100%);
+  background: linear-gradient(155deg, rgba(20, 15, 11, 0.88) 0%, rgba(14, 11, 9, 0.84) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(226, 186, 104, 0.62);
+  border: 1px solid rgba(226, 186, 104, 0.6);
   box-shadow: inset 0 0 18px rgba(226, 186, 104, 0.1), 0 10px 26px rgba(0, 0, 0, 0.54);
   border-radius: 4px;
 }
@@ -1842,6 +1869,80 @@ const EMPEROR_LIFE_THEATER_CSS = `
 }
 .tm12-insight-btn:hover:enabled {
   filter: brightness(1.12);
+}
+
+/* Subtle DSH Tavern Sync Hint & AI Advisor Counsel Popover */
+.tm12-float-popover {
+  position: absolute;
+  top: 56px;
+  right: 22px;
+  z-index: 42;
+  width: min(376px, 90vw);
+  max-height: calc(100vh - 308px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tm12-tavern-sync-hint {
+  font-size: 10.5px;
+  line-height: 1.4;
+  color: rgba(218, 200, 162, 0.78);
+  letter-spacing: 0.04em;
+  text-align: right;
+  padding: 1px 4px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+.tm12-counsel-item {
+  padding: 6px 9px;
+  border-radius: 3px;
+  background: rgba(34, 26, 18, 0.78);
+  border: 1px solid rgba(218, 178, 98, 0.36);
+  border-left: 3px solid #E5B95B;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.tm12-counsel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #F8DF9C;
+}
+.tm12-counsel-insight {
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #E3D6BC;
+}
+.tm12-counsel-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
+.tm12-emperor-medallion-wrap {
+  position: relative;
+  width: 78px;
+  height: 78px;
+  flex: none;
+  border-radius: 50%;
+  overflow: hidden;
+  border: 2px solid rgba(226, 188, 108, 0.82);
+  background: radial-gradient(circle at 50% 30%, #3A2C1E 0%, #14100C 82%);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.56), 0 0 18px rgba(228, 184, 102, 0.24);
+}
+.tm12-emperor-medallion-wrap img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 8%;
+  display: block;
 }
 
 /* ==================== BOTTOM CINEMATIC BLACK-LACQUER THEATER DECK (~40% height) ==================== */
@@ -2140,7 +2241,16 @@ export function createEmperorLifeScreens({
   const SnowFx = atmosphereFx?.SnowfallOverlay || null;
   const SmokeFx = atmosphereFx?.IncenseSmokeOverlay || atmosphereFx?.IncenseSmokeFx || null;
   const ExternalCorners = atmosphereFx?.SongMingFrameCorners || null;
+  const StageAura = atmosphereFx?.StageSpriteAura || null;
   const SilkMount = primitives?.SilkPortraitMount || null;
+
+  function resolveSpriteArt(personOrKey, propResolver) {
+    const file =
+      typeof resolveSpriteFile === 'function'
+        ? resolveSpriteFile(personOrKey)
+        : 'sprite_elder_cabinet.webp';
+    return resolveArt(file, propResolver);
+  }
 
   function resolveArt(keyOrFile, propResolver) {
     const fn = typeof propResolver === 'function' ? propResolver : resolveAssetUrl;
@@ -2394,6 +2504,68 @@ export function createEmperorLifeScreens({
       consorts.find(c => c.id === selectedConsortId) || defaultConsort || null;
 
     const activeThreads = ev.foreshadowThreads.filter(t => !t.resolved);
+
+    // Live Palace News Hook (`今日宫闻急签`) — one-click jump to the hottest story thread
+    const pregnantConsort = consorts.find(c => Number(c?.pregnancyMonths || 0) > 0) || null;
+    const jealousConsort = consorts
+      .filter(c => Number(c?.jealousy || 0) >= 60 && !c?.confined)
+      .sort((a, b) => Number(b.jealousy || 0) - Number(a.jealousy || 0))[0] || null;
+    const treasuryReported = Number(data?.fiscalView?.treasuryReported);
+    const pendingMemCount = Array.isArray(data?.courtView?.pendingMemorials) ? data.courtView.pendingMemorials.length : 0;
+
+    const palaceHook = (() => {
+      if (pregnantConsort) {
+        return {
+          tone: 'joy',
+          text: `✨ 凤喜临门：${pregnantConsort.name}有孕第${emperorLifeToCnNum(pregnantConsort.pregnancyMonths)}月 · 赴坤宁宫`,
+          onClick: () => {
+            fireSfx('lantern', props);
+            goToScreen(V4_SCREENS.HAREM_JADE || '08_kunning_harem_jade_scroll', props, { subjectId: pregnantConsort.id });
+          },
+        };
+      }
+      if (jealousConsort) {
+        return {
+          tone: 'alert',
+          text: `⚠ 后宫暗涌：${jealousConsort.name}醋意高涨(${jealousConsort.jealousy}) · 速去安抚`,
+          onClick: () => {
+            fireSfx('lantern', props);
+            goToScreen(V4_SCREENS.HAREM_JADE || '08_kunning_harem_jade_scroll', props, { subjectId: jealousConsort.id });
+          },
+        };
+      }
+      if (Number.isFinite(treasuryReported) && treasuryReported < 600000) {
+        const revMin = ministerList.find(m => m.officeId === 'ministry_revenue' || m.id === 'm_bi_ziyan') || chosenMinister;
+        return {
+          tone: 'alert',
+          text: '⚡ 国库告急 · 一键密宴户部或微服查账',
+          onClick: () => {
+            const vObj = ev.venues.find(v => v.id === 'private_banquet') || ev.venues.find(v => v.id === 'incognito_beijing') || ev.venues[0];
+            if (vObj) {
+              handleStartVenue(vObj, revMin ? { kind: 'minister', id: revMin.id, name: revMin.name } : null);
+            }
+          },
+        };
+      }
+      if (pendingMemCount > 0) {
+        return {
+          tone: 'normal',
+          text: `御案待批 ${pendingMemCount} 折 · 批奏或偷闲随心`,
+          onClick: () => {
+            fireSfx('scroll', props);
+            goToScreen(V4_SCREENS.MEMORIAL_DESK || '02_imperial_memorial_rescript', props);
+          },
+        };
+      }
+      return {
+        tone: 'normal',
+        text: '✦ 今日随心：点击任一宫苑直启 AI 对手戏',
+        onClick: () => {
+          const vObj = ev.venues.find(v => v.id === 'incognito_beijing') || ev.venues[0];
+          if (vObj) handleStartVenue(vObj);
+        },
+      };
+    })();
     const memoryEntries = Array.isArray(ev.rememberedNpcList) && ev.rememberedNpcList.length > 0
       ? ev.rememberedNpcList.map(mem => ({
           personId: mem.id || mem.personId || mem.name,
@@ -2422,7 +2594,8 @@ export function createEmperorLifeScreens({
           };
         });
 
-    const emperorPortraitUrl = resolveArt('portrait_emperor_young.jpg', props.resolveAssetUrl);
+    const emperorSpriteUrl = resolveSpriteArt('emperor', props.resolveAssetUrl);
+    const emperorPortraitUrl = emperorSpriteUrl || resolveArt('portrait_emperor_young.jpg', props.resolveAssetUrl);
     const hasUnfinishedScene = Boolean(ev.activeScene && !ev.activeScene.concluded);
 
     async function handleSwitchPhase(phaseObj) {
@@ -2653,16 +2826,31 @@ export function createEmperorLifeScreens({
           { className: 'tm11-lacquer-glass tm11-emperor-panel', 'aria-label': '天子圣躬与四维修为' },
           renderFrameCorners(),
 
-          // Emperor Silk Portrait + Dynamic Persona Title + Evolving AI Reputation Traits
+          // Emperor Frameless Gold-Jade Medallion Portrait + Dynamic Persona Title + Evolving AI Reputation Traits
           h(
             'div',
             { className: 'tm11-emperor-head' },
-            h(CandlelitPortrait, {
-              src: emperorPortraitUrl,
-              alt: `年轻天子御容：${ev.name}`,
-              fallbackGlyph: '朕',
-              className: 'tm11-emperor-portrait-mount',
-            }),
+            h(
+              'div',
+              { className: 'tm12-emperor-medallion-wrap', title: `年轻天子御容：${ev.name}` },
+              emperorPortraitUrl
+                ? h('img', { src: emperorPortraitUrl, alt: `年轻天子御容：${ev.name}` })
+                : h(
+                    'div',
+                    {
+                      style: {
+                        width: '100%',
+                        height: '100%',
+                        display: 'grid',
+                        placeItems: 'center',
+                        color: '#E7CB8F',
+                        fontSize: '26px',
+                        fontFamily: 'var(--tm-kaiti, "STKaiti", serif)',
+                      },
+                    },
+                    '朕'
+                  )
+            ),
             h(
               'div',
               { className: 'tm11-emperor-meta' },
@@ -2950,11 +3138,19 @@ export function createEmperorLifeScreens({
           h(
             'div',
             { className: 'tm11-right-header' },
-            h(
-              'div',
-              { className: 'tm11-right-prompt' },
-              localNotice || `随心所欲 · 无拘时辰：九处宫苑随时可往，亦能连日罢朝眷恋椒房（${ev.freedomStatusLabel}）`
-            ),
+            localNotice
+              ? h('div', { className: 'tm11-right-prompt' }, localNotice)
+              : h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm11-freedom-hook-btn' + (palaceHook.tone === 'alert' ? ' alert' : palaceHook.tone === 'joy' ? ' joy' : ''),
+                    disabled: busy,
+                    onClick: palaceHook.onClick,
+                    title: '今日宫闻急签 · 点击直赴最紧要活态剧情',
+                  },
+                  palaceHook.text
+                ),
             h(
               'div',
               { className: 'tm11-right-actions' },
@@ -2968,6 +3164,20 @@ export function createEmperorLifeScreens({
                   title: '顺十二时辰推进下一刻，听内侍报时并刷新宫廷插曲',
                 },
                 '▸ 下一刻'
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm11-gilded-pill-btn',
+                  disabled: busy,
+                  onClick: () => {
+                    fireSfx('lantern', props);
+                    goToScreen(V4_SCREENS.HAREM_JADE || '08_kunning_harem_jade_scroll', props);
+                  },
+                  title: '直入坤宁宫深度后宫舞台（红帐侍寝、赐浴更衣、喜脉皇嗣与宫闱长剧）',
+                },
+                '玉牒后宫'
               ),
               h(
                 'button',
@@ -3438,6 +3648,7 @@ export function createEmperorLifeScreens({
 
   // =========================================================================
   // SCREEN 12: 「AI 沉浸多轮对手戏剧场」(`AiDramaTheaterScreen`)
+  // Flagship Frameless Transparent Stage Sprite + Actionable AI Counsel
   // =========================================================================
   function AiDramaTheaterScreen(props) {
     const { data, busy = false } = props;
@@ -3447,7 +3658,8 @@ export function createEmperorLifeScreens({
     const [selectedTone, setSelectedTone] = React.useState('warm');
     const [speechInput, setSpeechInput] = React.useState('');
     const [historyOpen, setHistoryOpen] = React.useState(false);
-    const [insightOpen, setInsightOpen] = React.useState(true);
+    const [insightOpen, setInsightOpen] = React.useState(false);
+    const [counselOpen, setCounselOpen] = React.useState(false);
 
     // Graceful empty-stage fallback when no activeScene exists
     if (!scene) {
@@ -3539,11 +3751,20 @@ export function createEmperorLifeScreens({
       '御前侍对';
     const partnerFaction = scene.partner?.factionName || partnerObj?.factionName || '';
     const partnerMood = scene.partnerMood || scene.mood || '拱手凝神';
-    const partnerPortraitUrl = resolvePersonPortrait(
-      scene.partner?.portraitFile || scene.partnerPortrait || partnerObj || partnerId || 'portrait_elder_cabinet.jpg',
-      props.resolveAssetUrl
-    );
+    const partnerSpriteInput = {
+      ...(partnerObj || {}),
+      ...(scene.partner || {}),
+      id: partnerId || partnerObj?.id || '',
+      name: partnerName,
+      spriteKey: scene.spriteKey || scene.partner?.spriteKey || partnerObj?.spriteKey || undefined,
+    };
+    const partnerSpriteUrl = resolveSpriteArt(partnerSpriteInput, props.resolveAssetUrl);
     const partnerMemory = (partnerId && ev.npcMemories[partnerId]) || null;
+    const advisorHints = Array.isArray(scene.aiAdvisorHints)
+      ? scene.aiAdvisorHints
+      : Array.isArray(data?.aiAdvisorHints)
+        ? data.aiAdvisorHints
+        : [];
 
     const history = Array.isArray(scene.history) ? scene.history : Array.isArray(scene.turns) ? scene.turns : [];
     const roundNum = Math.max(
@@ -3654,6 +3875,13 @@ export function createEmperorLifeScreens({
       );
     }
 
+    async function handleApplyCounsel(hint) {
+      if (busy || !hint || !Array.isArray(hint.ops) || hint.ops.length === 0) return;
+      fireSfx('seal', props);
+      fireSeal('依策行事', props);
+      await emitIntent(createPlayerIntent('EXECUTE_OPS', { ops: hint.ops }), props);
+    }
+
     async function handleFreeformSubmit(e) {
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       const clean = speechInput.trim();
@@ -3732,7 +3960,22 @@ export function createEmperorLifeScreens({
         ),
         h(
           'div',
-          { style: { display: 'flex', alignItems: 'center', gap: '9px', flexShrink: 0 } },
+          { style: { display: 'flex', alignItems: 'center', gap: '7px', flexShrink: 0 } },
+          advisorHints.length > 0
+            ? h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm12-insight-toggle' + (counselOpen ? ' active' : ''),
+                  onClick: () => {
+                    fireSfx('scroll', props);
+                    setCounselOpen(v => !v);
+                    setHistoryOpen(false);
+                  },
+                },
+                `✦ AI 破局锦囊 (${advisorHints.length})`
+              )
+            : null,
           h(
             'button',
             {
@@ -3741,6 +3984,7 @@ export function createEmperorLifeScreens({
               onClick: () => {
                 fireSfx('scroll', props);
                 setHistoryOpen(v => !v);
+                setCounselOpen(false);
               },
             },
             historyOpen ? '收起起居录' : `前情起居录 (${history.length})`
@@ -3758,7 +4002,7 @@ export function createEmperorLifeScreens({
         )
       ),
 
-      // Floating Causal Memory / Foreshadow Strip (out of flow, never pushes portrait into deck)
+      // Floating Causal Memory / Foreshadow Strip (out of flow, never pushes stage sprite)
       causalEchoText || aiBadges.length > 0
         ? h(
             'div',
@@ -3774,152 +4018,203 @@ export function createEmperorLifeScreens({
           )
         : null,
 
-      // Midground Stage: Compact Full-Face Portrait Scroll + Side Filaments + Heart-Reading Slip (100% clear above bottom deck)
+      // FRAMELESS FULL-BODY TRANSPARENT STAGE SPRITE LAYER (Zero boxes / Zero arch borders!)
       h(
         'div',
-        { className: 'tm12-midstage' },
+        { className: 'tm12-sprite-stage-layer', 'aria-hidden': 'true' },
         h(
           'div',
-          { className: 'tm12-partner-cluster' },
-          h(
-            'div',
-            { className: 'tm12-portrait-scroll' },
-            partnerPortraitUrl
-              ? h('img', { src: partnerPortraitUrl, alt: partnerName })
-              : h(
-                  'div',
-                  {
-                    style: {
-                      width: '100%',
-                      height: '100%',
-                      display: 'grid',
-                      placeItems: 'center',
-                      fontSize: '40px',
-                      color: '#DFBE78',
-                      fontFamily: 'var(--tm-kaiti, "STKaiti", serif)',
-                    },
-                  },
-                  String(partnerName).slice(0, 1)
-                ),
-            h(
-              'div',
-              { className: 'tm12-portrait-caption' },
-              h(
-                'div',
-                { className: 'tm12-partner-name-line' },
-                h('span', { className: 'tm12-partner-name' }, partnerName),
-                h('span', { className: 'tm12-mood-pill' }, partnerMood)
-              ),
-              h('div', { className: 'tm12-partner-role' }, partnerFaction ? `${partnerTitle} · ${partnerFaction}` : partnerTitle)
-            )
-          ),
-
-          h(
-            'div',
-            { className: 'tm12-partner-side' },
-            // Floating Toggleable Secret Heart-Reading Slip (察言观色·心声窥秘)
-            h(
-              'div',
-              { className: 'tm12-insight-dock' },
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm12-insight-toggle',
-                  onClick: () => setInsightOpen(v => !v),
-                },
-                insightOpen ? '▾ 察言观色 · 心声窥秘' : '▸ 展开心声密笺'
-              ),
-              insightOpen
-                ? h(
-                    'div',
-                    { className: 'tm12-insight-slip' },
-                    insightRevealed && innerThought
-                      ? h('p', { className: 'tm12-insight-thought' }, `「${innerThought}」`)
-                      : h(
-                          React.Fragment,
-                          null,
-                          h(
-                            'p',
-                            { className: 'tm12-insight-thought', style: { color: '#CBB896', fontSize: '11.5px' } },
-                            `${partnerName}眸光深敛，尚难辨其肺腑真意。可运起心术（${ev.talents.statecraft}）细察。`
-                          ),
-                          !isConcluded
-                            ? h(
-                                'button',
-                                {
-                                  type: 'button',
-                                  className: 'tm12-insight-btn',
-                                  disabled: busy,
-                                  onClick: handleRevealInsight,
-                                },
-                                '✦ 运起心术 · 察言观色'
-                              )
-                            : null
-                        )
-                  )
-                : null
-            ),
-
-            h(
-              'div',
-              { className: 'tm12-filaments-card', 'aria-label': '圣眷、戒心与场势' },
-              h(
-                'div',
-                { className: 'tm12-filament-row' },
-                h('span', { className: 'tm12-filament-label' }, '圣眷'),
-                h(
-                  'div',
-                  { className: 'tm12-filament-track' },
-                  h('div', {
-                    className: 'tm12-filament-bar',
-                    style: { width: `${trustVal}%`, background: 'linear-gradient(90deg, #437E70, #8FD2BC)' },
-                  })
-                ),
-                h('span', { className: 'tm12-filament-val' }, trustVal)
-              ),
-              h(
-                'div',
-                { className: 'tm12-filament-row' },
-                h('span', { className: 'tm12-filament-label' }, '戒心'),
-                h(
-                  'div',
-                  { className: 'tm12-filament-track' },
-                  h('div', {
-                    className: 'tm12-filament-bar',
-                    style: { width: `${fearVal}%`, background: 'linear-gradient(90deg, #8E241C, #E06352)' },
-                  })
-                ),
-                h('span', { className: 'tm12-filament-val' }, fearVal)
-              ),
-              h(
-                'div',
-                { className: 'tm12-filament-row' },
-                h('span', { className: 'tm12-filament-label' }, '场势'),
-                h(
-                  'div',
-                  { className: 'tm12-filament-track' },
-                  h('div', {
-                    className: 'tm12-filament-bar',
-                    style: { width: `${tensionVal}%`, background: 'linear-gradient(90deg, #9C7228, #F0C974)' },
-                  })
-                ),
-                h('span', { className: 'tm12-filament-val' }, tensionVal)
-              ),
-              displayImpression
-                ? h(
-                    'div',
-                    {
-                      className: 'tm12-memory-echo-strip',
-                      title: partnerMemory?.rememberedQuotes?.join(' / ') || displayImpression,
-                    },
-                    `记忆印象：${displayImpression}`
-                  )
-                : null
-            )
-          )
+          { className: 'tm12-sprite-anchor' },
+          typeof StageAura === 'function' && partnerSpriteUrl
+            ? h(StageAura, {
+                src: partnerSpriteUrl,
+                alt: partnerName,
+                mood: isSnowScene ? 'moon' : 'candle',
+                speaking: true,
+                enterKey: `${scene.id}:${partnerName}`,
+                height: '100%',
+                maxWidth: '44vw',
+              })
+            : partnerSpriteUrl
+              ? h('img', {
+                  src: partnerSpriteUrl,
+                  alt: partnerName,
+                  className: 'tm12-sprite-standalone tm-sprite-breathe',
+                })
+              : null
         )
       ),
+
+      // Compact Right-Side Floating Nameplate + Three Filaments + Heart-Reading Secret Slip
+      h(
+        'aside',
+        { className: 'tm12-side-dock', 'aria-label': '人物态势与心声窥秘' },
+        h(
+          'div',
+          { className: 'tm12-nameplate-pill' },
+          h(
+            'div',
+            { className: 'tm12-partner-name-line' },
+            h('span', { className: 'tm12-partner-name' }, partnerName),
+            h('span', { className: 'tm12-mood-pill' }, partnerMood)
+          ),
+          h('div', { className: 'tm12-partner-role' }, partnerFaction ? `${partnerTitle} · ${partnerFaction}` : partnerTitle)
+        ),
+        h(
+          'div',
+          { className: 'tm12-filaments-card', 'aria-label': '圣眷、戒心与场势' },
+          h(
+            'div',
+            { className: 'tm12-filament-row' },
+            h('span', { className: 'tm12-filament-label' }, '圣眷'),
+            h(
+              'div',
+              { className: 'tm12-filament-track' },
+              h('div', {
+                className: 'tm12-filament-bar',
+                style: { width: `${trustVal}%`, background: 'linear-gradient(90deg, #437E70, #8FD2BC)' },
+              })
+            ),
+            h('span', { className: 'tm12-filament-val' }, trustVal)
+          ),
+          h(
+            'div',
+            { className: 'tm12-filament-row' },
+            h('span', { className: 'tm12-filament-label' }, '戒心'),
+            h(
+              'div',
+              { className: 'tm12-filament-track' },
+              h('div', {
+                className: 'tm12-filament-bar',
+                style: { width: `${fearVal}%`, background: 'linear-gradient(90deg, #8E241C, #E06352)' },
+              })
+            ),
+            h('span', { className: 'tm12-filament-val' }, fearVal)
+          ),
+          h(
+            'div',
+            { className: 'tm12-filament-row' },
+            h('span', { className: 'tm12-filament-label' }, '场势'),
+            h(
+              'div',
+              { className: 'tm12-filament-track' },
+              h('div', {
+                className: 'tm12-filament-bar',
+                style: { width: `${tensionVal}%`, background: 'linear-gradient(90deg, #9C7228, #F0C974)' },
+              })
+            ),
+            h('span', { className: 'tm12-filament-val' }, tensionVal)
+          ),
+          displayImpression
+            ? h(
+                'div',
+                {
+                  className: 'tm12-memory-echo-strip',
+                  title: partnerMemory?.rememberedQuotes?.join(' / ') || displayImpression,
+                },
+                `记忆印象：${displayImpression}`
+              )
+            : null
+        ),
+        h(
+          'div',
+          { className: 'tm12-insight-dock' },
+          h(
+            'div',
+            { className: 'tm12-dock-chip-row' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm12-insight-toggle' + (insightOpen ? ' active' : ''),
+                onClick: () => setInsightOpen(v => !v),
+              },
+              insightOpen ? '▾ 收起心声密笺' : '▸ 察言观色 · 心声'
+            )
+          ),
+          insightOpen
+            ? h(
+                'div',
+                { className: 'tm12-insight-slip' },
+                insightRevealed && innerThought
+                  ? h('p', { className: 'tm12-insight-thought' }, `「${innerThought}」`)
+                  : h(
+                      React.Fragment,
+                      null,
+                      h(
+                        'p',
+                        { className: 'tm12-insight-thought', style: { color: '#CBB896', fontSize: '11.5px' } },
+                        `${partnerName}眸光深敛，尚难辨其肺腑真意。可运起心术（${ev.talents.statecraft}）细察。`
+                      ),
+                      !isConcluded
+                        ? h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm12-insight-btn',
+                              disabled: busy,
+                              onClick: handleRevealInsight,
+                            },
+                            '✦ 运起心术 · 察言观色'
+                          )
+                        : null
+                    )
+              )
+            : null
+        ),
+        scene.venueId === 'harem_night' || scene.venueId === 'private_banquet' || scene.venueId === 'incognito_beijing'
+          ? h(
+              'div',
+              { className: 'tm12-tavern-sync-hint' },
+              '已同步酒馆起居，特殊深演可点「返回酒馆」直续'
+            )
+          : null
+      ),
+
+      // Actionable AI Advisor Counsel Popover (`AI 破局锦囊`)
+      counselOpen && advisorHints.length > 0
+        ? h(
+            'aside',
+            { className: 'tm11-lacquer-glass tm12-float-popover', 'aria-label': 'AI 破局锦囊' },
+            renderFrameCorners(),
+            h(
+              'div',
+              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+              h('strong', { style: { letterSpacing: '0.12em', color: '#F6E4BE', fontSize: '13.5px' } }, '✦ AI 破局锦囊 · 实时献策'),
+              h('button', { type: 'button', className: 'tm11-green-slip-change', onClick: () => setCounselOpen(false) }, '收起')
+            ),
+            advisorHints.map(hint =>
+              h(
+                'div',
+                { key: hint.id, className: 'tm12-counsel-item' },
+                h(
+                  'div',
+                  { className: 'tm12-counsel-head' },
+                  h('span', null, `${hint.tag ? `【${hint.tag}】` : ''}${hint.title}`),
+                  h('span', { style: { fontSize: '10.5px', color: '#CBB894', fontWeight: 400 } }, hint.advisor || '幕僚')
+                ),
+                h('div', { className: 'tm12-counsel-insight' }, hint.insight),
+                h(
+                  'div',
+                  { className: 'tm12-counsel-foot' },
+                  h('span', { style: { fontSize: '10.5px', color: '#9FD4BE' } }, hint.impactNote || ''),
+                  Array.isArray(hint.ops) && hint.ops.length > 0
+                    ? h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tm12-insight-toggle active',
+                          disabled: busy,
+                          onClick: () => handleApplyCounsel(hint),
+                        },
+                        '依策行事'
+                      )
+                    : null
+                )
+              )
+            )
+          )
+        : null,
 
       // Expandable Multi-Turn Transcript Drawer (`前情起居录`)
       historyOpen

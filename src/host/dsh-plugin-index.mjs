@@ -19,7 +19,22 @@ export function apply(ctx) {
   }
 
   const useConversation = ctx.tavern.capabilities?.gameModeAgentConversation === 1;
-  const controller = createGameModeController({ useConversation });
+  const resolveHostStoryPrefix = () => {
+    try {
+      if (typeof ctx.tavern.getStorySettingPrefix === 'function') {
+        const prefix = ctx.tavern.getStorySettingPrefix();
+        return typeof prefix === 'string' ? prefix.slice(0, 1800) : '';
+      }
+    } catch {
+      // Safe silent fallback if host denies or omits story prefix API
+    }
+    return '';
+  };
+
+  const controller = createGameModeController({
+    useConversation,
+    getHostStoryPrefix: resolveHostStoryPrefix,
+  });
 
   ctx.tavern.gameMode(controller.gameModeSpec);
 

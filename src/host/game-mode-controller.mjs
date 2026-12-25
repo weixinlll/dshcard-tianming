@@ -15,41 +15,129 @@ import { interpretFreeformEdictOffline } from '../ai/ports.mjs';
 export const GAME_MODE_NAME = 'imperial-chronicle';
 export const PLUGIN_PACKAGE_NAME = 'dsh-card-tianming';
 
-export function formatForegroundSummary(data) {
-  if (!data) return '《天命·山河》司礼监正备御案…';
-  if (data.meta?.turnPhase === 'setup') {
-    return '【天命宝典】请于全屏画卷择定《崇祯元年·1627》史实危局，或钦定架空王朝国号、年号与御宝印文，钤印登极。';
-  }
-  const cal = data.calendar;
-  const emp = data.emperor;
-  const fis = data.fiscalView;
-  const psi = data.strataView.psiEstimate;
-  const latestEntry = data.chronicleView?.entries?.at(-1);
-  const latestLines = (data.chronicleView?.audienceLines || []).slice(-3);
+const FOREGROUND_LUNAR_MONTHS = Object.freeze([
+  '孟春', '仲春', '季春', '孟夏', '仲夏', '季夏', '孟秋', '仲秋', '季秋', '孟冬', '仲冬', '嘉平',
+]);
 
-  const parts = [
-    `【${cal.dynastyName}实录 · ${cal.eraName}${cal.eraYear}年${cal.month}月（${cal.season}）】`,
-    `御名：${emp.name} ｜ 圣望 ${emp.prestige} · 天威 ${emp.dread}`,
-    `户部奏报太仓：${(fis.treasuryReported / 10000).toFixed(1)}万两 ｜ 御用内帑：${(fis.innerTreasury / 10000).toFixed(1)}万两 ｜ 天下动荡风闻(PSI)：${psi.low}~${psi.high}`,
-  ];
+function foregroundEraYear(eraYear) {
+  const n = Number(eraYear) || 1;
+  if (n === 1) return '元年';
+  const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  if (n < 10) return `${digits[n]}年`;
+  if (n === 10) return '十年';
+  if (n < 20) return `十${digits[n - 10]}年`;
+  return `${n}年`;
+}
+
+function foregroundWan(num, unit) {
+  if (typeof num !== 'number' || !Number.isFinite(num)) return '—';
+  const w = num / 10000;
+  return Number.isInteger(w) || Math.abs(w) >= 100 ? `${Math.round(w)}万${unit}` : `${w.toFixed(1)}万${unit}`;
+}
+
+export function formatForegroundSummary(data) {
+  if (!data) return '《天命·山河》紫禁深殿，宫漏轻沉，司礼监正展卷备驾…';
+  if (data.meta?.turnPhase === 'setup') {
+    return [
+      '【天命宝典 · 奉天承运】',
+      '太液池微雪初融，乾清宫龙案上并排陈列着两轴青玉画卷：左为《崇祯元年·1627》史实危局，右为《钦定架空王朝》。请于全屏画卷中择定国统、钤盖传国宝玺，以开启一段由活人朝堂与深宫红帐交织的帝王春秋。',
+    ].join('\n\n');
+  }
+
+  const cal = data.calendar || {};
+  const empView = data.emperorView || null;
+  const emp = empView || data.emperor || {};
+  const fis = data.fiscalView || {};
+  const psi = data.strataView?.psiEstimate || { low: 45, high: 55 };
+  const popularMorale = Math.max(0, Math.min(100, Math.round(100 - (psi.low + psi.high) / 2)));
+  const lunarMonth = FOREGROUND_LUNAR_MONTHS[(Number(cal.month) || 1) - 1] || `${cal.month || 1}月`;
+  const eraLine = `${cal.dynastyName || '大明'} · ${cal.eraName || '崇祯'}${foregroundEraYear(cal.eraYear)}${lunarMonth}（${cal.season || '冬'}）`;
+  const dayPhaseLabel = empView?.dayPhaseLabel || '巳时 · 早朝理政';
+  const freedomLabel = empView?.freedomStatusLabel || '励精图治';
+  const personaTitle = empView?.personaTitle || '勤政新君';
+  const mood = empView?.mood || '沉稳';
+
+  const parts = [];
+
+  // 1. Opening Imperial Chronicle Scene Atmosphere
+  parts.push(
+    `【${eraLine}｜${dayPhaseLabel}】\n` +
+      `天子 ${emp.name || '御极'}（${personaTitle} · 心境${mood} · ${freedomLabel}）。` +
+      (empView?.dailyBrief?.weather ? `${empView.dailyBrief.weather}，` : '') +
+      (empView?.dailyBrief?.servantWhisper || '紫禁檐角宫灯微晃，龙涎香袅袅萦绕梁间，朝野暗流与深宫心绪皆在今朝一念。')
+  );
+
+  // 2. Active AI Drama Theater or Latest Decree / Chamber Echo (Tavern-grade prose!)
+  const activeScene = empView?.activeScene || null;
+  const latestOutcome = data.latestDecreeOutcome || null;
+  if (activeScene && (activeScene.npcSpeech || activeScene.text)) {
+    const dir = activeScene.stageDirection ? `*（${activeScene.stageDirection}）*\n` : '';
+    const speaker = activeScene.partner?.name ? `${activeScene.partner.name}${activeScene.partnerMood ? `〔${activeScene.partnerMood}〕` : ''}：` : '';
+    const thought = activeScene.insightUnlocked && activeScene.innerThought ? `\n> 潜台词心声：「${activeScene.innerThought}」` : '';
+    parts.push(
+      `【正在上演 · ${activeScene.venueTitle || '紫禁对戏'} · ${activeScene.title || ''}】\n` +
+        dir +
+        `${speaker}「${activeScene.npcSpeech || activeScene.text}」` +
+        thought
+    );
+  } else if (latestOutcome && latestOutcome.narrative) {
+    parts.push(
+      `【${latestOutcome.outcomeTier || '御旨回响'} · ${latestOutcome.headline || ''}】\n` +
+        `${latestOutcome.narrative}` +
+        (latestOutcome.courtReaction ? `\n${latestOutcome.courtReaction}` : '')
+    );
+  }
+
+  // 3. Harem Atmosphere & Recent Intimate/Court Echoes
+  const consorts = Object.values(data.haremView?.consorts || {});
+  const recentChamber = data.haremView?.recentChamberEvents?.at?.(-1);
+  if (recentChamber?.summary) {
+    parts.push(`【深宫红帐近闻】\n${recentChamber.summary}`);
+  } else if (consorts.length > 0) {
+    const topFavor = [...consorts].sort((a, b) => (b.favor || 0) - (a.favor || 0))[0];
+    const expecting = consorts.filter(c => Number(c.pregnancyMonths || 0) > 0);
+    const jealousyHigh = consorts.filter(c => Number(c.jealousy || 0) >= 55);
+    const haremNotes = [`六宫以${topFavor.name}（圣眷 ${topFavor.favor ?? 60}）最盛`];
+    if (expecting.length > 0) haremNotes.push(`${expecting.map(c => `${c.name}有孕${c.pregnancyMonths}月`).join('、')}`);
+    if (jealousyHigh.length > 0) haremNotes.push(`${jealousyHigh.map(c => c.name).join('、')}微有醋意暗生`);
+    parts.push(`【六宫气韵】\n${haremNotes.join('，')}。`);
+  }
+
+  // 4. Warm Pavilion / Audience Lines
+  const latestLines = (data.chronicleView?.audienceLines || []).slice(-3);
+  if (latestLines.length > 0 && !activeScene) {
+    parts.push(
+      '【暖阁起居注】\n' +
+        latestLines.map(l => (l.speaker ? `${l.speaker}：「${l.text}」` : l.text)).join('\n')
+    );
+  }
+
+  // 5. Latest Veritable Highlights (if no active theater dominates)
+  const latestEntry = data.chronicleView?.entries?.at(-1);
   if (latestEntry?.highlights?.length) {
     parts.push(
-      '近期政要：' +
+      '【本纪要闻】' +
         latestEntry.highlights
+          .slice(0, 3)
           .map(h => h.payload?.summary || h.payload?.title || h.type)
           .join('；')
     );
   }
-  if (latestLines.length) {
-    parts.push(
-      '暖阁起居注：\n' +
-        latestLines.map(l => (l.speaker ? `${l.speaker}：「${l.text}」` : l.text)).join('\n')
-    );
-  }
+
+  // 6. Concise Pure-Chinese Ledger Strip (zero English jargon!)
+  parts.push(
+    `— 国库奏报 ${foregroundWan(fis.treasuryReported, '两')} ｜ 内帑 ${foregroundWan(fis.innerTreasury, '两')} ｜ ` +
+      `民心 ${popularMorale} ｜ 龙体 ${emp.health ?? 84} · 精力 ${emp.energy ?? 6}/${emp.maxEnergy ?? 6} —`
+  );
+
   return parts.join('\n\n');
 }
 
-export function createGameModeController({ engine = createTianmingEngine(), useConversation = false } = {}) {
+export function createGameModeController({
+  engine = createTianmingEngine(),
+  useConversation = false,
+  getHostStoryPrefix = null,
+} = {}) {
   const gameModeSpec = {
     name: GAME_MODE_NAME,
     title: '天命·山河',
@@ -69,6 +157,15 @@ export function createGameModeController({ engine = createTianmingEngine(), useC
     },
 
     async advance({ gameId, state, input, agent, acceptAgent }) {
+      let hostStoryPrefix = '';
+      if (typeof getHostStoryPrefix === 'function') {
+        try {
+          const val = getHostStoryPrefix({ gameId, state, input });
+          if (typeof val === 'string') hostStoryPrefix = val.slice(0, 1800);
+        } catch {
+          hostStoryPrefix = '';
+        }
+      }
       const result = await dispatchPlayerIntent({
         engine,
         state,
@@ -77,6 +174,7 @@ export function createGameModeController({ engine = createTianmingEngine(), useC
         agent,
         acceptAgent,
         useConversation,
+        hostStoryPrefix,
       });
       return {
         state: result.state,

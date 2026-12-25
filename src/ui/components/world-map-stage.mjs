@@ -478,7 +478,7 @@ const WMS_CSS = `
   right: 22px;
   top: 50%;
   transform: translateY(-48%);
-  z-index: 30;
+  z-index: 36;
   width: min(312px, calc(100vw - 36px));
   max-height: calc(100vh - 170px);
   overflow-y: auto;
@@ -487,7 +487,8 @@ const WMS_CSS = `
   border-radius: 4px;
   color: #1C1712;
   background:
-    radial-gradient(ellipse at 18% 12%, rgba(248, 240, 224, 0.96), rgba(228, 213, 184, 0.96) 72%, rgba(207, 189, 155, 0.97));
+    radial-gradient(ellipse at 18% 12%, rgba(248, 240, 224, 0.98), rgba(228, 213, 184, 0.98) 72%, rgba(207, 189, 155, 0.99));
+  background-color: #EDE1C8;
   border: 1.5px solid rgba(154, 114, 58, 0.7);
   box-shadow: 0 12px 32px rgba(14, 10, 6, 0.45), inset 0 0 0 1px rgba(255, 248, 232, 0.55);
   pointer-events: auto;

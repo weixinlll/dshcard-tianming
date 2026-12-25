@@ -470,3 +470,78 @@ test('Deep Polish 9: Phase 4 Freedom (Skip Court to Harem), Kunyu World Diplomac
   });
   assert.ok(!/\b(?:PSI|Clout)\b/i.test(verdictDisplay));
 });
+
+test('Deep Polish 10: Phase 6 Frameless Stage Sprites Mapping, Deep Harem Intimacy/Jealousy/Pregnancy, AI Counsel & Tavern Foreground', async () => {
+  const { resolveSpriteFile } = await import('../src/ui/contracts.mjs');
+  const { buildAiImperialCounsel } = await import('../src/ai/context-builder.mjs');
+  const { formatForegroundSummary } = await import('../src/host/game-mode-controller.mjs');
+
+  // Regression guard: ministers must NEVER resolve to consort sprites!
+  assert.equal(resolveSpriteFile({ id: 'm_wang_chengen', officeId: 'ceremonial_eunuch', name: '王承恩' }), 'sprite_eunuch_seal.webp');
+  assert.equal(resolveSpriteFile({ id: 'm_yuan_chonghuan', officeId: 'ministry_war', name: '袁崇焕' }), 'sprite_war_general.webp');
+  assert.equal(resolveSpriteFile({ id: 'm_han_kuang', officeId: 'grand_secretary', name: '韩爌' }), 'sprite_elder_cabinet.webp');
+  assert.equal(resolveSpriteFile({ id: 'c_consort_chen', rankId: 'concubine', name: '陈良妃' }), 'sprite_consort_dancer.webp');
+  assert.equal(resolveSpriteFile({ id: 'c_consort_tian', rankId: 'noble_consort', name: '田贵妃' }), 'sprite_consort_noble.webp');
+  assert.equal(resolveSpriteFile({ id: 'c_consort_yuan', rankId: 'consort', name: '袁淑妃' }), 'sprite_consort_scholar.webp');
+
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
+  const initialConsorts = Object.keys(engine.project(state).haremView.consorts);
+  assert.ok(initialConsorts.length >= 4 && initialConsorts.includes('c_consort_chen'), 'Scenario must include 4th consort 陈良妃');
+
+  // Intimate chamber actions with tavern longform style & author note
+  const res1 = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('HAREM_CHAMBER_INTIMATE', {
+      consortId: 'c_consort_chen',
+      action: 'bedchamber',
+      narrativeStyle: 'tavern_longform',
+      customAuthorNote: '重烛影沉香与细腻神态',
+    }),
+  });
+  state = res1.state;
+  const hView = engine.project(state).haremView;
+  assert.ok(hView.consorts.c_consort_chen.intimacy > 58);
+  assert.ok(hView.consorts.c_consort_chen.bedchamberMemories.length >= 1);
+  assert.ok(hView.consorts.c_consort_tian.jealousy > 42, 'Favoring Chen Liangfei must raise rival Consort Tian jealousy');
+
+  // AI Imperial Counsel produces 3 actionable recommendations
+  const counsel = buildAiImperialCounsel(engine.project(state));
+  assert.equal(counsel.length, 3);
+  assert.ok(counsel.every(c => c.title && Array.isArray(c.ops) && c.ops.length > 0));
+
+  // Tavern multi-paragraph foreground summary must contain zero PSI/Clout jargon
+  const fg = formatForegroundSummary(engine.project(state));
+  assert.ok(fg.length > 60 && !/\b(?:PSI|Clout)\b/i.test(fg));
+
+  // Verify all 10 RGBA stage sprites exist on disk & UI has zero redundant "酒馆文风" controls
+  const { existsSync, readFileSync } = await import('node:fs');
+  const { resolve, dirname } = await import('node:path');
+  const { fileURLToPath } = await import('node:url');
+  const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const requiredSprites = [
+    'sprite_emperor_young.webp',
+    'sprite_empress_zhou.webp',
+    'sprite_consort_noble.webp',
+    'sprite_consort_dancer.webp',
+    'sprite_consort_scholar.webp',
+    'sprite_elder_cabinet.webp',
+    'sprite_revenue_scholar.webp',
+    'sprite_war_general.webp',
+    'sprite_eunuch_seal.webp',
+    'sprite_censor_qingliu.webp',
+  ];
+  for (const s of requiredSprites) {
+    assert.ok(existsSync(resolve(rootDir, 'assets/art', s)), `Missing transparent stage sprite: ${s}`);
+  }
+  for (const uiFile of [
+    'src/ui/app.mjs',
+    'src/ui/screens/palace-war-chronicle.mjs',
+    'src/ui/screens/emperor-life-theater.mjs',
+    'src/ui/screens/desk-and-court.mjs',
+  ]) {
+    const src = readFileSync(resolve(rootDir, uiFile), 'utf8');
+    assert.ok(!src.includes('酒馆文风'), `${uiFile} must not render redundant "酒馆文风" popover UI`);
+  }
+});

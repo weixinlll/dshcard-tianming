@@ -372,6 +372,71 @@ function projectDiplomacyView(state) {
   };
 }
 
+function projectHaremView(state) {
+  const rawHarem = state.harem || {};
+  const rawConsorts = rawHarem.consorts && typeof rawHarem.consorts === 'object' ? rawHarem.consorts : {};
+  const consorts = {};
+  for (const [id, c] of Object.entries(rawConsorts)) {
+    if (!c || typeof c !== 'object') continue;
+    const rankId = String(c.rankId || 'concubine');
+    const defaultSprite =
+      rankId === 'empress' || id.includes('empress')
+        ? 'sprite_empress_zhou.webp'
+        : c.personaArchetype === 'exotic_dancer' || id === 'c_consort_chen'
+          ? 'sprite_consort_dancer.webp'
+          : c.personaArchetype === 'talented_rival' || id === 'c_consort_tian'
+            ? 'sprite_consort_noble.webp'
+            : c.personaArchetype === 'gentle_scholar' || id === 'c_consort_yuan'
+              ? 'sprite_consort_scholar.webp'
+              : 'sprite_consort_noble.webp';
+    const rawSprite = String(c.spriteKey || defaultSprite);
+    const normalizedSprite =
+      rawSprite === 'sprite_consort_tian.webp'
+        ? 'sprite_consort_noble.webp'
+        : rawSprite === 'sprite_consort_yuan.webp'
+          ? 'sprite_consort_scholar.webp'
+          : rawSprite;
+    const memories = Array.isArray(c.bedchamberMemories)
+      ? c.bedchamberMemories
+          .slice(-12)
+          .map(m => (typeof m === 'string' ? m : structuredClone(m)))
+      : [];
+    // Intentionally omit private/secret internal fields (e.g. secretPlot, hiddenAgenda) if present
+    consorts[id] = {
+      id: c.id || id,
+      name: String(c.name || id),
+      title: String(c.title || '嫔御'),
+      rankId,
+      rankTitle: String(c.rankTitle || c.title || '嫔御'),
+      clanId: c.clanId || null,
+      clanName: c.clanName || null,
+      linkedToExistingClan: Boolean(c.linkedToExistingClan),
+      favor: clamp100(Math.round(Number(c.favor ?? 60))),
+      intimacy: clamp100(Math.round(Number(c.intimacy ?? 40))),
+      jealousy: clamp100(Math.round(Number(c.jealousy ?? 15))),
+      health: clamp100(Math.round(Number(c.health ?? 84))),
+      scheming: clamp100(Math.round(Number(c.scheming ?? 35))),
+      pregnancyMonths: Math.max(0, Math.min(10, Math.round(Number(c.pregnancyMonths ?? 0)))),
+      personaArchetype: String(c.personaArchetype || 'gentle_noble'),
+      spriteKey: normalizedSprite,
+      personality: c.personality ? String(c.personality) : '',
+      bio: c.bio ? String(c.bio) : '',
+      confined: Boolean(c.confined),
+      bedchamberMemories: memories,
+    };
+  }
+  const recentChamberEvents = Array.isArray(rawHarem.recentChamberEvents)
+    ? structuredClone(rawHarem.recentChamberEvents.slice(-12))
+    : [];
+  return {
+    consorts,
+    heirs: Array.isArray(rawHarem.heirs) ? structuredClone(rawHarem.heirs) : [],
+    clanPopulation: Math.max(0, Math.round(Number(rawHarem.clanPopulation ?? 85000))),
+    annualClanStipendLoad: Math.max(0, Math.round(Number(rawHarem.annualClanStipendLoad ?? 420000))),
+    recentChamberEvents,
+  };
+}
+
 export function projectPlayerView(state, balanceConfig) {
   const fiscalCfg = balanceConfig.fiscal;
   const whisperThreshold = balanceConfig.court?.secretWhisperAuditThreshold ?? 0.38;
@@ -651,7 +716,7 @@ export function projectPlayerView(state, balanceConfig) {
     },
     militaryView: structuredClone(state.military),
     diplomacyView: projectDiplomacyView(state),
-    haremView: structuredClone(state.harem),
+    haremView: projectHaremView(state),
     chronicleView: {
       entries: structuredClone(state.chronicle.entries),
       visibleFacts: structuredClone(visibleFacts),

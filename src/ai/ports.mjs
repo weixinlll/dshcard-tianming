@@ -1,7 +1,56 @@
 import { EMERGENT_TWIST_DECK, MING_MACRO_MAP } from '../data/index.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { clamp } from '../kernel/invariants.mjs';
-import { buildAiWorldContext, buildLifestyleDramaHint } from './context-builder.mjs';
+import { buildAiWorldContext, buildLifestyleDramaHint, buildAiImperialCounsel } from './context-builder.mjs';
+
+/**
+ * Supported Narrative Styles for DSH Tavern Literary Immersion (`NARRATIVE_STYLES`)
+ */
+export const NARRATIVE_STYLES = Object.freeze({
+  chronicle: Object.freeze({
+    id: 'chronicle',
+    label: '史传古雅',
+    shortLabel: '史传',
+    promptDirective: '行文取法《明史》《资治通鉴》，凝练庄重、春秋笔法与白话对白相融，人物一言一行皆有骨力。',
+  }),
+  palace_romance: Object.freeze({
+    id: 'palace_romance',
+    label: '旖旎深宫',
+    shortLabel: '旖旎',
+    promptDirective: '行文细腻含蓄、唯美旖旎，重描红烛暖香、罗帐轻垂、眼波流转、指尖微颤与幽微醋意，写出深宫温存与心弦拉扯（保持古风雅致文学分寸）。',
+  }),
+  political_noir: Object.freeze({
+    id: 'political_noir',
+    label: '权谋冷峻',
+    shortLabel: '权谋',
+    promptDirective: '行文犀利冷冽、步步惊心，重描暗流试探、机锋言外之意、利益交换与人心鬼蜮，如明代锦衣卫密档般令人背脊生寒。',
+  }),
+  tavern_longform: Object.freeze({
+    id: 'tavern_longform',
+    label: '酒馆长文沉浸',
+    shortLabel: '长文',
+    promptDirective: '充分发挥酒馆长篇小说演绎优势！分 2~3 自然段徐徐铺陈光影环境、细微肢体神态、心理暗涌与绵密鲜活的对白（约 180~380 字），极具临场代入感。',
+  }),
+});
+
+export function resolveNarrativeStyle(styleId) {
+  return NARRATIVE_STYLES[styleId] || NARRATIVE_STYLES.chronicle;
+}
+
+export function buildStylePromptSuffix({ narrativeStyle = 'chronicle', customAuthorNote = '', hostStoryPrefix = '' } = {}) {
+  const styleSpec = resolveNarrativeStyle(narrativeStyle);
+  const parts = [];
+  const hostPrefix = String(hostStoryPrefix || '').trim().slice(0, 1800);
+  if (hostPrefix) {
+    parts.push(`【DSH酒馆本局原生设定（自动继承）】\n${hostPrefix}`);
+  }
+  parts.push(`【文风指导 · ${styleSpec.label}】${styleSpec.promptDirective}`);
+  const note = String(customAuthorNote || '').trim().slice(0, 600);
+  if (note) {
+    parts.push(`【酒馆自定义文风/作者注记（优先尊重）】${note}`);
+  }
+  return parts.join('\n');
+}
 
 /**
  * Layer 3 AI Bridge Ports & Deterministic Classical Dual-Engine Fallback
@@ -2408,9 +2457,13 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     history = [],
     playerInput = null,
     playerTone = '温言抚慰',
+    narrativeStyle = 'chronicle',
+    customAuthorNote = '',
+    hostStoryPrefix = '',
   } = context;
 
   try {
+    const styleDirective = buildStylePromptSuffix({ narrativeStyle, customAuthorNote, hostStoryPrefix });
     const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
     const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
     const ministers = Object.values(perceivedView?.courtView?.ministers || {}).map(m => ({
@@ -2437,6 +2490,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
         ? '请起戏开场：营造极具电影画面感的宋明宫廷/夜色氛围，交代对手人物的神态动作与开场暗流对白，埋下一条与当下朝局/后宫/国库/九边相关的伏笔，并给出 3~4 个性格迥异的帝王抉择条。'
         : `皇帝刚以【${playerTone}】之态说道/做出：「${playerInput || '静观其变'}」。请顺着前情对话与当前信任(${trust})/戒心(${fear})/场势(${tension})紧扣角色心理自然接戏，让剧情明显递进！${shouldWrapSoon ? '本幕已至高潮收尾，请给出震撼收官并设 concluded: true 与 conclusionSummary（起居注结语）。' : '请延续悬念并给出 3~4 个新的推进抉择。'}`,
       '严格要求：100% 优雅明代古风白话/文言融合，严禁出现任何英文术语或现代出戏词汇！',
+      styleDirective,
       '必须严格返回纯 JSON 对象（不要 Markdown 代码块）：',
       '{"title":"8~16字诗意剧目名","npcSpeech":"70~180字对手人物生动对白","stageDirection":"30~75字神态动作与光影场景描写","partnerMood":"4字神态微标如惶恐叩首/眸光微闪/含泪拉袖/微醺吐真","innerThought":"35~85字该人物此时未说出口的真实内心独白与算计","trustDelta":-15..15,"fearDelta":-15..15,"tensionDelta":-15..15,"choices":[{"id":"ch1","stanceTag":"温言|天威|权术|试探|亮出龙佩","tone":"温言抚慰|拍案震怒|笑里藏刀|随性戏谑","label":"14~32字抉择文案","previewHint":"8~16字后果暗示"}],"worldEffectsSummary":["劳心 -8","..."],"safeOps":[...],"concluded":false,"conclusionSummary":null,"followUpMemorial":null}',
       'safeOps 仅限使用安全有界指令（且只用给定真实ID）：APPLY_EMPEROR_DELTA, APPLY_FISCAL_OUTCOME, SHIFT_COURT_FACTION, APPLY_HAREM_TWIST, APPLY_STRATA_SHOCK, BOOST_GARRISON_MORALE, DISPATCH_JINYIWEI_INVESTIGATION, TIGHTEN_AUDIT_SWEEP, SIGN_FRONTIER_TRUCE, DREDGE_GRAND_CANAL, RESETTLE_VAGRANTS, TUTOR_IMPERIAL_HEIR。',
@@ -3537,3 +3591,193 @@ export async function polishTempleVerdictComment(verdict, perceivedView, agent =
   }
   return verdict.historianVerdict || '';
 }
+
+/**
+ * Rich Literary Chamber Intimacy Scene Generator (`composeHaremChamberScene`)
+ * Powers `HAREM_CHAMBER_INTIMATE` — safe, lush, evocative Song-Ming classical romance prose
+ * supporting all 4 DSH Tavern `narrativeStyle` modes + `customAuthorNote` LLM passthrough.
+ */
+const CHAMBER_ACTION_LABELS = Object.freeze({
+  bathe: '赐浴更衣',
+  bedchamber: '红帐侍寝',
+  wine: '合卺微醺',
+  gift: '赏赐珠翠',
+  promote: '晋封位分',
+  pillow_talk: '枕边密语',
+  cold_palace: '禁足冷宫',
+});
+
+export async function composeHaremChamberScene(
+  {
+    consort,
+    action = 'wine',
+    perceivedView,
+    narrativeStyle = 'palace_romance',
+    customAuthorNote = '',
+    hostStoryPrefix = '',
+    playerNote = '',
+    outcomeMeta = {},
+    gameId = 'local',
+  } = {},
+  agent = null,
+  acceptAgent = null
+) {
+  const actionLabel = CHAMBER_ACTION_LABELS[action] || '夜召侍奉';
+  const consortName = consort?.name || '六宫佳人';
+  const consortTitle = consort?.title || '宫妃';
+  const archetype = consort?.personaArchetype || '';
+  const ctx = buildAiWorldContext(perceivedView, { viewerRole: 'consort', consortId: consort?.id });
+  const styleSpec = resolveNarrativeStyle(narrativeStyle);
+  const styleDirective = buildStylePromptSuffix({ narrativeStyle, customAuthorNote, hostStoryPrefix });
+
+  if (typeof agent === 'function') {
+    try {
+      const system = [
+        `你是《天命·山河》酒馆正剧作家。天子今夜于深宫召见${consortTitle}·${consortName}（人设：${consort?.bio || '蕙质兰心'}，当前恩宠 ${consort?.favor ?? 70}，醋意 ${consort?.jealousy ?? 20}，情愫 ${consort?.intimacy ?? 50}），举行【${actionLabel}】。`,
+        playerNote ? `天子亲口言语/心意：「${String(playerNote).trim().slice(0, 140)}」` : '',
+        styleDirective,
+        '要求：纯中文古风唯美文学描写（红烛、暖香、眼波、绸帐、轻语与前朝暗涌），切合酒馆沉浸长文气质，严禁露骨色情或英文术语！',
+        '严格返回纯 JSON（不要 Markdown）：',
+        '{"headline":"6~14字诗意回题","narrative":"120~320字两到三段极具画面感与人物心理的宫闱正剧描写","whisperLine":"30~80字妃嫔凑耳轻吐的真情或前朝枕边风","partnerMood":"4字神态","memoryQuote":"12~26字值得记住的枕边话","foreshadowTitle":"可选前朝暗线短名或null","foreshadowSummary":"可选暗线简述或null"}',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await agent({
+        id: `${gameId}:harem-chamber:${consort?.id || 'consort'}:${action}`,
+        system,
+        prompt: JSON.stringify({
+          action,
+          actionLabel,
+          outcomeMeta,
+          digest: ctx.digest,
+          npcMemory: ctx.npcMemory,
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (parsed && typeof parsed.narrative === 'string' && parsed.narrative.trim().length >= 12) {
+        acceptAgent?.(response);
+        return {
+          headline: String(parsed.headline || `${actionLabel} · ${consortName}`).trim().slice(0, 48),
+          narrative: parsed.narrative.trim().slice(0, 1200),
+          whisperLine: String(parsed.whisperLine || '陛下万望保重龙体，妾身愿常伴君侧。').trim().slice(0, 220),
+          partnerMood: String(parsed.partnerMood || '含情垂眸').trim().slice(0, 12),
+          memoryQuote: String(parsed.memoryQuote || `${actionLabel}之夜，深宫灯暖`).trim().slice(0, 48),
+          foreshadow:
+            parsed.foreshadowTitle && parsed.foreshadowSummary
+              ? {
+                  title: String(parsed.foreshadowTitle).trim().slice(0, 28),
+                  sourceVenue: `椒房 · ${consortName}`,
+                  seedSummary: String(parsed.foreshadowSummary).trim().slice(0, 120),
+                  ownerName: consortName,
+                  dueInDays: 2,
+                  severity: 'medium',
+                }
+              : null,
+          styleLabel: styleSpec.label,
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to rich classical offline prose
+    }
+  }
+
+  const dancerFlair = archetype === 'exotic_dancer'
+    ? '腕间金铃随呼吸发出极轻的清响，西域郁金香混着龙涎幽雾氤氲满室。'
+    : '发间步摇随烛影轻轻摇曳，沉水香雾漫过青玉屏风与描金窗棂。';
+  const noteEcho = playerNote ? `听闻圣上亲口低语「${String(playerNote).trim().slice(0, 28)}」，她眸光倏然一颤。` : '';
+
+  const offlineMap = {
+    bathe: {
+      headline: `香汤赐浴 · ${consortName}暖烟解倦`,
+      partnerMood: '羞赧温顺',
+      narrative:
+        `偏殿温池升起淡淡艾草与玫瑰水汽，铜鹤香炉青烟如缕，将白日朝堂上的剑拔弩张尽数隔在朱门之外。${dancerFlair}${noteEcho}\n\n` +
+        `${consortName}亲手绞了温热丝帕轻拭天子眉宇间的疲倦，素手微微发抖，眼底映着跳跃的红烛微光，既像畏惧天威，又藏着几分难掩的依恋。一池暖水洗尽龙袍风尘，只余君妃轻声呢喃。`,
+      whisperLine: '白日里六部那些吵嚷话听得奴家都心疼陛下，今夜便让温汤化去万机劳瘁罢。',
+      memoryQuote: `赐浴暖烟间，${consortName}轻拭圣眉`,
+    },
+    bedchamber: {
+      headline: `红帐春暖 · ${consortName}秉烛承恩`,
+      partnerMood: '含情脉脉',
+      narrative:
+        `宫漏滴至二更，窗外雪意渐深，殿内绯色鲛绡罗帐却缓缓垂落，只漏入一缕柔和的鎏金烛晕。${dancerFlair}${noteEcho}\n\n` +
+        `${consortName}倚于绣龙软枕之畔，青丝如墨散落肩头，呼吸清浅温热。她抬眸望进天子深邃眼底，悄然褪去平日六宫端肃的礼数，将一腔柔情尽数交付这深宫长夜；直至五更鼓角隐隐响起，帐中沉香犹温。`,
+      whisperLine: '外头都传君心难测，妾身只盼今夜这一盏烛火，能让陛下记得这红帐里的一片真心。',
+      memoryQuote: `红帐长夜，与${consortName}执手同眠`,
+    },
+    wine: {
+      headline: `合卺微醺 · ${consortName}浅醉吐真`,
+      partnerMood: '微醺柔媚',
+      narrative:
+        `白玉小案上设着两盏青花暖酒与蜜渍梅果，炉上炭火噼啪作响。${dancerFlair}${noteEcho}\n\n` +
+        `酒过三巡，${consortName}双颊染起一层极艳的晚霞微红，眼神渐渐氤氲水汽。她举杯与天子轻碰玉沿，声音软得像三月的春雪化水，平日藏在心底的几分酸意与牵挂，此刻俱随酒香一点点流淌出来。`,
+      whisperLine: '陛下……酒入愁肠化作几分真心？前日您去别宫时，妾身这盏灯可一直亮到了三更呢。',
+      memoryQuote: `合卺微醺，听${consortName}笑嗔醋意`,
+    },
+    gift: {
+      headline: `恩赏珠翠 · ${consortName}盈盈谢恩`,
+      partnerMood: '明艳动容',
+      narrative:
+        `司礼内侍捧着朱漆描金匣跪呈御前，掀开红绫，里头一柄点翠衔珠凤钗与南洋东珠在灯火下流转华彩。${dancerFlair}${noteEcho}\n\n` +
+        `${consortName}凝视御赐珍宝良久，盈盈下拜时袖角拂过青砖微响。比起珠翠本身，她更欣喜天子还记得她随口提过的心愿，抬起头时眼角已泛起一丝温润光华。`,
+      whisperLine: '这份珠翠妾身定仔细珍藏；若宫中姐妹问起，妾身只说是陛下怜恤宫寒。',
+      memoryQuote: `御赐东珠步摇，${consortName}心花怒放`,
+    },
+    promote: {
+      headline: `丹书晋封 · ${consortName}荣升${consort?.title || '新位'}`,
+      partnerMood: '端庄欣慰',
+      narrative:
+        `礼部金册展开，朱砂御印落下那一刻，殿外宫灯齐明、丝竹清越。${dancerFlair}${noteEcho}\n\n` +
+        `${consortName}身着新赐锦绣礼服缓步登阶，眉眼间既添了三分母仪气度，又在望向天子时瞬间融回一汪春水。六宫上下尽皆屏息行礼，暗中盘算着前朝与后宫的新一轮风云消长。`,
+      whisperLine: '位分愈高，风浪愈大。妾身誓以这份荣宠为陛下稳住六宫、绝不令外戚生乱！',
+      memoryQuote: `金册晋封${consortName}，六宫侧目`,
+    },
+    pillow_talk: {
+      headline: `枕边密语 · ${consortName}暗透前朝`,
+      partnerMood: '压声献策',
+      narrative:
+        `红烛燃去半寸，殿中再无一名值夜内侍。${consortName}半敛长睫凑近天子耳畔，呼出的暖气带着淡淡梅花茶香，字字却直击前朝最隐秘的要害。${dancerFlair}${noteEcho}\n\n` +
+        `她说得不疾不徐，既顾及六宫体面，又将外朝几位重臣私下传递的银票与盐引暗线悄然点破。原来深宫锦帐从来不只是温柔乡，亦是九重紫禁最敏锐的耳目之地。`,
+      whisperLine: '前儿个宫外递进来的家书里提了一嘴：江南盐商与京中勋贵近日夜夜密会，陛下可要多留个心眼！',
+      memoryQuote: `枕边低语，${consortName}暗陈前朝秘辛`,
+      foreshadow: {
+        title: `${consortName}枕边所泄暗线`,
+        sourceVenue: `椒房 · ${consortName}`,
+        seedSummary: `${consortName}于枕边悄悄透出江南盐商与外戚私会的消息，数日后或有连环密折呈上御案。`,
+        ownerName: consortName,
+        dueInDays: 2,
+        severity: 'high',
+      },
+    },
+    cold_palace: {
+      headline: `冷雨敲阶 · 传旨禁足${consortName}`,
+      partnerMood: '惨然失色',
+      narrative:
+        `一纸冷峻朱谕送抵宫门，廊下宫灯瞬间熄灭半数。${noteEcho}\n\n` +
+        `${consortName}闻旨瞬间如坠冰窟，手中茶盏倾覆在锦裙之上，却不敢发出半分哭声。门扉轰然阖上，留她在寂冷深院中独听夜雨滴阶；而宫墙之外，同宗外戚已闻风如惊弓之鸟。`,
+      whisperLine: '臣妾自省其身……唯求陛下念及昔日一丝微情，莫要迁怒于寒微无辜之人。',
+      memoryQuote: `冷宫禁足，${consortName}独泣长夜`,
+    },
+  };
+
+  const picked = offlineMap[action] || offlineMap.wine;
+  const extendedEnding =
+    narrativeStyle === 'tavern_longform'
+      ? `\n\n窗外更鼓悠远，宫墙之外便是千家万户与万里河山。这一刻暂卸冠冕重压的天子，却在眉眼温存间愈发看清了这座巨大紫禁城里情义、野心与天命的纠缠。`
+      : '';
+
+  return {
+    headline: picked.headline,
+    narrative: picked.narrative + extendedEnding,
+    whisperLine: picked.whisperLine,
+    partnerMood: picked.partnerMood,
+    memoryQuote: picked.memoryQuote,
+    foreshadow: picked.foreshadow || null,
+    styleLabel: styleSpec.label,
+    source: 'offline_romance',
+  };
+}
+
+export { buildAiImperialCounsel };
