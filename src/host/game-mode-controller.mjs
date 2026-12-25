@@ -1,6 +1,6 @@
 import { createTianmingEngine } from './create-engine.mjs';
 import { dispatchPlayerIntent } from '../ai/intent-router.mjs';
-import { interpretFreeformEdictOffline } from '../ai/ports.mjs';
+import { interpretFreeformEdictOffline, normalizeDshAgentId } from '../ai/ports.mjs';
 
 /**
  * Layer 4b DSH Tavern `gameMode` Host Controller (`imperial-chronicle`)
@@ -165,7 +165,7 @@ export function createGameModeController({
       return formatForegroundSummary(data);
     },
 
-    async advance({ gameId, state, input, signal, agent, acceptAgent }) {
+    async advance({ gameId, state, input, signal, agent, acceptAgent, modelText }) {
       if (signal?.aborted) {
         throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
       }
@@ -200,14 +200,82 @@ export function createGameModeController({
         throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
       }
       const hostStoryPrefix = prefixChunks.join('\n\n').slice(0, 3800);
+
+      // Strict DSH Tavern v8 adapter:
+      // 1. Enforces `keyPattern = /^[a-z][a-z0-9._-]{0,63}$/` on every call id.
+      // 2. Routes stateless calls with explicit `selection` to native `modelText(...)` (true Dual-Model Routing).
+      // 3. Only forwards `acceptAgent(res)` for conversational `agent({ ..., conversation })` turns,
+      //    preventing DSH's `Error('玩法角色回复不属于当前历史')` on stateless / modelText responses.
+      const conversationalResults = new WeakSet();
+      const hasHostAi = typeof agent === 'function' || typeof modelText === 'function';
+      const adaptedAgent = hasHostAi
+        ? async callArgs => {
+            const safeId = normalizeDshAgentId(
+              callArgs?.id,
+              callArgs?.conversation ? 'persona' : 'logic'
+            );
+            const system = String(callArgs?.system || '');
+            const prompt = String(callArgs?.prompt || '');
+            const onText = typeof callArgs?.onText === 'function' ? callArgs.onText : undefined;
+
+            if (callArgs?.conversation && typeof agent === 'function') {
+              const res = await agent({
+                id: safeId,
+                system,
+                prompt,
+                conversation: callArgs.conversation,
+                ...(onText ? { onText } : {}),
+              });
+              if (res && typeof res === 'object') conversationalResults.add(res);
+              return res;
+            }
+
+            if (
+              callArgs?.selection &&
+              callArgs.selection.provider &&
+              callArgs.selection.model &&
+              typeof modelText === 'function'
+            ) {
+              return await modelText({
+                id: safeId,
+                selection: callArgs.selection,
+                system,
+                prompt,
+                ...(onText ? { onText } : {}),
+              });
+            }
+
+            if (typeof agent === 'function') {
+              return await agent({
+                id: safeId,
+                system,
+                prompt,
+                ...(onText ? { onText } : {}),
+              });
+            }
+
+            return null;
+          }
+        : null;
+
+      const adaptedAcceptAgent =
+        typeof acceptAgent === 'function'
+          ? response => {
+              if (response && typeof response === 'object' && conversationalResults.has(response)) {
+                return acceptAgent(response);
+              }
+              return undefined;
+            }
+          : null;
+
       const result = await dispatchPlayerIntent({
         engine,
         state,
         intent: input,
         gameId: gameId || 'dsh-game',
         signal,
-        agent,
-        acceptAgent,
+        agent: adaptedAgent,
+        acceptAgent: adaptedAcceptAgent,
         useConversation,
         hostStoryPrefix,
       });

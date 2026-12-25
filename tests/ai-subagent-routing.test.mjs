@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createTianmingEngine } from '../src/host/create-engine.mjs';
 import { dispatchPlayerIntent, INTENT_KINDS } from '../src/ai/intent-router.mjs';
+import { DSH_AGENT_ID_PATTERN } from '../src/ai/ports.mjs';
 import { apply as applyDshPlugin, extractTavernPresetPrompt } from '../src/host/dsh-plugin-index.mjs';
 
 test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & Unshackled Pure-Prose Longform', async () => {
@@ -42,8 +43,9 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   const calls = [];
   let acceptedCount = 0;
   const mockAgent = async callArgs => {
+    assert.match(callArgs.id, DSH_AGENT_ID_PATTERN, `Agent id must satisfy DSH keyPattern: ${callArgs.id}`);
     calls.push(callArgs);
-    if (callArgs.id.endsWith(':scene-extractor')) {
+    if (callArgs.id === 'scene-extractor') {
       return {
         text: JSON.stringify({
           partnerMood: '情动微醺',
@@ -60,7 +62,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
         }),
       };
     }
-    if (callArgs.id.endsWith(':golden-hall-debate')) {
+    if (callArgs.id === 'golden-hall-debate') {
       return {
         text: JSON.stringify({
           speeches: [
@@ -99,11 +101,11 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   });
   state = audRes.state;
   const audCall = calls[0];
-  assert.equal(audCall.id, `${gameId}:20261225:persona:c_empress_zhou`);
+  assert.equal(audCall.id, 'persona.c_empress_zhou');
   assert.equal(audCall.conversation?.selection?.model, 'claude-sonnet-4');
   assert.match(audCall.system, /酒馆私设/);
 
-  // 3b. Harem Bedchamber Intimacy with Empress Zhou -> SAME persona:c_empress_zhou + auto-opens In-Card Theater!
+  // 3b. Harem Bedchamber Intimacy with Empress Zhou -> SAME persona.c_empress_zhou + auto-opens In-Card Theater!
   const haremRes = await dispatchPlayerIntent({
     engine,
     state,
@@ -119,9 +121,9 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   state = haremRes.state;
   const haremWriterCall = calls[1];
   const haremExtractorCall = calls[2];
-  assert.equal(haremWriterCall.id, `${gameId}:20261225:persona:c_empress_zhou`);
+  assert.equal(haremWriterCall.id, 'persona.c_empress_zhou');
   assert.equal(haremWriterCall.conversation?.selection?.model, 'claude-sonnet-4');
-  assert.equal(haremExtractorCall.id, `${gameId}:scene-extractor`);
+  assert.equal(haremExtractorCall.id, 'scene-extractor');
   assert.equal(haremExtractorCall.selection?.model, 'gemini-2.5-flash');
   assert.equal(haremRes.chamberScene.source, 'llm');
   assert.match(haremRes.chamberScene.narrative, /鲛绡罗帐/);
@@ -146,7 +148,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   });
   state = contRes.state;
   assert.ok(state.emperor.activeScene.npcSpeech.length > active.npcSpeech.length, 'Continue should append new prose');
-  assert.equal(calls[3].id, `${gameId}:20261225:persona:c_empress_zhou`);
+  assert.equal(calls[3].id, 'persona.c_empress_zhou');
 
   const regenRes = await dispatchPlayerIntent({
     engine,
@@ -192,7 +194,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
     intent: { kind: INTENT_KINDS.CONVENE_COURT_DEBATE, payload: { topic: '清查太仓筹措边饷' } },
   });
   state = debRes.state;
-  const debateCall = calls.find(c => c.id === `${gameId}:golden-hall-debate`);
+  const debateCall = calls.find(c => c.id === 'golden-hall-debate');
   assert.ok(debateCall);
   assert.equal(debateCall.selection?.model, 'gemini-2.5-flash');
   assert.ok(acceptedCount >= 5);

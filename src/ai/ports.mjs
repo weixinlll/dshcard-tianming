@@ -116,9 +116,54 @@ export function resolveTrackSelection(aiConfig, track = 'logic') {
   return reasoningEffort ? { provider, model, reasoningEffort } : { provider, model };
 }
 
+export const DSH_AGENT_ID_PATTERN = /^[a-z][a-z0-9._-]{0,63}$/;
+
+function shortStableSlug(raw) {
+  const str = String(raw || '');
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i += 1) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(36);
+}
+
+/**
+ * Normalizes any logical agent identifier into DSH Tavern v8's strict `keyPattern`
+ * (`/^[a-z][a-z0-9._-]{0,63}$/`). DSH already namespaces actors per `gameId`, so
+ * leading `${gameId}:` prefixes are stripped while preserving semantic suffixes.
+ */
+export function normalizeDshAgentId(raw, prefix = 'tm') {
+  const safePrefix =
+    String(prefix || 'tm')
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '')
+      .replace(/^[^a-z]+/, '')
+      .slice(0, 12) || 'tm';
+  const text = String(raw || '').trim();
+  const segments = text.includes(':')
+    ? text.split(':').map(s => s.trim()).filter(Boolean)
+    : [text];
+  const bodyRaw = segments.length > 1 ? segments.slice(1).join('.') : segments[0] || '';
+  let cleaned = bodyRaw
+    .toLowerCase()
+    .replace(/[^a-z0-9._-]+/g, '-')
+    .replace(/\.{2,}/g, '.')
+    .replace(/-{2,}/g, '-')
+    .replace(/^[._-]+|[._-]+$/g, '');
+  if (!cleaned) cleaned = `${safePrefix}.${shortStableSlug(text || 'agent')}`;
+  if (!/^[a-z]/.test(cleaned)) cleaned = `${safePrefix}.${cleaned}`;
+  if (cleaned.length > 64) {
+    const hash = shortStableSlug(text);
+    const maxHead = Math.max(1, 64 - hash.length - 1);
+    cleaned = `${cleaned.slice(0, maxHead).replace(/[._-]+$/, '')}.${hash}`;
+  }
+  return DSH_AGENT_ID_PATTERN.test(cleaned) ? cleaned : `${safePrefix}.${shortStableSlug(text)}`;
+}
+
 export function buildLogicCallArgs({ id, system, prompt, aiConfig = null } = {}) {
   const selection = resolveTrackSelection(aiConfig, 'logic');
-  const args = { id, system, prompt };
+  const args = { id: normalizeDshAgentId(id, 'logic'), system, prompt };
   if (selection) args.selection = selection;
   return args;
 }
@@ -135,18 +180,25 @@ export function buildPersonaCallArgs({
   useConversation = false,
   aiConfig = null,
 } = {}) {
-  const safePersonId = String(personId || 'anon').trim().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 48) || 'anon';
+  const safePersonId =
+    String(personId || 'anon')
+      .trim()
+      .replace(/[^a-zA-Z0-9._-]/g, '_')
+      .replace(/^[_.-]+|[_.-]+$/g, '')
+      .slice(0, 48) || shortStableSlug(`${personName}:${roleTitle}`);
   const selection = resolveTrackSelection(aiConfig, 'writer');
   const args = {
-    id: `${gameId}:${seed}:persona:${safePersonId}`,
+    id: normalizeDshAgentId(`persona.${safePersonId}`, 'persona'),
     system,
     prompt,
   };
   if (useConversation) {
+    const safeTitle = `${roleTitle || '宫中人物'}·${personName || '近臣'}`.trim().slice(0, 120) || '紫禁人物';
+    const safeChapter = String(chapter || '紫禁春秋').trim().slice(0, 120) || '紫禁春秋';
     const conv = {
-      title: `${roleTitle}·${personName}`.slice(0, 120),
-      chapter: String(chapter || '紫禁春秋').slice(0, 120),
-      compactionPrompt: `保留${roleTitle}${personName}与天子之间所有关键对话、亲密与恩怨转折、暗中承诺、知晓的前朝秘闻与当前心理态度，略去重复景物。`,
+      title: safeTitle,
+      chapter: safeChapter,
+      compactionPrompt: `保留${roleTitle || '宫中人物'}${personName || '近臣'}与天子之间所有关键对话、亲密与恩怨转折、暗中承诺、知晓的前朝秘闻与当前心理态度，略去重复景物。`,
     };
     if (selection) conv.selection = selection;
     args.conversation = conv;
@@ -162,6 +214,10 @@ export async function invokeAgentWithTimeout(agent, callArgs, timeoutMs = 38000)
   if (signal?.aborted) {
     throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
   }
+  const normalizedArgs =
+    callArgs && typeof callArgs === 'object' && callArgs.id
+      ? { ...callArgs, id: normalizeDshAgentId(callArgs.id, callArgs.conversation ? 'persona' : 'logic') }
+      : callArgs;
   let timer = null;
   let onAbort = null;
   try {
@@ -174,7 +230,7 @@ export async function invokeAgentWithTimeout(agent, callArgs, timeoutMs = 38000)
         signal.addEventListener('abort', onAbort, { once: true });
       }
     });
-    const agentPromise = Promise.resolve().then(() => agent(callArgs));
+    const agentPromise = Promise.resolve().then(() => agent(normalizedArgs));
     // Neutralize late rejections after timeout/abort so Node host never sees UnhandledPromiseRejection
     agentPromise.catch(() => {});
     return await Promise.race([agentPromise, racePromise]);
@@ -3335,7 +3391,7 @@ export async function composeImperialDream(
       ].join('\n');
       const dreamSelection = resolveTrackSelection(aiConfig || perceivedView?.emperorView?.aiConfig, 'writer');
       const dreamCall = {
-        id: `${gameId}:imperial-sleep-dream`,
+        id: normalizeDshAgentId('imperial-sleep-dream', 'dream'),
         system,
         prompt: JSON.stringify({
           digest,

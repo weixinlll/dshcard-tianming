@@ -748,13 +748,17 @@ export const EmperorPersonaModule = Object.freeze({
           ...cur,
           ...patch,
           writerSelection:
-            patch.writerSelection && typeof patch.writerSelection === 'object'
-              ? { ...cur.writerSelection, ...patch.writerSelection }
-              : cur.writerSelection,
+            patch.writerSelection === null
+              ? { provider: '', model: '', reasoningEffort: '' }
+              : patch.writerSelection && typeof patch.writerSelection === 'object'
+                ? { ...cur.writerSelection, ...patch.writerSelection }
+                : cur.writerSelection,
           logicSelection:
-            patch.logicSelection && typeof patch.logicSelection === 'object'
-              ? { ...cur.logicSelection, ...patch.logicSelection }
-              : cur.logicSelection,
+            patch.logicSelection === null
+              ? { provider: '', model: '', reasoningEffort: '' }
+              : patch.logicSelection && typeof patch.logicSelection === 'object'
+                ? { ...cur.logicSelection, ...patch.logicSelection }
+                : cur.logicSelection,
         });
         return {
           slicePatches: { emperor },
@@ -1126,6 +1130,7 @@ export const EmperorPersonaModule = Object.freeze({
           echoes,
           dayNumber: prevDay,
           aiTag: String(rawDream?.aiTag || tpl.aiTag || '梦兆回响').slice(0, 16),
+          source: String(rawDream?.source || 'offline').slice(0, 24),
           dueThreadTitles: dueThreads.map(t => t.title).slice(0, 3),
         };
 
