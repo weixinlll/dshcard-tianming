@@ -1,0 +1,866 @@
+{
+  "version": "1.0.0",
+  "dayPhases": {
+    "dawn_wake": {
+      "id": "dawn_wake",
+      "order": 0,
+      "label": "卯辰·晨起漱盥",
+      "shortLabel": "卯辰·晨起",
+      "title": "卯辰·晨起漱盥",
+      "subtitle": "乾清晨曦，呈茶问象",
+      "atmosphere": "暖金曙光",
+      "backdropKey": "bg_14_imperial_morning_chamber.jpg"
+    },
+    "morning_court": {
+      "id": "morning_court",
+      "order": 1,
+      "label": "巳时·早朝理政",
+      "shortLabel": "巳时·早朝",
+      "title": "巳时·早朝理政",
+      "subtitle": "百官伏阙，御案批红",
+      "atmosphere": "清墨晨曦",
+      "backdropKey": "bg_01_ink_map.jpg"
+    },
+    "midday_rest": {
+      "id": "midday_rest",
+      "order": 2,
+      "label": "午未·午膳经筵",
+      "shortLabel": "午未·午膳",
+      "title": "午未·午膳经筵",
+      "subtitle": "传膳赏菜，文华展卷",
+      "atmosphere": "雕窗明琥珀",
+      "backdropKey": "bg_07_warm_pavilion.jpg"
+    },
+    "after_court": {
+      "id": "after_court",
+      "order": 3,
+      "label": "申酉·退朝燕居",
+      "shortLabel": "申酉·退朝",
+      "title": "申酉·退朝燕居",
+      "subtitle": "罢朝更衣，太液听风",
+      "atmosphere": "暖金暮色",
+      "backdropKey": "bg_11_after_court_palace.jpg"
+    },
+    "palace_night": {
+      "id": "palace_night",
+      "order": 4,
+      "label": "戌亥子·夜宴安寝",
+      "shortLabel": "戌亥·夜色",
+      "title": "戌亥子·夜宴安寝",
+      "subtitle": "红灯夜宴，微服入梦",
+      "atmosphere": "宫灯幽夜",
+      "backdropKey": "bg_13_palace_banquet_night.jpg"
+    }
+  },
+  "talentsMeta": [
+    {
+      "key": "statecraft",
+      "label": "帝王心术",
+      "shortLabel": "心术",
+      "description": "洞幽烛微、察言观色、制衡朝堂之机锋"
+    },
+    {
+      "key": "learning",
+      "label": "圣学文采",
+      "shortLabel": "圣学",
+      "description": "经史典籍、翰墨琴律、折冲词令之修养"
+    },
+    {
+      "key": "martial",
+      "label": "弓马武略",
+      "shortLabel": "武略",
+      "description": "骑射勇武、阅兵知兵、震慑九边之英气"
+    },
+    {
+      "key": "mysticism",
+      "label": "玄修格物",
+      "shortLabel": "玄修",
+      "description": "观星历算、丹道养生、穷理格物之玄思"
+    }
+  ],
+  "moodStates": {
+    "沉稳": "神色渊渟，喜怒不形于色",
+    "愉悦": "眉目舒展，颇有得色",
+    "雅致": "清兴勃发，寄情山水丝竹",
+    "豪迈": "意气风发，顾盼生威",
+    "清朗": "胸怀澄澈，文思泉涌",
+    "深沉": "眸光幽晦，权衡万机",
+    "温润": "神情柔和，暂忘朝堂纷扰",
+    "玄静": "心境空明，俯仰天地星辰",
+    "明察": "耳目清明，洞悉市井隐情",
+    "威怒": "天颜肃穆，隐含雷霆之势",
+    "忧勤": "眉头微锁，系念社稷民生",
+    "倦怠": "眉宇带疲，批折过劳伤神"
+  },
+  "personaTitles": [
+    {
+      "id": "diligent_ruler",
+      "title": "勤政新君",
+      "tagline": "初登大宝，励精图治",
+      "description": "日理万机，宵衣旰食，力挽大厦于将倾。"
+    },
+    {
+      "id": "iron_hegemon",
+      "title": "铁腕雄主",
+      "tagline": "乾纲独断，震慑百司",
+      "description": "雷霆雨露皆出宸衷，朝野内外莫敢仰视。"
+    },
+    {
+      "id": "cultured_aesthete",
+      "title": "风流雅帝",
+      "tagline": "丝竹翰墨，风雅绝伦",
+      "description": "退朝寄情琴棋书画，谈笑风流自成气象。"
+    },
+    {
+      "id": "martial_emperor",
+      "title": "豹房武皇",
+      "tagline": "驰马挽弓，雄略震边",
+      "description": "亲御鞍马校试火器，尚武之风震动九边。"
+    },
+    {
+      "id": "mystic_daoist",
+      "title": "玄修道君",
+      "tagline": "青词问天，玄思格物",
+      "description": "夜观紫微兼究历算丹经，以天道参悟人事。"
+    },
+    {
+      "id": "incognito_sage",
+      "title": "微服圣君",
+      "tagline": "潜行坊市，明察秋毫",
+      "description": "轻车简从暗访闾阎，于酒肆茶坊洞见民隐。"
+    },
+    {
+      "id": "renaissance_sovereign",
+      "title": "中兴明主",
+      "tagline": "文武兼济，山河重振",
+      "description": "恩威并行、文韬武略俱臻化境，万邦仰德。"
+    },
+    {
+      "id": "weary_monarch",
+      "title": "忧勤倦主",
+      "tagline": "宵衣旰食，心力交瘁",
+      "description": "案牍劳形而无暇自宽，龙体微恙宜早调摄。"
+    },
+    {
+      "id": "inner_palace_devotee",
+      "title": "深宫眷主",
+      "tagline": "春宵苦短，独恋椒房",
+      "description": "流连内苑红袖添香，外朝政事尽托近侍票拟。"
+    },
+    {
+      "id": "wanli_recluse",
+      "title": "万历垂拱",
+      "tagline": "深居静摄，以静制动",
+      "description": "不复亲临午门早朝，偏于深宫暗控大权、令百官互衡。"
+    },
+    {
+      "id": "carefree_rake",
+      "title": "怠政浪子",
+      "tagline": "放浪形骸，纵意山河",
+      "description": "厌倦礼法早朝与腐儒空谈，专好微服寻乐、骑射夜宴。"
+    },
+    {
+      "id": "unfettered_monarch",
+      "title": "逍遥圣君",
+      "tagline": "率性而为，恩威自如",
+      "description": "不受成规时辰拘束，该理政时雷霆万钧，该逸游时酣畅淋漓。"
+    }
+  ],
+  "venues": [
+    {
+      "id": "morning_toilette",
+      "title": "乾清晨起漱盥",
+      "shortTitle": "晨起漱盥",
+      "subtitle": "乾清晨曦 · 呈茶问象",
+      "sealBadge": "晨起",
+      "poeticLine": "铜漏初歇霞满殿，一盏龙井启新朝。",
+      "description": "卯辰时分自龙帐醒来，听贴身老内侍禀告昨夜宫内外细事、钦天监晴雨天象，自择早膳口味与今日先见何人。",
+      "backdropKey": "bg_14_imperial_morning_chamber.jpg",
+      "preferredPhase": "dawn_wake",
+      "phaseTag": "晨起漱盥",
+      "energyCost": 0,
+      "selectablePartnerKind": null,
+      "partnerHint": "司礼监贴身老内侍王承恩与尚膳监内官候驾",
+      "primaryTalent": "statecraft",
+      "primaryTalentLabel": "帝王心术",
+      "effectPreview": "精力不减 · 劳心 -6 · 龙体 +2 · 知晓晨间私报",
+      "tags": ["dawn", "relax", "daily"],
+      "defaultDeltas": {
+        "healthDelta": 2,
+        "stressDelta": -6,
+        "prestigeDelta": 1,
+        "dreadDelta": 0,
+        "talentKey": "statecraft",
+        "talentDelta": 1,
+        "mood": "清朗"
+      },
+      "openingScenarios": [
+        {
+          "id": "dawn_tea_and_weather",
+          "title": "乾清宫晨曦呈茶闻昨夜宫门细报",
+          "premise": "卯正三刻，金黄晨光透过雕花格窗落在青砖地上。贴身老内侍轻手轻脚捧着银盆温水与一盏雨前龙井趋近御榻。",
+          "setting": "乾清宫寝殿晨曦，紫檀拔步床绛纱轻卷，铜鹤香炉初吐沉香细烟。",
+          "openingStageDirection": "老内侍躬身掀开纱帐一角，压低嗓门禀报昨夜各宫门与内阁值房的动静。",
+          "openingSpeech": "皇爷醒了？今早外头风清寒轻，尚膳监备了莲子鸡丝粥与江南酥饼。只是老奴刚听东华门值房递话，几位阁老天未亮就在待漏院低声嘀咕今日的军饷折子呢——不知皇爷先传哪样早膳，又想先召谁说话？",
+          "defaultPartnerName": "王承恩",
+          "defaultPartnerTitle": "司礼监近侍",
+          "defaultPartnerMood": "谨饬关切",
+          "defaultPortraitKey": "portrait_eunuch_seal.jpg",
+          "conditionTags": ["any"]
+        }
+      ]
+    },
+    {
+      "id": "midday_banquet",
+      "title": "午膳赏菜经筵",
+      "shortTitle": "午膳赏菜",
+      "subtitle": "尚膳暖阁 · 赐膳论心",
+      "sealBadge": "午膳",
+      "poeticLine": "玉盘珍馐分恩宠，半瓯清茗话桑麻。",
+      "description": "午未时分退入暖阁进膳，可节俭粗茶示天下以素朴，亦可将御膳一道赐予心腹阁臣或东宫皇嗣以示恩宠。",
+      "backdropKey": "bg_07_warm_pavilion.jpg",
+      "preferredPhase": "midday_rest",
+      "phaseTag": "午膳经筵",
+      "energyCost": 0,
+      "selectablePartnerKind": "minister",
+      "partnerHint": "可唤内侍候膳，或赐御菜予任意在朝大臣",
+      "primaryTalent": "learning",
+      "primaryTalentLabel": "圣学文采",
+      "effectPreview": "精力不减 · 劳心 -8 · 龙体 +3 · 圣眷与臣心皆涨",
+      "tags": ["midday", "relax", "daily"],
+      "defaultDeltas": {
+        "healthDelta": 3,
+        "stressDelta": -8,
+        "prestigeDelta": 1,
+        "dreadDelta": 0,
+        "talentKey": "learning",
+        "talentDelta": 1,
+        "mood": "温润"
+      },
+      "openingScenarios": [
+        {
+          "id": "midday_imperial_kitchen",
+          "title": "尚膳监呈午膳并赐菜试探臣心",
+          "premise": "午时阳光斜照文华暖阁，花梨木八仙桌上排开四菜一汤：青蔬豆腐、江南清蒸鲈鱼、御制参鸡汤与粟米蒸饭，热气腾腾。",
+          "setting": "文华东暖阁，雕窗明琥珀光影，茶烟袅袅，午后喧嚣尽隔于红墙之外。",
+          "openingStageDirection": "大臣受召侍立案侧，望着御桌上极为清简的几样菜色，神色间微微动容。",
+          "openingSpeech": "臣闻九边将士尚啃麦饼，陛下贵为九五之尊，午膳却如此节俭素朴……臣替天下百姓叩谢皇上仁德！不知陛下特留臣在暖阁用膳，可是有紧要心腹话要吩咐？",
+          "defaultPartnerName": "毕自严",
+          "defaultPartnerTitle": "户部尚书",
+          "defaultPartnerMood": "感佩敬畏",
+          "defaultPortraitKey": "portrait_revenue_scholar.jpg",
+          "conditionTags": ["any"]
+        }
+      ]
+    },
+    {
+      "id": "imperial_garden",
+      "title": "御花园听琴",
+      "shortTitle": "御园听琴",
+      "subtitle": "太液池畔 · 暮云听曲",
+      "sealBadge": "听琴",
+      "poeticLine": "疏竹清风拂玉轸，一曲流水涤尘劳。",
+      "description": "退朝卸去翼善冠，漫步御花园万春亭畔，听宫乐名手抚七弦古琴，或偶遇散步后妃与老内侍闲话宫中轶事。",
+      "backdropKey": "bg_11_after_court_palace.jpg",
+      "preferredPhase": "after_court",
+      "phaseTag": "暮色燕居",
+      "energyCost": 1,
+      "selectablePartnerKind": null,
+      "partnerHint": "御园偶遇宫乐名师、近侍或散心后妃",
+      "primaryTalent": "learning",
+      "primaryTalentLabel": "圣学文采",
+      "effectPreview": "劳心 -14 · 圣学 +3 · 龙体 +3",
+      "tags": ["relax", "arts", "palace"],
+      "defaultDeltas": {
+        "healthDelta": 3,
+        "stressDelta": -14,
+        "prestigeDelta": 2,
+        "dreadDelta": 0,
+        "talentKey": "learning",
+        "talentDelta": 3,
+        "mood": "雅致"
+      },
+      "openingScenarios": [
+        {
+          "id": "garden_guqin_rain",
+          "title": "万春亭微雨听《平沙落雁》",
+          "premise": "暮色将至，细雨轻敲琉璃瓦。教坊司供奉女官正于回廊试调一张宋代仲尼式古琴，见天子轻步独来，慌忙欲收弦伏地。",
+          "setting": "御花园万春亭，雨丝斜织，池荷浮香，檐下两盏纱灯初明。",
+          "openingStageDirection": "琴声戛然而止，余韵犹在梁间回荡，她提裙起身，指尖尚带一丝松香微颤。",
+          "openingSpeech": "奴婢不知圣驾临园，唐突天听，死罪死罪！此曲《平沙落雁》方奏至半阕，尾音尚带几分萧瑟，恐扰万岁清兴……",
+          "defaultPartnerName": "沈清韵",
+          "defaultPartnerTitle": "教坊司司乐女官",
+          "defaultPartnerMood": "惶恐含敬",
+          "defaultPortraitKey": "portrait_consort_noble.jpg",
+          "conditionTags": ["any", "high_stress"]
+        },
+        {
+          "id": "garden_old_eunuch_tea",
+          "title": "堆秀山石亭烹雪论先朝旧事",
+          "premise": "堆秀山半腰石亭内青烟袅袅，历事三朝的司礼老内侍正守着一炉松萝新茶，似早料到天子批折倦极必来此处透气。",
+          "setting": "御花园堆秀山石亭，暮霞铺满紫禁金瓦，紫砂茶壶水声如松涛。",
+          "openingStageDirection": "老内侍躬身奉上一盏碧绿茶汤，眼角皱纹舒展，低声却字字清晰。",
+          "openingSpeech": "皇爷从寅时批折到未末，连午膳都凉透了。老奴烹了江南刚贡的松萝，请皇爷歇歇眼力——方才内阁几位老爷出东华门时，脸色可都不大好看哩。",
+          "defaultPartnerName": "王承恩",
+          "defaultPartnerTitle": "司礼监近侍",
+          "defaultPartnerMood": "忧心关切",
+          "defaultPortraitKey": "portrait_eunuch_seal.jpg",
+          "conditionTags": ["any", "court_tension"]
+        },
+        {
+          "id": "garden_consort_plum",
+          "title": "绛雪轩折梅偶遇知音",
+          "premise": "绛雪轩前几株老腊梅含苞欲放，一位素衣妃嫔正携宫女剪枝插瓶，忽见御辇仪仗未随、天子独步而来，眸光一亮。",
+          "setting": "绛雪轩海棠古径，晚风送来幽幽暗香，红墙映落日残金。",
+          "openingStageDirection": "她轻放下青铜剪刀，盈盈福身，袖口沾着一星淡黄花蕊。",
+          "openingSpeech": "臣妾听闻前朝今日又为九边钱粮争得面红耳赤，原不敢去乾清宫打扰圣聪，只想着剪几枝早梅送去暖阁解乏——不想竟在这里迎着了皇上。",
+          "defaultPartnerName": "田贵妃",
+          "defaultPartnerTitle": "礼妃·西宫",
+          "defaultPartnerMood": "柔情浅笑",
+          "defaultPortraitKey": "portrait_consort_noble.jpg",
+          "conditionTags": ["any", "winter"]
+        }
+      ]
+    },
+    {
+      "id": "leopard_house",
+      "title": "西苑豹房骑射",
+      "shortTitle": "豹房骑射",
+      "subtitle": "太液西苑 · 挽弓校武",
+      "sealBadge": "骑射",
+      "poeticLine": "铁甲弯弧惊晓雁，西苑秋风壮龙威。",
+      "description": "换上窄袖飞鱼箭衣赴西苑较场，纵马弯弓、校试火铳，并与边镇宿将或锦衣卫武官切磋阵法军情。",
+      "backdropKey": "bg_15_leopard_house_archery.jpg",
+      "preferredPhase": "after_court",
+      "phaseTag": "暮色燕居",
+      "energyCost": 1,
+      "selectablePartnerKind": null,
+      "partnerHint": "西苑较场校武，常遇兵部宿将或锦衣卫指挥使",
+      "primaryTalent": "martial",
+      "primaryTalentLabel": "弓马武略",
+      "effectPreview": "龙体 +5 · 武略 +4 · 帝威 +3 · 劳心 -10",
+      "tags": ["martial", "health", "frontier"],
+      "defaultDeltas": {
+        "healthDelta": 5,
+        "stressDelta": -10,
+        "prestigeDelta": 2,
+        "dreadDelta": 3,
+        "talentKey": "martial",
+        "talentDelta": 4,
+        "mood": "豪迈"
+      },
+      "openingScenarios": [
+        {
+          "id": "leopard_archery_contest",
+          "title": "西苑校场百步穿杨试雕弓",
+          "premise": "西苑校场旌旗猎猎，宿将正督领京营勇士演练骑射。见天子亲着箭衣按剑步入演武厅，将士齐声甲叶铿然。",
+          "setting": "西苑豹房演武较场，百步外竖三层犀皮柳叶靶，夕阳将兵器架照得雪亮。",
+          "openingStageDirection": "将领单膝抱拳，双手奉上一张六石筋角宝弓，眼中带着几分武将独有的试探与豪气。",
+          "openingSpeech": "末将叩见万岁！文官们在金銮殿上空谈仁义，却不知关外八旗铁骑弓硬箭疾。陛下既有兴致临幸西苑，可愿拉一拉这张六石边军硬弓，让三军见识天子英武？",
+          "defaultPartnerName": "袁崇焕",
+          "defaultPartnerTitle": "兵部尚书·督师",
+          "defaultPartnerMood": "昂扬试探",
+          "defaultPortraitKey": "portrait_war_general.jpg",
+          "conditionTags": ["any", "frontier_crisis"]
+        },
+        {
+          "id": "leopard_musket_drill",
+          "title": "豹房试放西洋斑鸠铳与红夷炮图",
+          "premise": "西苑火器试放坪烟硝未散，军器局匠师与锦衣卫指挥使正围着两门新铸铜铳低声争执膛压与药量，见驾急忙跪迎。",
+          "setting": "西苑南坡火器坪，百步外铁甲靶已穿孔冒烟，案上摊着西洋炮尺图样。",
+          "openingStageDirection": "指挥使抹去脸侧一缕火药灰，眼神锋利地望向远处靶心，声音沉实。",
+          "openingSpeech": "启禀皇上，这批新造火铳十发竟有二发炸膛！工部那些老爷只管按旧例报销银两，却不知将士在前线端着这种铁管子，比面对建虏还寒心！",
+          "defaultPartnerName": "骆养性",
+          "defaultPartnerTitle": "锦衣卫指挥使",
+          "defaultPartnerMood": "冷峻愤慨",
+          "defaultPortraitKey": "portrait_war_general.jpg",
+          "conditionTags": ["any", "high_corruption"]
+        },
+        {
+          "id": "leopard_horse_taming",
+          "title": "御马监驯烈驹话九边马政",
+          "premise": "塞外新进一匹雪白汗血烈马，数名骑士皆被掀翻在地。西苑风声呼啸，烈驹踏蹄长嘶，众人正束手无策。",
+          "setting": "西苑御马圈沙场，残阳血红，马厩外围满屏息观望的侍卫与驯马官。",
+          "openingStageDirection": "宿将紧攥缰绳，虎口已磨出微红，侧首望向信步走近的年轻天子。",
+          "openingSpeech": "陛下当心！此马性烈如火，恰似那群骄兵悍将——一味怀柔则蹬鼻子上脸，一味鞭笞又怕它宁死不屈。不知圣上欲以何法降服此驹？",
+          "defaultPartnerName": "袁崇焕",
+          "defaultPartnerTitle": "兵部尚书",
+          "defaultPartnerMood": "炯炯凝视",
+          "defaultPortraitKey": "portrait_war_general.jpg",
+          "conditionTags": ["any"]
+        }
+      ]
+    },
+    {
+      "id": "study_arts",
+      "title": "文华御书房",
+      "shortTitle": "文华书房",
+      "subtitle": "文华东阁 · 展卷挥毫",
+      "sealBadge": "文华",
+      "poeticLine": "芸帙兰台明古鉴，一池松墨写江山。",
+      "description": "于文华殿书斋批读史鉴、研习西洋历算农政，或挥毫赐字，与硕儒名臣纵论治国大道与士林清议。",
+      "backdropKey": "bg_07_warm_pavilion.jpg",
+      "preferredPhase": "midday_rest",
+      "phaseTag": "午膳经筵",
+      "energyCost": 1,
+      "selectablePartnerKind": null,
+      "partnerHint": "文华殿经筵论道，常遇内阁硕儒、礼部实学名臣或直言清流",
+      "primaryTalent": "learning",
+      "primaryTalentLabel": "圣学文采",
+      "effectPreview": "圣学 +4 · 威望 +3 · 劳心 -8",
+      "tags": ["learning", "reform", "court"],
+      "defaultDeltas": {
+        "healthDelta": 0,
+        "stressDelta": -8,
+        "prestigeDelta": 3,
+        "dreadDelta": 0,
+        "talentKey": "learning",
+        "talentDelta": 4,
+        "mood": "清朗"
+      },
+      "openingScenarios": [
+        {
+          "id": "study_history_mirror",
+          "title": "文华殿读《资治通鉴》议朋党之祸",
+          "premise": "文华殿内檀香清冽，书案上摊开一部宋版《资治通鉴》，正翻至唐代牛李党争与北宋熙宁变法两卷。当值讲官拱手立于案侧。",
+          "setting": "文华殿东暖室，夕照穿格栅窗洒在宣纸镇纸之上，四壁书架浩如烟海。",
+          "openingStageDirection": "儒臣抚须深揖，目光落于书页朱批圈点之处，神情既庄重又隐带试探。",
+          "openingSpeech": "陛下日理万机仍手不释卷，实乃苍生之福。只是方才见圣上在「王安石变法」一页重重画了朱圈——臣斗胆请教，圣上以为变法之败，究竟败在法度过急，还是败在用人失察？",
+          "defaultPartnerName": "韩爌",
+          "defaultPartnerTitle": "内阁首辅",
+          "defaultPartnerMood": "审慎深思",
+          "defaultPortraitKey": "portrait_elder_cabinet.jpg",
+          "conditionTags": ["any", "reform"]
+        },
+        {
+          "id": "study_western_science",
+          "title": "御书房展阅西洋星图与农政全书",
+          "premise": "长案上并排放着黄铜浑仪、西洋测绘舆图与一叠刚抄完的农田水利策稿。通晓实学的礼部尚书正借着暮光比对经纬刻度。",
+          "setting": "文华偏殿格物书房，几案满置历算算筹、红夷炮图纸与稻麦样本。",
+          "openingStageDirection": "老臣眼中闪着罕见的赤子热忱，见天子步入，急忙捧起一卷绘图进前。",
+          "openingSpeech": "臣正欲奏呈此图！清流言官骂西洋历法为奇技淫巧，可臣实测今年日食，大统旧历已差一刻有余！若陛下肯信实学格物，岂止历法，连九边筑城与江南水利都能焕然一新！",
+          "defaultPartnerName": "徐光启",
+          "defaultPartnerTitle": "礼部尚书",
+          "defaultPartnerMood": "热切恳挚",
+          "defaultPortraitKey": "portrait_revenue_scholar.jpg",
+          "conditionTags": ["any", "science"]
+        },
+        {
+          "id": "study_calligraphy_remonstrance",
+          "title": "挥毫题匾闻清流直臣逆耳之言",
+          "premise": "天子甫悬腕落笔写就「敬天法祖」四字，一位以刚直敢谏闻名朝野的清流名臣却在阶下静立良久，竟不附和称颂。",
+          "setting": "文华御书房，徽墨余香盈室，大字犹湿，烛火微微摇晃。",
+          "openingStageDirection": "直臣缓缓抬首，不卑不亢地行礼，脊背挺得如寒冬青松。",
+          "openingSpeech": "陛下御笔筋骨苍劲，胜过前朝诸帝多矣。然臣愚钝，敢问一句：字法求严整固易，若天下苍生尚在风雪催科中啼饥号寒，这「敬天」二字，落在百姓眼里又当几何？",
+          "defaultPartnerName": "刘宗周",
+          "defaultPartnerTitle": "工部尚书",
+          "defaultPartnerMood": "凛然直言",
+          "defaultPortraitKey": "portrait_censor_qingliu.jpg",
+          "conditionTags": ["any", "high_psi"]
+        }
+      ]
+    },
+    {
+      "id": "private_banquet",
+      "title": "乾清夜宴赐酒",
+      "shortTitle": "乾清夜宴",
+      "subtitle": "红烛玉爵 · 密晤朝臣",
+      "sealBadge": "夜宴",
+      "poeticLine": "红烛映杯分恩威，酒酣一言见肺腑。",
+      "description": "屏退左右于乾清宫偏殿赐坐赐酒，亲择一位在朝大臣密谈国事，可温言笼络、借酒套问党争密辛，或敲山震虎。",
+      "backdropKey": "bg_13_palace_banquet_night.jpg",
+      "preferredPhase": "palace_night",
+      "phaseTag": "宫闱夜色",
+      "energyCost": 1,
+      "selectablePartnerKind": "minister",
+      "partnerHint": "可钦点任意在朝大臣入乾清宫赐酒密晤",
+      "primaryTalent": "statecraft",
+      "primaryTalentLabel": "帝王心术",
+      "effectPreview": "心术 +4 · 威望 +3 · 帝威 +3 · 劳心 -8",
+      "tags": ["court", "intrigue", "night"],
+      "defaultDeltas": {
+        "healthDelta": -1,
+        "stressDelta": -8,
+        "prestigeDelta": 3,
+        "dreadDelta": 3,
+        "talentKey": "statecraft",
+        "talentDelta": 4,
+        "mood": "深沉"
+      },
+      "openingScenarios": [
+        {
+          "id": "banquet_wine_probe",
+          "title": "乾清暖阁赐御酒试探大臣肺腑",
+          "premise": "戌时三刻，乾清宫西暖阁灯火通明，御膳房温了一壶江南陈酿花雕，只设君臣两席。受召大臣趋步入殿，不知是恩赏还是敲打。",
+          "setting": "乾清宫夜宴暖阁，金樽碧酒，琉璃宫灯照得丹漆柱影重重，屏风外静无一人。",
+          "openingStageDirection": "大臣跪行大礼后谨小慎微地落座半边绣墩，手捧玉爵，目光不着痕迹地扫过天子神色。",
+          "openingSpeech": "微臣蒙陛下深夜赐宴，诚惶诚恐，受宠若惊！白日朝堂人多口杂，许多利害臣不敢尽言；今夜既蒙天恩垂询，不知陛下最忧心者，乃钱粮、边事，抑或朝中人心？",
+          "defaultPartnerName": "毕自严",
+          "defaultPartnerTitle": "户部尚书",
+          "defaultPartnerMood": "谨小慎微",
+          "defaultPortraitKey": "portrait_revenue_scholar.jpg",
+          "conditionTags": ["any", "fiscal_crisis"]
+        },
+        {
+          "id": "banquet_weiqi_balance",
+          "title": "灯下对弈一局论党派进退",
+          "premise": "玉杯旁摆开一盘黑白将半的云子围棋，黑子大龙被白子隐隐合围。天子执黑子未落，唤大臣同观此劫。",
+          "setting": "乾清宫偏殿夜席，烛花轻爆，残酒微温，棋盘上杀机四伏。",
+          "openingStageDirection": "大臣凝视棋局片刻，指尖微顿，终究不敢越礼先落，抬头试探天子圣意。",
+          "openingSpeech": "妙哉此局！黑棋虽居中腹势大，却四面漏风，若强行屠龙，反恐玉石俱焚。陛下深夜召臣看这一手「弃子争先」，莫非是在喻指如今朝堂上的党派僵局？",
+          "defaultPartnerName": "韩爌",
+          "defaultPartnerTitle": "内阁首辅",
+          "defaultPartnerMood": "眸光微闪",
+          "defaultPortraitKey": "portrait_elder_cabinet.jpg",
+          "conditionTags": ["any", "court_tension"]
+        },
+        {
+          "id": "banquet_secret_ledger",
+          "title": "夜宴微醺间忽现一份无名密账",
+          "premise": "酒过三巡，殿角炭火噼啪作响。天子袖中早压着一页来自坊间的匿名折子，直指某派暗通盐引与边饷回扣。",
+          "setting": "乾清宫灯影昏黄处，酒香与檀香交织，窗外更鼓隐隐传来。",
+          "openingStageDirection": "大臣刚饮下一口温酒，忽觉天子目光如炬，手腕不由得微微一紧，连忙敛袖欠身。",
+          "openingSpeech": "陛下今夜似乎话里有话……臣侍君多年，若有何处疏忽、或门生故吏在外打了臣的旗号惹事，伏请陛下明示，臣万死不敢隐瞒！",
+          "defaultPartnerName": "周奎",
+          "defaultPartnerTitle": "嘉定伯·外戚",
+          "defaultPartnerMood": "故作镇定",
+          "defaultPortraitKey": "portrait_merchant_salt.jpg",
+          "conditionTags": ["any", "high_corruption"]
+        }
+      ]
+    },
+    {
+      "id": "harem_night",
+      "title": "椒房夜话翻牌",
+      "shortTitle": "椒房夜话",
+      "subtitle": "红罗绿头 · 枕边听风",
+      "sealBadge": "椒房",
+      "poeticLine": "银烛秋光冷画屏，细语温柔解圣忧。",
+      "description": "翻牌临幸六宫寝殿，雪夜剪烛、品茗听琴，在温情私语中舒缓百般劳心，亦能洞察后宫外戚动向与东宫皇嗣近况。",
+      "backdropKey": "bg_08_kunning_snow.jpg",
+      "preferredPhase": "palace_night",
+      "phaseTag": "宫闱夜色",
+      "energyCost": 1,
+      "selectablePartnerKind": "consort",
+      "partnerHint": "可翻绿头签钦点任意六宫后妃夜话伴驾",
+      "primaryTalent": "statecraft",
+      "primaryTalentLabel": "帝王心术",
+      "effectPreview": "劳心 -16 · 龙体 +2 · 心术 +2 · 圣眷情深",
+      "tags": ["harem", "relax", "night"],
+      "defaultDeltas": {
+        "healthDelta": 2,
+        "stressDelta": -16,
+        "prestigeDelta": 1,
+        "dreadDelta": -1,
+        "talentKey": "statecraft",
+        "talentDelta": 2,
+        "mood": "温润"
+      },
+      "openingScenarios": [
+        {
+          "id": "harem_snow_lantern",
+          "title": "坤宁宫雪夜剪烛话家国冷暖",
+          "premise": "窗外碎雪悄落玉阶，坤宁宫内银炭火盆暖意融融。中宫皇后未施浓妆，正亲手为皇长子缝补一件冬日披风，闻报圣驾亲临，连忙起身相迎。",
+          "setting": "坤宁宫暖室，绛纱红烛映着窗纸雪影，几上一碗新煨的红枣莲子羹冒着白气。",
+          "openingStageDirection": "她接过天子沾着寒气的大氅，指尖轻触到圣上微凉的袖口，眸中浮起一抹心疼。",
+          "openingSpeech": "这么冷的夜，皇上怎么又忙到二更才歇？外头那些大臣只知递折子哭穷，哪晓得皇上夜里连安稳觉都睡不踏实。先喝一口热羹暖暖身子吧——只是臣妾听娘家递话进来，说近日锦衣卫在查京畿庄田，不知可是外家冲撞了圣驾？",
+          "defaultPartnerName": "周皇后",
+          "defaultPartnerTitle": "中宫皇后",
+          "defaultPartnerMood": "温婉关切",
+          "defaultPortraitKey": "portrait_empress_zhou.jpg",
+          "conditionTags": ["any", "winter"]
+        },
+        {
+          "id": "harem_pipa_whisper",
+          "title": "承乾西宫月下听琵琶闻外朝风声",
+          "premise": "西宫珠帘低垂，熏炉沉水香幽远。宠妃轻抱紫檀琵琶半掩明眸，曲调婉转间竟隐隐夹着一丝江南小调的柔肠。",
+          "setting": "西宫承乾殿，红灯透窗，铜鹤香炉青烟袅袅，几案陈设宋瓷花觚。",
+          "openingStageDirection": "她轻拢慢捻收住尾音，眼波流转，笑着挪步到御榻旁斟上一盏暖酒。",
+          "openingSpeech": "皇上整日听那些白胡子老臣之乎者也，耳朵都听出茧子了吧？臣妾新谱了一首江南小令，本想博君一笑——顺道也听娘家兄长私下念叨，说两淮盐政近来风声紧得很，皇上可是要对江南动大手术了？",
+          "defaultPartnerName": "田贵妃",
+          "defaultPartnerTitle": "礼妃·西宫",
+          "defaultPartnerMood": "娇柔试探",
+          "defaultPortraitKey": "portrait_consort_noble.jpg",
+          "conditionTags": ["any", "high_corruption"]
+        },
+        {
+          "id": "harem_heir_study",
+          "title": "椒房灯下检阅东宫皇嗣功课",
+          "premise": "宫灯静暖，御案一隅摆着几张稚嫩却工整的临摹字帖。妃嫔含笑呈上皇子近作，言语温柔却暗藏对东宫储教与六宫位分的挂怀。",
+          "setting": "椒房内殿，花梨木书案铺着青绫，窗外夜风拂动檐角铜铃。",
+          "openingStageDirection": "她双手托起宣纸字帖，微垂眼睫，语调柔缓如水。",
+          "openingSpeech": "皇上瞧瞧，皇儿昨日背《大学》竟一字不差，太傅还夸他颇有圣上英姿呢。只是宫里近来风言风语多，说前朝有人议论宗藩岁禄太重……皇上日理万机，可别把身子熬坏了。",
+          "defaultPartnerName": "袁淑妃",
+          "defaultPartnerTitle": "淑妃·东宫",
+          "defaultPartnerMood": "柔顺期盼",
+          "defaultPortraitKey": "portrait_consort_noble.jpg",
+          "conditionTags": ["any"]
+        }
+      ]
+    },
+    {
+      "id": "alchemy_stargaze",
+      "title": "丹房观星祈雨",
+      "shortTitle": "丹房观星",
+      "subtitle": "钦天露台 · 问天格物",
+      "sealBadge": "观星",
+      "poeticLine": "星斗垂芒照紫微，一炉清烟悟玄机。",
+      "description": "夜登观星露台察看紫微星宿，或步入西苑丹房研读《道藏》历算、辨别养生丹方与天人灾祥，借玄思沉淀帝王定力。",
+      "backdropKey": "bg_07_warm_pavilion.jpg",
+      "preferredPhase": "palace_night",
+      "phaseTag": "宫闱夜色",
+      "energyCost": 1,
+      "selectablePartnerKind": null,
+      "partnerHint": "钦天监老监正、西苑道录司高道或格物名臣候驾",
+      "primaryTalent": "mysticism",
+      "primaryTalentLabel": "玄修格物",
+      "effectPreview": "玄修 +4 · 劳心 -12 · 帝威 +2 · 龙体 +1",
+      "tags": ["mysticism", "omen", "night"],
+      "defaultDeltas": {
+        "healthDelta": 1,
+        "stressDelta": -12,
+        "prestigeDelta": 1,
+        "dreadDelta": 2,
+        "talentKey": "mysticism",
+        "talentDelta": 4,
+        "mood": "玄静"
+      },
+      "openingScenarios": [
+        {
+          "id": "alchemy_ziwei_star",
+          "title": "观星露台夜窥紫微与荧惑动向",
+          "premise": "夜空如洗，银河斜挂紫禁城檐角。观星台青铜浑天仪泛着幽暗冷光，钦天监监正正屏息记录星度，神色凝重而敬畏。",
+          "setting": "大内观星高台，北风清冽，铜浑仪指针映着寒星，香案青烟直上九霄。",
+          "openingStageDirection": "老监正收起西洋千里镜，缓步转身稽首，指向西北方一颗微泛赤芒的星辰。",
+          "openingSpeech": "陛下夜登观星台，正巧赶上这一刻异象！西北荧惑微动而紫微帝星犹明——依《开元占经》言，此乃「大变将兴、唯德与势可镇」之兆。敢问圣上，欲以斋醮祈禳安人心，还是以实政应天变？",
+          "defaultPartnerName": "徐光启",
+          "defaultPartnerTitle": "兼管钦天监历局",
+          "defaultPartnerMood": "敬畏深邃",
+          "defaultPortraitKey": "portrait_revenue_scholar.jpg",
+          "conditionTags": ["any", "high_psi"]
+        },
+        {
+          "id": "alchemy_elixir_furnace",
+          "title": "西苑斋宫辨丹炉真伪与养生导引",
+          "premise": "西苑无逸殿偏房药香扑鼻，青铜八卦炉文火微红。一位鹤发道长正奉上一卷《黄庭养生导引诀》与一瓷瓶淡琥珀色安神丸。",
+          "setting": "西苑青词丹房，紫烟绕梁，案列朱砂、人参、甘草与古旧经卷。",
+          "openingStageDirection": "道长拂尘轻摆，神情超然物外，却在谈及先朝铅汞丹案时压低了声线。",
+          "openingSpeech": "贫道稽首！世人皆以为丹道专炼金石求长生，殊不知铅汞燥烈乃取死之道。真正保合龙体者，一在吐纳息怒，二在草木温补。皇上连日心火亢盛，可愿随贫道试一试这「清心导引」，抑或令贫道草拟青词祈福安民？",
+          "defaultPartnerName": "张玄清",
+          "defaultPartnerTitle": "道录司左正一",
+          "defaultPartnerMood": "飘然幽静",
+          "defaultPortraitKey": "portrait_elder_cabinet.jpg",
+          "conditionTags": ["any", "low_health"]
+        },
+        {
+          "id": "alchemy_rain_prayer",
+          "title": "圜丘斋宫静夜祈雪祷丰年",
+          "premise": "寒冬久旱少雪，畿辅与陕北麦苗堪忧。天子独坐斋宫灯下，面前陈列着素纸青词与刚从民间收来的荒年灾报。",
+          "setting": "斋宫静室，素烛高烧，窗外万籁俱寂，只闻远方禁军巡夜脚步。",
+          "openingStageDirection": "陪侍老臣双手捧着一卷新誊青词与一叠赈灾册，垂首低语。",
+          "openingSpeech": "天子诚意感格上苍固然重要，然若只在斋宫焚香而州县仓廪空虚，流民终难果腹。陛下今夜焚香祝天，心中最欲向苍天许下何愿？",
+          "defaultPartnerName": "刘宗周",
+          "defaultPartnerTitle": "斋宫陪祀大臣",
+          "defaultPartnerMood": "肃穆诚挚",
+          "defaultPortraitKey": "portrait_censor_qingliu.jpg",
+          "conditionTags": ["any", "winter"]
+        }
+      ]
+    },
+    {
+      "id": "incognito_beijing",
+      "title": "微服出宫夜行",
+      "shortTitle": "微服夜行",
+      "subtitle": "前门灯市 · 暗访民隐",
+      "sealBadge": "微服",
+      "poeticLine": "轻裘暗入长安市，一盏渔灯听民声。",
+      "description": "换上富商锦袍、只带两名贴身暗卫潜出正阳门，漫步京师夜市茶楼酒肆，亲耳听百姓议论时政，撞破贪商豪奴黑幕，甚至亮出龙佩震慑宵小！",
+      "backdropKey": "bg_12_night_market_beijing.jpg",
+      "preferredPhase": "palace_night",
+      "phaseTag": "宫闱夜色",
+      "energyCost": 1,
+      "selectablePartnerKind": null,
+      "partnerHint": "京师前门夜市、醉仙楼茶肆或什刹海坊市奇遇",
+      "primaryTalent": "statecraft",
+      "primaryTalentLabel": "帝王心术",
+      "effectPreview": "威望 +4 · 心术 +4 · 帝威 +2 · 劳心 -10",
+      "tags": ["incognito", "society", "night", "adventure"],
+      "defaultDeltas": {
+        "healthDelta": 0,
+        "stressDelta": -10,
+        "prestigeDelta": 4,
+        "dreadDelta": 2,
+        "talentKey": "statecraft",
+        "talentDelta": 4,
+        "mood": "明察"
+      },
+      "openingScenarios": [
+        {
+          "id": "incognito_teahouse_ballad",
+          "title": "正阳门茶肆听落第举子针砭时弊",
+          "premise": "前门大街灯火如昼，二楼雅座茶烟蒸腾。一位青衫微旧的江南举子借酒拍案，正对着满堂茶客大谈太仓亏空、盐引黑幕与九边欠饷，话语尖锐得令掌柜直擦冷汗。",
+          "setting": "正阳门醉仙茶楼二楼，窗外糖葫芦与灯笼叫卖声此起彼伏，楼内说书惊堂木声初歇。",
+          "openingStageDirection": "举子见邻桌这位气度不凡的年轻公子频频侧耳，举起粗瓷茶碗遥遥一敬，眼神清亮而带着几分狂气。",
+          "openingSpeech": "这位兄台看衣料必是江南大贾出身！在下醉话一句——如今朝廷加派辽饷，银子从咱们小民骨头缝里刮出来，到了边军手里竟连三成都剩不下！您说，紫禁城里那位年轻天子，究竟是被蒙在鼓里，还是压根不敢动那些勋戚老爷？",
+          "defaultPartnerName": "陆明远",
+          "defaultPartnerTitle": "江南落第举子",
+          "defaultPartnerMood": "慷慨激昂",
+          "defaultPortraitKey": "portrait_censor_qingliu.jpg",
+          "conditionTags": ["any", "high_psi"]
+        },
+        {
+          "id": "incognito_salt_merchant",
+          "title": "什刹海画舫撞破大盐商私议官场价码",
+          "premise": "什刹海畔朱漆酒楼隔间内，一位手指戴满翡翠扳指的两淮大盐商正把玩着一叠银票，将身着锦袍的天子错认作某位外戚府上管事，竟当场炫耀起京师打点门路。",
+          "setting": "前门聚宝酒肆包厢，红灯映雪，桌上摆着炙鹿肉与江南花雕，珠帘微晃。",
+          "openingStageDirection": "盐商眯起精明的眼睛，压低嗓门凑近半寸，拇指捻了捻袖中厚厚一叠大明宝钞与银票。",
+          "openingSpeech": "嘿嘿，这位贵公子面生得很，可是嘉定伯府或东厂哪位公公派来的？实不相瞒，今冬京师炭价与两淮盐引只要门路打点妥当，翻手便是十万雪花银！只要能替小人递一句话进宫，这一万两见面礼即刻奉上！",
+          "defaultPartnerName": "胡万金",
+          "defaultPartnerTitle": "两淮大盐商",
+          "defaultPartnerMood": "得意精明",
+          "defaultPortraitKey": "portrait_merchant_salt.jpg",
+          "conditionTags": ["any", "high_corruption"]
+        },
+        {
+          "id": "incognito_night_market_soldiers",
+          "title": "灯市口偶遇伤残边兵典当棉甲",
+          "premise": "夜雪微飘，灯市口一家当铺屋檐下，一名左臂缠着渗血布条的辽东退伍老兵正红着眼眶与尖刻的当铺掌柜争执——他手里攥着半面残破的宁远守城铜牌与一件旧棉甲。",
+          "setting": "京师灯市口长街，红灯笼在寒风里摇曳，雪地上印着凌乱车辙与草鞋印。",
+          "openingStageDirection": "老兵听见身后脚步停驻，倔强地把铜牌塞回怀里，粗粝嗓音里带着沙哑与不甘。",
+          "openingSpeech": "公子莫挡道！这棉甲是俺在宁远城头挡过建虏冷箭的家伙什，若不是老娘病重、军饷又拖了三个月没发下来，谁舍得拿它换二两碎银？听说京里达官贵人一顿花酒就是百两银子，怎么偏偏就欠着俺们卖命人的粮饷！",
+          "defaultPartnerName": "赵铁山",
+          "defaultPartnerTitle": "辽东伤残老兵",
+          "defaultPartnerMood": "悲愤倔强",
+          "defaultPortraitKey": "portrait_war_general.jpg",
+          "conditionTags": ["any", "frontier_crisis"]
+        }
+      ]
+    }
+  ],
+  "innerThoughtTemplates": {
+    "loyal_minister": {
+      "highTrust": "圣上如此坦诚相待，真乃明君气象！老臣纵肝脑涂地，亦当将{{crisisHint}}之实情和盘托出。",
+      "highFear": "天颜莫测，今日一言稍有差池便恐招致猜忌……{{emperorName}}圣心如渊，老臣须步步小心。",
+      "guarded": "夜召私晤非同寻常，且先听清圣意虚实，再择紧要处进言。",
+      "crisis": "如今{{crisisHint}}已燃眉睫，若今夜再不劝圣上决断，恐误大局！"
+    },
+    "scheming_minister": {
+      "highTrust": "圣上既肯交心，正是我派乘势进言、压制政敌的良机！",
+      "highFear": "糟了，圣上眼神直勾勾盯着我，莫非锦衣卫已把我的账册递进御前了？绝不可自乱阵脚！",
+      "guarded": "天子退朝后仍念念不忘试探，必有所图；我须借花献佛，把祸水引向旁人。",
+      "crisis": "眼下{{crisisHint}}，正好借题发挥，看圣上是肯用银子安抚，还是准备拿谁开刀。"
+    },
+    "righteous_censor": {
+      "highTrust": "少年天子竟能容得逆耳忠言，{{dynastyName}}犹有中兴之望！",
+      "highFear": "纵然触怒龙颜获罪廷杖，臣既读圣贤书，岂能于此刻阿谀苟且！",
+      "guarded": "帝王温言往往藏锋，我当直指{{crisisHint}}之弊，观其果真纳谏抑或虚应故事。",
+      "crisis": "社稷倾危在此一举，宁犯天威，不敢误天下苍生。"
+    },
+    "martial_general": {
+      "highTrust": "天子知兵尚武，不似那些只知空谈的腐儒！得君如此，复辽平边何难之有！",
+      "highFear": "伴君如伴虎，手握重兵最忌功高震主，今夜须放低姿态以安圣心。",
+      "guarded": "文官总在背后弹劾武将跋扈，不知圣上今夜试我，是信我还是防我？",
+      "crisis": "边镇士卒饥寒交迫，若今夜能讨得一道实在军饷手谕，三军便有救了！"
+    },
+    "eunuch_confidant": {
+      "highTrust": "皇爷心里苦，外朝无人知，唯有老奴守在跟前替皇爷分些忧劳。",
+      "highFear": "天威难测，老奴不过皇爷手里一把刀，万不敢逾越半步。",
+      "guarded": "宫里耳目众多，有些涉及外朝与后宫的秘闻，须看皇爷脸色再悄悄递话。",
+      "crisis": "内帑与前朝两边夹击，皇爷若不松口气，龙体如何撑得住！"
+    },
+    "empress_virtuous": {
+      "highTrust": "夫君白日强撑着做铁血天子，也只有在我面前才肯卸下几分防备……",
+      "highFear": "外家素来不知收敛，若真惹恼了皇上，连累中宫与皇儿该如何是好？",
+      "guarded": "六宫皆知伴君不易，既要替皇上分忧，又不可越礼涉足外朝大政。",
+      "crisis": "外头雪大风急，只盼皇上保重龙体，莫为那些贪官气坏了身子。"
+    },
+    "consort_ambitious": {
+      "highTrust": "今夜圣眷正浓，若顺势替外家美言半句，又何愁不水到渠成？",
+      "highFear": "方才那句试探似乎触到皇上逆鳞了！快收起锋芒，只谈风月莫提朝政。",
+      "guarded": "皇上虽在微笑，眼底却亮如明镜——可不能把娘家托付的话说得太白。",
+      "crisis": "朝局动荡，宫中位分亦随风摇摆，我须牢牢握紧圣心才行。"
+    },
+    "commoner_fearful": {
+      "highTrust": "这位年轻贵人竟真心听小民吐苦水，倒比京里那些高高在上的老爷仁厚百倍！",
+      "highFear": "哎哟，看他身边那两名随从腰间沉甸甸的，莫不是大内锦衣卫？我方才莫不是说漏嘴惹祸了？",
+      "guarded": "京城水深，逢人只说三分话，谁知道对面坐的是财神爷还是活阎王。",
+      "crisis": "这世道粮贵炭贵，百姓实在活不下去了，若真能传到皇上耳朵里便好了。"
+    },
+    "merchant_shrewd": {
+      "highTrust": "哈哈，这位贵公子果然是同道中人，这笔大买卖成了，大家一起发财！",
+      "highFear": "不好！他方才那句反问杀气太重，腰间玉佩竟似宫里规制……难道我撞上大人物了？！",
+      "guarded": "先亮三分利头探探口风，能用银子摆平的事，在京城都不算事。",
+      "crisis": "朝廷越缺银子，咱们大商人的路子就越宽——只要别撞上锦衣卫抄家。"
+    },
+    "mystic_scholar": {
+      "highTrust": "天子心澄如镜，不溺虚妄而求实理，乃社稷大幸。",
+      "highFear": "言天象灾祥最易招忌，须字字斟酌，既不欺君亦不媚上。",
+      "guarded": "圣心究竟倾于玄虚祈禳，还是倾于格物实政？且听下一问便知分晓。",
+      "crisis": "天变不足畏，人言不足恤，然{{crisisHint}}若不早谋，星象亦难挽人事。"
+    }
+  },
+  "morningBriefTemplates": [
+    {
+      "weather": "晨曦微寒 · 朔风卷瓦",
+      "breakfastNote": "尚膳监进红枣莲子粥、御制松仁酥与雨前龙井一盏。",
+      "servantWhisper": "王承恩低声禀报：昨夜东华门外待漏院灯火亮至四更，似有言官连夜修改弹章。",
+      "moodHint": "晨起神清，宜先定今日早朝主旨。"
+    },
+    {
+      "weather": "碧空澄净 · 日照金銮",
+      "breakfastNote": "尚膳监进清淡粟米羹、酱渍嫩姜与武夷岩茶一瓯。",
+      "servantWhisper": "王承恩低声禀报：司礼监刚收进两封京师坊市密报，言米价与炭价似有异动。",
+      "moodHint": "今日精神颇佳，不妨早朝后往御园或西苑走走。"
+    },
+    {
+      "weather": "轻雪初歇 · 玉阶铺银",
+      "breakfastNote": "尚膳监进温补参鸡汤、桂花蒸糕与江南碧螺春一盏。",
+      "servantWhisper": "王承恩低声禀报：坤宁宫遣宫女来问圣上昨夜是否安寝，嘱咐皇上切莫着凉。",
+      "moodHint": "雪色清冽，最宜晚间围炉夜话或微服察看民情。"
+    },
+    {
+      "weather": "薄雾微阴 · 檐角风铃",
+      "breakfastNote": "尚膳监进山药芡实粥、水晶鲜肉包与陈年普洱一盅。",
+      "servantWhisper": "王承恩低声禀报：钦天监早间呈签，称西北风势渐紧，九边驿递恐有急报。",
+      "moodHint": "山雨欲来，宜早朝沉稳应对，多察人心。"
+    }
+  ],
+  "dreamTemplates": [
+    {
+      "id": "dream_golden_scales",
+      "title": "梦境 · 金秤称山河",
+      "omen": "心有明镜，权衡见真",
+      "narrative": "烛影渐暗，圣驾入梦。恍见自己独坐万丈丹陛之上，手持一杆白玉金秤，一端放着九边烽烟与江南万民哭声，一端悬着朝臣们闪烁不定的印信与私心。耳畔回响着白日未尽的低语，天秤微微倾斜，似乎正预示着明日朝局的新转机。",
+      "aiTag": "梦兆回响"
+    },
+    {
+      "id": "dream_red_lantern_street",
+      "title": "梦境 · 长安灯海听私语",
+      "omen": "微服见真，暗线渐浮",
+      "narrative": "夜深梦沉，仿佛仍身着那袭青锦便服漫步于雨后灯市。无数纸灯笼缓缓升空，每盏灯纸上都浮现着白日见过之人的眉眼与未说出口的半句话——忽而一声惊堂木响，满城灯影碎作漫天星子，落入太液池清波之中。",
+      "aiTag": "梦兆回响"
+    },
+    {
+      "id": "dream_plum_in_snow",
+      "title": "梦境 · 寒雪朱梅绽",
+      "omen": "百折生春，新政待萌",
+      "narrative": "梦入一座银装素裹的辽阔书卷，一株枯老古梅静立雪中。忽有暖风自紫禁檐角吹过，干涸的墨枝节节吐蕊，一瓣瓣朱砂红梅映照着天际初升的朝阳，仿佛天下苍生的期盼都凝在了这片新开的春色里。",
+      "aiTag": "梦兆回响"
+    }
+  ],
+  "reputationTraitRules": [
+    { "id": "newly_enthroned", "label": "初登大宝", "hint": "朝野尚在观望新君性情" },
+    { "id": "benevolent", "label": "爱民如子", "hint": "百姓口耳相传，愿向天子吐露真言" },
+    { "id": "suspicious", "label": "多疑阴沉", "hint": "百官心生戒备，说话常留三分余地" },
+    { "id": "iron_fist", "label": "威严如狱", "hint": "政令推行迅猛，然清流敢谏者渐少" },
+    { "id": "cultured", "label": "风雅好文", "hint": "儒臣文士引为知音，愿进长策" },
+    { "id": "martial", "label": "尚武好骑", "hint": "边将欢欣效死，文官隐忧穷兵" },
+    { "id": "incognito", "label": "微服察奸", "hint": "市井贪商闻风丧胆，奇才暗自归心" },
+    { "id": "mystic", "label": "敬天玄思", "hint": "方士道流云集，臣下揣摩天人感应" },
+    { "id": "hedonist", "label": "贪欢好乐", "hint": "后宫宠幸日盛，言官渐起直谏之风" },
+    { "id": "balanced", "label": "外柔内刚", "hint": "恩威并用，深得御下权衡之道" },
+    { "id": "recluse_court", "label": "深居垂拱", "hint": "屡日罢朝，司礼监趁势代批揽权" },
+    { "id": "uxorious", "label": "独宠椒房", "hint": "六宫恩盛，外戚与枕边风影响暗增" },
+    { "id": "unfettered", "label": "率性无拘", "hint": "百官摸不透圣意何时临朝何时燕居" }
+  ]
+}

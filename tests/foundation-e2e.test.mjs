@@ -6,8 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 import { apply as applyDshPlugin } from '../src/host/dsh-plugin-index.mjs';
 import { createTianmingUi } from '../src/ui/app.mjs';
-import { V4_SCREENS, createPlayerIntent } from '../src/ui/contracts.mjs';
-import { buildDshCard, compileDshClientBundle } from '../build.mjs';
+import { V4_SCREENS, V4_ART_ASSETS, createPlayerIntent } from '../src/ui/contracts.mjs';
+import { buildDshCard, compileDshClientBundle, UI_BUNDLE_ORDER } from '../build.mjs';
 import { readZipEntries } from '../lib/zip-entries.mjs';
 import { startDevServer } from '../scripts/dev-server.mjs';
 
@@ -28,6 +28,9 @@ function createHeadlessReact() {
     },
     useRef(init) {
       return { current: init };
+    },
+    useMemo(factory) {
+      return factory();
     },
     useCallback(fn) {
       return fn;
@@ -207,13 +210,31 @@ test('Foundation E2E 3: Headless UI renders Setup, all 10 Song-Ming Workspaces, 
   });
   assert.equal(vnode.type, 'main');
 
-  // Render every single one of the 10 modular workspaces to guarantee zero undefined-field crashes
+  // Render every single one of the 10 modular workspaces with atmosphereFx & audio headless check
+  const { createImperialAudioEngine } = await import('../src/ui/audio/imperial-audio.mjs');
+  const audio = createImperialAudioEngine();
+  audio.setSceneMood('map');
+  audio.playSfx('seal');
+  audio.toggleMute();
+  assert.equal(audio.isMuted(), true);
+  audio.dispose();
+
+  const { createAtmosphereFx } = await import('../src/ui/components/atmosphere-fx.mjs');
   const { createChroniclePrimitives } = await import('../src/ui/components/primitives.mjs');
   const { createInkMapCanvas } = await import('../src/ui/components/ink-map-canvas.mjs');
   const { createWorkspaceScreens } = await import('../src/ui/screens/workspace-screens.mjs');
+  const atmosphereFx = createAtmosphereFx({ React });
   const primitives = createChroniclePrimitives({ React });
-  const InkEmpireMap = createInkMapCanvas({ React, primitives });
-  const workspaces = createWorkspaceScreens({ React, primitives, InkEmpireMap });
+  const resolveAssetUrl = rel => (rel ? `/assets/art/${rel}` : '');
+  const InkEmpireMap = createInkMapCanvas({ React, primitives, atmosphereFx, resolveAssetUrl, playSfx: () => {} });
+  const workspaces = createWorkspaceScreens({
+    React,
+    primitives,
+    atmosphereFx,
+    InkEmpireMap,
+    resolveAssetUrl,
+    playSfx: () => {},
+  });
 
   for (const [screenId, ScreenComp] of Object.entries(workspaces)) {
     const rendered = ScreenComp({
@@ -221,6 +242,9 @@ test('Foundation E2E 3: Headless UI renders Setup, all 10 Song-Ming Workspaces, 
       busy: false,
       onIntent: async () => true,
       onNavigate: () => {},
+      onReturnMap: () => {},
+      resolveAssetUrl,
+      playSfx: () => {},
       onPreviewFreeform: async () => ({ ops: [], receipts: [] }),
     });
     assert.ok(rendered, `Workspace ${screenId} must render a valid element tree`);
@@ -237,6 +261,11 @@ test('Foundation E2E 3: Headless UI renders Setup, all 10 Song-Ming Workspaces, 
 
 test('Foundation E2E 4: .dshcard builder packages valid archive and client.js executes in DSH ModuleLoader', async () => {
   const clientCode = await compileDshClientBundle();
+  for (const rel of UI_BUNDLE_ORDER) {
+    assert.ok(clientCode.includes(`// --- ${rel} ---`), `DSH client bundle must include ${rel}`);
+  }
+  assert.ok(clientCode.includes("hostUi.assetUrl('art/' + clean)"), 'DSH client bundle must inject hostUi.assetUrl');
+
   let loadedModule = null;
   const mockWindow = {
     __ModuleLoader__: {
@@ -248,8 +277,9 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   new Function('window', clientCode)(mockWindow);
   assert.equal(loadedModule.id, 'dsh-card-tianming');
 
-  // Verify stage-capable host registration
+  // Verify stage-capable host registration & assetUrl wiring
   const registeredViews = [];
+  const requestedAssets = [];
   const pluginClient = loadedModule.factory(modName => {
     if (modName === 'react') return createHeadlessReact();
     if (modName === 'react-dom') return { createPortal: child => child };
@@ -257,6 +287,10 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   });
   pluginClient.apply({
     tavernUi: {
+      assetUrl: p => {
+        requestedAssets.push(p);
+        return `/plugin-assets/${p}`;
+      },
       callHost: async () => ({ ops: [], receipts: [] }),
       registerGameModeView(view) {
         // Touch view.stage getter like a stage-capable DSH host
@@ -270,10 +304,11 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   assert.equal(registeredViews[0].presentation, 'stage');
   assert.equal(registeredViews[0].name, 'imperial-chronicle');
 
-  // Build actual .dshcard file and inspect ZIP contents
+  // Build actual .dshcard file and inspect ZIP contents including all 27 Song-Ming art plates
   const outFile = resolve(here, '../dist/tianming-shanhe.dshcard');
   const buildInfo = await buildDshCard({ outputPath: outFile });
-  assert.ok(buildInfo.byteLength > 50000 && buildInfo.byteLength < 8 * 1024 * 1024);
+  assert.ok(buildInfo.byteLength > 1000000 && buildInfo.byteLength < 15 * 1024 * 1024);
+  assert.ok(buildInfo.artCount >= 27, `Expected at least 27 art plates packaged, got ${buildInfo.artCount}`);
 
   const zipBytes = await readFile(outFile);
   const entries = readZipEntries(zipBytes);
@@ -287,22 +322,56 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   assert.ok(entries.has('assets/icon/images/main.jpg'));
   assert.ok(entries.has('plugins/dsh-card-tianming/index.mjs'));
   assert.ok(entries.has('plugins/dsh-card-tianming/client.js'));
+  const allArtFiles = [
+    ...Object.values(V4_ART_ASSETS.backgrounds),
+    ...Object.values(V4_ART_ASSETS.portraits),
+  ];
+  assert.ok(allArtFiles.length >= 27, `Expected V4_ART_ASSETS to register >= 27 art files, got ${allArtFiles.length}`);
+  for (const artFile of allArtFiles) {
+    assert.ok(
+      entries.has(`plugins/dsh-card-tianming/assets/art/${artFile}`),
+      `Missing packaged art plate: plugins/dsh-card-tianming/assets/art/${artFile}`
+    );
+  }
 });
 
-test('Foundation E2E 5: Standalone local dev-server serves UI, state projection, preview, advance, and undo/redo', async () => {
+test('Foundation E2E 5: Standalone local dev-server opens straight into Ink Map, serves safe /assets/*, preview, advance, and undo/redo', async () => {
   const srv = await startDevServer({ port: 0 });
   try {
     const htmlRes = await fetch(`${srv.url}/`);
     assert.equal(htmlRes.status, 200);
     const html = await htmlRes.text();
     assert.ok(html.includes('天命·山河'));
+    assert.ok(html.includes('resolveAssetUrl'));
 
+    // Security check: path traversal on /assets/ must be rejected (403 or 404)
+    const traversalRes = await fetch(`${srv.url}/assets/../package.json`);
+    assert.ok(traversalRes.status === 403 || traversalRes.status === 404);
+    const encodedTraversalRes = await fetch(`${srv.url}/assets/art/%2e%2e%2f%2e%2e%2fpackage.json`);
+    assert.equal(encodedTraversalRes.status, 403);
+
+    // Valid art asset returns image/jpeg + strong cache headers + 304 ETag
+    const artRes = await fetch(`${srv.url}/assets/art/bg_01_ink_map.jpg`);
+    assert.equal(artRes.status, 200);
+    assert.equal(artRes.headers.get('content-type'), 'image/jpeg');
+    assert.ok(artRes.headers.get('cache-control')?.includes('max-age='));
+    const etag = artRes.headers.get('etag');
+    assert.ok(etag);
+    const artBytes = await artRes.arrayBuffer();
+    assert.ok(artBytes.byteLength > 50000);
+    const cachedRes = await fetch(`${srv.url}/assets/art/bg_01_ink_map.jpg`, {
+      headers: { 'If-None-Match': etag },
+    });
+    assert.equal(cachedRes.status, 304);
+
+    // Default first-frame lands directly in Historical Chongzhen 1627 court/map phase
     const stateRes = await fetch(`${srv.url}/api/state`);
     const initJson = await stateRes.json();
     assert.equal(initJson.ok, true);
-    assert.equal(initJson.data.meta.turnPhase, 'setup');
+    assert.equal(initJson.data.meta.turnPhase, 'court');
+    assert.equal(initJson.data.calendar.dynastyName, '大明');
 
-    // Inaugurate historical scenario
+    // Re-inaugurate historical scenario explicitly (resets checkpoint cleanly)
     const startRes = await fetch(`${srv.url}/api/advance`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

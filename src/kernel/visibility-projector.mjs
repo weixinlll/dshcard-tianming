@@ -1,4 +1,10 @@
-import { MING_FRAMEWORK, MING_MACRO_MAP, MEMORIAL_CATALOG } from '../data/index.mjs';
+import {
+  MING_FRAMEWORK,
+  MING_MACRO_MAP,
+  MEMORIAL_CATALOG,
+  AFTER_COURT_SCENES,
+  KUNYU_WORLD_MAP,
+} from '../data/index.mjs';
 import { SeededRng } from './rng.mjs';
 import { clamp01, clamp100 } from './invariants.mjs';
 import { VISIBILITY_LEVELS } from './contracts.mjs';
@@ -9,7 +15,10 @@ import { VISIBILITY_LEVELS } from './contracts.mjs';
  * Secrets stay inside TruthState; UI NEVER receives raw hidden values unless audited by Jinyiwei.
  */
 
-export function projectRumorRange(trueValue, { seed, turn, key, corruptionIndex, intelCoverage, config }) {
+export function projectRumorRange(
+  trueValue,
+  { seed, turn, key, corruptionIndex, intelCoverage, config, min = 0, max = Infinity }
+) {
   const baseWidth = config.rumorBaseHalfWidthRatio;
   const precisionGain = config.intelPrecisionGain;
   const effectiveIntel = clamp01(intelCoverage);
@@ -17,12 +26,15 @@ export function projectRumorRange(trueValue, { seed, turn, key, corruptionIndex,
 
   const rng = new SeededRng(seed).fork(`fog:${turn}:${key}`);
   const centerBiasRatio = (rng.nextFloat() * 2 - 1) * (halfWidthRatio * 0.4);
-  const center = Math.max(0, trueValue * (1 + centerBiasRatio));
+  const center = Math.max(min, Math.min(max, trueValue * (1 + centerBiasRatio)));
   const half = Math.max(1, center * halfWidthRatio);
 
+  const low = Math.max(min, Math.min(max, Math.round(center - half)));
+  const high = Math.max(low, Math.min(max, Math.round(center + half)));
+
   return Object.freeze({
-    low: Math.max(0, Math.round(center - half)),
-    high: Math.max(0, Math.round(center + half)),
+    low,
+    high,
     precision: Number((1 - clamp01(halfWidthRatio)).toFixed(2)),
   });
 }
@@ -82,6 +94,284 @@ function projectMacroMapRegions(state, psiEstimateCenter) {
   });
 }
 
+function projectEmperorView(state) {
+  const emp = state.emperor || {};
+  const dayPhasesMap = AFTER_COURT_SCENES.dayPhases || {};
+  const dayPhase = dayPhasesMap[emp.dayPhase] ? emp.dayPhase : 'morning_court';
+  const dayPhaseMeta = dayPhasesMap[dayPhase] || {
+    id: 'morning_court',
+    order: 1,
+    label: '巳时·早朝理政',
+    shortLabel: '巳时·早朝',
+    title: '巳时·早朝理政',
+    subtitle: '百官伏阙，御案批红',
+    atmosphere: '清墨晨曦',
+    backdropKey: 'bg_01_ink_map.jpg',
+  };
+
+  const health = clamp100(Math.round(Number(emp.health ?? 82)));
+  const maxEnergy = Math.max(4, Math.round(Number(emp.maxEnergy ?? 6)));
+  const energy = Math.max(0, Math.min(maxEnergy, Math.round(Number(emp.energy ?? maxEnergy))));
+  const stress = clamp100(Math.round(Number(emp.stress ?? 24)));
+  const prestige = clamp100(Math.round(Number(emp.prestige ?? 55)));
+  const dread = clamp100(Math.round(Number(emp.dread ?? 35)));
+  const dayNumber = Math.max(1, Math.round(Number(emp.dayNumber ?? 1)));
+
+  const healthLabel =
+    health >= 80 ? '龙体康健' : health >= 60 ? '圣躬尚可' : health >= 40 ? '龙体微恙' : '圣躬危殆';
+  const stressLabel =
+    stress <= 25 ? '神清气爽' : stress <= 50 ? '勤政微劳' : stress <= 75 ? '心神倦怠' : '宵衣过劳';
+
+  const rawTalents = emp.talents || {};
+  const talents = {
+    statecraft: clamp100(Math.round(Number(rawTalents.statecraft ?? 52))),
+    learning: clamp100(Math.round(Number(rawTalents.learning ?? 58))),
+    martial: clamp100(Math.round(Number(rawTalents.martial ?? 44))),
+    mysticism: clamp100(Math.round(Number(rawTalents.mysticism ?? 28))),
+  };
+
+  const talentEntries = (AFTER_COURT_SCENES.talentsMeta || []).map(meta => ({
+    key: meta.key,
+    label: meta.label,
+    shortLabel: meta.shortLabel,
+    description: meta.description,
+    value: talents[meta.key] ?? 50,
+  }));
+
+  const rawActs = Array.isArray(emp.activitiesDoneThisMonth) ? emp.activitiesDoneThisMonth : [];
+  const visitCounts = {};
+  const activitiesDoneThisMonth = rawActs.map((item, idx) => {
+    if (typeof item === 'string') {
+      visitCounts[item] = (visitCounts[item] || 0) + 1;
+      const v = (AFTER_COURT_SCENES.venues || []).find(x => x.id === item);
+      return {
+        id: `act_view_${idx + 1}`,
+        venueId: item,
+        venueTitle: v?.title || '宫中燕居',
+        summary: v ? `曾赴「${v.title}」` : '退朝游憩',
+        turn: state.meta?.turn || 1,
+        dayNumber,
+        phase: dayPhase,
+        phaseLabel: dayPhaseMeta.label,
+      };
+    }
+    const vid = item?.venueId || '';
+    if (vid) visitCounts[vid] = (visitCounts[vid] || 0) + 1;
+    const pMeta = dayPhasesMap[item?.phase] || dayPhaseMeta;
+    return {
+      id: item?.id || `act_view_${idx + 1}`,
+      venueId: vid,
+      venueTitle: item?.venueTitle || '宫中燕居',
+      summary: item?.summary || '退朝游憩',
+      turn: item?.turn || state.meta?.turn || 1,
+      dayNumber: item?.dayNumber || dayNumber,
+      phase: item?.phase || dayPhase,
+      phaseLabel: pMeta.label,
+    };
+  });
+
+  const venues = (AFTER_COURT_SCENES.venues || []).map(v => {
+    const cost = v.energyCost ?? 1;
+    const count = visitCounts[v.id] || 0;
+    return {
+      id: v.id,
+      title: v.title,
+      shortTitle: v.shortTitle,
+      subtitle: v.subtitle,
+      sealBadge: v.sealBadge,
+      poeticLine: v.poeticLine,
+      description: v.description,
+      backdropKey: v.backdropKey,
+      preferredPhase: v.preferredPhase,
+      phaseTag: v.phaseTag,
+      energyCost: cost,
+      canAfford: energy >= cost,
+      visitedThisMonth: count > 0,
+      visitCountThisMonth: count,
+      selectablePartnerKind: v.selectablePartnerKind || null,
+      partnerHint: v.partnerHint,
+      primaryTalent: v.primaryTalent,
+      primaryTalentLabel: v.primaryTalentLabel,
+      effectPreview: v.effectPreview,
+      defaultDeltas: { ...(v.defaultDeltas || {}) },
+    };
+  });
+
+  const dayPhases = ['dawn_wake', 'morning_court', 'midday_rest', 'after_court', 'palace_night']
+    .map(pid => dayPhasesMap[pid])
+    .filter(Boolean)
+    .map(p => ({ ...p }));
+
+  const age = Math.max(12, Math.round(Number(emp.age ?? 18)));
+  const mood = String(emp.mood || '沉稳');
+  const moodNote = AFTER_COURT_SCENES.moodStates?.[mood] || '神色渊渟，喜怒不形于色';
+
+  const rawMem = emp.npcMemories && typeof emp.npcMemories === 'object' ? emp.npcMemories : {};
+  const npcMemories = structuredClone(rawMem);
+  const rememberedNpcList = Object.values(npcMemories)
+    .filter(m => m && typeof m === 'object' && m.name)
+    .sort((a, b) => (b.lastDay || 0) - (a.lastDay || 0) || (b.lastTurn || 0) - (a.lastTurn || 0))
+    .map(m => ({
+      id: m.id,
+      name: m.name,
+      kind: m.kind || 'minister',
+      title: m.title || '',
+      impression: m.impression || '初晤留痕',
+      trust: clamp100(Math.round(Number(m.trust ?? 50))),
+      fear: clamp100(Math.round(Number(m.fear ?? 35))),
+      bond: clamp100(Math.round(Number(m.bond ?? 40))),
+      lastTopic: m.lastTopic || '',
+      rememberedQuotes: Array.isArray(m.rememberedQuotes) ? [...m.rememberedQuotes] : [],
+      secretKnown: m.secretKnown || '',
+      lastTurn: m.lastTurn || 1,
+      lastDay: m.lastDay || 1,
+    }));
+
+  const rawThreads = Array.isArray(emp.foreshadowThreads) ? emp.foreshadowThreads : [];
+  const foreshadowThreads = rawThreads.map(t => ({
+    id: t.id,
+    title: t.title,
+    sourceVenue: t.sourceVenue || '宫闱私晤',
+    seedSummary: t.seedSummary || t.title,
+    ownerName: t.ownerName || '宫中耳目',
+    dueInDays: Math.max(0, Math.round(Number(t.dueInDays ?? 0))),
+    severity: t.severity || 'medium',
+    severityLabel: t.severity === 'high' ? '紧要暗线' : t.severity === 'low' ? '细微端倪' : '待发酵',
+    resolved: Boolean(t.resolved),
+    resolutionNote: t.resolutionNote || '',
+    createdDay: t.createdDay || 1,
+  }));
+  const dueForeshadowCount = foreshadowThreads.filter(t => !t.resolved && t.dueInDays <= 1).length;
+
+  const traitRulesMap = Object.fromEntries(
+    (AFTER_COURT_SCENES.reputationTraitRules || []).map(r => [r.label, r.hint])
+  );
+  const reputationTraits =
+    Array.isArray(emp.reputationTraits) && emp.reputationTraits.length > 0
+      ? [...emp.reputationTraits]
+      : ['初登大宝'];
+  const reputationTraitEntries = reputationTraits.map(label => ({
+    label,
+    hint: traitRulesMap[label] || '朝野据此揣摩圣心',
+  }));
+
+  const dailyBrief =
+    emp.dailyBrief && typeof emp.dailyBrief === 'object'
+      ? { ...emp.dailyBrief }
+      : {
+          weather: '晨曦微寒 · 朔风卷瓦',
+          breakfastNote: '尚膳监进红枣莲子粥、御制松仁酥与雨前龙井一盏。',
+          servantWhisper: '王承恩低声禀报：昨夜东华门外待漏院灯火亮至四更，似有言官连夜修改弹章。',
+          moodHint: '晨起神清，宜先定今日早朝主旨。',
+        };
+
+  const absentCourtStreak = Math.max(0, Math.round(Number(emp.absentCourtStreak) || 0));
+  const haremDaysStreak = Math.max(0, Math.round(Number(emp.haremDaysStreak) || 0));
+  const skipCourtToday = Boolean(emp.skipCourtToday);
+  let lifestyleStyle = 'balanced';
+  let lifestyleTagline = '劳逸兼济，张弛有度';
+  let freedomStatusLabel = '励精图治';
+  if (absentCourtStreak >= 4) {
+    lifestyleStyle = 'wanli_recluse';
+    lifestyleTagline = '屡日不御早朝，外朝尽付司礼监代批';
+    freedomStatusLabel = '深居内宫 · 司礼代批';
+  } else if (haremDaysStreak >= 3) {
+    lifestyleStyle = 'harem_devotee';
+    lifestyleTagline = '从此君王不早朝，春宵偏短枕边长';
+    freedomStatusLabel = '春宵苦短 · 朝野议论';
+  } else if (absentCourtStreak >= 2 || skipCourtToday || haremDaysStreak >= 2) {
+    lifestyleStyle = 'leisurely';
+    lifestyleTagline = '暂搁章奏闲看花，任凭百官待漏院议论';
+    freedomStatusLabel = haremDaysStreak >= 2 ? '春宵苦短 · 朝野议论' : '略倦朝纲';
+  } else if (activitiesDoneThisMonth.length >= 3) {
+    lifestyleStyle = 'unfettered';
+    lifestyleTagline = '不受成规拘束，理政燕居皆出随心';
+    freedomStatusLabel = '率性无拘 · 闲适御极';
+  }
+
+  return Object.freeze({
+    name: String(emp.name || '朱由检'),
+    templeTitle: String(emp.templeTitle || ''),
+    age,
+    ageLabel: `圣龄 ${age} 岁`,
+    health,
+    healthLabel,
+    energy,
+    maxEnergy,
+    stress,
+    stressLabel,
+    mood,
+    moodNote,
+    prestige,
+    dread,
+    dayNumber,
+    dayLabel: `御极第 ${dayNumber} 日`,
+    dayPhase,
+    dayPhaseLabel: dayPhaseMeta.label,
+    dayPhaseShortLabel: dayPhaseMeta.shortLabel,
+    dayPhaseAtmosphere: dayPhaseMeta.atmosphere,
+    dayPhaseBackdropKey: dayPhaseMeta.backdropKey || 'bg_01_ink_map.jpg',
+    dayPhases,
+    talents,
+    talentEntries,
+    personaTitle: String(emp.personaTitle || '勤政新君'),
+    personaTagline: String(emp.personaTagline || '初登大宝，励精图治'),
+    absentCourtStreak,
+    haremDaysStreak,
+    skipCourtToday,
+    lifestyleStyle,
+    lifestyleTagline,
+    freedomStatusLabel,
+    reputationTraits,
+    reputationTraitEntries,
+    dailyBrief,
+    dailyLog: Array.isArray(emp.dailyLog) ? [...emp.dailyLog] : [],
+    npcMemories,
+    rememberedNpcList,
+    foreshadowThreads,
+    dueForeshadowCount,
+    sleepDream: emp.sleepDream ? structuredClone(emp.sleepDream) : null,
+    activitiesDoneThisMonth,
+    activeScene: emp.activeScene ? structuredClone(emp.activeScene) : null,
+    venues,
+  });
+}
+
+function projectDiplomacyView(state) {
+  const dip = state.diplomacy || {};
+  const rawNodes = dip.worldNodes && typeof dip.worldNodes === 'object' ? dip.worldNodes : {};
+  const worldNodes = {};
+  for (const node of KUNYU_WORLD_MAP.nodes || []) {
+    const saved = rawNodes[node.id];
+    const defaultContact =
+      node.layer === 'china' || node.id === 'joseon'
+        ? 'ally'
+        : node.id === 'ryukyu'
+          ? 'embassy'
+          : node.id === 'luzon' || node.id === 'malacca' || node.id === 'japan'
+            ? 'trade'
+            : node.id === 'americas'
+              ? 'unknown'
+              : 'heard';
+    worldNodes[node.id] = {
+      attitude: Math.max(-100, Math.min(100, Math.round(Number(saved?.attitude ?? node.defaultAttitude ?? 0)))),
+      contactLevel: saved?.contactLevel || defaultContact,
+      tradeActive:
+        saved?.tradeActive !== undefined
+          ? Boolean(saved.tradeActive)
+          : node.layer === 'china' || node.id === 'joseon' || node.id === 'ryukyu' || (node.id === 'luzon' && dip.seaBanPolicy === 'licensed_trade'),
+      lastActionSummary: saved?.lastActionSummary || node.poeticNote || '远邦通使待定',
+    };
+  }
+  const expeditions = Array.isArray(dip.expeditions) ? structuredClone(dip.expeditions) : [];
+  return {
+    ...structuredClone(dip),
+    worldNodes,
+    expeditions,
+    kunyuWorldMap: KUNYU_WORLD_MAP,
+  };
+}
+
 export function projectPlayerView(state, balanceConfig) {
   const fiscalCfg = balanceConfig.fiscal;
   const whisperThreshold = balanceConfig.court?.secretWhisperAuditThreshold ?? 0.38;
@@ -124,6 +414,8 @@ export function projectPlayerView(state, balanceConfig) {
             corruptionIndex: corruption,
             intelCoverage: auditCoverage,
             config: fiscalCfg,
+            min: 0,
+            max: 100,
           }),
       loyaltyKnown: investigated ? m.loyalty : null,
       hookStrength: hooks[id]?.strength || 'none',
@@ -154,8 +446,23 @@ export function projectPlayerView(state, balanceConfig) {
     corruptionIndex: corruption,
     intelCoverage: auditCoverage,
     config: fiscalCfg,
+    min: 0,
+    max: 100,
   });
   const psiCenter = Math.round((psiEstimate.low + psiEstimate.high) / 2);
+  const realmMorale = clamp100(100 - psiCenter);
+
+  const corruptionPerceived = projectRumorRange(corruption, {
+    seed,
+    turn,
+    key: 'corruption_idx',
+    corruptionIndex: corruption,
+    intelCoverage: auditCoverage,
+    config: fiscalCfg,
+    min: 0,
+    max: 100,
+  });
+  const corruptionCenter = Math.round((corruptionPerceived.low + corruptionPerceived.high) / 2);
 
   const visibleFacts = (state.chronicle.turnFacts || []).filter(
     f => f.visibility !== VISIBILITY_LEVELS.HIDDEN
@@ -165,10 +472,132 @@ export function projectPlayerView(state, balanceConfig) {
   const activeDebate = structuredClone(state.chronicle.activeDebate || null);
   const activeMinisters = Object.values(visibleMinisters).filter(m => m.officeId);
 
+  const latestDecreeOutcome = structuredClone(state.chronicle.latestDecreeOutcome || null);
+  const latestGazette = structuredClone(state.chronicle.latestGazette || null);
+  const latestVerdict = structuredClone(state.chronicle.latestVerdict || null);
+  const monthlyEnc = state.chronicle.monthlyEncounterState;
+  const encUsed = monthlyEnc && monthlyEnc.turn === turn ? monthlyEnc.count : 0;
+  const encounterQuota = Object.freeze({
+    used: encUsed,
+    max: 2,
+    remaining: Math.max(0, 2 - encUsed),
+  });
+
+  // Compute crisp zero-English urgent briefing for 01 Ink Map bottom banner
+  const garrisonsList = Object.values(state.military.garrisons || {});
+  const criticalGarrisons = garrisonsList.filter(g => g.arrearsMonths >= 3 || g.supplyDays < 20);
+  const urgentEmergent = visibleMemorials.find(m => m.emergent && m.urgency === 'urgent');
+  const vagrantPop = state.strata.groups?.vagrant?.population ?? 0;
+  const arrears = state.fiscal.arrearsSilver ?? 0;
+
+  let urgentBriefing;
+  if (urgentEmergent) {
+    const restCount = visibleMemorials.length - 1;
+    urgentBriefing =
+      restCount > 0
+        ? `急报：御案新呈突发奇奏${urgentEmergent.title}，另有 ${restCount} 折候旨批红`
+        : `急报：御案新呈突发奇奏${urgentEmergent.title}，速往批红裁夺`;
+  } else if (criticalGarrisons.length > 0) {
+    const cg = criticalGarrisons[0];
+    urgentBriefing = `急报：${cg.name}欠饷 ${cg.arrearsMonths} 月、存粮 ${cg.supplyDays} 日，案头尚有 ${visibleMemorials.length} 道章奏待批`;
+  } else if (realmMorale <= 38) {
+    urgentBriefing = `急报：四境民心跌至 ${realmMorale}、流民 ${vagrantPop} 户，宜减赋开仓招抚以安天下`;
+  } else if (visibleMemorials.length > 0) {
+    urgentBriefing =
+      arrears > 0
+        ? `急报：案头尚有 ${visibleMemorials.length} 道急奏待批 · 九边积欠 ${(arrears / 10000).toFixed(1)} 万两`
+        : `急报：案头尚有 ${visibleMemorials.length} 道章奏候旨批红 · 可择机微服听风`;
+  } else {
+    urgentBriefing = `邸报：案头清肃，四境民心 ${realmMorale} · 可微服听风寻访奇遇或推进下月结算`;
+  }
+
+  // Compute 3 clear, zero-English-jargon playable dynasty goals with live progress
+  const arrearsDone = arrears === 0 && criticalGarrisons.length === 0;
+  const arrearsProgress = arrearsDone
+    ? 100
+    : clamp100(
+        Math.round(
+          Math.max(0, 1 - arrears / 450000) * 70 +
+            Math.max(0, 1 - criticalGarrisons.length / Math.max(1, garrisonsList.length)) * 30
+        )
+      );
+
+  const kaochengNode = state.fiscal.reforms?.kaocheng || { unlocked: false, progress: 0 };
+  const unlockedReformsCount = Object.values(state.fiscal.reforms || {}).filter(r => r?.unlocked).length;
+  const cleanScore = clamp100(100 - corruptionCenter);
+  const reformDone = Boolean(kaochengNode.unlocked) && corruptionCenter <= 45;
+  const reformProgress = reformDone
+    ? 100
+    : clamp100(
+        Math.round(
+          (kaochengNode.unlocked ? 50 : Math.round((kaochengNode.progress || 0) * 0.5)) +
+            Math.min(50, Math.round((cleanScore / 55) * 50))
+        )
+      );
+
+  const realmDone = realmMorale >= 65 && vagrantPop <= 600;
+  const realmProgress = realmDone
+    ? 100
+    : clamp100(
+        Math.round(
+          Math.min(60, Math.round((realmMorale / 65) * 60)) +
+            Math.min(40, Math.round(Math.max(0, 1 - Math.max(0, vagrantPop - 600) / 800) * 40))
+        )
+      );
+
+  const arrearsNote = arrearsDone
+    ? '九边积欠已清，三军饱腾'
+    : `积欠余 ${(arrears / 10000).toFixed(1)}万两 · 危急边镇 ${criticalGarrisons.length} 处`;
+  const reformNote = reformDone
+    ? `已行新政 ${unlockedReformsCount} 项 · 吏治清明`
+    : kaochengNode.unlocked
+      ? `考成已立 · 吏治清廉度 ${cleanScore}/55`
+      : `考成进度 ${kaochengNode.progress || 0}% · 吏治清廉度 ${cleanScore}`;
+  const realmNote = realmDone
+    ? '四海安堵，流民归农，天命所归'
+    : `当前民心 ${realmMorale}/65 · 流民 ${vagrantPop} 户`;
+
+  const dynastyGoals = [
+    {
+      id: 'goal_clear_arrears',
+      title: '清偿九边积欠',
+      progress: arrearsProgress,
+      done: arrearsDone,
+      completed: arrearsDone,
+      progressText: arrearsNote,
+      status: arrearsNote,
+      statusNote: arrearsNote,
+      targetScreen: '09_nine_garrisons_war_scroll',
+    },
+    {
+      id: 'goal_reform_and_clean',
+      title: reformDone ? '红梅新政大成' : '重开考成肃贪',
+      progress: reformProgress,
+      done: reformDone,
+      completed: reformDone,
+      progressText: reformNote,
+      status: reformNote,
+      statusNote: reformNote,
+      targetScreen: '05_plum_tree_fiscal_abacus',
+    },
+    {
+      id: 'goal_pacify_realm',
+      title: '安抚四海民心',
+      progress: realmProgress,
+      done: realmDone,
+      completed: realmDone,
+      progressText: realmNote,
+      status: realmNote,
+      statusNote: realmNote,
+      targetScreen: '10_veritable_record_armillary',
+    },
+  ];
+
   return Object.freeze({
     meta: { ...state.meta },
     calendar: { ...state.calendar },
     emperor: { ...state.emperor },
+    emperorView: projectEmperorView(state),
     frameworkMeta: MING_FRAMEWORK,
     debateTopics: MEMORIAL_CATALOG.debateTopics,
     mapView: {
@@ -193,16 +622,10 @@ export function projectPlayerView(state, balanceConfig) {
       innerTreasury: state.fiscal.innerTreasury,
       arrearsReported: state.fiscal.arrearsSilver,
       granaryReported: Math.round(state.fiscal.granaryTrue * (1 + lieRatio * 0.5)),
-      corruptionPerceived: projectRumorRange(corruption, {
-        seed,
-        turn,
-        key: 'corruption_idx',
-        corruptionIndex: corruption,
-        intelCoverage: auditCoverage,
-        config: fiscalCfg,
-      }),
+      corruptionPerceived,
       levers: { ...state.fiscal.levers },
       reforms: structuredClone(state.fiscal.reforms),
+      customReformNodes: structuredClone(state.fiscal.customReformNodes || []),
       reformLaunchCost: fiscalCfg.reformLaunchSilverCost,
     },
     courtView: {
@@ -227,13 +650,23 @@ export function projectPlayerView(state, balanceConfig) {
       hooks: structuredClone(hooks),
     },
     militaryView: structuredClone(state.military),
-    diplomacyView: structuredClone(state.diplomacy),
+    diplomacyView: projectDiplomacyView(state),
     haremView: structuredClone(state.harem),
     chronicleView: {
       entries: structuredClone(state.chronicle.entries),
       visibleFacts: structuredClone(visibleFacts),
       audienceLines,
+      latestDecreeOutcome,
+      latestGazette,
+      latestVerdict,
+      encounterQuota,
     },
+    latestDecreeOutcome,
+    latestGazette,
+    latestVerdict,
+    urgentBriefing,
+    dynastyGoals,
+    encounterQuota,
     stageView: {
       castNames: activeMinisters.slice(0, 6).map(m => m.name),
       lines: audienceLines,

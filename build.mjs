@@ -7,12 +7,20 @@ import { GAME_MODE_NAME, PLUGIN_PACKAGE_NAME } from './src/host/game-mode-contro
 
 const here = dirname(fileURLToPath(import.meta.url));
 
-const UI_BUNDLE_ORDER = [
+export const UI_BUNDLE_ORDER = [
   'src/ui/contracts.mjs',
   'src/ui/theme/chronicle-styles.mjs',
+  'src/ui/audio/imperial-audio.mjs',
+  'src/ui/components/atmosphere-fx.mjs',
+  'src/ui/components/plum-policy-tree.mjs',
+  'src/ui/components/world-map-stage.mjs',
   'src/ui/components/primitives.mjs',
   'src/ui/components/ink-map-canvas.mjs',
   'src/ui/screens/setup-lobby.mjs',
+  'src/ui/screens/desk-and-court.mjs',
+  'src/ui/screens/fiscal-and-shadow.mjs',
+  'src/ui/screens/palace-war-chronicle.mjs',
+  'src/ui/screens/emperor-life-theater.mjs',
   'src/ui/screens/workspace-screens.mjs',
   'src/ui/stage-adapter.mjs',
   'src/ui/app.mjs',
@@ -20,7 +28,9 @@ const UI_BUNDLE_ORDER = [
 
 function stripEsmSyntax(source) {
   return source
-    .replace(/^\s*import\s+[\s\S]*?from\s+['"][^'"]+['"];?\s*$/gm, '')
+    .replace(/^\s*import\s+['"][^'"]+['"];?\s*$/gm, '')
+    .replace(/^\s*import\s+[^;]*?\s+from\s+['"][^'"]+['"];?\s*$/gm, '')
+    .replace(/^\s*export\s+\{[^}]*\}(?:\s+from\s+['"][^'"]+['"])?;?\s*$/gm, '')
     .replace(/^\s*export\s+(?=(?:const|let|var|function|async\s+function|class)\b)/gm, '');
 }
 
@@ -49,6 +59,10 @@ ${chunks.join('\n\n')}
         const ui = createTianmingUi({
           React,
           createPortal,
+          resolveAssetUrl: rel => {
+            const clean = String(rel || '').replace(/^\\/+/, '');
+            return clean && typeof hostUi.assetUrl === 'function' ? hostUi.assetUrl('art/' + clean) : '';
+          },
           previewFreeformHandler: ({ text }) =>
             hostUi.callHost(${JSON.stringify(PLUGIN_PACKAGE_NAME + ':preview-edict')}, {
               text,
@@ -100,21 +114,31 @@ ${chunks.join('\n\n')}
   return clientCode;
 }
 
-async function collectDirectoryEntries(absDir, zipPrefix) {
+async function collectDirectoryEntries(absDir, zipPrefix, filePattern = /\.(mjs|js|json)$/) {
+  let names;
+  try {
+    names = await readdir(absDir);
+  } catch (err) {
+    if (err?.code === 'ENOENT') return [];
+    throw err;
+  }
+  names.sort();
   const out = [];
-  for (const name of await readdir(absDir)) {
+  for (const name of names) {
     const full = join(absDir, name);
     const st = await stat(full);
     if (st.isDirectory()) {
-      out.push(...(await collectDirectoryEntries(full, `${zipPrefix}${name}/`)));
-    } else if (/\.(mjs|js|json)$/.test(name)) {
+      out.push(...(await collectDirectoryEntries(full, `${zipPrefix}${name}/`, filePattern)));
+    } else if (filePattern.test(name)) {
       out.push({ path: `${zipPrefix}${name}`, content: await readFile(full) });
     }
   }
   return out;
 }
 
-export async function buildDshCard({ outputPath = resolve(here, 'dist/tianming-shanhe.dshcard') } = {}) {
+export async function buildDshCard({
+  outputPath = resolve(here, 'dist/tianming-shanhe.dshcard'),
+} = {}) {
   const rootPkg = JSON.parse(await readFile(resolve(here, 'package.json'), 'utf8'));
 
   const pluginPkg = {
@@ -146,7 +170,7 @@ export async function buildDshCard({ outputPath = resolve(here, 'dist/tianming-s
     data: {
       name: '天命·山河',
       description:
-        '高上限宋明水墨史书风全屏皇帝模拟程序游戏卡。支持《崇祯元年·1627》史实危局与明制架空王朝定制，内置内阁批红执行度、户部明暗双账、锦衣卫把柄暗网、六民周期律 PSI 与前朝外戚联动确定性内核。',
+        '高上限宋明水墨史书风全屏皇帝模拟程序游戏卡。涵盖五刻十二时辰帝王人生、内阁批红与29节点分叉梅树国策科技树、户部明暗双账、锦衣卫把柄暗网、AI 长期记忆多轮对手戏剧场与伏笔梦兆系统，配实时宋明五声音阶雅乐与博物馆级水墨工笔画卷。',
       personality: '庄重冷峻的明代国史馆起居注史官与内阁司礼群像。',
       scenario: '乾清宫御案展卷，天下十五布政司与九边烽火尽在泼墨舆图之中。',
       first_mes:
@@ -156,7 +180,7 @@ export async function buildDshCard({ outputPath = resolve(here, 'dist/tianming-s
       character_version: rootPkg.version,
       tags: ['皇帝模拟', '水墨史书', '大明', '历史策略', '程序卡', 'DSHT'],
       creator_notes:
-        '五层零耦合确定性内核（Data / Kernel / 8 Domains / AI Bridge / Song-Ming Ink UI）。支持月内自由批红施政与月末十二步流水线结算回退，暖阁召对无缝适配 DSH 舞台借用。',
+        '五层零耦合确定性内核（Data / Kernel / 8 Domains / AI Bridge / Song-Ming Ink UI）。支持月内自由批红施政、AI 涌现奇遇与月末十二步流水线结算回退，暖阁召对无缝适配 DSH 舞台借用。',
       alternate_greetings: [],
       extensions: {
         dsh_tavern: {
@@ -209,6 +233,12 @@ export async function buildDshCard({ outputPath = resolve(here, 'dist/tianming-s
     );
   }
 
+  const artEntries = await collectDirectoryEntries(
+    resolve(here, 'assets/art'),
+    `${pluginZipRoot}assets/art/`,
+    /\.(?:jpe?g|webp|png)$/i
+  );
+
   const entries = [
     { path: 'card.json', content: JSON.stringify(card, null, 2) },
     { path: 'dsh.json', content: JSON.stringify(dshManifest, null, 2) },
@@ -217,9 +247,14 @@ export async function buildDshCard({ outputPath = resolve(here, 'dist/tianming-s
     { path: `${pluginZipRoot}index.mjs`, content: pluginIndexWrapper },
     { path: `${pluginZipRoot}client.js`, content: clientJs },
     ...srcEntries,
+    ...artEntries,
   ];
 
   const zipBuffer = writeZipEntries(entries);
+  if (zipBuffer.byteLength >= 50 * 1024 * 1024) {
+    throw new Error(`.dshcard 体积 ${(zipBuffer.byteLength / (1024 * 1024)).toFixed(2)} MB 超过 50 MB 上限`);
+  }
+
   // Round-trip integrity verification
   const unpacked = readZipEntries(zipBuffer);
   if (!unpacked.has('card.json') || !unpacked.has('dsh.json') || !unpacked.has(`${pluginZipRoot}client.js`)) {
@@ -232,6 +267,7 @@ export async function buildDshCard({ outputPath = resolve(here, 'dist/tianming-s
   return {
     outputPath,
     entryCount: entries.length,
+    artCount: artEntries.length,
     byteLength: zipBuffer.byteLength,
   };
 }
@@ -240,6 +276,6 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   const customOut = process.argv[2] ? resolve(process.argv[2]) : undefined;
   const info = await buildDshCard({ outputPath: customOut });
   console.log(
-    `Built ${info.outputPath} (${info.entryCount} files, ${(info.byteLength / 1024).toFixed(1)} KB)`
+    `Built ${info.outputPath} (${info.entryCount} files, ${info.artCount} art plates, ${(info.byteLength / 1024).toFixed(1)} KB)`
   );
 }

@@ -9,6 +9,152 @@ import { clamp, clamp100 } from '../../kernel/invariants.mjs';
  */
 
 const OFFICE_TITLE_MAP = Object.fromEntries(MING_FRAMEWORK.offices.map(o => [o.id, o.title]));
+const MAX_EXAM_MINISTERS = 12;
+
+function clampExamStat(value, fallback) {
+  const num = Number(value);
+  return Number.isFinite(num) ? clamp(Math.round(num), 20, 95) : fallback;
+}
+
+const SAFE_EMERGENT_OPTION_OPS = new Set([
+  'ADJUST_FISCAL_LEVER',
+  'TRANSFER_INNER_TREASURY',
+  'COLLECT_MARITIME_CUSTOMS',
+  'START_REFORM',
+  'APPLY_FISCAL_OUTCOME',
+  'SHIFT_COURT_FACTION',
+  'PUNISH_MINISTER',
+  'QUEUE_EDICT',
+  'APPLY_STRATA_SHOCK',
+  'RESETTLE_VAGRANTS',
+  'DISPATCH_JINYIWEI_INVESTIGATION',
+  'TIGHTEN_AUDIT_SWEEP',
+  'ALLOCATE_EMERGENCY_SUPPLY',
+  'DREDGE_GRAND_CANAL',
+  'BOOST_GARRISON_MORALE',
+  'SET_SEA_BAN_POLICY',
+  'SIGN_FRONTIER_TRUCE',
+  'BESTOW_HAREM_FAVOR',
+  'CURB_CLAN_STIPEND',
+  'TUTOR_IMPERIAL_HEIR',
+  'APPLY_HAREM_TWIST',
+]);
+
+function sanitizeEmergentMemorialInput(raw, state, seq) {
+  if (!raw || typeof raw !== 'object') return null;
+  const title = String(raw.title || '').trim().slice(0, 96);
+  const excerpt = String(raw.excerpt || '').trim().slice(0, 600);
+  if (!title || !excerpt) return null;
+  if (!Array.isArray(raw.options) || raw.options.length === 0) return null;
+
+  const urgency = ['urgent', 'high', 'normal'].includes(raw.urgency) ? raw.urgency : 'high';
+  const options = [];
+  for (let i = 0; i < Math.min(4, raw.options.length); i++) {
+    const opt = raw.options[i];
+    if (!opt || typeof opt !== 'object') continue;
+    const label = String(opt.label || '').trim().slice(0, 120);
+    if (!label) continue;
+    const rescriptText = String(opt.rescriptText || '知道了，着该部遵旨办理，钦此。').trim().slice(0, 200);
+    const ops = Array.isArray(opt.ops)
+      ? opt.ops
+          .filter(o => o && typeof o === 'object' && SAFE_EMERGENT_OPTION_OPS.has(o.type))
+          .slice(0, 4)
+          .map(o => structuredClone(o))
+      : [];
+    options.push({
+      id: String(opt.id || `em_opt_${i + 1}`).slice(0, 48),
+      label,
+      rescriptText,
+      ops,
+    });
+  }
+  if (options.length === 0) return null;
+
+  const validAuthorId =
+    raw.authorId && state.court.ministers[raw.authorId] ? raw.authorId : null;
+  const authorName = String(raw.authorName || '通政司急递').trim().slice(0, 48);
+
+  return {
+    id: String(raw.id || `mem_emergent_t${state.meta.turn}_${seq}`).slice(0, 64),
+    templateId: raw.templateId ? String(raw.templateId).slice(0, 64) : `emergent_t${state.meta.turn}_${seq}`,
+    category: String(raw.category || 'emergent_twist').slice(0, 40),
+    authorId: validAuthorId,
+    authorName,
+    urgency,
+    title,
+    excerpt,
+    cabinetDraft: String(raw.cabinetDraft || '内阁票拟：此事突如其来，请旨乾纲独断。').trim().slice(0, 260),
+    secretWhisper: raw.secretWhisper
+      ? String(raw.secretWhisper).trim().slice(0, 260)
+      : '厂卫密夹签：此疏来势蹊跷，背后恐有党派或银粮暗手，宜慎察利害。',
+    emergent: true,
+    source: String(raw.source || 'emergent').slice(0, 32),
+    options,
+  };
+}
+
+function buildAutonomousIntrigueMemorial(schemer, rival, state, turn) {
+  const factionName = state.court.factions[schemer.factionId]?.name || '私党';
+  const officeTitle = schemer.officeId ? OFFICE_TITLE_MAP[schemer.officeId] || '重臣' : '勋戚';
+  const rivalName = rival?.name || '清流言官';
+  const rivalId = rival?.id || schemer.id;
+
+  return {
+    id: `mem_t${turn}_intrigue_${schemer.id}`,
+    templateId: `intrigue_${schemer.id}`,
+    category: 'court_intrigue',
+    authorId: schemer.id,
+    authorName: `${officeTitle}·${schemer.name}`,
+    urgency: 'high',
+    emergent: true,
+    source: 'autonomous_intrigue',
+    title: `《暗流急奏：${schemer.name}联结${factionName}密劾${rivalName}争权疏》`,
+    excerpt: `近日${officeTitle}·${schemer.name}暗中串联${factionName}门生故吏，借题发难弹劾${rivalName}误国失职，更借机请掌要害差遣，满朝暗潮汹涌！`,
+    cabinetDraft: `内阁票拟：朝臣各怀私心互噬，恐误军国大政，伏候圣裁抑扬。`,
+    secretWhisper: `厂卫密夹签：${schemer.name}野心日炽（心怀异志），此番发难实为扩充私党羽翼；若纵容之，日后政令恐受其掣肘。`,
+    options: [
+      {
+        id: 'curb_schemer',
+        label: `朱批：当廷严斥${schemer.name}结党营私，削其党羽气焰`,
+        rescriptText: `朕最恶朋党倾轧！着严饬${schemer.name}安分守职，再敢妄兴风波定不轻饶！`,
+        ops: [
+          {
+            type: 'SHIFT_COURT_FACTION',
+            ministerId: schemer.id,
+            ambitionDelta: -10,
+            prestigeDelta: -8,
+            loyaltyDelta: -3,
+            factionId: schemer.factionId,
+            powerDelta: -6,
+          },
+        ],
+      },
+      {
+        id: 'appease_schemer',
+        label: `朱批：温旨安抚${schemer.name}，顺水推舟借其党力办事`,
+        rescriptText: `${schemer.name}所陈亦有可采，着宽心任事，毋与同僚置气，钦此。`,
+        ops: [
+          {
+            type: 'SHIFT_COURT_FACTION',
+            ministerId: schemer.id,
+            loyaltyDelta: 12,
+            factionId: schemer.factionId,
+            powerDelta: 5,
+          },
+        ],
+      },
+      {
+        id: 'pit_factions_against_each_other',
+        label: `朱批：两不相帮、反抬${rivalName}制衡，坐收帝王权术之利`,
+        rescriptText: `弹章留中！着${schemer.name}与${rivalName}各呈实政考绩，能者居上！`,
+        ops: [
+          { type: 'SHIFT_COURT_FACTION', ministerId: rivalId, loyaltyDelta: 8, prestigeDelta: 5 },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 6 },
+        ],
+      },
+    ],
+  };
+}
 
 export function computeEdictExecutionRate(
   minister,
@@ -359,6 +505,155 @@ export const CourtBureaucracyModule = Object.freeze({
       },
     },
 
+    INJECT_EMERGENT_MEMORIAL: {
+      allowedRoles: [ACTOR_ROLES.SYSTEM, ACTOR_ROLES.SCENARIO],
+      validate(state, op) {
+        const sanitized = sanitizeEmergentMemorialInput(
+          op.memorial,
+          state,
+          (state.court.pendingMemorials?.length || 0) + 1
+        );
+        if (!sanitized) {
+          return { ok: false, code: 'INVALID_EMERGENT_MEMORIAL', reason: '突发奇遇奏折格式不完整或无有效选项' };
+        }
+        return { ok: true, summary: `急递呈上突发奇遇奏折 ${sanitized.title}` };
+      },
+      apply(state, op, { balanceConfig }) {
+        const court = structuredClone(state.court);
+        const maxCap = balanceConfig.court?.maxPendingMemorials ?? 5;
+        const seq = (court.pendingMemorials?.length || 0) + 1;
+        const cleanMem = sanitizeEmergentMemorialInput(op.memorial, state, seq);
+
+        // Deduplicate by templateId or title
+        const existingIdx = court.pendingMemorials.findIndex(
+          m => (cleanMem.templateId && m.templateId === cleanMem.templateId) || m.title === cleanMem.title
+        );
+        if (existingIdx >= 0) {
+          court.pendingMemorials.splice(existingIdx, 1);
+        }
+
+        // Preserve urgent Jinyiwei hook confiscation memorial above all else when evicting at cap
+        while (court.pendingMemorials.length >= maxCap) {
+          let dropIdx = -1;
+          for (let i = court.pendingMemorials.length - 1; i >= 0; i--) {
+            const m = court.pendingMemorials[i];
+            if (m.templateId !== 'tpl_hook_confiscation' && m.urgency !== 'urgent') {
+              dropIdx = i;
+              break;
+            }
+          }
+          if (dropIdx < 0) {
+            for (let i = court.pendingMemorials.length - 1; i >= 0; i--) {
+              if (court.pendingMemorials[i].templateId !== 'tpl_hook_confiscation') {
+                dropIdx = i;
+                break;
+              }
+            }
+          }
+          court.pendingMemorials.splice(dropIdx >= 0 ? dropIdx : court.pendingMemorials.length - 1, 1);
+        }
+
+        court.pendingMemorials.unshift(cleanMem);
+
+        return {
+          slicePatches: { court },
+          summary: `突发奇遇奏折《${cleanMem.title}》已置顶呈上御案`,
+          previewImpact: { memorialId: cleanMem.id, title: cleanMem.title },
+          events: [
+            {
+              type: 'EMERGENT_MEMORIAL_INJECTED',
+              visibility: VISIBILITY_LEVELS.COURT,
+              payload: {
+                memorialId: cleanMem.id,
+                title: cleanMem.title,
+                category: cleanMem.category,
+                source: cleanMem.source,
+              },
+            },
+          ],
+        };
+      },
+    },
+
+    SHIFT_COURT_FACTION: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
+      validate(state, op) {
+        const hasFaction = Boolean(op.factionId && state.court.factions[op.factionId]);
+        const hasMinister = Boolean(op.ministerId && state.court.ministers[op.ministerId]);
+        const hasBalance = typeof op.balanceDelta === 'number' && Number.isFinite(op.balanceDelta);
+        if (!hasFaction && !hasMinister && !hasBalance) {
+          return { ok: false, code: 'INVALID_COURT_SHIFT_TARGET', reason: '未指定有效的朝堂党派、大臣或制衡项' };
+        }
+        return { ok: true, summary: '调整朝堂党派势力与臣工忠望' };
+      },
+      apply(state, op) {
+        const court = structuredClone(state.court);
+        const notes = [];
+        const payload = {};
+
+        if (op.factionId && court.factions[op.factionId]) {
+          const delta = clamp(Math.round(Number(op.powerDelta) || 0), -20, 20);
+          const f = court.factions[op.factionId];
+          f.power = clamp100(f.power + delta);
+          payload.factionId = f.id;
+          payload.factionName = f.name;
+          payload.powerDelta = delta;
+          if (delta !== 0) notes.push(`${f.name}势力 ${delta > 0 ? '+' : ''}${delta}`);
+        }
+
+        if (op.ministerId && court.ministers[op.ministerId]) {
+          const m = court.ministers[op.ministerId];
+          const loyaltyDelta = clamp(Math.round(Number(op.loyaltyDelta) || 0), -20, 20);
+          const prestigeDelta = clamp(Math.round(Number(op.prestigeDelta) || 0), -20, 20);
+          const ambitionDelta = clamp(Math.round(Number(op.ambitionDelta) || 0), -20, 20);
+          const integrityDelta = clamp(Math.round(Number(op.integrityDelta) || 0), -20, 20);
+
+          if (loyaltyDelta) {
+            m.loyalty = clamp100(m.loyalty + loyaltyDelta);
+            notes.push(`${m.name}忠诚 ${loyaltyDelta > 0 ? '+' : ''}${loyaltyDelta}`);
+          }
+          if (prestigeDelta) {
+            m.prestige = clamp100(m.prestige + prestigeDelta);
+            notes.push(`${m.name}威望 ${prestigeDelta > 0 ? '+' : ''}${prestigeDelta}`);
+          }
+          if (ambitionDelta) {
+            m.ambition = clamp100((m.ambition ?? 40) + ambitionDelta);
+            notes.push(`${m.name}野心 ${ambitionDelta > 0 ? '+' : ''}${ambitionDelta}`);
+          }
+          if (integrityDelta) {
+            m.integrity = clamp100((m.integrity ?? 60) + integrityDelta);
+          }
+          payload.ministerId = m.id;
+          payload.ministerName = m.name;
+          payload.loyaltyDelta = loyaltyDelta;
+          payload.prestigeDelta = prestigeDelta;
+        }
+
+        if (typeof op.balanceDelta === 'number' && Number.isFinite(op.balanceDelta)) {
+          const bDelta = clamp(Math.round(op.balanceDelta), -20, 20);
+          court.cabinetVsEunuchBalance = clamp100(court.cabinetVsEunuchBalance + bDelta);
+          payload.balanceDelta = bDelta;
+          if (bDelta !== 0) notes.push(`内外廷天平 ${bDelta > 0 ? '偏内阁+' : '偏司礼'}${bDelta}`);
+        }
+
+        const summary = notes.length ? `朝局变动：${notes.join('，')}` : '朝堂暗流微澜';
+        payload.summary = summary;
+
+        return {
+          slicePatches: { court },
+          summary,
+          previewImpact: payload,
+          events: [
+            {
+              type: 'COURT_FACTION_SHIFTED',
+              visibility: VISIBILITY_LEVELS.COURT,
+              payload,
+            },
+          ],
+        };
+      },
+    },
+
     FORCE_SET_COURT_BALANCE: {
       allowedRoles: [ACTOR_ROLES.SYSTEM],
       validate() {
@@ -368,6 +663,140 @@ export const CourtBureaucracyModule = Object.freeze({
         const court = structuredClone(state.court);
         court.cabinetVsEunuchBalance = clamp(op.value, 0, 100);
         return { slicePatches: { court }, events: [] };
+      },
+    },
+
+    RECRUIT_EXAM_MINISTER: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
+      validate(state, op) {
+        const name = String(op.name || '').trim();
+        if (!name || name.length > 24) {
+          return { ok: false, code: 'INVALID_MINISTER_NAME', reason: '新科进士姓名须在 1~24 字之间' };
+        }
+        const examCount = Object.keys(state.court.ministers || {}).filter(id => id.startsWith('m_exam_')).length;
+        if (examCount >= MAX_EXAM_MINISTERS) {
+          return {
+            ok: false,
+            code: 'EXAM_MINISTER_LIMIT_REACHED',
+            reason: `殿试新入朝臣工已满 ${MAX_EXAM_MINISTERS} 名上限，请先裁冗汰换`,
+          };
+        }
+        if (op.officeId && !(op.officeId in state.court.offices)) {
+          return { ok: false, code: 'OFFICE_NOT_FOUND', reason: '查无此官职' };
+        }
+        const targetTitle = op.officeId ? OFFICE_TITLE_MAP[op.officeId] || op.officeId : '侍读学士·候补清流';
+        return { ok: true, summary: `殿试钦点「${name}」入朝，拟授${targetTitle}` };
+      },
+      apply(state, op) {
+        const court = structuredClone(state.court);
+        const name = String(op.name).trim().slice(0, 24);
+        let seq = Object.keys(court.ministers || {}).filter(id => id.startsWith('m_exam_')).length + 1;
+        while (court.ministers[`m_exam_${String(seq).padStart(3, '0')}`]) {
+          seq += 1;
+        }
+        const id = `m_exam_${String(seq).padStart(3, '0')}`;
+
+        const factionId =
+          op.factionId && court.factions[op.factionId]
+            ? op.factionId
+            : court.factions.imperial_loyalist
+              ? 'imperial_loyalist'
+              : court.factions.qingliu
+                ? 'qingliu'
+                : Object.keys(court.factions)[0] || 'qingliu';
+
+        const governance = clampExamStat(op.governance, 78);
+        const loyalty = clampExamStat(op.loyalty, 80);
+        const integrity = clampExamStat(op.integrity, 82);
+        const ambition = clampExamStat(op.ambition, 35);
+        const prestige = clampExamStat(op.prestige, 68);
+        const specialty = String(op.specialty || '策论经世').trim().slice(0, 32) || '策论经世';
+        const examEssay = String(op.examEssay || '').trim().slice(0, 300);
+        const clanId = op.clanId ? String(op.clanId).trim().slice(0, 48) : null;
+
+        let assignedOfficeId = null;
+        let replacedMinisterId = null;
+        let replacedMinisterName = null;
+        if (op.officeId && op.officeId in court.offices) {
+          const currentHolderId = court.offices[op.officeId];
+          const allowReplace = op.replaceExisting !== false;
+          if (!currentHolderId || allowReplace) {
+            if (currentHolderId && court.ministers[currentHolderId]) {
+              replacedMinisterId = currentHolderId;
+              replacedMinisterName = court.ministers[currentHolderId].name;
+              court.ministers[currentHolderId].officeId = null;
+            }
+            court.offices[op.officeId] = id;
+            assignedOfficeId = op.officeId;
+          }
+        }
+
+        const officeTitle = assignedOfficeId
+          ? OFFICE_TITLE_MAP[assignedOfficeId] || assignedOfficeId
+          : '侍读学士·候补清流';
+        const eraPrefix = `${state.calendar.eraName}${state.calendar.eraYear}年`;
+        const minister = {
+          id,
+          name,
+          courtesy: '新科进士',
+          officeId: assignedOfficeId,
+          reserveTitle: assignedOfficeId ? null : '侍读学士·候补清流',
+          clanId,
+          factionId,
+          governance,
+          loyalty,
+          integrity,
+          ambition,
+          prestige,
+          specialty,
+          examEssay,
+          examRecruited: true,
+          examTurn: state.meta.turn,
+          bio: examEssay
+            ? `${eraPrefix}殿试钦点，擅${specialty}：「${examEssay.slice(0, 90)}」`
+            : `${eraPrefix}殿试钦点，以${specialty}见长，${officeTitle}。`,
+        };
+        court.ministers[id] = minister;
+
+        const replaceNote = replacedMinisterName ? `（替下原任${replacedMinisterName}）` : '';
+        return {
+          slicePatches: { court },
+          summary: `钦点状元「${name}」入朝，授${officeTitle}${replaceNote}`,
+          previewImpact: {
+            ministerId: id,
+            officeId: assignedOfficeId,
+            officeTitle,
+            governance,
+            loyalty,
+            integrity,
+            ambition,
+            prestige,
+            replacedMinisterId,
+          },
+          events: [
+            {
+              type: 'EXAM_MINISTER_RECRUITED',
+              visibility: VISIBILITY_LEVELS.PUBLIC,
+              payload: {
+                ministerId: id,
+                ministerName: name,
+                officeId: assignedOfficeId,
+                officeTitle,
+                replacedMinisterId,
+                replacedMinisterName,
+                factionId,
+                factionName: court.factions[factionId]?.name || factionId,
+                governance,
+                loyalty,
+                integrity,
+                ambition,
+                prestige,
+                specialty,
+                clanId,
+              },
+            },
+          ],
+        };
       },
     },
   },
@@ -455,6 +884,71 @@ export const CourtBureaucracyModule = Object.freeze({
           visibility: VISIBILITY_LEVELS.COURT,
           payload: { memorialId: mem.id, title: mem.title, category: mem.category },
         });
+      }
+
+      // Autonomous court undercurrents: high-ambition, low-loyalty ministers stir faction intrigue!
+      const intrigueRng = rng.fork('autonomous_intrigue');
+      const schemers = Object.values(court.ministers)
+        .filter(
+          m =>
+            !m.blackmailed &&
+            !state.espionage.hooks?.[m.id]?.investigated &&
+            (m.ambition ?? 0) >= 50 &&
+            (m.loyalty ?? 100) <= 75
+        )
+        .sort((a, b) => (b.ambition - b.loyalty) - (a.ambition - a.loyalty) || a.id.localeCompare(b.id));
+
+      if (schemers.length > 0) {
+        const schemer = schemers[0];
+        const intrigueProb = clamp(
+          ((schemer.ambition - 40) / 100) * (1 - schemer.loyalty / 115) + 0.1,
+          0.08,
+          0.34
+        );
+        if (intrigueRng.chance(intrigueProb)) {
+          const faction = court.factions[schemer.factionId];
+          const powerGain = intrigueRng.nextInt(3, 6);
+          if (faction) {
+            faction.power = clamp100(faction.power + powerGain);
+          }
+          const rivals = Object.values(court.ministers)
+            .filter(m => m.id !== schemer.id && m.officeId && m.factionId !== schemer.factionId)
+            .sort((a, b) => a.id.localeCompare(b.id));
+          const rival = rivals.length > 0 ? intrigueRng.pick(rivals) : null;
+          if (rival && court.factions[rival.factionId]) {
+            court.factions[rival.factionId].power = clamp100(court.factions[rival.factionId].power - 2);
+          }
+
+          const intrigueTplId = `intrigue_${schemer.id}`;
+          const alreadyHasIntrigue = court.pendingMemorials.some(m => m.templateId === intrigueTplId);
+          if (!alreadyHasIntrigue) {
+            const intrigueMem = buildAutonomousIntrigueMemorial(schemer, rival, { ...state, court }, turn + 1);
+            if (court.pendingMemorials.length < maxCap) {
+              court.pendingMemorials.push(intrigueMem);
+            } else {
+              const dropIdx = court.pendingMemorials.findIndex(
+                m => m.templateId !== 'tpl_hook_confiscation' && m.urgency === 'normal'
+              );
+              if (dropIdx >= 0) {
+                court.pendingMemorials.splice(dropIdx, 1);
+                court.pendingMemorials.push(intrigueMem);
+              }
+            }
+          }
+
+          events.push({
+            type: 'MINISTER_INTRIGUE_ERUPTED',
+            visibility: VISIBILITY_LEVELS.COURT,
+            payload: {
+              ministerId: schemer.id,
+              ministerName: schemer.name,
+              factionId: schemer.factionId,
+              factionName: faction?.name || schemer.factionId,
+              rivalName: rival?.name || null,
+              powerGain,
+            },
+          });
+        }
       }
 
       return { slicePatches: { court }, events };

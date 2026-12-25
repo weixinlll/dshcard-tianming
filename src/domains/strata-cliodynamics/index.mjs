@@ -1,5 +1,14 @@
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
-import { clamp100 } from '../../kernel/invariants.mjs';
+import { clamp, clamp100 } from '../../kernel/invariants.mjs';
+
+const STRATUM_ZH_MAP = Object.freeze({
+  gentry: '士绅',
+  yeoman: '自耕农',
+  merchant: '盐海商',
+  military_household: '军户',
+  vagrant: '流民',
+  royal_clan: '宗室',
+});
 
 /**
  * Domain 3: strata-cliodynamics (天下六民利益集团、流民招抚与王朝周期律 PSI 动力学)
@@ -46,6 +55,90 @@ export const StrataCliodynamicsModule = Object.freeze({
   ownedSlices: ['strata'],
 
   operations: {
+    APPLY_STRATA_SHOCK: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
+      validate(state, op) {
+        const hasSat = typeof op.satisfactionDelta === 'number' && Number.isFinite(op.satisfactionDelta);
+        const hasWealth = typeof op.wealthDelta === 'number' && Number.isFinite(op.wealthDelta);
+        const hasFlow = typeof op.vagrantToYeoman === 'number' && Number.isFinite(op.vagrantToYeoman);
+        const hasMap = op.groupDeltas && typeof op.groupDeltas === 'object' && Object.keys(op.groupDeltas).length > 0;
+        if (!hasSat && !hasWealth && !hasFlow && !hasMap) {
+          return { ok: false, code: 'EMPTY_STRATA_SHOCK', reason: '天下六民变动参数为空' };
+        }
+        if (op.groupId && op.groupId !== 'all' && !state.strata.groups[op.groupId]) {
+          return { ok: false, code: 'UNKNOWN_STRATUM', reason: `未知民户阶层: ${String(op.groupId)}` };
+        }
+        return { ok: true, summary: '六民民心与户籍波动' };
+      },
+      apply(state, op, { balanceConfig }) {
+        const strata = structuredClone(state.strata);
+        const clioCfg = balanceConfig.cliodynamics;
+        const notes = [];
+
+        if (op.groupDeltas && typeof op.groupDeltas === 'object') {
+          for (const [gid, deltas] of Object.entries(op.groupDeltas)) {
+            const g = strata.groups[gid];
+            if (!g || !deltas) continue;
+            const sDelta = clamp(Math.round(Number(deltas.satisfactionDelta) || 0), -18, 18);
+            const wDelta = clamp(Math.round(Number(deltas.wealthDelta) || 0), -12, 12);
+            if (sDelta) {
+              g.satisfaction = clamp100(g.satisfaction + sDelta);
+              notes.push(`${STRATUM_ZH_MAP[gid] || '民户'}民心${sDelta > 0 ? '+' : ''}${sDelta}`);
+            }
+            if (wDelta) {
+              g.wealth = clamp(g.wealth + wDelta, 1, 100);
+            }
+          }
+        }
+
+        const satDelta = clamp(Math.round(Number(op.satisfactionDelta) || 0), -18, 18);
+        const wealthDelta = clamp(Math.round(Number(op.wealthDelta) || 0), -12, 12);
+        if (satDelta || wealthDelta) {
+          const targetIds =
+            op.groupId && op.groupId !== 'all' ? [op.groupId] : Object.keys(strata.groups);
+          for (const gid of targetIds) {
+            const g = strata.groups[gid];
+            if (!g) continue;
+            if (satDelta) g.satisfaction = clamp100(g.satisfaction + satDelta);
+            if (wealthDelta) g.wealth = clamp(g.wealth + wealthDelta, 1, 100);
+          }
+          if (satDelta) notes.push(`民心 ${satDelta > 0 ? '+' : ''}${satDelta}`);
+        }
+
+        const rawFlow = clamp(Math.round(Number(op.vagrantToYeoman) || 0), -300, 300);
+        let actualFlow = 0;
+        if (rawFlow > 0 && strata.groups.vagrant && strata.groups.yeoman) {
+          actualFlow = Math.min(rawFlow, Math.max(0, strata.groups.vagrant.population - 20));
+          strata.groups.vagrant.population -= actualFlow;
+          strata.groups.yeoman.population += actualFlow;
+          if (actualFlow > 0) notes.push(`流民归农 ${actualFlow} 户`);
+        } else if (rawFlow < 0 && strata.groups.vagrant && strata.groups.yeoman) {
+          const loss = Math.min(-rawFlow, Math.max(0, strata.groups.yeoman.population - 200));
+          strata.groups.yeoman.population -= loss;
+          strata.groups.vagrant.population += loss;
+          actualFlow = -loss;
+          if (loss > 0) notes.push(`失地流民 +${loss} 户`);
+        }
+
+        strata.clout = computeStrataClout(strata.groups, clioCfg.wealthExponentAlpha);
+        strata.psi = computeCliodynamicsPsi({ ...state, strata }, clioCfg);
+
+        const summary = notes.length ? `天下民生震荡：${notes.join('，')}` : '四海民情微动';
+        return {
+          slicePatches: { strata },
+          summary,
+          previewImpact: { psi: strata.psi, vagrantToYeoman: actualFlow },
+          events: [
+            {
+              type: 'STRATA_SHOCK_APPLIED',
+              visibility: VISIBILITY_LEVELS.PUBLIC,
+              payload: { summary, psi: strata.psi, vagrantToYeoman: actualFlow },
+            },
+          ],
+        };
+      },
+    },
+
     RESETTLE_VAGRANTS: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
       validate(state) {

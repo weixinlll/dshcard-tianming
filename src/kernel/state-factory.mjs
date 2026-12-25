@@ -25,6 +25,24 @@ export function computeStateHash(state) {
  * Base deterministic state constructor (backward-compatible with unit tests & custom overrides).
  */
 export function createInitialWorldState(overrides = {}) {
+  const rawEmperor = overrides.emperor || {};
+  const defaultTalents = {
+    statecraft: 52,
+    learning: 58,
+    martial: 44,
+    mysticism: 28,
+  };
+  const mergedTalents = {
+    ...defaultTalents,
+    ...(rawEmperor.talents || {}),
+  };
+  const defaultDailyBrief = {
+    weather: '晨曦微寒 · 朔风卷瓦',
+    breakfastNote: '尚膳监进红枣莲子粥、御制松仁酥与雨前龙井一盏。',
+    servantWhisper: '王承恩低声禀报：昨夜东华门外待漏院灯火亮至四更，似有言官连夜修改弹章。',
+    moodHint: '晨起神清，宜先定今日早朝主旨。',
+  };
+
   const base = {
     meta: {
       schemaVersion: 1,
@@ -49,12 +67,44 @@ export function createInitialWorldState(overrides = {}) {
       name: '朱由检',
       age: 18,
       health: 82,
-      energy: 4,
-      maxEnergy: 4,
+      energy: 6,
+      maxEnergy: 6,
+      stress: 24,
+      mood: '沉稳',
+      dayPhase: 'morning_court',
+      dayNumber: 1,
+      personaTitle: '勤政新君',
+      personaTagline: '初登大宝，励精图治',
       prestige: 55,
       dread: 35,
       ambitionId: 'restore_dynasty',
-      ...overrides.emperor,
+      ...rawEmperor,
+      talents: mergedTalents,
+      dailyBrief:
+        rawEmperor.dailyBrief && typeof rawEmperor.dailyBrief === 'object'
+          ? { ...defaultDailyBrief, ...rawEmperor.dailyBrief }
+          : defaultDailyBrief,
+      dailyLog: Array.isArray(rawEmperor.dailyLog) ? rawEmperor.dailyLog : [],
+      npcMemories:
+        rawEmperor.npcMemories && typeof rawEmperor.npcMemories === 'object'
+          ? rawEmperor.npcMemories
+          : {},
+      foreshadowThreads: Array.isArray(rawEmperor.foreshadowThreads)
+        ? rawEmperor.foreshadowThreads
+        : [],
+      sleepDream: rawEmperor.sleepDream ?? null,
+      absentCourtStreak: Math.max(0, Math.round(Number(rawEmperor.absentCourtStreak) || 0)),
+      haremDaysStreak: Math.max(0, Math.round(Number(rawEmperor.haremDaysStreak) || 0)),
+      skipCourtToday: Boolean(rawEmperor.skipCourtToday),
+      lifestyleStyle: String(rawEmperor.lifestyleStyle || 'balanced'),
+      reputationTraits:
+        Array.isArray(rawEmperor.reputationTraits) && rawEmperor.reputationTraits.length > 0
+          ? rawEmperor.reputationTraits.slice(0, 4)
+          : ['初登大宝'],
+      activitiesDoneThisMonth: Array.isArray(rawEmperor.activitiesDoneThisMonth)
+        ? rawEmperor.activitiesDoneThisMonth
+        : [],
+      activeScene: rawEmperor.activeScene ?? null,
     },
     court: {
       cabinetVsEunuchBalance: 50,
@@ -235,7 +285,11 @@ export function createHistoricalScenarioState(
       sealText: cloned.sealText || '受命于天既寿永昌',
     },
     calendar: cloned.calendar,
-    emperor: cloned.emperor,
+    emperor: {
+      ...cloned.emperor,
+      energy: Math.max(6, cloned.emperor?.energy || 6),
+      maxEnergy: Math.max(6, cloned.emperor?.maxEnergy || 6),
+    },
     court: cloned.court,
     fiscal: cloned.fiscal,
     strata: cloned.strata,
@@ -457,8 +511,37 @@ export function createCustomDynastyState(
       name: emperorName,
       age: 21,
       health: 88,
-      energy: 4,
-      maxEnergy: 4,
+      energy: 6,
+      maxEnergy: 6,
+      stress: crisisMod ? 30 : 20,
+      mood: crisisMod ? '忧勤' : '沉稳',
+      dayPhase: 'morning_court',
+      dayNumber: 1,
+      talents: {
+        statecraft: crisisMod ? 54 : 58,
+        learning: 58,
+        martial: 48,
+        mysticism: 28,
+      },
+      personaTitle: '勤政新君',
+      personaTagline: crisisMod ? '临危受命，励精图治' : '初登大宝，励精图治',
+      dailyBrief: {
+        weather: '碧空澄净 · 日照金銮',
+        breakfastNote: '尚膳监进清淡粟米羹、酱渍嫩姜与武夷岩茶一瓯。',
+        servantWhisper: `司礼监低声禀报：${dynastyName}改元${eraName}，百官俱在待漏院静候圣上早朝首谕。`,
+        moodHint: '新元伊始，宜先定朝局与度支根本。',
+      },
+      dailyLog: [],
+      npcMemories: {},
+      foreshadowThreads: [],
+      sleepDream: null,
+      absentCourtStreak: 0,
+      haremDaysStreak: 0,
+      skipCourtToday: false,
+      lifestyleStyle: 'balanced',
+      reputationTraits: ['初登大宝'],
+      activitiesDoneThisMonth: [],
+      activeScene: null,
       prestige: crisisMod ? 52 : 66,
       dread: crisisMod ? 36 : 45,
       ambitionId: 'founding_renaissance',

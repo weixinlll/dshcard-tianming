@@ -1,0 +1,1145 @@
+{
+  "version": "1.0.0",
+  "memorialTwists": [
+    {
+      "id": "twist_jiangnan_cult",
+      "category": "emergent_unrest",
+      "tags": ["high_psi", "heartland", "any"],
+      "weight": 85,
+      "urgency": "urgent",
+      "authorOffice": "ministry_justice",
+      "fallbackAuthorName": "刑部尚书",
+      "title": "《急奏江南妖道借荒聚众数千号称弥勒降世请旨剿抚疏》",
+      "excerpt": "臣据南直隶巡按密报：{{province}}忽现白莲妖道，白昼吞火画符，煽惑饥民数千聚于太湖之滨，声称「苍天已老，弥勒下生」。若听其坐大，恐成东南大患；若遽兴大狱，又恐株连良善激成民变。",
+      "cabinetDraft": "内阁首辅·{{grandSecretary}}票拟：宜遣锦衣卫擒其渠魁，其余胁从饥民开仓散遣，毋得妄杀。",
+      "secretWhisper": "厂卫密夹签：那妖道背后实有失势盐枭暗中捐粮，擒贼须先断其粮道，不可令地方官借机敲诈富户。",
+      "options": [
+        {
+          "id": "behead_leader_pacify_crowd",
+          "label": "朱批：只擒妖首正法，发粮解散胁从流民",
+          "rescriptText": "愚民何辜，皆妖人所惑！着捕首恶明正典刑，余众发米遣散归农，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -65000, "reason": "发银捕妖并散粮安民" },
+            { "type": "APPLY_STRATA_SHOCK", "vagrantToYeoman": 160, "satisfactionDelta": 7, "groupId": "yeoman" }
+          ]
+        },
+        {
+          "id": "iron_crackdown",
+          "label": "朱批：调京营卫所铁腕荡平，以雷霆震慑宵小",
+          "rescriptText": "妖言惑众形同谋逆，着严兵围剿毋留余孽，并追查暗中资敌盐枭！",
+          "ops": [
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "gentry": { "satisfactionDelta": 6 }, "yeoman": { "satisfactionDelta": -6 }, "vagrant": { "satisfactionDelta": -10 } }, "vagrantToYeoman": -90 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "military_nobles", "powerDelta": 5 }
+          ]
+        },
+        {
+          "id": "investigate_backers",
+          "label": "朱批：命锦衣卫顺藤摸瓜查抄幕后私盐金主",
+          "rescriptText": "妖道安能骤集千石粮草？着北镇抚司密抄幕后盐枭黑产充公，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 120000, "corruptionDelta": -3, "reason": "抄没资助妖道盐枭私产" },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": -8 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_western_clock_telescope",
+      "category": "emergent_wonder",
+      "tags": ["sea_open", "any"],
+      "weight": 80,
+      "urgency": "normal",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《题为西洋海商进献千里望远镜与自鸣奇钟请旨收斥疏》",
+      "excerpt": "濠镜澳佛郎机商贾遣使抵京，进献黄铜千里镜三具、鎏金自鸣钟一座，并愿呈西洋测绘星图。礼科清流怒斥此乃奇技淫巧、乱我华风；然兵部试观千里镜，十里之外敌骑旗号纤毫毕现！",
+      "cabinetDraft": "内阁票拟：留千里镜交付边镇军前试用，自鸣钟赐赏遣还，以示天朝不宝远物。",
+      "secretWhisper": "厂卫密夹签：西洋商贾此番进献，意在求准在月港扩建商馆，若许其薄税通商，岁可增番银数万。",
+      "options": [
+        {
+          "id": "equip_frontier_telescope",
+          "label": "朱批：奇器可用！千里镜星夜发往九边，厚赐洋商",
+          "rescriptText": "凡利军国者皆非淫巧！着将千里镜配发{{garrison}}哨探，赐洋商织锦以励来者，钦此。",
+          "ops": [
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 10 },
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -30000, "reason": "赐赏西洋商贾采买奇器" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 5 }
+          ]
+        },
+        {
+          "id": "trade_privileges_for_silver",
+          "label": "朱批：准其月港设馆互市，先纳番银十二万两入库",
+          "rescriptText": "远人慕化，准于月港给引互市，自鸣钟入大内观览，番银尽解太仓，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 120000, "reason": "西洋商馆给引番银进项" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "merchant": { "satisfactionDelta": 10, "wealthDelta": 5 }, "gentry": { "satisfactionDelta": -5 } } }
+          ]
+        },
+        {
+          "id": "reject_curiosities",
+          "label": "朱批：朕不宝远物，敕礼部原物发还以正士风",
+          "rescriptText": "古圣戒玩物丧志，着礼部嘉其诚而却其器，申明儒学正道，钦此。",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 6 },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "gentry", "satisfactionDelta": 7 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_censor_pillar_remonstrance",
+      "category": "emergent_court",
+      "tags": ["high_corruption", "any"],
+      "weight": 85,
+      "urgency": "urgent",
+      "authorOffice": "grand_secretary",
+      "fallbackAuthorName": "内阁首辅",
+      "title": "《急奏都察御史早朝血谏撞柱痛陈内廷与勋戚弊政疏》",
+      "excerpt": "今晨大朝，十三道清流御史当廷哭谏，指斥{{rivalMinister}}结党营私、太仓耗蠹，竟拂袖撞向金銮丹柱，血流满面仍高呼「陛下若不清君侧，臣请以死明志」！满朝百官伏地骇然。",
+      "cabinetDraft": "内阁票拟：言官虽逾礼制，然忠愤可嘉，宜遣太医救治、宽宥其罪，以全圣明纳谏之誉。",
+      "secretWhisper": "厂卫密夹签：该御史撞柱前夜曾密会东林名士，实欲借血谏博取千古直臣清名，顺势逼宫换相。",
+      "options": [
+        {
+          "id": "praise_censor_purge_graft",
+          "label": "朱批：朕嘉其直！宣太医救治，顺势严查贪腐弊政",
+          "rescriptText": "忠言逆耳利于行！着御医厚加调治，即刻彻查所劾贪墨诸事，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "corruptionDelta": -6, "reason": "纳谏肃贪震慑百司" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 8, "ministerId": "__RIVAL_MINISTER_ID__", "prestigeDelta": -8 }
+          ]
+        },
+        {
+          "id": "rebuke_theatrics",
+          "label": "朱批：朝堂非沽名钓誉之场！夺俸半年以儆哗众",
+          "rescriptText": "朕未尝拒谏，岂容当廷自残要挟君父！着降级夺俸以肃朝仪，钦此。",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": -8, "balanceDelta": -6 },
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__RIVAL_MINISTER_ID__", "loyaltyDelta": 8 }
+          ]
+        },
+        {
+          "id": "private_audience_reward",
+          "label": "朱批：温旨抚慰，却暗赏其政敌以保朝堂平衡",
+          "rescriptText": "爱卿忠忱朕已知悉，归家静养；朝局大事自有乾纲独断，毋庸多言。",
+          "ops": [
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "gentry", "satisfactionDelta": 4 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_consort_salt_pearls",
+      "category": "emergent_harem",
+      "tags": ["harem", "high_corruption", "any"],
+      "weight": 82,
+      "urgency": "high",
+      "authorOffice": "jinyiwei_commander",
+      "fallbackAuthorName": "锦衣卫指挥使",
+      "title": "《北镇抚司密奏{{consort}}外家暗收两淮盐商东珠十斛求官疏》",
+      "excerpt": "臣部暗桩于德胜门截获密车：两淮大盐商竟借贺寿之名，将南海东珠十斛、银票八万两送入{{consort}}外家府邸，托请宫闱吹枕边风，欲谋江南巡盐御史肥缺。",
+      "cabinetDraft": "司礼监密签：此涉六宫体面与两淮盐政要害，未经外廷知晓，伏候圣心独断。",
+      "secretWhisper": "厂卫密夹签：那八万两银票尚未过手宫内，若此时骤然发难，盐商必愿倾家纳银买命；若轻放，后宫干政之风渐开。",
+      "options": [
+        {
+          "id": "seize_bribe_warn_harem",
+          "label": "朱批：尽数没收贿银充饷，传旨严诫六宫不得干政",
+          "rescriptText": "祖制后宫不得与闻外朝铨选！着没收盐商贿银十二万两充饷，传谕{{consort}}闭门思过。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 120000, "corruptionDelta": -5, "reason": "罚没两淮盐商贿银" },
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": -12, "schemingDelta": -6, "reason": "严诫后宫不得干政" }
+          ]
+        },
+        {
+          "id": "quietly_keep_inner_silver",
+          "label": "朱批：密令外家吐出银两改献内帑，宫中不予声张",
+          "rescriptText": "留中。着内侍密谕{{consort}}外家：将所收东珠银票折银十万两报效内帑，此事既往不咎。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": 100000, "corruptionDelta": 3, "reason": "外戚默契折银报效内帑" },
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": -4, "schemingDelta": 4, "reason": "留中不发以观后效" }
+          ]
+        },
+        {
+          "id": "indulge_consort_sell_salt",
+          "label": "朱批：念圣眷暂准所请，着盐商岁增盐课以抵恩泽",
+          "rescriptText": "姑准其举荐，然须立军令状：两淮盐课须增解银九万两，违则并坐！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 90000, "corruptionDelta": 6, "reason": "盐商增解盐课换取官缺" },
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 10, "reason": "曲全外家颜面" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "consort_kin", "powerDelta": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_liaodong_defector_letter",
+      "category": "emergent_frontier",
+      "tags": ["frontier", "any"],
+      "weight": 84,
+      "urgency": "urgent",
+      "authorOffice": "ministry_war",
+      "fallbackAuthorName": "兵部尚书",
+      "title": "《八百里加急：辽东夜奔逃将怀揣敌营反间密信真伪难辨疏》",
+      "excerpt": "昨夜有原辽东降将冒死逃归{{garrison}}，怀中竟藏满文蜡丸密信，揭称塞外诸贝勒为分赃不均已有嫌隙，愿作内应焚毁敌营草场。然军中老将疑此乃敌酋苦肉反间毒计！",
+      "cabinetDraft": "兵部尚书·{{warMinister}}密议：兵不厌诈，宁可将其计就计设伏，切忌轻出孤军深入。",
+      "secretWhisper": "厂卫密夹签：细验蜡丸火漆确系盛京旧印，但此将家眷仍在关外，不可尽信，宜厚赏稳住再派死士核实。",
+      "options": [
+        {
+          "id": "counter_ambush",
+          "label": "朱批：将计就计！明许内应，暗设红夷火炮伏兵邀击",
+          "rescriptText": "奇谋贵在先手！着{{garrison}}严阵设伏，果系真降则破敌草场，系诈降则轰杀来骑！",
+          "ops": [
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 12 },
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -50000, "reason": "密赏死士与设伏火药钱粮" }
+          ]
+        },
+        {
+          "id": "use_letter_for_truce",
+          "label": "朱批：将密信抄送敌酋反施离间，乘乱逼签休兵之约",
+          "rescriptText": "不战而屈人之兵，善之善者也！着边臣密遣细作散布此信，令敌自猜忌而求关市休兵。",
+          "ops": [
+            { "type": "SIGN_FRONTIER_TRUCE" },
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__MINISTER_ID__", "prestigeDelta": 8 }
+          ]
+        },
+        {
+          "id": "detain_defector_cautiously",
+          "label": "朱批：严守城池绝不冒险，将逃将解京交镇抚司严审",
+          "rescriptText": "九边安危系于一线，岂可轻信降人！着押解来京审明虚实，诸镇坚壁清野。",
+          "ops": [
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 5 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 4 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_children_ballad",
+      "category": "emergent_society",
+      "tags": ["high_psi", "any"],
+      "weight": 78,
+      "urgency": "high",
+      "authorOffice": "jinyiwei_commander",
+      "fallbackAuthorName": "锦衣卫指挥使",
+      "title": "《密奏京师正阳门外遍唱怪异童谣影射朝政天子疏》",
+      "excerpt": "近日正阳门至宣武门坊间，总角小儿无端齐唱怪谣：「朱门酒肉臭，太仓老鼠肥；天子夜批折，门外尽哭声。」市井茶肆窃窃私语，疑有暗手散银教唱以动摇人心。",
+      "cabinetDraft": "内阁票拟：防民之口甚于防川，与其严捕小儿惹笑史册，不若稍施仁政平息物议。",
+      "secretWhisper": "厂卫密夹签：据暗探追查，最先在茶楼散糖教唱童谣者，竟是{{rivalMinister}}门下落魄幕僚。",
+      "options": [
+        {
+          "id": "self_reflection_edict",
+          "label": "朱批：颁《罪己恤民手诏》减免京畿杂税，变谤为誉",
+          "rescriptText": "童谣乃天借民口以警朕躬！着即蠲免京师今季杂税，严查仓鼠，以安黎庶之心。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -60000, "corruptionDelta": -4, "reason": "蠲免京畿杂税并清查仓蠹" },
+            { "type": "APPLY_STRATA_SHOCK", "satisfactionDelta": 8, "groupId": "yeoman" }
+          ]
+        },
+        {
+          "id": "trace_rumor_mastermind",
+          "label": "朱批：绝不惊扰孩童，命锦衣卫暗拿幕后造谣主使",
+          "rescriptText": "孩童无知，必有奸人指使！着北镇抚司密拿幕后主谋，顺敲{{rivalMinister}}一记警钟！",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__RIVAL_MINISTER_ID__", "loyaltyDelta": 10, "prestigeDelta": -10 },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "gentry", "satisfactionDelta": -4 }
+          ]
+        },
+        {
+          "id": "compose_counter_ballad",
+          "label": "朱批：妙！命教坊词臣编唱新政歌谣，以舆论反制舆论",
+          "rescriptText": "既有人善编民谣，朕亦令说书人广传朝廷剿贪济边佳话，且看民心向谁！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -20000, "reason": "内帑赐银市井说书宣导新政" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "merchant": { "satisfactionDelta": 6 }, "yeoman": { "satisfactionDelta": 5 } } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_imperial_elixir",
+      "category": "emergent_palace",
+      "tags": ["harem", "any"],
+      "weight": 76,
+      "urgency": "normal",
+      "authorOffice": "ceremonial_eunuch",
+      "fallbackAuthorName": "司礼监掌印",
+      "title": "《太医院老判密献先帝秘传「赤霞补元丹」请旨试服疏》",
+      "excerpt": "太医院院判捧锦盒跪呈：念圣上日夜批折劳瘁，特翻出大内秘藏丹方，采辽东老参、朱砂紫河车炼成「赤霞补元丹」，号称服之精神倍增、夜御百折不倦。然宫中老人皆暗惊——此丹色泽竟与先朝红丸案颇有几分相似！",
+      "cabinetDraft": "司礼监密签：龙体安危系于社稷，太医进方须经多方验毒，万不可轻试。",
+      "secretWhisper": "厂卫密夹签：此老院判近日与外戚过从甚密，丹药里确含猛烈铅汞燥药，短期提神却大损寿元！",
+      "options": [
+        {
+          "id": "smash_elixir_ban_alchemy",
+          "label": "朱批：当庭掷碎丹盒！严禁方士进药，整肃太医院",
+          "rescriptText": "前车之鉴岂容再蹈！着当众毁此邪丹，革老院判之职，朕惟节欲勤政自养龙体！",
+          "ops": [
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "healthDelta": 6, "favorDelta": 6, "reason": "毁邪丹安六宫之心" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 5 }
+          ]
+        },
+        {
+          "id": "test_on_corrupt_official",
+          "label": "朱批：妙极！赐与那日夜哭穷的贪官先试一丸，看其反应",
+          "rescriptText": "既云神丹，朕岂敢独享？先赐{{rivalMinister}}试服半丸，若果有神效再奏不迟！",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__RIVAL_MINISTER_ID__", "loyaltyDelta": 12, "prestigeDelta": -6 },
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": 45000, "reason": "权臣惊惧主动捐银表忠" }
+          ]
+        },
+        {
+          "id": "replace_with_ginseng_tonic",
+          "label": "朱批：斥退丹丸，改命御膳房以温补参汤普赐内阁大臣",
+          "rescriptText": "金石虎狼之药朕所不取，改赐上等参汤予阁臣六部以慰辛劳，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -25000, "reason": "赐参汤抚慰百官" },
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__MINISTER_ID__", "loyaltyDelta": 10 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_snowstorm_coal_crisis",
+      "category": "emergent_climate",
+      "tags": ["winter", "any"],
+      "weight": 88,
+      "urgency": "urgent",
+      "authorOffice": "ministry_works",
+      "fallbackAuthorName": "工部尚书",
+      "title": "《急奏西山暴雪封道京师煤价一日三涨勋戚囤煤居奇疏》",
+      "excerpt": "连日大雪深逾三尺，门头沟西山煤道尽绝。京师百余万口寒夜无火，炭价暴涨五倍，街头已有冻殍！探得几家京畿勋戚炭厂竟囤煤十万石闭门待价，满城怨声沸腾。",
+      "cabinetDraft": "内阁票拟：宜开内廷惜薪司官炭平价粜卖，并严令五城兵马司禁绝囤积居奇。",
+      "secretWhisper": "厂卫密夹签：囤煤最巨者正打着外戚皇庄旗号，若令锦衣卫强行开仓平粜，百姓必呼万岁，外戚则恨之入骨。",
+      "options": [
+        {
+          "id": "raid_hoarders_sell_cheap",
+          "label": "朱批：锦衣卫砸开勋戚黑炭仓！平价售煤救京师百姓",
+          "rescriptText": "冻死朕之赤子而养肥奸商，天理何存！着即查封囤煤黑仓平粜济民，钦此。",
+          "ops": [
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": 12 }, "vagrant": { "satisfactionDelta": 10 }, "royal_clan": { "satisfactionDelta": -10 } }, "vagrantToYeoman": 80 },
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 60000, "corruptionDelta": -4, "reason": "罚没囤煤奸商赃银" }
+          ]
+        },
+        {
+          "id": "open_palace_coal_and_clear_road",
+          "label": "朱批：发惜薪司御用红罗炭赈民，募流民铲雪通煤道",
+          "rescriptText": "宁使宫中少炉火，勿使民间有冻骨！着开官炭平粜并雇流民清雪开道，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -55000, "reason": "开内廷炭库并募工破雪" },
+            { "type": "APPLY_STRATA_SHOCK", "vagrantToYeoman": 120, "satisfactionDelta": 9, "groupId": "yeoman" }
+          ]
+        },
+        {
+          "id": "buy_coal_at_market",
+          "label": "朱批：户部照价采买官炭平抑市价，暂免惊动勋戚",
+          "rescriptText": "着户部酌拨银两采买薪炭平粜九门，严防趁雪作乱，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -95000, "reason": "高价购炭平抑京师煤价" },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_imperial_exam_fraud",
+      "category": "emergent_court",
+      "tags": ["high_corruption", "any"],
+      "weight": 85,
+      "urgency": "urgent",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《急奏春闱科举放榜惊爆通关节卖题大案百余举子哭庙疏》",
+      "excerpt": "今科会试刚揭皇榜，落第寒门举子百余人竟群聚文庙痛哭，击登闻鼓告发同考官暗收江南富家关节银三千两，连白卷膏粱子弟竟高中前列！两京士林震动，群情激愤。",
+      "cabinetDraft": "内阁首辅·{{grandSecretary}}票拟：科举乃国家抡才大典，宜亲御午门覆试中式举子，以昭大公。",
+      "secretWhisper": "厂卫密夹签：涉案房官原系东林与勋贵两头押宝之人，若真覆试彻查，必拔出萝卜带出泥，牵动半朝考官。",
+      "options": [
+        {
+          "id": "emperor_reexam_strict",
+          "label": "朱批：朕亲御午门覆试！当场黜落舞弊者、重录寒门真才",
+          "rescriptText": "抡才大典岂容铜臭玷污！着三日后朕亲临覆试，交白卷者立革功名、考官下狱！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 95000, "corruptionDelta": -8, "reason": "追缴春闱卖题赃银并肃清科场" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": 8 }, "gentry": { "satisfactionDelta": -6 } } },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 8 }
+          ]
+        },
+        {
+          "id": "quietly_add_quota",
+          "label": "朱批：免兴大狱以安士林，增开恩科额数补录寒门俊彦",
+          "rescriptText": "若尽翻皇榜恐损朝廷体面，着礼部增补寒门副榜三十名，涉案房官密调闲曹。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -40000, "corruptionDelta": 3, "reason": "增开恩科安抚举子" },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "gentry", "satisfactionDelta": 8 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_wokou_zhoushan_raid",
+      "category": "emergent_maritime",
+      "tags": ["sea_open", "frontier", "any"],
+      "weight": 82,
+      "urgency": "urgent",
+      "authorOffice": "ministry_war",
+      "fallbackAuthorName": "兵部尚书",
+      "title": "《东南急报：倭寇勾结海盗趁夜奇袭舟山水寨焚掠商船疏》",
+      "excerpt": "浙江海防飞报：百余艘红毛番船与东洋浪人合流，趁大雾奇袭舟山卫水寨，焚烧巡船十二艘，劫掠江南漕丝海货无数！沿海商民惶恐，禁海派趁机高呼「片板不许下海」！",
+      "cabinetDraft": "内阁票拟：宜速拨水师修船银两，或招安闽粤巨盗以夷制夷、护航商路。",
+      "secretWhisper": "厂卫密夹签：此次作乱实系闽南大船主因未领到月港官引而暗通倭船；若以官衔招抚巨商护海，反可省百万水师饷银。",
+      "options": [
+        {
+          "id": "recruit_maritime_magnate",
+          "label": "朱批：以盗治盗！赐游击官衔招安闽海巨商剿倭护航",
+          "rescriptText": "水战非陆师所长，准招安闽海大船主授以官职戴罪剿倭，许其商船免税一季！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 75000, "reason": "海商归附报效军饷与洋税" },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 10, "wealthDelta": 5 },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 6 }
+          ]
+        },
+        {
+          "id": "rebuild_imperial_navy",
+          "label": "朱批：拨银十万两重修浙直水师福船，血洗舟山倭寇",
+          "rescriptText": "海疆寸土不容贼寇肆虐！着发银十万两增造福船火炮，限期肃清舟山海面！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -100000, "reason": "重造东南水师福船剿倭" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 10 }
+          ]
+        },
+        {
+          "id": "enforce_strict_ban",
+          "label": "朱批：暂闭东南海口严行清野，断绝倭寇内应补给",
+          "rescriptText": "既生倭患，着沿海卫所暂闭港湾严缉通倭奸民，待贼退再议互市。",
+          "ops": [
+            { "type": "SET_SEA_BAN_POLICY", "policy": "strict" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_red_star_omen",
+      "category": "emergent_omen",
+      "tags": ["any"],
+      "weight": 75,
+      "urgency": "normal",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《钦天监奏昨夜赤星陨落宣府之野朝臣激辩祥瑞与天谴疏》",
+      "excerpt": "昨夜三更，西北天际忽现赤色长星拖尾十丈，轰然坠落宣府旷野，声闻百里！礼部老儒上书称「荧惑示警，乃朝政严苛之兆」；司礼监却奏「赤乃大明火德之色，主九边破敌大吉」！",
+      "cabinetDraft": "内阁票拟：天人感应不可不察，宜颁简素斋戒之诏，安抚军民惊疑之心。",
+      "secretWhisper": "厂卫密夹签：坠落之物实乃一块重逾百斤的乌黑陨铁，边镇铁匠称其坚韧无比，若锻为刀矛火炮极利！",
+      "options": [
+        {
+          "id": "forge_meteor_weapons",
+          "label": "朱批：天赐神铁！命工部运回陨铁锻造九边宝刀神铳",
+          "rescriptText": "天降玄铁以助大明平辽，此乃天命在朕！着工部火速打造神兵赏赐边将，钦此。",
+          "ops": [
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 11 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "military_nobles", "powerDelta": 6 }
+          ]
+        },
+        {
+          "id": "humble_fasting_and_relief",
+          "label": "朱批：敬天修省！朕减膳三日并开仓施粥，以答天戒",
+          "rescriptText": "天象垂警，朕心凛然！着宫中减膳三日，省出银粮尽数赈济畿辅贫民，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -35000, "reason": "宫中省膳赈济贫民" },
+            { "type": "APPLY_STRATA_SHOCK", "satisfactionDelta": 8, "groupId": "yeoman", "vagrantToYeoman": 70 }
+          ]
+        },
+        {
+          "id": "publish_auspicious_edict",
+          "label": "朱批：定论火德大瑞！着百官捐助贺仪充实太仓",
+          "rescriptText": "赤星兆兴，普天同庆！然军国正紧，免去铺张仪典，准勋戚百官量力捐银庆瑞！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 85000, "reason": "百官勋戚捐银庆瑞充饷" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": -5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_eunuch_estate_riot",
+      "category": "emergent_unrest",
+      "tags": ["high_psi", "high_corruption", "any"],
+      "weight": 84,
+      "urgency": "urgent",
+      "authorOffice": "ministry_works",
+      "fallbackAuthorName": "工部尚书",
+      "title": "《急奏畿辅皇庄太监强圈民田三千顷佃农持锄围庄激变疏》",
+      "excerpt": "顺天府十万火急：皇庄管事内监仗势将良田三千顷强划入庄，逼租致死老农二人。三千愤怒佃农持镰刀锄头围困皇庄，焚毁租册！内廷称「民敢焚皇庄即同造反」，外朝称「不杀恶阉无以谢天下」！",
+      "cabinetDraft": "内阁票拟：立斩首恶管庄太监，发还强占民田，以息畿辅肘腋之患。",
+      "secretWhisper": "厂卫密夹签：此皇庄岁供内帑银六万两，杀监还田可立稳畿辅民心，然内廷诸监必兔死狐悲。",
+      "options": [
+        {
+          "id": "execute_eunuch_return_land",
+          "label": "朱批：立斩恶阉悬首庄门！三千顷良田悉数发还百姓",
+          "rescriptText": "皇庄岂可夺民活路！着将管庄恶监即刻斩决，强占田亩尽还业户，免今年租税！",
+          "ops": [
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": 12 }, "vagrant": { "satisfactionDelta": 8 } }, "vagrantToYeoman": 140 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "eunuch", "powerDelta": -10, "balanceDelta": 8 },
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -40000, "corruptionDelta": -5, "reason": "裁撤恶庄发还民田" }
+          ]
+        },
+        {
+          "id": "compensate_quietly",
+          "label": "朱批：由内帑照市价补发地价银安抚佃农，恶监贬南京孝陵",
+          "rescriptText": "着内帑发银五万两照价补偿被圈农户，管庄太监革职发配南京种菜，毋使事态扩大。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -50000, "reason": "内帑照价补偿皇庄农户" },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_jiangnan_banned_book",
+      "category": "emergent_court",
+      "tags": ["any"],
+      "weight": 76,
+      "urgency": "normal",
+      "authorOffice": "grand_secretary",
+      "fallbackAuthorName": "内阁首辅",
+      "title": "《题为江南才子刊刻奇书《金陵百官现形记》讽刺朝堂请旨禁毁疏》",
+      "excerpt": "秦淮落第才子撰刻滑稽奇书《金陵百官现形记》，将朝中{{grandSecretary}}与勋戚贪鄙迂腐之态描摹得活灵活现，两京书坊洛阳纸贵！礼部与被讽大臣震怒，请旨尽毁书版、拿办逆书作者。",
+      "cabinetDraft": "内阁票拟：狂士诽谤朝廷重臣，若不严禁，则上下失序、体统荡然。",
+      "secretWhisper": "厂卫密夹签：臣偷偷购得一册翻阅，书中对江南贪墨与漕运弊病竟针针见血，此人实有经世奇才！",
+      "options": [
+        {
+          "id": "summon_satirist_as_advisor",
+          "label": "朱批：朕倒要看看！不罪其人，反密召入京献实务策论",
+          "rescriptText": "狂士虽刻薄，其言未必无理！着买十册呈览，并召其入翰林院待诏，令百官引以为戒！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "corruptionDelta": -5, "reason": "奇书针砭时弊令百官收敛" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": -6 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 6 },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 7 }
+          ]
+        },
+        {
+          "id": "ban_book_appease_cabinet",
+          "label": "朱批：准奏毁版禁售，以维内阁六部堂官体统",
+          "rescriptText": "朝廷重臣岂容市井轻薄子任意污蔑！着五城及应天府查毁书版，作者逐回原籍。",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__MINISTER_ID__", "loyaltyDelta": 10, "prestigeDelta": 6 },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "gentry", "satisfactionDelta": 6 }
+          ]
+        },
+        {
+          "id": "tax_bookshops_instead",
+          "label": "朱批：笑煞朕也！既如此畅销，着书坊按册加征印书税充饷",
+          "rescriptText": "言者无罪，印书牟利者当报效国用！着书坊将售书三成利银缴入太仓，百官有则改之！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 65000, "reason": "江南书坊征税充饷" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "merchant": { "satisfactionDelta": 5 }, "gentry": { "satisfactionDelta": -4 } } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_steppe_marriage_envoy",
+      "category": "emergent_diplomacy",
+      "tags": ["frontier", "any"],
+      "weight": 78,
+      "urgency": "normal",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《塞外部落内讧台吉遣使献骏马千匹乞求宗女和亲开马市疏》",
+      "excerpt": "宣大总督飞报：漠南草原诸部因草场雪灾爆发内讧，右翼台吉率部南附，愿献良马千匹，恳求天朝赐婚远支宗室郡主并重开大同马市，誓言永为大明北藩牵制后金。",
+      "cabinetDraft": "内阁票拟：大明祖制素不和亲，然赐封郡主名号抚绥外藩、重开马市易马，可省边费数十万。",
+      "secretWhisper": "厂卫密夹签：此千匹良马皆系上等战马，若拨入九边骑营，关宁与宣大战力立增；宗室远支亦有愿赴边立功者。",
+      "options": [
+        {
+          "id": "accept_horses_open_market",
+          "label": "朱批：准开大同马市册封宗女联姻，千匹骏马尽拨九边！",
+          "rescriptText": "以一郡主仪仗而收千骑北藩，善莫大焉！着礼部厚办妆奁册封和亲，骏马尽配宣大辽东！",
+          "ops": [
+            { "type": "SIGN_FRONTIER_TRUCE" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 9 },
+            { "type": "APPLY_HAREM_TWIST", "clanStipendDelta": -25000, "reason": "宗女外藩册封略减内宗岁支" }
+          ]
+        },
+        {
+          "id": "buy_horses_no_marriage",
+          "label": "朱批：恪守天朝不和亲祖制，改为厚银购马赐封顺义王",
+          "rescriptText": "天朝自有体统，岂可轻易和亲！着赐封顺义王衔、拨银六万两重赏其献马之功，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -60000, "reason": "赐封漠南部落并重价购马" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 7 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_incognito_tavern_talent",
+      "category": "emergent_wonder",
+      "tags": ["any"],
+      "weight": 82,
+      "urgency": "normal",
+      "authorOffice": "ceremonial_eunuch",
+      "fallbackAuthorName": "司礼监掌印",
+      "title": "《密奏前门酒楼偶遇落魄奇才指画漕运火器利弊请旨破格录用疏》",
+      "excerpt": "内侍微服采办归报：前门醉仙居酒楼有落第寒士借酒泼墨，于壁上画出新式车船破冰图与火铳连发机括，更一语道破户部虚报耗羡的三大漏洞！然其出身寒微且曾醉骂权贵，吏部不肯循例叙录。",
+      "cabinetDraft": "内阁票拟：破格用人易招资格之议，宜令先入工部火器局试效三月。",
+      "secretWhisper": "厂卫密夹签：此人确非江湖骗子，曾游历辽东与南洋，实乃难得经世奇才，若收入天子孤臣羽翼必成大用。",
+      "options": [
+        {
+          "id": "promote_prodigy_directly",
+          "label": "朱批：破格特简！赐六品衔入直督造火器与清核漕政",
+          "rescriptText": "非常之时当用非常之人！着破格授以实职，令其协理漕脉与边镇军器，钦此。",
+          "ops": [
+            { "type": "DREDGE_GRAND_CANAL" },
+            { "type": "APPLY_FISCAL_OUTCOME", "corruptionDelta": -4, "reason": "奇才揭破户部耗羡积弊" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 8 }
+          ]
+        },
+        {
+          "id": "reward_blueprints_privately",
+          "label": "朱批：重金购其图谱密交边镇，暂作天子秘幕不入外朝",
+          "rescriptText": "免其受党争倾轧！赐内帑二万两聘为暖阁密客，所献火器图谱密发九边试制。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -20000, "reason": "厚聘民间奇才为密幕" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 8 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_copper_coin_counterfeit",
+      "category": "emergent_fiscal",
+      "tags": ["high_corruption", "any"],
+      "weight": 80,
+      "urgency": "high",
+      "authorOffice": "ministry_revenue",
+      "fallbackAuthorName": "户部尚书",
+      "title": "《急奏两京市肆遍现砂壳私铸劣钱米价飞涨请旨整顿钱法疏》",
+      "excerpt": "户部尚书·{{revenueMinister}}急奏：近日京师与{{province}}钱庄涌现大批轻薄砂壳私钱，掷地即碎，商贩拒收铜钱改索足色纹银，致民间米价暴涨三成！暗查似有巨商豪右私设炉冶牟取暴利。",
+      "cabinetDraft": "内阁票拟：着宝泉、宝源二局增铸足重制钱收兑私钱，并严缉私铸奸徒。",
+      "secretWhisper": "厂卫密夹签：私铸铜炉竟藏在京郊废弃寺庙内，主事钱庄与朝中某勋戚暗通款曲，一举端掉可缴获铜料纹银十余万。",
+      "options": [
+        {
+          "id": "raid_counterfeit_mint",
+          "label": "朱批：连夜查抄私铸黑炉！缴获铜银尽归宝泉局重铸良币",
+          "rescriptText": "私铸乱国计者斩！着锦衣卫连夜查抄黑炉，赃银铜料悉充户部重铸新钱，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 115000, "corruptionDelta": -5, "reason": "抄没私铸钱炉铜料赃银" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": 7 }, "merchant": { "satisfactionDelta": -4 } } }
+          ]
+        },
+        {
+          "id": "subsidize_coin_exchange",
+          "label": "朱批：户部贴银收兑民间劣钱，平抑米价以免市井动荡",
+          "rescriptText": "百姓手握劣钱已苦，岂可再令其血本无归？着官局平价收兑旧钱以稳市面，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -75000, "reason": "宝泉局贴银收兑民间私钱" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": 9 }, "merchant": { "satisfactionDelta": 8 } } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_yellow_river_dike_breach",
+      "category": "emergent_climate",
+      "tags": ["any"],
+      "weight": 78,
+      "urgency": "urgent",
+      "authorOffice": "ministry_works",
+      "fallbackAuthorName": "工部尚书",
+      "title": "《河道总督八百里急奏黄河徐州桃汛决口威胁漕运咽喉疏》",
+      "excerpt": "黄河暴涨，徐州段缕堤竟决口四十余丈！洪水倒灌运河，两百余艘北上漕船受困浅滩，沿河万顷夏麦尽成泽国。若不星夜拨银发夫堵口，京师粮价将不可收拾！",
+      "cabinetDraft": "内阁票拟：即刻动支太仓河工银十万两，募受灾流民筑堤堵口，以工代赈。",
+      "secretWhisper": "厂卫密夹签：河工向来是贪墨黑洞，若不遣御史或缇骑监工，十万两银子落到民夫手中恐不足三万。",
+      "options": [
+        {
+          "id": "dredge_with_strict_supervision",
+          "label": "朱批：发银九万两以工代赈堵口，遣厂卫全程监工绝贪",
+          "rescriptText": "着即拨银抢修徐州河堤并疏通漕道，敢克扣民夫一文工钱者立斩堤头，钦此！",
+          "ops": [
+            { "type": "DREDGE_GRAND_CANAL" },
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -90000, "corruptionDelta": -3, "reason": "严监抢修黄河决口以工代赈" },
+            { "type": "APPLY_STRATA_SHOCK", "vagrantToYeoman": 110, "satisfactionDelta": 7, "groupId": "yeoman" }
+          ]
+        },
+        {
+          "id": "levy_local_gentry_dike",
+          "label": "朱批：命江南苏松大户捐输河工银，官民合筑长堤",
+          "rescriptText": "漕脉关乎江南富室身家，着劝谕沿河绅商捐银协修河堤，朝廷赐匾嘉奖！",
+          "ops": [
+            { "type": "DREDGE_GRAND_CANAL" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "gentry": { "satisfactionDelta": -8 }, "yeoman": { "satisfactionDelta": 5 } } }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_harem_poison_soup",
+      "category": "emergent_harem",
+      "tags": ["harem", "any"],
+      "weight": 80,
+      "urgency": "urgent",
+      "authorOffice": "ceremonial_eunuch",
+      "fallbackAuthorName": "司礼监掌印",
+      "title": "《内廷绝密：御膳参汤试出微寒异药疑涉六宫争宠暗流疏》",
+      "excerpt": "尚食局试菜太监惊报：今夜献往东宫与御前的安神参汤，银针虽未发黑，老御医却嗅出一缕极隐秘的寒性滑胎草药！矛头隐约指向{{consort}}宫中旧婢，六宫一时风声鹤唳。",
+      "cabinetDraft": "司礼监密签：宫闱重地不容丝毫差池，宜先封锁尚食局严审经手内侍，切勿未审先惊动外朝。",
+      "secretWhisper": "厂卫密夹签：那药剂量极微，实是失宠宫人受外家挑唆借刀嫁祸{{consort}}，意在离间帝后与前朝重臣！",
+      "options": [
+        {
+          "id": "uncover_framing_protect_consort",
+          "label": "朱批：密审幕后真凶还{{consort}}清白，严整内廷宫规",
+          "rescriptText": "朕岂受奸人离间！着密拿挑唆真凶杖毙，温言抚慰{{consort}}，东宫加派亲信护卫。",
+          "ops": [
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 14, "healthDelta": 6, "heirTalentDelta": 4, "reason": "明察冤情抚慰后宫" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "eunuch", "powerDelta": -5 }
+          ]
+        },
+        {
+          "id": "punish_harem_broadly",
+          "label": "朱批：宁枉勿纵！罚俸六宫并削减外戚岁赐以正家法",
+          "rescriptText": "六宫不肃何以治天下！着申饬{{consort}}降级省过，并裁减宫中脂粉外戚冗费。",
+          "ops": [
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": -14, "clanStipendDelta": -35000, "reason": "严肃宫闱裁减外戚冗费" },
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": 45000, "reason": "省六宫用度归入内帑" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_secret_silver_mine",
+      "category": "emergent_fiscal",
+      "tags": ["any"],
+      "weight": 79,
+      "urgency": "normal",
+      "authorOffice": "ministry_revenue",
+      "fallbackAuthorName": "户部尚书",
+      "title": "《云贵巡抚密报深山惊现古银矿脉乞旨官督商办抑或封禁疏》",
+      "excerpt": "云贵密折：滇南深谷新探得一条高品位古银矿脉，若开炉采炼，不日即可解银十五万两入库！然廷臣皆色变——先朝万历矿监横行江南滇蜀、逼反矿徒之惨剧犹在眼前。",
+      "cabinetDraft": "内阁首辅·{{grandSecretary}}票拟：若必开矿，须禁遣太监充任矿监，改由户部督察、商民分成。",
+      "secretWhisper": "厂卫密夹签：当地土司已暗中派丁盗采，朝廷若一味封禁，白银只怕全流入土司私囊买马造反！",
+      "options": [
+        {
+          "id": "merchant_managed_mine",
+          "label": "朱批：绝不遣矿监！准「官督商办、四六分成」，严禁扰民",
+          "rescriptText": "前朝矿监之弊朕深知之！着户部招信誉商帮出资开采，官取四成充饷，违者严惩。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 145000, "reason": "滇南官督商办银矿解银" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "merchant": { "satisfactionDelta": 9, "wealthDelta": 6 }, "yeoman": { "satisfactionDelta": 3 } } }
+          ]
+        },
+        {
+          "id": "eunuch_direct_mine",
+          "label": "朱批：军饷十万火急，遣内监星夜督采尽充御用内帑",
+          "rescriptText": "外臣推诿旷日持久，着司礼监选干练内官督采，首批银十八万两径解内帑急用！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": 165000, "corruptionDelta": 5, "reason": "内监急采滇矿充实内帑" },
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": -8 }, "gentry": { "satisfactionDelta": -6 } }, "vagrantToYeoman": -70 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "eunuch", "powerDelta": 7 }
+          ]
+        },
+        {
+          "id": "seal_mine_protect_peace",
+          "label": "朱批：封禁矿山以安边民，遣军巡逻防土司盗采",
+          "rescriptText": "利之所在，乱之所生；着勒石封矿，严禁土司私采，以保西南长治久安。",
+          "ops": [
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": 6 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_shanxi_merchant_loan",
+      "category": "emergent_fiscal",
+      "tags": ["frontier", "any"],
+      "weight": 82,
+      "urgency": "high",
+      "authorOffice": "ministry_revenue",
+      "fallbackAuthorName": "户部尚书",
+      "title": "《平遥晋商巨贾联名愿垫银十六万两济边乞换茶马盐引疏》",
+      "excerpt": "山西八大商号联名具呈：愿即刻由宣大票号现银垫支十六万两直送九边军营，以解欠饷燃眉之急；唯求朝廷赐予宣大、陕西三年茶马盐专引，并免其商队关津苛税。",
+      "cabinetDraft": "户部尚书·{{revenueMinister}}议：此虽饮鸩止渴之权宜，然九边军心瞬息万变，得此现银可保半年无哗变。",
+      "secretWhisper": "厂卫密夹签：晋商商队素与塞外暗通贸易，若给专引而不严查违禁铁器硫磺，恐暗资敌酋！",
+      "options": [
+        {
+          "id": "accept_loan_with_audit",
+          "label": "朱批：准垫银十六万两济边！给引两年，但厂卫严查铁器走私",
+          "rescriptText": "义商急公好义，朕甚嘉焉！准给茶盐专引二年，唯敢夹带铁器火药出关者抄家灭族！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 160000, "payArrearsFirst": true, "reason": "晋商急公垫银清偿边饷积欠" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 8 },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 8, "wealthDelta": 5 }
+          ]
+        },
+        {
+          "id": "decline_monopoly_issue_bonds",
+          "label": "朱批：不可令商贾垄断盐政！改发户部公债还本付息募银",
+          "rescriptText": "盐铁国之命脉岂可轻授？着户部颁信用盐钞募银十万两，按期归还，不给垄断之权。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 95000, "corruptionDelta": -2, "reason": "户部盐钞募银保盐政自主" },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 5 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_court_faction_impeachment",
+      "category": "emergent_court",
+      "tags": ["any"],
+      "weight": 80,
+      "urgency": "high",
+      "authorOffice": "ministry_personnel",
+      "fallbackAuthorName": "吏部尚书",
+      "title": "《六科十三道连章弹劾{{rivalMinister}}树党营私请旨裁决疏》",
+      "excerpt": "一夜间雪片般飞来二十余道弹章！言官联名控告{{rivalMinister}}借铨选之机安插门生故吏、结纳私党，甚至暗议圣政；{{rivalMinister}}亦连夜递上辩冤疏，痛斥对方挟私报复，朝堂顿成水火！",
+      "cabinetDraft": "内阁票拟：党争一起，百事俱废；伏乞圣明各打五十大板，或简拔孤臣执掌平衡。",
+      "secretWhisper": "厂卫密夹签：两派背后皆为争夺明年江南漕运与铨选大权，谁占上风都会架空皇权，不如趁机立威收权！",
+      "options": [
+        {
+          "id": "curb_accused_minister",
+          "label": "朱批：顺应公论！严旨申饬{{rivalMinister}}并削其党羽实权",
+          "rescriptText": "人臣最忌结党！着严饬{{rivalMinister}}闭门思过，六科严核其所荐官吏，钦此。",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__RIVAL_MINISTER_ID__", "prestigeDelta": -12, "ambitionDelta": -10, "loyaltyDelta": -4 },
+            { "type": "APPLY_FISCAL_OUTCOME", "corruptionDelta": -4, "reason": "借弹劾整肃私党贪渎" }
+          ]
+        },
+        {
+          "id": "protect_minister_scold_factions",
+          "label": "朱批：痛斥门户党争！留用{{rivalMinister}}，令其感恩效死",
+          "rescriptText": "连章攻讦正是朋党恶习！着各安本职，{{rivalMinister}}不必疑惧，益当竭诚报朕！",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__RIVAL_MINISTER_ID__", "loyaltyDelta": 15, "prestigeDelta": 6 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": -6 }
+          ]
+        },
+        {
+          "id": "elevate_loyalists_between_both",
+          "label": "朱批：两派互咬正合朕意！留中弹章，暗拔天子孤臣掌枢要",
+          "rescriptText": "弹章暂留御前以观后效，双方敢再兴党争者一体究治！",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 10, "balanceDelta": 4 },
+            { "type": "SHIFT_COURT_FACTION", "ministerId": "__MINISTER_ID__", "loyaltyDelta": 6 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_joseon_secret_distress",
+      "category": "emergent_diplomacy",
+      "tags": ["frontier", "any"],
+      "weight": 78,
+      "urgency": "high",
+      "authorOffice": "ministry_war",
+      "fallbackAuthorName": "兵部尚书",
+      "title": "《登莱密报：朝鲜义州秘使渡海呈献敌军粮屯密图乞援疏》",
+      "excerpt": "朝鲜秘密遣使乔装渔户夜渡渤海，泣呈建州后金秋季囤粮路线密图，恳请天朝借水师奇兵牵制辽东侧翼，或赐火药弓箭助守鸭绿江防线，否则藩邦唇亡齿寒！",
+      "cabinetDraft": "兵部尚书·{{warMinister}}议：朝鲜忠顺可嘉，赐火药银粮以固东翼，正可分后金南犯之力。",
+      "secretWhisper": "厂卫密夹签：所呈敌军粮道图与关外细作所探暗合，确系千金难买之军情！",
+      "options": [
+        {
+          "id": "aid_joseon_raid_supply",
+          "label": "朱批：厚赐朝鲜火药粮草，令{{garrison}}按图奇袭敌军粮道！",
+          "rescriptText": "藩邦忠义朕心大慰！着拨银五万两助朝鲜军械，并命辽东精骑按图袭焚敌粮！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -50000, "reason": "赐朝鲜火器并奇袭敌军粮道" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 13 }
+          ]
+        },
+        {
+          "id": "reward_intel_stay_defensive",
+          "label": "朱批：重赏密使收录军图，传旨各镇凭城固守切勿轻出",
+          "rescriptText": "嘉其忠忱，赐锦帛白银犒赏使臣；此图秘发九边防备，各镇稳守要隘，钦此。",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -20000, "reason": "赏赐朝鲜密使采纳军情" },
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 7 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_tea_house_grain_hoarding",
+      "category": "emergent_fiscal",
+      "tags": ["high_corruption", "any"],
+      "weight": 82,
+      "urgency": "high",
+      "authorOffice": "jinyiwei_commander",
+      "fallbackAuthorName": "锦衣卫指挥使",
+      "title": "《急奏通州官仓失火疑云背后惊现仓官勾结粮商窃卖漕米疏》",
+      "excerpt": "昨夜通州大运中仓突发离奇大火，仓官哭奏烧毁漕米十万石。然锦衣卫潜入火场验灰，仓底竟全是湿草糠秕！实乃仓官勾结巨贾早将十万石好米盗卖牟利，纵火灭迹！",
+      "cabinetDraft": "内阁票拟：此案触目惊心，宜立拿仓官粮商满门抄家，追回隐匿漕米。",
+      "secretWhisper": "厂卫密夹签：盗卖漕米尚有八成囤积在城东大栈房内，今晚突袭封栈既得米粮又得巨额罚银！",
+      "options": [
+        {
+          "id": "raid_grain_warehouses",
+          "label": "朱批：星夜包围城东黑栈！追回盗粮、抄家补库、斩首示众",
+          "rescriptText": "敢焚天子官仓以掩贪墨，十恶不赦！着连夜封栈起赃，贼官奸商斩立决，钦此！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "granaryDelta": 260000, "treasuryDelta": 110000, "corruptionDelta": -6, "reason": "起获盗卖漕米并抄没硕鼠家产" },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": 7 }
+          ]
+        },
+        {
+          "id": "force_restitution_double",
+          "label": "朱批：令粮商加倍赔米赔银买命，速充九边军粮",
+          "rescriptText": "杀人无补仓廪，着责令涉案粮商十日内加倍赔足精米与现银，违期再斩不迟！",
+          "ops": [
+            { "type": "APPLY_FISCAL_OUTCOME", "granaryDelta": 350000, "treasuryDelta": 80000, "corruptionDelta": -2, "reason": "责令盗粮巨商加倍赔补官仓" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "twist_astronomer_calendar_dispute",
+      "category": "emergent_wonder",
+      "tags": ["any"],
+      "weight": 74,
+      "urgency": "normal",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《钦天监大统旧历与西洋新历公开赌验日食请旨裁定疏》",
+      "excerpt": "钦天监老官恪守《大统历》，却接连三次推算日食差逾半刻；新设历局以泰西几何实算，竟分毫不差！老儒哭诉「用夷变夏必失天心」，新学派请求当着文武百官于观象台实测决胜！",
+      "cabinetDraft": "内阁票拟：授时历法关乎农桑播收，当以天象实测为准，非口舌可争。",
+      "secretWhisper": "厂卫密夹签：实测当晚天晴气朗，新历必大胜旧历！若陛下支持实学，农时更准、民心与国力暗涨。",
+      "options": [
+        {
+          "id": "adopt_accurate_new_calendar",
+          "label": "朱批：以实测为准！采纳新历颁行天下，嘉奖实学功臣",
+          "rescriptText": "历法贵在合天，岂分中西！着改行实测新历授时劝农，旧历迂儒毋得阻挠，钦此。",
+          "ops": [
+            { "type": "APPLY_STRATA_SHOCK", "groupDeltas": { "yeoman": { "satisfactionDelta": 8 }, "gentry": { "satisfactionDelta": -4 } }, "vagrantToYeoman": 65 },
+            { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 7 }
+          ]
+        },
+        {
+          "id": "merge_old_and_new",
+          "label": "朱批：折中调和，以新算补旧历之阙，免伤清流颜面",
+          "rescriptText": "着新旧两局合修《{{era}}历书》，取长补短以安儒林之心，钦此。",
+          "ops": [
+            { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 4 },
+            { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": 4 }
+          ]
+        }
+      ]
+    }
+  ],
+  "randomEncounters": [
+    {
+      "id": "enc_qianmen_teahouse",
+      "focus": "capital",
+      "title": "微服前门老茶楼 · 偶听市井真民声",
+      "headline": "茶楼一碗粗茶听出两京真疾苦",
+      "narrative": "陛下微服青衫步入前门老茶楼，正闻邻桌几名赶车老汉与落第秀才低声议论：有人叹今岁粮价虽贵却幸未乱加杂派，也有人怒骂城南税吏私设关卡勒索过路菜农。陛下当场记下苛吏名姓，回宫密令巡城御史立拿查办，市井拍手称快！",
+      "outcomeTier": "微服奇遇",
+      "effectsSummary": ["吏治贪腐 -3", "自耕农民心 +6", "太仓追缴苛吏赃银 +4.5万两"],
+      "courtReaction": {
+        "speaker": "{{grandSecretary}}",
+        "title": "内阁首辅",
+        "line": "陛下圣驾微服体察闾阎，臣既惊且愧！城南税弊已连夜革除，百司闻风莫不凛然。"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 45000, "corruptionDelta": -3, "reason": "微服私访查办苛捐税吏" },
+        { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": 6 }
+      ]
+    },
+    {
+      "id": "enc_liulichang_bookshop",
+      "focus": "capital",
+      "title": "琉璃厂旧书肆 · 喜获失传海防孤本",
+      "headline": "尘封古卷竟藏东南海防与火器秘术",
+      "narrative": "微服漫步琉璃厂旧书摊，陛下竟在落灰书堆中翻出一册明初水师老将手绘的《海疆筹防火攻全图》，旁边摆摊老叟更口若悬河，指点九边车营火器配比妙法。陛下赠银十两购下孤本密发兵部，诸将读之拍案惊绝！",
+      "outcomeTier": "大成奇效",
+      "effectsSummary": ["九边营伍士气 +8", "天子孤臣势力 +4", "内帑购书赏银 -1.0万两"],
+      "courtReaction": {
+        "speaker": "{{warMinister}}",
+        "title": "兵部尚书",
+        "line": "此孤本火攻阵列竟可直破铁骑重阵！陛下慧眼识珠，九边将士闻之无不欢腾！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -10000, "reason": "微服重金购海防孤本" },
+        { "type": "BOOST_GARRISON_MORALE", "bonus": 8 },
+        { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 4 }
+      ]
+    },
+    {
+      "id": "enc_snowy_veteran",
+      "focus": "frontier",
+      "title": "寒街偶遇断臂老卒 · 赐袍安边军心",
+      "headline": "一袭御赐暖裘传遍九边大营",
+      "narrative": "暮色风雪中，陛下于崇文门桥头见一断臂老卒蜷缩破袄，犹紧抱旧日宁远守城功牌不肯典当。陛下解囊赠金并令内侍送其入养济院，次日更严查克扣伤兵抚恤的武选司郎中。消息八百里传至{{garrison}}，三军将士含泪高呼万岁！",
+      "outcomeTier": "大成奇效",
+      "effectsSummary": ["九边士气 +10", "军户民心 +9", "贪腐指数 -2", "内帑抚恤 -1.5万两"],
+      "courtReaction": {
+        "speaker": "{{warMinister}}",
+        "title": "兵部尚书",
+        "line": "陛下不弃旧卒，胜过十万雄兵！{{garrison}}诸将已联名上表愿效死力！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -15000, "corruptionDelta": -2, "reason": "抚恤伤残老卒并严查克扣" },
+        { "type": "BOOST_GARRISON_MORALE", "bonus": 10 },
+        { "type": "APPLY_STRATA_SHOCK", "groupId": "military_household", "satisfactionDelta": 9 }
+      ]
+    },
+    {
+      "id": "enc_canal_wharf_smugglers",
+      "focus": "market",
+      "title": "夜探张家湾漕运码头 · 撞破暗渡盐粮",
+      "headline": "黑夜灯火截获私运官米巨船",
+      "narrative": "微服至通州张家湾码头，只见三更无灯却有十余艘大驳船悄然卸货。陛下不动声色令随行锦衣卫亮出腰牌突袭，竟当场查获私贩盗运的官仓精米与无引私盐，人赃并获！",
+      "outcomeTier": "大成奇效",
+      "effectsSummary": ["太仓实银 +9.0万两", "京通仓粮 +12.0万石", "贪腐指数 -3"],
+      "courtReaction": {
+        "speaker": "{{revenueMinister}}",
+        "title": "户部尚书",
+        "line": "臣督理不周罪该万死！幸蒙陛下亲破此案，这笔赃银漕米正可解本月度支之渴！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 90000, "granaryDelta": 120000, "corruptionDelta": -3, "reason": "夜探码头查获盗卖漕米私盐" }
+      ]
+    },
+    {
+      "id": "enc_western_curio_shop",
+      "focus": "market",
+      "title": "西洋番货肆偶谈 · 洞察南洋银路",
+      "headline": "洋商密告南洋白银流向与海盗虚实",
+      "narrative": "陛下化身富家公子踏入番货铺，与广南来的牙行掌柜把酒深谈，竟摸清吕宋白银大船抵岸节气与沿海私商避税暗道。回宫后密授市舶司查漏补缺，当月暗增一笔番银羡余！",
+      "outcomeTier": "稳妥施行",
+      "effectsSummary": ["御用内帑 +6.5万两", "盐海商民心 +6", "盐海商财富 +3"],
+      "courtReaction": {
+        "speaker": "{{revenueMinister}}",
+        "title": "户部尚书",
+        "line": "陛下竟比部曹还洞悉海商门道，照此稽核，东南商税大有可为！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": 65000, "reason": "暗访洋行查补番银漏税" },
+        { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 6, "wealthDelta": 3 }
+      ]
+    },
+    {
+      "id": "enc_temple_fortune_teller",
+      "focus": "capital",
+      "title": "护国寺庙会遇奇僧 · 一语点破朝局暗流",
+      "headline": "盲眼游僧铁口直断权臣异心",
+      "narrative": "护国寺香火鼎盛，一游方奇僧拦驾吟偈：「高木生蠹，近侍藏锋；一朝不剪，千倾成空。」侍卫欲逐，陛下却品出禅机，回宫后密查朝中近月折奏，果然察觉{{rivalMinister}}暗中串联门生！",
+      "outcomeTier": "意料之外反转",
+      "effectsSummary": ["{{rivalMinister}} 野心 -8", "{{rivalMinister}} 威望 -5", "天子孤臣势力 +5"],
+      "courtReaction": {
+        "speaker": "{{rivalMinister}}",
+        "title": "朝堂重臣",
+        "line": "臣……臣近日唯恐负圣恩，不知何处流言上达天听，请陛下明察！"
+      },
+      "ops": [
+        { "type": "SHIFT_COURT_FACTION", "ministerId": "__RIVAL_MINISTER_ID__", "ambitionDelta": -8, "prestigeDelta": -5 },
+        { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 5 }
+      ]
+    },
+    {
+      "id": "enc_secret_courier_intercept",
+      "focus": "frontier",
+      "title": "荒郊驿站夜宿 · 暗探截获边镇密报",
+      "headline": "一封未署名的密笺揭开边将虚报兵额",
+      "narrative": "微服歇脚京郊驿馆，忽遇北镇抚司密探急报截获一封匿名检举信，详列边镇吃空饷旧账。陛下即刻朱批严核名册，既省下虚冒银两，又令实额士卒分得足饷！",
+      "outcomeTier": "大成奇效",
+      "effectsSummary": ["太仓实银 +7.5万两", "贪腐指数 -4", "九边士气 +6"],
+      "courtReaction": {
+        "speaker": "{{warMinister}}",
+        "title": "兵部尚书",
+        "line": "革除吃空饷之积弊，实乃强军第一要务！前线真兵人人感戴皇恩。"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 75000, "corruptionDelta": -4, "reason": "核销边镇吃空饷虚额" },
+        { "type": "BOOST_GARRISON_MORALE", "bonus": 6 }
+      ]
+    },
+    {
+      "id": "enc_palace_lantern_walk",
+      "focus": "palace",
+      "title": "雪夜御苑漫步 · 偶遇{{consort}}素衣祈福",
+      "headline": "寒梅灯影间六宫真情动天心",
+      "narrative": "批折夜深，陛下信步穿行御花园梅林，忽见{{consort}}独披素裘立于寒梅下焚香，细听竟是在为九边将士与天下旱荒默默祝祷，并亲手缝制冬衣欲赐边军。君妃灯下深谈，宫闱嫌隙冰释。",
+      "outcomeTier": "稳妥施行",
+      "effectsSummary": ["{{consort}} 恩宠 +10", "{{consort}} 凤体 +5", "皇嗣器识 +3"],
+      "courtReaction": {
+        "speaker": "{{consort}}",
+        "title": "六宫宫妃",
+        "line": "陛下日理万机犹念宫中，妾身别无他求，唯愿圣躬康泰、山河永固。"
+      },
+      "ops": [
+        { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 10, "healthDelta": 5, "heirTalentDelta": 3, "reason": "御苑梅下深谈融洽六宫" }
+      ]
+    },
+    {
+      "id": "enc_refugee_porridge_shed",
+      "focus": "market",
+      "title": "城外粥棚私访 · 亲尝官粥辨真伪",
+      "headline": "一勺插筷不倒的真赈粥收服千户流民",
+      "narrative": "陛下微服排入城外施粥长队，亲手舀起一勺官粥，幸未见掺沙兑水，反见一名年轻县丞自掏俸银添了咸菜。陛下回宫大喜，特诏嘉奖廉吏并拨粮增设粥棚，附近百余户流民纷纷落籍归农！",
+      "outcomeTier": "大成奇效",
+      "effectsSummary": ["流民归农 +130 户", "流民民心 +9", "自耕农民心 +5", "仓粮支出 -3.0万石"],
+      "courtReaction": {
+        "speaker": "{{grandSecretary}}",
+        "title": "内阁首辅",
+        "line": "圣上亲试粥棚而拔廉吏，天下州县闻之必争相效仿，诚社稷之福也！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "granaryDelta": -30000, "reason": "增设城外粥棚招抚流民" },
+        { "type": "APPLY_STRATA_SHOCK", "vagrantToYeoman": 130, "groupDeltas": { "vagrant": { "satisfactionDelta": 9 }, "yeoman": { "satisfactionDelta": 5 } } }
+      ]
+    },
+    {
+      "id": "enc_tipsy_censor_tavern",
+      "focus": "capital",
+      "title": "酒肆偶遇微醺御史 · 被当面痛陈朝弊",
+      "headline": "狂生不知对面是天子，醉吐千古肺腑言",
+      "narrative": "小酒馆中一瘦削清流御史已饮得微醺，不知对面锦衣公子便是当今天子，拍案痛论「今上励精有余而疑心太重，若善用考成、宽待实干之臣，何愁中兴无望」！陛下默然良久，结账留诗而去，次日早朝那御史抬头见龙颜，吓得浑身冷汗！",
+      "outcomeTier": "意料之外反转",
+      "effectsSummary": ["{{grandSecretary}} 忠诚 +8", "东林清流势力 +4", "贪腐指数 -2"],
+      "courtReaction": {
+        "speaker": "{{grandSecretary}}",
+        "title": "内阁首辅",
+        "line": "那醉谏御史今日跪于午门请罪，闻陛下不仅不怪罪反赐醒酒汤，满朝清流无不感泣！"
+      },
+      "ops": [
+        { "type": "SHIFT_COURT_FACTION", "ministerId": "__MINISTER_ID__", "loyaltyDelta": 8 },
+        { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 4 },
+        { "type": "APPLY_FISCAL_OUTCOME", "corruptionDelta": -2, "reason": "微服纳醉谏整饬政风" }
+      ]
+    },
+    {
+      "id": "enc_black_market_ledger",
+      "focus": "capital",
+      "title": "教坊司密探献密账 · 抖出京畿隐田秘辛",
+      "headline": "半页焦边账册吓得豪强连夜补税",
+      "narrative": "微服过教坊司暗巷，一名归顺密探悄悄递上半页烧焦的庄田密账，上面竟赫然记着几户京畿勋戚诡寄良田的真实亩数。陛下不动声色让户部传抄示警，次日竟有数家豪右主动来衙门「补缴漏赋」八万两！",
+      "outcomeTier": "大成奇效",
+      "effectsSummary": ["太仓实银 +8.0万两", "贪腐指数 -3", "士绅民心 -4"],
+      "courtReaction": {
+        "speaker": "{{revenueMinister}}",
+        "title": "户部尚书",
+        "line": "奇哉！今晨数家京畿大户不催自来补缴陈欠，陛下真是神鬼莫测！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 80000, "corruptionDelta": -3, "reason": "秘账敲山震虎豪强主动补赋" },
+        { "type": "APPLY_STRATA_SHOCK", "groupId": "gentry", "satisfactionDelta": -4 }
+      ]
+    },
+    {
+      "id": "enc_artisan_workshop",
+      "focus": "market",
+      "title": "暗访城西工匠坊 · 奇巧水车惊艳圣目",
+      "headline": "民间巧匠献连筒水车与改良火药方",
+      "narrative": "陛下步入城西铁匠木作街巷，见一老匠人自制双轮连筒龙骨水车，一具可抵十牛之功！陛下当即赐名「御嘉水车」，令工部仿制推广农田，京畿农商莫不赞叹天子重实学。",
+      "outcomeTier": "稳妥施行",
+      "effectsSummary": ["自耕农民心 +7", "自耕农财富 +3", "流民归农 +75 户", "内帑赐匠 -1.2万两"],
+      "courtReaction": {
+        "speaker": "{{grandSecretary}}",
+        "title": "内阁首辅",
+        "line": "工部已将御嘉水车图样发往南北两直隶，来岁夏麦必有望大丰！"
+      },
+      "ops": [
+        { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -12000, "reason": "赏赐民间巧匠推广农具" },
+        { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": 7, "wealthDelta": 3, "vagrantToYeoman": 75 }
+      ]
+    }
+  ]
+}

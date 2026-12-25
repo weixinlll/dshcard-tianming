@@ -38,19 +38,139 @@ export const V4_SCREENS = Object.freeze({
   HAREM_JADE: '08_kunning_harem_jade_scroll',
   FRONTIER_WAR: '09_nine_garrisons_war_scroll',
   VERITABLE_RECORD: '10_veritable_record_armillary',
+  AFTER_COURT: 'after_court',
+  AI_THEATER: 'ai_theater',
+});
+
+export const V4_ART_ASSETS = Object.freeze({
+  backgrounds: Object.freeze({
+    map: 'bg_01_ink_map.jpg',
+    desk: 'bg_02_imperial_desk.jpg',
+    court: 'bg_03_court_palace.jpg',
+    debate: 'bg_04_golden_hall.jpg',
+    plum: 'bg_05_plum_scroll.jpg',
+    shadow: 'bg_06_beijing_rubbing.jpg',
+    pavilion: 'bg_07_warm_pavilion.jpg',
+    harem: 'bg_08_kunning_snow.jpg',
+    war: 'bg_09_frontier_war_scroll.jpg',
+    chronicle: 'bg_10_chronicle_desk.jpg',
+    afterCourt: 'bg_11_after_court_palace.jpg',
+    nightMarket: 'bg_12_night_market_beijing.jpg',
+    palaceBanquet: 'bg_13_palace_banquet_night.jpg',
+    morningChamber: 'bg_14_imperial_morning_chamber.jpg',
+    leopardHouse: 'bg_15_leopard_house_archery.jpg',
+    plumCanvas: 'bg_16_plum_scroll_canvas.jpg',
+    inkPlumMaster: 'bg_17_ink_plum_master.jpg',
+    kunyuWorldMap: 'bg_18_kunyu_world_map.jpg',
+  }),
+  portraits: Object.freeze({
+    elderCabinet: 'portrait_elder_cabinet.jpg',
+    revenueScholar: 'portrait_revenue_scholar.jpg',
+    warGeneral: 'portrait_war_general.jpg',
+    eunuchSeal: 'portrait_eunuch_seal.jpg',
+    censorQingliu: 'portrait_censor_qingliu.jpg',
+    merchantSalt: 'portrait_merchant_salt.jpg',
+    empressZhou: 'portrait_empress_zhou.jpg',
+    consortNoble: 'portrait_consort_noble.jpg',
+    emperorYoung: 'portrait_emperor_young.jpg',
+  }),
+});
+
+export const V4_DAY_PHASES = Object.freeze({
+  dawn_wake: Object.freeze({
+    id: 'dawn_wake',
+    shortLabel: '卯辰·晨起',
+    fullLabel: '卯辰 · 晨起漱盥',
+    sealTop: '晨起',
+    sealBottom: '理妆',
+    backdrop: 'bg_14_imperial_morning_chamber.jpg',
+  }),
+  morning_court: Object.freeze({
+    id: 'morning_court',
+    shortLabel: '巳时·早朝',
+    fullLabel: '巳时 · 早朝理政',
+    sealTop: '退朝',
+    sealBottom: '燕居',
+    backdrop: 'bg_01_ink_map.jpg',
+  }),
+  midday_rest: Object.freeze({
+    id: 'midday_rest',
+    shortLabel: '午未·经筵',
+    fullLabel: '午未 · 午膳经筵',
+    sealTop: '午膳',
+    sealBottom: '经筵',
+    backdrop: 'bg_11_after_court_palace.jpg',
+  }),
+  after_court: Object.freeze({
+    id: 'after_court',
+    shortLabel: '申酉·燕居',
+    fullLabel: '申酉 · 退朝燕居',
+    sealTop: '皇帝',
+    sealBottom: '一日',
+    backdrop: 'bg_11_after_court_palace.jpg',
+  }),
+  palace_night: Object.freeze({
+    id: 'palace_night',
+    shortLabel: '戌亥·夜色',
+    fullLabel: '戌亥子 · 夜宴安寝',
+    sealTop: '夜宴',
+    sealBottom: '微服',
+    backdrop: 'bg_13_palace_banquet_night.jpg',
+  }),
+});
+
+export const V4_DAY_PHASE_ORDER = Object.freeze([
+  'dawn_wake',
+  'morning_court',
+  'midday_rest',
+  'after_court',
+  'palace_night',
+]);
+
+export const V4_SCREEN_AUDIO_MOOD = Object.freeze({
+  [V4_SCREENS.LOBBY]: 'map',
+  [V4_SCREENS.INK_MAP]: 'map',
+  [V4_SCREENS.MEMORIAL_DESK]: 'court',
+  [V4_SCREENS.COURT_SCROLL]: 'court',
+  [V4_SCREENS.COURT_DEBATE]: 'court',
+  [V4_SCREENS.PLUM_REFORM]: 'court',
+  [V4_SCREENS.JINYIWEI_WEB]: 'shadow',
+  [V4_SCREENS.STAGE_AUDIENCE]: 'palace',
+  [V4_SCREENS.HAREM_JADE]: 'palace',
+  [V4_SCREENS.FRONTIER_WAR]: 'war',
+  [V4_SCREENS.VERITABLE_RECORD]: 'map',
+  [V4_SCREENS.AFTER_COURT]: 'garden',
+  [V4_SCREENS.AI_THEATER]: 'night_street',
 });
 
 export const V4_NAV_ITEMS = Object.freeze([
   { id: V4_SCREENS.INK_MAP, short: '舆图', title: '山河舆图', badgeKey: null },
   { id: V4_SCREENS.MEMORIAL_DESK, short: '批红', title: '御案批红', badgeKey: 'memorials' },
-  { id: V4_SCREENS.COURT_SCROLL, short: '六部', title: '内阁六部', badgeKey: null },
+  { id: V4_SCREENS.COURT_SCROLL, short: '布政', title: '内阁六部', badgeKey: null },
   { id: V4_SCREENS.COURT_DEBATE, short: '廷议', title: '金銮颁诏', badgeKey: 'edicts' },
-  { id: V4_SCREENS.PLUM_REFORM, short: '度支', title: '变法双账', badgeKey: null },
+  { id: V4_SCREENS.PLUM_REFORM, short: '钱粮', title: '变法双账', badgeKey: null },
   { id: V4_SCREENS.JINYIWEI_WEB, short: '厂卫', title: '北镇抚司', badgeKey: null },
   { id: V4_SCREENS.STAGE_AUDIENCE, short: '召对', title: '暖阁召对', badgeKey: null },
-  { id: V4_SCREENS.HAREM_JADE, short: '六宫', title: '后宫玉牒', badgeKey: null },
+  { id: V4_SCREENS.HAREM_JADE, short: '后宫', title: '后宫玉牒', badgeKey: null },
   { id: V4_SCREENS.FRONTIER_WAR, short: '九边', title: '九边烽火', badgeKey: null },
-  { id: V4_SCREENS.VERITABLE_RECORD, short: '实录', title: '实录天命', badgeKey: null },
+  { id: V4_SCREENS.VERITABLE_RECORD, short: '实录', title: '本纪史册', badgeKey: null },
+  { id: V4_SCREENS.AFTER_COURT, short: '燕居', title: '皇帝一日', badgeKey: null },
+  { id: V4_SCREENS.AI_THEATER, short: '剧场', title: '紫禁对戏', badgeKey: null },
+]);
+
+export const V4_LUNAR_MONTHS = Object.freeze([
+  '孟春',
+  '仲春',
+  '季春',
+  '孟夏',
+  '仲夏',
+  '季夏',
+  '孟秋',
+  '仲秋',
+  '季秋',
+  '孟冬',
+  '仲冬',
+  '嘉平',
 ]);
 
 export function createPlayerIntent(kind, payload = {}) {
@@ -60,20 +180,114 @@ export function createPlayerIntent(kind, payload = {}) {
   return Object.freeze({ kind, payload: Object.freeze({ ...payload }) });
 }
 
+export function formatDayPhase(phaseId) {
+  const key = String(phaseId || 'morning_court');
+  return V4_DAY_PHASES[key] || V4_DAY_PHASES.morning_court;
+}
+
 export function formatSilverWan(silver) {
   if (typeof silver !== 'number' || !Number.isFinite(silver)) return '—';
-  return `${(silver / 10000).toFixed(1)}万两`;
+  const wan = silver / 10000;
+  return Number.isInteger(wan) || Math.abs(wan) >= 100 ? `${Math.round(wan)}万两` : `${wan.toFixed(1)}万两`;
 }
 
 export function formatGrainWan(grain) {
   if (typeof grain !== 'number' || !Number.isFinite(grain)) return '—';
-  return `${(grain / 10000).toFixed(1)}万石`;
+  const wan = grain / 10000;
+  return Number.isInteger(wan) || Math.abs(wan) >= 100 ? `${Math.round(wan)}万石` : `${wan.toFixed(1)}万石`;
 }
 
 export function formatRumorSilver(valOrRange) {
   if (typeof valOrRange === 'number') return `${formatSilverWan(valOrRange)}（实核）`;
   if (valOrRange && typeof valOrRange.low === 'number') {
-    return `约 ${(valOrRange.low / 10000).toFixed(1)}~${(valOrRange.high / 10000).toFixed(1)}万两`;
+    return `约 ${Math.round(valOrRange.low / 10000)}~${Math.round(valOrRange.high / 10000)}万两`;
   }
   return '风闻莫测';
+}
+
+export function formatLunarMonth(month) {
+  const idx = Number(month) - 1;
+  return V4_LUNAR_MONTHS[idx] || `${month || 1}月`;
+}
+
+export function formatEraYearLabel(eraYear) {
+  const n = Number(eraYear) || 1;
+  if (n === 1) return '元年';
+  const digits = ['零', '一', '二', '三', '四', '五', '六', '七', '八', '九'];
+  if (n < 10) return `${digits[n]}年`;
+  if (n === 10) return '十年';
+  if (n < 20) return `十${digits[n - 10]}年`;
+  if (n < 100) {
+    const tens = Math.floor(n / 10);
+    const ones = n % 10;
+    return `${digits[tens]}十${ones ? digits[ones] : ''}年`;
+  }
+  return `${n}年`;
+}
+
+export function computePopularMorale(psiEstimate) {
+  if (typeof psiEstimate === 'number' && Number.isFinite(psiEstimate)) {
+    return Math.max(0, Math.min(100, Math.round(100 - psiEstimate)));
+  }
+  if (psiEstimate && typeof psiEstimate.low === 'number' && typeof psiEstimate.high === 'number') {
+    const mid = (psiEstimate.low + psiEstimate.high) / 2;
+    return Math.max(0, Math.min(100, Math.round(100 - mid)));
+  }
+  return 50;
+}
+
+export function computeArmyMorale(militaryView) {
+  const list = Object.values(militaryView?.garrisons || {});
+  if (list.length === 0) return 60;
+  const sum = list.reduce((acc, g) => acc + (Number(g?.morale) || 0), 0);
+  return Math.max(0, Math.min(100, Math.round(sum / list.length)));
+}
+
+export function resolvePortraitFile(personOrRole) {
+  const P = V4_ART_ASSETS.portraits;
+  if (!personOrRole) return P.elderCabinet;
+  if (typeof personOrRole === 'string') {
+    if (personOrRole.endsWith('.jpg') || personOrRole.endsWith('.png') || personOrRole.endsWith('.webp')) {
+      return personOrRole;
+    }
+    if (personOrRole === 'emperor' || personOrRole === 'emperorYoung') return P.emperorYoung;
+  }
+  const obj = typeof personOrRole === 'object' ? personOrRole : { id: String(personOrRole) };
+  const id = String(obj.id || '');
+  const role = String(obj.role || obj.kind || '');
+  const officeId = String(obj.officeId || '');
+  const factionId = String(obj.factionId || '');
+  const rankId = String(obj.rankId || '');
+
+  // Young Emperor
+  if (role === 'emperor' || id === 'emperor' || id === 'emperor_self') return P.emperorYoung;
+
+  // Consorts / Harem
+  if (rankId === 'empress' || id.includes('empress')) return P.empressZhou;
+  if (rankId || id.startsWith('c_') || role === 'consort') return P.consortNoble;
+
+  // Historical / Office-specific ministers
+  if (officeId === 'grand_secretary' || id === 'm_han_kuang') return P.elderCabinet;
+  if (officeId === 'ceremonial_eunuch' || factionId === 'eunuch' || id === 'm_wang_chengen' || role === 'eunuch') {
+    return P.eunuchSeal;
+  }
+  if (
+    officeId === 'ministry_war' ||
+    officeId === 'jinyiwei_commander' ||
+    factionId === 'military_nobles' ||
+    id === 'm_yuan_chonghuan' ||
+    id === 'm_luo_yangxing'
+  ) {
+    return P.warGeneral;
+  }
+  if (officeId === 'ministry_revenue' || officeId === 'ministry_rites' || id === 'm_bi_ziyan' || id === 'm_xu_guangqi') {
+    return P.revenueScholar;
+  }
+  if (factionId === 'consort_kin' || id === 'm_zhou_kui' || id === 'm_wang_yongguang' || role === 'merchant') {
+    return P.merchantSalt;
+  }
+  if (officeId === 'ministry_works' || officeId === 'ministry_justice' || factionId === 'qingliu' || id === 'm_liu_zongzhou') {
+    return P.censorQingliu;
+  }
+  return P.elderCabinet;
 }

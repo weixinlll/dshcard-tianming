@@ -15,11 +15,12 @@ import { EspionageHooksModule } from '../domains/espionage-hooks/index.mjs';
 import { MilitaryLogisticsModule } from '../domains/military-logistics/index.mjs';
 import { DiplomacyTributeModule } from '../domains/diplomacy-tribute/index.mjs';
 import { HaremClanModule } from '../domains/harem-clan/index.mjs';
+import { EmperorPersonaModule } from '../domains/emperor-persona/index.mjs';
 import { CalendarChronicleModule } from '../domains/calendar-chronicle/index.mjs';
 
 /**
  * Layer 4b Composition Root (`createTianmingEngine`)
- * The ONLY place where all 8 orthogonal domain modules are assembled into the Kernel.
+ * The ONLY place where all 9 orthogonal domain modules are assembled into the Kernel.
  * Ready to mount directly onto DSH Tavern's `ctx.tavern.gameMode({ create, advance, project })`.
  */
 
@@ -35,6 +36,7 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
     MilitaryLogisticsModule,
     DiplomacyTributeModule,
     HaremClanModule,
+    EmperorPersonaModule,
     CalendarChronicleModule,
   ];
 

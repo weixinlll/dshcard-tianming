@@ -1,15 +1,17 @@
-import { createPlayerIntent } from '../contracts.mjs';
+import { V4_ART_ASSETS, createPlayerIntent } from '../contracts.mjs';
 
 /**
- * Layer 4a `00_开国宝典与剧本择定卷` (Dual-Mode Historical Ming 1627 & Custom Fictional Dynasty Generator)
+ * Layer 4a `00_水墨卷轴开国门扉` — Museum-Grade Two-Scroll Imperial Entry Gate
+ * Authentic Song-Ming celadon-jade rollers, aged woven Xuan paper, antique-gold key-fret corners,
+ * young-emperor cameo portrait, and tactile carved crimson & gilded-lacquer seals.
  */
 
-export function createSetupLobbyScreen({ React, primitives }) {
+export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null, resolveAssetUrl = null, playSfx = null }) {
   const h = React.createElement;
-  const { WoodblockFolio, CinnabarSeal } = primitives;
+  const { CinnabarSeal, ReturnToMapSeal, HuiwenCorners, SilkPortraitMount } = primitives;
+  const LanternEmbersOverlay = atmosphereFx?.LanternEmbersOverlay || null;
 
-  return function SetupLobbyScreen({ busy, onInaugurate, onCancel, canCancel = false }) {
-    const [mode, setMode] = React.useState('historical');
+  return function SetupLobbyScreen({ busy = false, onInaugurate, onCancel, canCancel = false }) {
     const [dynastyName, setDynastyName] = React.useState('大宸');
     const [eraName, setEraName] = React.useState('永昌');
     const [emperorName, setEmperorName] = React.useState('萧景琰');
@@ -17,119 +19,168 @@ export function createSetupLobbyScreen({ React, primitives }) {
     const [startYear, setStartYear] = React.useState(1580);
     const [difficulty, setDifficulty] = React.useState('balanced');
     const [seed, setSeed] = React.useState(20261225);
+    const [showAdvanced, setShowAdvanced] = React.useState(false);
 
-    const effectiveSeal = mode === 'historical' ? '受命于天既寿永昌' : sealText || `受命于天${eraName}${dynastyName}`;
+    const bgUrl = typeof resolveAssetUrl === 'function' ? resolveAssetUrl(V4_ART_ASSETS.backgrounds.map) : '';
+    const emperorUrl = typeof resolveAssetUrl === 'function' ? resolveAssetUrl(V4_ART_ASSETS.portraits.emperorYoung) : '';
+    const customSeal = sealText || `受命于天${eraName}${dynastyName}`;
 
-    const handleStart = () => {
-      if (mode === 'historical') {
-        onInaugurate(
-          createPlayerIntent('SELECT_SCENARIO', {
-            mode: 'historical',
-            seed: Number(seed) || 20261225,
-          })
-        );
-      } else {
-        onInaugurate(
-          createPlayerIntent('SELECT_SCENARIO', {
-            mode: 'custom',
-            dynastyName,
-            eraName,
-            emperorName,
-            sealText: effectiveSeal,
-            startYear: Number(startYear) || 1580,
-            difficulty,
-            seed: Number(seed) || 15800815,
-          })
-        );
-      }
+    const startHistorical = () => {
+      playSfx?.('bell');
+      onInaugurate(
+        createPlayerIntent('SELECT_SCENARIO', {
+          mode: 'historical',
+          seed: Number(seed) || 20261225,
+        })
+      );
+    };
+
+    const startCustom = () => {
+      playSfx?.('bell');
+      onInaugurate(
+        createPlayerIntent('SELECT_SCENARIO', {
+          mode: 'custom',
+          dynastyName: dynastyName.trim() || '大宸',
+          eraName: eraName.trim() || '永昌',
+          emperorName: emperorName.trim() || '萧景琰',
+          sealText: customSeal,
+          startYear: Number(startYear) || 1580,
+          difficulty,
+          seed: Number(seed) || 15800815,
+        })
+      );
     };
 
     return h(
-      WoodblockFolio,
-      {
-        title: '天命宝典 · 择定国统与登极诏卷',
-        runningNote: '史实危局与架空开国双轨驱动 · 宋明善本监制',
-        headerExtra: canCancel
-          ? h('button', { type: 'button', className: 'tm-btn', onClick: onCancel }, '返回当前朝局')
-          : null,
-      },
+      'section',
+      { className: 'tm-scene-stage tm-tone-dark tm-lobby-stage', 'aria-label': '天命山河 · 水墨卷轴开国门扉' },
+      bgUrl ? h('img', { className: 'tm-scene-bg', src: bgUrl, alt: '' }) : null,
+      h('div', { className: 'tm-lobby-veil', 'aria-hidden': 'true' }),
+      LanternEmbersOverlay ? h(LanternEmbersOverlay, { mode: 'embers', density: 18, intensity: 0.75 }) : null,
+
+      canCancel
+        ? h(ReturnToMapSeal, {
+            label: '返回舆图',
+            playSfx,
+            onClick: onCancel,
+          })
+        : null,
+
       h(
         'div',
-        { className: 'tm-setup-wrap' },
+        { className: 'tm-lobby-inner' },
+        h(
+          'header',
+          { className: 'tm-lobby-brand' },
+          h('h1', { className: 'tm-lobby-title' }, '天 命 · 山 河'),
+          h('div', { className: 'tm-lobby-divider', 'aria-hidden': 'true' }),
+          h('p', { className: 'tm-lobby-tagline' }, '十二时辰活态大明 · 朝堂批红与紫禁夜行')
+        ),
+
         h(
           'div',
-          { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
+          { className: 'tm-lobby-scrolls' },
+          // Left Hanging Silk Scroll: One-Click Historical Ming 1627
           h(
             'div',
-            { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
+            { className: 'tm-lobby-scroll-shell' },
+            h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' }),
             h(
-              'button',
-              {
-                type: 'button',
-                className: 'tm-btn ' + (mode === 'historical' ? 'tm-btn-cinnabar' : ''),
-                onClick: () => setMode('historical'),
-              },
-              '卷壹 · 史实大明《崇祯元年·1627》'
-            ),
-            h(
-              'button',
-              {
-                type: 'button',
-                className: 'tm-btn ' + (mode === 'custom' ? 'tm-btn-cinnabar' : ''),
-                onClick: () => setMode('custom'),
-              },
-              '卷贰 · 明制母版《自定义架空王朝》'
-            )
-          ),
-
-          mode === 'historical'
-            ? h(
+              'article',
+              { className: 'tm-silk-scroll-card tm-lobby-card' },
+              h(HuiwenCorners, { color: '#9C7B3E', size: 22, inset: 10, opacity: 0.72 }),
+              h(
                 'div',
-                { className: 'tm-scroll-card' },
+                null,
                 h(
                   'div',
-                  { className: 'tm-card-head' },
-                  h('h3', { className: 'tm-card-title' }, '大明崇祯元年 · 戊辰冬十一月'),
-                  h('span', { className: 'tm-card-meta' }, '危局挽天倾 · 真实名臣谱系')
+                  { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
+                  h(
+                    'div',
+                    { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
+                    emperorUrl
+                      ? h(SilkPortraitMount, {
+                          src: emperorUrl,
+                          alt: '崇祯天子御容',
+                          width: 66,
+                          height: 82,
+                          variant: 'framed',
+                          warmCandle: true,
+                          showCorners: false,
+                          fallbackLabel: '帝',
+                        })
+                      : null,
+                    h(
+                      'div',
+                      null,
+                      h('div', { className: 'tm-lobby-card-kicker' }, '卷壹 · 史实危局 · 即刻临朝'),
+                      h('h3', { className: 'tm-lobby-card-h3' }, '《崇祯元年 · 1627》')
+                    )
+                  ),
+                  h(CinnabarSeal, { text: '受命于天既寿永昌', size: 74 })
                 ),
                 h(
                   'p',
-                  { style: { lineHeight: 1.85, fontSize: '14px', margin: '0 0 10px' } },
-                  '信王朱由检入继大统，阉党新黜而朝堂党争暗涌：太仓见银匮乏，辽东宁锦与陕西三边积欠月饷，建州后金虎视关外，陕北旱荒流民初聚。内阁韩爌、户部毕自严、兵部袁崇焕、礼部徐光启、锦衣卫骆养性与中宫周皇后俱在朝列。'
+                  { style: { fontSize: '14px', lineHeight: 1.85, color: 'var(--tm-ink-sub)', margin: '14px 0 10px' } },
+                  '信王朱由检初登大宝，晨起乾清宫听政、早朝朱批九边欠饷与陕北旱荒、午后退朝燕居、夜访前门与椒房对戏。韩爌、毕自严、袁崇焕、王承恩与周皇后皆怀活人心思。'
                 ),
                 h(
                   'div',
-                  { className: 'tm-field' },
-                  h('label', null, '天命因果种子（相同种子保证100%确定性历史推演重放）'),
-                  h('input', {
-                    type: 'number',
-                    value: seed,
-                    onChange: e => setSeed(e.target.value),
-                  })
+                  { className: 'tm-rescript-quote', style: { fontSize: '13.5px' } },
+                  '展卷直入千里泼墨山河舆图，早朝理政与退朝私行随时无缝往来。'
                 )
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm-crimson-btn',
+                  style: { width: '100%', padding: '12px 18px', fontSize: '16px' },
+                  disabled: busy,
+                  onClick: startHistorical,
+                },
+                busy ? '司礼监备驾中…' : '钤盖御宝 · 即刻临朝'
               )
-            : h(
+            ),
+            h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' })
+          ),
+
+          // Right Hanging Silk Scroll: Custom Fictional Dynasty Charter
+          h(
+            'div',
+            { className: 'tm-lobby-scroll-shell' },
+            h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' }),
+            h(
+              'article',
+              { className: 'tm-silk-scroll-card tm-lobby-card' },
+              h(HuiwenCorners, { color: '#9C7B3E', size: 22, inset: 10, opacity: 0.72 }),
+              h(
                 'div',
-                { className: 'tm-scroll-card' },
+                null,
                 h(
                   'div',
-                  { className: 'tm-card-head' },
-                  h('h3', { className: 'tm-card-title' }, '架空皇朝 · 钦定国号年号与传国玉玺'),
-                  h('span', { className: 'tm-card-meta' }, '沿用内阁六部厂卫九边底层法度')
+                  { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
+                  h(
+                    'div',
+                    null,
+                    h('div', { className: 'tm-lobby-card-kicker' }, '卷贰 · 自定国统 · 万象新朝'),
+                    h('h3', { className: 'tm-lobby-card-h3' }, '《钦定架空王朝》')
+                  ),
+                  h(CinnabarSeal, { text: customSeal, size: 74 })
                 ),
                 h(
                   'div',
-                  { className: 'tm-field-grid' },
+                  { className: 'tm-lobby-form-grid', style: { marginTop: '12px' } },
                   h(
                     'div',
                     { className: 'tm-field' },
-                    h('label', null, '钦定国号（如：大宸、大虞、大乾）'),
+                    h('label', null, '钦定国号'),
                     h('input', { value: dynastyName, maxLength: 6, onChange: e => setDynastyName(e.target.value) })
                   ),
                   h(
                     'div',
                     { className: 'tm-field' },
-                    h('label', null, '改元年号（如：永昌、景和、昭武）'),
+                    h('label', null, '改元年号'),
                     h('input', { value: eraName, maxLength: 6, onChange: e => setEraName(e.target.value) })
                   ),
                   h(
@@ -141,62 +192,67 @@ export function createSetupLobbyScreen({ React, primitives }) {
                   h(
                     'div',
                     { className: 'tm-field' },
-                    h('label', null, '传国宝玺篆文（四至八字）'),
-                    h('input', { value: sealText, maxLength: 8, onChange: e => setSealText(e.target.value) })
-                  ),
-                  h(
-                    'div',
-                    { className: 'tm-field' },
-                    h('label', null, '纪元起始公历年'),
-                    h('input', { type: 'number', value: startYear, onChange: e => setStartYear(e.target.value) })
-                  ),
-                  h(
-                    'div',
-                    { className: 'tm-field' },
-                    h('label', null, '天下开局气数'),
+                    h('label', null, '开局国运'),
                     h(
                       'select',
                       { value: difficulty, onChange: e => setDifficulty(e.target.value) },
-                      h('option', { value: 'balanced' }, '中兴之象（太仓充裕 · 吏治尚清）'),
-                      h('option', { value: 'crisis' }, '末世危局（九边欠饷 · 流民四起）')
+                      h('option', { value: 'balanced' }, '中兴之象（太仓尚充）'),
+                      h('option', { value: 'crisis' }, '末世危局（边饷流民）')
                     )
                   )
                 ),
                 h(
                   'div',
-                  { className: 'tm-field', style: { marginTop: '10px' } },
-                  h('label', null, '天命种子（决定百官姓氏、能力禀赋、外戚宗族联动与边患事件）'),
-                  h('input', { type: 'number', value: seed, onChange: e => setSeed(e.target.value) })
-                )
+                  { style: { marginTop: '8px' } },
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm-woodblock-btn',
+                      style: { padding: '4px 10px', fontSize: '11.5px' },
+                      onClick: () => setShowAdvanced(v => !v),
+                    },
+                    showAdvanced ? '收起宝玺篆文与因果种子 ▴' : '细定宝玺篆文 / 纪年 / 种子 ▾'
+                  )
+                ),
+                showAdvanced
+                  ? h(
+                      'div',
+                      { className: 'tm-lobby-form-grid', style: { marginTop: '8px' } },
+                      h(
+                        'div',
+                        { className: 'tm-field' },
+                        h('label', null, '传国宝玺篆文'),
+                        h('input', { value: sealText, maxLength: 8, onChange: e => setSealText(e.target.value) })
+                      ),
+                      h(
+                        'div',
+                        { className: 'tm-field' },
+                        h('label', null, '起始公历年'),
+                        h('input', { type: 'number', value: startYear, onChange: e => setStartYear(e.target.value) })
+                      ),
+                      h(
+                        'div',
+                        { className: 'tm-field', style: { gridColumn: '1 / -1' } },
+                        h('label', null, '天命因果种子'),
+                        h('input', { type: 'number', value: seed, onChange: e => setSeed(e.target.value) })
+                      )
+                    )
+                  : null
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm-lacquer-btn',
+                  style: { width: '100%', padding: '12px 18px', fontSize: '15.5px' },
+                  disabled: busy,
+                  onClick: startCustom,
+                },
+                busy ? '司礼监备驾中…' : `颁诏开国 · 临御${dynastyName || '新朝'}`
               )
-        ),
-
-        // Right-hand Jade Seal Preview & Coronation Trigger
-        h(
-          'aside',
-          { className: 'tm-scroll-card', style: { textAlign: 'center', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '12px' } },
-          h('div', { style: { fontSize: '12px', letterSpacing: '0.18em', color: 'var(--tm-ink-sub)' } }, '传国御宝 · 朱砂钤印预览'),
-          h(CinnabarSeal, { text: effectiveSeal, size: 124 }),
-          h(
-            'div',
-            { style: { fontSize: '15px', fontWeight: 700, letterSpacing: '0.12em' } },
-            mode === 'historical' ? '大明 · 崇祯元年' : `${dynastyName || '新朝'} · ${eraName || '元年'}元年`
-          ),
-          h(
-            'p',
-            { style: { fontSize: '12px', color: 'var(--tm-ink-muted)', lineHeight: 1.7, margin: 0 } },
-            '四重博弈内核就绪：内阁批红执行率、户部明暗双账、锦衣卫把柄暗网、六民周期律 PSI 与前朝外戚联动。'
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm-btn tm-btn-cinnabar',
-              style: { width: '100%', padding: '11px 16px', fontSize: '15px' },
-              disabled: busy,
-              onClick: handleStart,
-            },
-            busy ? '司礼监备驾中…' : '钤盖御宝 · 奉天登极'
+            ),
+            h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' })
           )
         )
       )

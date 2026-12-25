@@ -208,3 +208,265 @@ test('Deep Polish 5: 120-Month (10-Year) Multi-Archetype Stability & Cliodynamic
     'Tyrannical over-taxation (>65) must drive massive yeoman -> vagrant immiseration'
   );
 });
+
+test('Deep Polish 6: Emergent AI Twist Loop — Freeform Decree Outcome, Random Encounter Quota, Monthly Gazette & Dynasty Goals', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
+
+  // 1. Arbitrary creative freeform decree produces dramatic latestDecreeOutcome
+  const freeformRes = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('FREEFORM_EDICT', { text: '微服出宫去酒楼听百姓骂朕，暗访京师民情' }),
+  });
+  assert.equal(freeformRes.turnEnd, false);
+  state = freeformRes.state;
+  const view1 = engine.project(state);
+  assert.ok(view1.latestDecreeOutcome, 'Freeform edict must produce latestDecreeOutcome card');
+  assert.ok(typeof view1.latestDecreeOutcome.headline === 'string' && view1.latestDecreeOutcome.headline.length > 0);
+  assert.ok(typeof view1.latestDecreeOutcome.narrative === 'string' && view1.latestDecreeOutcome.narrative.length > 10);
+  assert.ok(typeof view1.latestDecreeOutcome.outcomeTier === 'string');
+
+  // 2. Trigger Random Encounter (微服听风) up to monthly quota (2/month)
+  const enc1 = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', { focus: 'any' }),
+  });
+  assert.equal(enc1.turnEnd, false);
+  state = enc1.state;
+  const viewEnc1 = engine.project(state);
+  assert.equal(viewEnc1.encounterQuota.used, 1);
+  assert.equal(viewEnc1.encounterQuota.remaining, 1);
+  assert.equal(viewEnc1.latestDecreeOutcome.kind, 'encounter');
+
+  const enc2 = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', { focus: 'capital' }),
+  });
+  state = enc2.state;
+  assert.equal(engine.project(state).encounterQuota.remaining, 0);
+
+  // 3. End Month generates pure-Chinese Monthly Gazette, Urgent Briefing & Dynasty Goals (zero English jargon)
+  const ended = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('END_MONTH'),
+  });
+  assert.equal(ended.turnEnd, true);
+  const viewAfter = engine.project(ended.state);
+  assert.ok(viewAfter.latestGazette?.headline, 'END_MONTH must generate latestGazette');
+  assert.ok(Array.isArray(viewAfter.latestGazette.bullets) && viewAfter.latestGazette.bullets.length >= 1);
+  assert.ok(typeof viewAfter.urgentBriefing === 'string' && !/\b(?:PSI|Clout)\b/i.test(viewAfter.urgentBriefing));
+  assert.ok(Array.isArray(viewAfter.dynastyGoals) && viewAfter.dynastyGoals.length === 3);
+  assert.equal(viewAfter.encounterQuota.used, 0, 'Encounter quota must reset on new month');
+});
+
+test('Deep Polish 7: 29-Node Plum Policy Tech Tree (prerequisites + mutual exclusion + AI custom sprout)', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
+
+  // Mutual exclusion: maritime_opening vs strict_sea_ban
+  const openRes = engine.executeOperations(state, [{ type: 'START_REFORM', reformId: 'maritime_opening' }]);
+  assert.equal(openRes.committed, true);
+  const conflictRes = engine.previewOperations(openRes.state, [{ type: 'START_REFORM', reformId: 'strict_sea_ban' }]);
+  assert.equal(conflictRes.receipts[0].status, 'rejected');
+  assert.ok(
+    conflictRes.receipts[0].code === 'MUTUALLY_EXCLUSIVE_REFORM' ||
+      String(conflictRes.receipts[0].reason || '').includes('互斥'),
+    `Expected mutual exclusion rejection, got ${JSON.stringify(conflictRes.receipts[0])}`
+  );
+
+  // Prerequisite check: tier-3 node without parent unlocked must be rejected
+  const lockedRes = engine.previewOperations(openRes.state, [{ type: 'START_REFORM', reformId: 'tanding_rudi' }]);
+  assert.equal(lockedRes.receipts[0].status, 'rejected');
+
+  // AI Custom Reform Sprouting (SPROUT_AI_REFORM -> SPROUT_CUSTOM_REFORM)
+  const sprouted = await dispatchPlayerIntent({
+    engine,
+    state: openRes.state,
+    intent: createPlayerIntent('SPROUT_AI_REFORM', {
+      parentId: 'single_whip',
+      ideaText: '试办大明官办银号汇兑军饷',
+    }),
+  });
+  assert.equal(sprouted.turnEnd, false);
+  const fiscalView = engine.project(sprouted.state).fiscalView;
+  assert.ok(Array.isArray(fiscalView.customReformNodes) && fiscalView.customReformNodes.length === 1);
+  assert.ok(fiscalView.customReformNodes[0].name.length >= 2);
+  assert.equal(fiscalView.customReformNodes[0].parentIds[0], 'single_whip');
+});
+
+test('Deep Polish 8: Full Emperor Day (5 Shichen), Cross-Scene NPC Memory Recall, Foreshadow Payoff & Sleep Dream', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
+
+  // 1. Advance through Shichen phases into after_court
+  const s1 = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('SET_DAY_PHASE', { phase: 'dawn_wake' }),
+  });
+  assert.equal(engine.project(s1.state).emperorView.dayPhase, 'dawn_wake');
+  const s2 = await dispatchPlayerIntent({
+    engine,
+    state: s1.state,
+    intent: createPlayerIntent('ADVANCE_SHICHEN'),
+  });
+  assert.equal(engine.project(s2.state).emperorView.dayPhase, 'morning_court');
+  state = s2.state;
+
+  // 2. Start scene with Yuan Chonghuan at Leopard House, speak memorable promise, reveal insight, conclude
+  const startScene = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('START_AFTER_COURT_SCENE', {
+      venueId: 'leopard_house',
+      partnerId: 'm_yuan_chonghuan',
+      partnerKind: 'minister',
+    }),
+  });
+  state = startScene.state;
+  const viewScene = engine.project(state).emperorView.activeScene;
+  assert.ok(viewScene && viewScene.partner.id === 'm_yuan_chonghuan');
+
+  const insight = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('SCENE_INTERACT', { revealInsight: true }),
+  });
+  assert.equal(engine.project(insight.state).emperorView.activeScene.insightUnlocked, true);
+
+  const talk = await dispatchPlayerIntent({
+    engine,
+    state: insight.state,
+    intent: createPlayerIntent('SCENE_INTERACT', {
+      speech: '袁卿！辽东宁锦欠饷朕必补足，切莫负朕！',
+      tone: 'warm',
+    }),
+  });
+  state = talk.state;
+  const mem = engine.project(state).emperorView.npcMemories?.m_yuan_chonghuan;
+  assert.ok(mem, 'Spoken quote must persist into emperorView.npcMemories');
+  assert.ok(mem.rememberedQuotes.some(q => q.includes('辽东宁锦欠饷')));
+
+  const concluded = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('CONCLUDE_SCENE'),
+  });
+  state = concluded.state;
+  assert.equal(engine.project(state).emperorView.activeScene, null);
+
+  // 3. Re-enter Private Banquet with same minister -> cross-scene memory recall!
+  const revisit = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('START_AFTER_COURT_SCENE', {
+      venueId: 'private_banquet',
+      partnerId: 'm_yuan_chonghuan',
+      partnerKind: 'minister',
+    }),
+  });
+  const revisitedScene = engine.project(revisit.state).emperorView.activeScene;
+  assert.ok(revisitedScene.recalledMemoryQuote || revisitedScene.aiBadges?.some(b => b.includes('记忆')));
+  state = (await dispatchPlayerIntent({ engine, state: revisit.state, intent: createPlayerIntent('CONCLUDE_SCENE') })).state;
+
+  // 4. Plant a due foreshadow thread and sleep -> triggers Sleep Dream & day rollover
+  state = engine.executeOperations(state, [
+    {
+      type: 'PLANT_FORESHADOW_THREAD',
+      title: '密查东林书院匿名揭帖',
+      sourceVenue: 'incognito_beijing',
+      seedSummary: '茶肆说书先生提及前门书坊藏有匿名手抄奏稿',
+      ownerName: '刘宗周',
+      dueInDays: 1,
+      severity: 'high',
+    },
+  ]).state;
+
+  const slept = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('SLEEP_END_DAY'),
+  });
+  assert.equal(slept.turnEnd, false);
+  const afterSleep = engine.project(slept.state);
+  assert.equal(afterSleep.emperorView.dayNumber, 2);
+  assert.equal(afterSleep.emperorView.dayPhase, 'dawn_wake');
+  assert.ok(afterSleep.emperorView.sleepDream?.title, 'SLEEP_END_DAY must record an AI sleepDream');
+  assert.ok(afterSleep.emperorView.sleepDream?.narrative?.length > 10);
+  assert.ok(!/\b(?:PSI|Clout)\b/i.test(JSON.stringify(afterSleep.emperorView.sleepDream)));
+});
+
+test('Deep Polish 9: Phase 4 Freedom (Skip Court to Harem), Kunyu World Diplomacy & Imperial Exams/Consort/Verdict', async () => {
+  const { computeTempleVerdict } = await import('../src/domains/calendar-chronicle/index.mjs');
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
+
+  // 1. Skip court straight to harem 3 times -> streaks evolve freely & memorial spawns
+  for (let i = 0; i < 3; i++) {
+    const r = await dispatchPlayerIntent({
+      engine,
+      state,
+      intent: createPlayerIntent('SKIP_COURT_INDULGE', { destination: 'harem', openScene: false }),
+    });
+    assert.equal(r.turnEnd, false);
+    state = r.state;
+  }
+  const empView = engine.project(state).emperorView;
+  assert.ok(empView.absentCourtStreak >= 3);
+  assert.ok(empView.haremDaysStreak >= 3);
+  assert.ok(typeof empView.freedomStatusLabel === 'string' && empView.freedomStatusLabel.length > 0);
+
+  // 2. Kunyu World Map diplomacy action (Luzon trade envoy)
+  const diploRes = await dispatchPlayerIntent({
+    engine,
+    state,
+    intent: createPlayerIntent('WORLD_REGION_ACTION', {
+      regionId: 'luzon',
+      regionName: '吕宋马尼拉',
+      missionKind: 'trade',
+      prompt: '遣使通商月港与马尼拉大帆船银路',
+    }),
+  });
+  state = diploRes.state;
+  const diploView = engine.project(state).diplomacyView;
+  assert.ok(diploView.worldNodes?.luzon, 'diplomacyView.worldNodes must expose luzon');
+  assert.ok(Object.keys(diploView.worldNodes).length >= 20, 'diplomacyView.worldNodes must expose all 20 regions');
+
+  // 3. Recruit Imperial Exam Minister + Induct Consort + Compute Temple Verdict
+  const examRes = engine.executeOperations(state, [
+    {
+      type: 'RECRUIT_EXAM_MINISTER',
+      name: '顾炎武',
+      specialty: '经世实学',
+      governance: 88,
+      integrity: 94,
+    },
+    {
+      type: 'INDUCT_CONSORT',
+      name: '柳如是',
+      rankTitle: '昭仪',
+      clanName: '江南名门',
+      favor: 72,
+    },
+  ]);
+  assert.equal(examRes.committed, true);
+  state = examRes.state;
+  assert.ok(Object.values(state.court.ministers).some(m => m.name === '顾炎武'));
+  assert.ok(Object.values(state.harem.consorts).some(c => c.name === '柳如是'));
+
+  const verdict = computeTempleVerdict(state);
+  assert.ok(verdict?.templeTitle && verdict?.posthumousTitle && verdict?.fullTitle);
+  const verdictDisplay = JSON.stringify({
+    templeTitle: verdict.templeTitle,
+    posthumousTitle: verdict.posthumousTitle,
+    fullTitle: verdict.fullTitle,
+    grade: verdict.grade,
+    meritTags: verdict.meritTags,
+    historianVerdict: verdict.historianVerdict,
+  });
+  assert.ok(!/\b(?:PSI|Clout)\b/i.test(verdictDisplay));
+});

@@ -24,3 +24,6 @@ export const MING_MACRO_MAP = loadJson('./geography/ming-macro-map.json');
 export const SCENARIO_CHONGZHEN_1627 = loadJson('./scenarios/ming-1627-chongzhen.json');
 export const CUSTOM_DYNASTY_LEXICON = loadJson('./scenarios/custom-dynasty-lexicon.json');
 export const MEMORIAL_CATALOG = loadJson('./events/memorial-catalog.json');
+export const EMERGENT_TWIST_DECK = loadJson('./events/emergent-twist-deck.json');
+export const AFTER_COURT_SCENES = loadJson('./events/after-court-scenes.json');
+export const KUNYU_WORLD_MAP = loadJson('./geography/kunyu-world-map.json');

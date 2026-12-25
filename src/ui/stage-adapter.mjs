@@ -1,15 +1,21 @@
-import { V4_SCREENS, createPlayerIntent, formatSilverWan } from './contracts.mjs';
+import {
+  createPlayerIntent,
+  formatDayPhase,
+  formatSilverWan,
+  formatLunarMonth,
+  formatEraYearLabel,
+  computePopularMorale,
+} from './contracts.mjs';
 
 /**
  * Layer 4a DSH Tavern Stage Seamless Lease Adapter (`presentation: 'stage'`)
  * Conforms strictly to DSH `plugin-api-ui.md`:
- * - When the Emperor enters `07_wenhua_pavilion_stage` (Warm Pavilion Audience), borrows DSH Stage
- *    natively (`actors`, `hudNames`, `lines`, `input`) with a `--gal-ui-*` token-compliant HUD bar!
- * - When viewing the Full-Screen Ink Map or Strategy Workspaces while Stage is enabled, sets `overlay: true`
- *   so the full-screen Song-Ming Ink-Wash Chronicle renders cleanly without colliding with Stage chrome.
+ * - In Warm Pavilion Audience mode, leases DSH Stage natively (`actors`, `hudNames`, `lines`, `input`)
+ *   with a pure Song-Ming classical Chinese HUD bar using `--gal-ui-*` tokens.
+ * - In full-screen Ink Map, Inner Scrolls & Emperor's Day modes, sets `overlay: true` cleanly.
  */
 
-const STAGE_HUD_CSS = `
+const STAGE_ADAPTER_HUD_CSS = `
 .tm-stage-hud-root {
   position: absolute;
   inset: 0;
@@ -17,51 +23,52 @@ const STAGE_HUD_CSS = `
 }
 .tm-stage-strip {
   position: absolute;
-  top: 12px;
+  top: 14px;
   left: 50%;
   transform: translateX(-50%);
-  max-width: calc(100% - 24px);
+  max-width: calc(100% - 28px);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  padding: 8px 14px;
+  padding: 8px 16px;
   pointer-events: auto;
   color: var(--gal-ui-ink, #f4ebd9);
-  background: var(--gal-ui-surface, rgba(22, 19, 16, 0.88));
-  border: 1px solid var(--gal-ui-line, rgba(184, 149, 79, 0.5));
-  border-radius: var(--gal-ui-radius, 6px);
-  box-shadow: var(--gal-ui-shadow, 0 8px 24px rgba(0,0,0,0.45));
-  font: 13px/1.4 var(--gal-ui-font, serif);
+  background: var(--gal-ui-surface, rgba(18, 15, 12, 0.90));
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--gal-ui-line, rgba(206, 170, 98, 0.62));
+  border-radius: var(--gal-ui-radius, 4px);
+  box-shadow: var(--gal-ui-shadow, 0 8px 26px rgba(0,0,0,0.52));
+  font: 13px/1.4 var(--gal-ui-font, "Noto Serif SC", "Songti SC", serif);
+  letter-spacing: 0.06em;
 }
 .tm-stage-strip button, .tm-stage-strip select {
   font: inherit;
   pointer-events: auto;
   cursor: pointer;
   color: var(--gal-ui-ink, #f4ebd9);
-  background: var(--gal-ui-surface-2, rgba(45, 38, 30, 0.9));
-  border: 1px solid var(--gal-ui-line, rgba(184, 149, 79, 0.5));
-  border-radius: var(--gal-ui-radius, 4px);
-  padding: 5px 10px;
+  background: var(--gal-ui-surface-2, rgba(40, 33, 26, 0.92));
+  border: 1px solid var(--gal-ui-line, rgba(206, 170, 98, 0.55));
+  border-radius: var(--gal-ui-radius, 3px);
+  padding: 5px 11px;
 }
 .tm-stage-strip button.accent {
   background: var(--gal-ui-accent, #9e221b);
   color: var(--gal-ui-accent-ink, #fff6ea);
-  border-color: var(--gal-ui-accent, #9e221b);
+  border-color: rgba(224, 186, 114, 0.7);
   font-weight: 700;
 }
 .tm-stage-overlay-full {
   position: absolute;
   inset: 0;
   pointer-events: auto;
-  overflow: auto;
+  overflow: hidden;
 }
 `;
 
 export function createStageBridge({ React, renderFullChronicle }) {
   const h = React.createElement;
 
-  // Per-game client-local UI mode when running inside DSH Stage: 'overlay_chronicle' | 'native_stage_audience'
   const clientStageModeByGame = new Map();
   const audienceTargetByGame = new Map();
 
@@ -93,7 +100,6 @@ export function createStageBridge({ React, renderFullChronicle }) {
       };
     }
 
-    // Native DSH Stage Warm-Pavilion Audience scene
     const actors = targetMinister ? [{ name: targetMinister.name, focus: true }] : [];
     return {
       actors,
@@ -102,7 +108,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
       menu: [
         {
           id: 'open-ink-map',
-          label: '展开十卷山河舆图',
+          label: '返回千里山河舆图',
           onSelect() {
             clientStageModeByGame.set(gameId, 'overlay_chronicle');
             invalidate?.();
@@ -139,14 +145,17 @@ export function createStageBridge({ React, renderFullChronicle }) {
       return h(
         'div',
         { className: 'tm-stage-hud-root' },
-        h('style', null, STAGE_HUD_CSS),
+        h('style', null, STAGE_ADAPTER_HUD_CSS),
         h(
           'div',
           { className: 'tm-stage-overlay-full' },
           renderFullChronicle({
             ...props,
             page: true,
-            onEnterNativeStage() {
+            onEnterNativeStage(focus) {
+              if (focus?.subjectId && focus.subjectKind === 'minister') {
+                audienceTargetByGame.set(gameId, focus.subjectId);
+              }
               clientStageModeByGame.set(gameId, 'native_stage_audience');
               invalidate?.();
             },
@@ -155,16 +164,23 @@ export function createStageBridge({ React, renderFullChronicle }) {
       );
     }
 
-    const cal = data.calendar;
+    const cal = data.calendar || {};
+    const morale = computePopularMorale(data.strataView?.psiEstimate);
+    const dayPhaseShort =
+      data.emperorView?.dayPhaseShortLabel || formatDayPhase(data.emperorView?.dayPhase).shortLabel;
     return h(
       'div',
       { className: 'tm-stage-hud-root' },
-      h('style', null, STAGE_HUD_CSS),
+      h('style', null, STAGE_ADAPTER_HUD_CSS),
       h(
         'div',
-        { className: 'tm-stage-strip', role: 'region', 'aria-label': '天命山河 · 暖阁舞台召对' },
-        h('strong', null, `${cal.dynastyName}·${cal.eraName}${cal.eraYear}年${cal.month}月`),
-        h('span', null, `太仓奏报 ${formatSilverWan(data.fiscalView.treasuryReported)}`),
+        { className: 'tm-stage-strip', role: 'region', 'aria-label': '文华殿暖阁召对' },
+        h(
+          'strong',
+          null,
+          `${cal.dynastyName || '大明'} · ${cal.eraName || '崇祯'}${formatEraYearLabel(cal.eraYear)}·${formatLunarMonth(cal.month)}（${dayPhaseShort}）`
+        ),
+        h('span', null, `${formatSilverWan(data.fiscalView?.treasuryReported)} · 民心 ${morale}`),
         h(
           'select',
           {
@@ -187,7 +203,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
               invalidate?.();
             },
           },
-          '展开山河舆图与十卷朝政'
+          '返回舆图'
         ),
         h(
           'button',
@@ -196,7 +212,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
             disabled: busy,
             onClick: () => advance(createPlayerIntent('END_MONTH')),
           },
-          '推进下月'
+          '下月颁朔'
         ),
         typeof GameControls === 'function' ? h(GameControls) : null
       )

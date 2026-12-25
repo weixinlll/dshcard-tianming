@@ -1,11 +1,19 @@
+import { EMERGENT_TWIST_DECK, MING_MACRO_MAP } from '../data/index.mjs';
+import { SeededRng } from '../kernel/rng.mjs';
+import { clamp } from '../kernel/invariants.mjs';
+import { buildAiWorldContext, buildLifestyleDramaHint } from './context-builder.mjs';
+
 /**
  * Layer 3 AI Bridge Ports & Deterministic Classical Dual-Engine Fallback
  * Powers:
  * 1. Scoped Information-Fog StateDigests (with Clan & Chronicle Memory)
  * 2. Dual-Engine Imperial Edict Semantic Parser (16+ StateOp verbs)
- * 3. Golden Hall Three-Minister Live Court Debate (`generateCourtDebate`)
- * 4. Warm Pavilion / Kunning Palace Persona Audience with Actionable Secret Counsel (`generateAudienceResponse`)
- * 5. Royal Historian Month-End Veritable Record Appraisal (`generateHistorianPolish`)
+ * 3. Open-Ended Imperial Freeform Edict Mandate-Twist Director (`resolveFreeformEdictWithTwist`)
+ * 4. Monthly Emergent Drama Director & Gazette Compiler (`generateEmergentMonthlyMemorial`, `buildMonthlyGazette`)
+ * 5. Active Incognito / Random Encounter Generator (`generateRandomEncounter`)
+ * 6. Golden Hall Three-Minister Live Court Debate (`generateCourtDebate`)
+ * 7. Warm Pavilion / Kunning Palace Persona Audience with Actionable Secret Counsel (`generateAudienceResponse`)
+ * 8. Royal Historian Month-End Veritable Record Appraisal (`generateHistorianPolish`)
  */
 
 export function buildScopedStateDigest(
@@ -670,4 +678,2862 @@ export async function generateHistorianPolish(settledPerceivedView, { gameId = '
     // Keep deterministic compiler appraisal on error
   }
   return null;
+}
+
+/* ============================================================================
+ * Emergent Randomness, Mandate-Twist Engine & Monthly Drama Director
+ * ============================================================================ */
+
+const AI_SAFE_BOUNDED_OPS = new Set([
+  'APPLY_EMPEROR_DELTA',
+  'APPLY_FISCAL_OUTCOME',
+  'APPLY_STRATA_SHOCK',
+  'SHIFT_COURT_FACTION',
+  'APPLY_HAREM_TWIST',
+  'SEND_WORLD_ENVOY',
+  'UPDATE_WORLD_REGION',
+  'BOOST_GARRISON_MORALE',
+  'ADJUST_FISCAL_LEVER',
+  'TRANSFER_INNER_TREASURY',
+  'COLLECT_MARITIME_CUSTOMS',
+  'START_REFORM',
+  'DISPATCH_JINYIWEI_INVESTIGATION',
+  'TIGHTEN_AUDIT_SWEEP',
+  'PUNISH_MINISTER',
+  'ALLOCATE_EMERGENCY_SUPPLY',
+  'DREDGE_GRAND_CANAL',
+  'SET_SEA_BAN_POLICY',
+  'SIGN_FRONTIER_TRUCE',
+  'RESETTLE_VAGRANTS',
+  'CURB_CLAN_STIPEND',
+  'TUTOR_IMPERIAL_HEIR',
+  'QUEUE_EDICT',
+]);
+
+function buildDynastyContext(perceivedView, rng) {
+  const cal = perceivedView.calendar || {};
+  const ministers = Object.values(perceivedView.courtView?.ministers || {});
+  const activeMinisters = ministers.filter(m => m.officeId);
+  const grandSec =
+    activeMinisters.find(m => m.officeId === 'grand_secretary') || activeMinisters[0] || ministers[0] || null;
+  const revMin =
+    activeMinisters.find(m => m.officeId === 'ministry_revenue') || activeMinisters[1] || grandSec;
+  const warMin =
+    activeMinisters.find(m => m.officeId === 'ministry_war') || activeMinisters[2] || grandSec;
+
+  const rivalPool = ministers.filter(
+    m => m.id !== grandSec?.id && (m.factionId === 'consort_kin' || m.factionId === 'eunuch' || m.factionId !== grandSec?.factionId)
+  );
+  const rivalMin =
+    (rivalPool.length > 0 ? rng.pick(rivalPool) : ministers.find(m => m.id !== grandSec?.id)) || grandSec;
+
+  const consorts = Object.values(perceivedView.haremView?.consorts || {});
+  const consort = consorts.length > 0 ? rng.pick(consorts) : null;
+  const garrisons = Object.values(perceivedView.militaryView?.garrisons || {});
+  const garrison = garrisons.length > 0 ? rng.pick(garrisons) : null;
+  const regionList = MING_MACRO_MAP.regions || [];
+  const region = regionList.length > 0 ? rng.pick(regionList) : { name: '南直隶·应天' };
+  const factionIds = Object.keys(perceivedView.courtView?.factions || {});
+  const factionId = factionIds.length > 0 ? rng.pick(factionIds) : 'qingliu';
+
+  return {
+    dynasty: cal.dynastyName || '大明',
+    era: `${cal.eraName || '崇祯'}${cal.eraYear || 1}年`,
+    eraLabel: `${cal.eraName || '崇祯'}${cal.eraYear || 1}年${cal.month || 1}月`,
+    season: cal.season || '冬',
+    grandSecretary: grandSec?.name || '内阁首辅',
+    grandSecretaryId: grandSec?.id || null,
+    revenueMinister: revMin?.name || '户部尚书',
+    revenueMinisterId: revMin?.id || null,
+    warMinister: warMin?.name || '兵部尚书',
+    warMinisterId: warMin?.id || null,
+    minister: grandSec?.name || '内阁重臣',
+    ministerId: grandSec?.id || null,
+    rivalMinister: rivalMin?.name || '勋戚权臣',
+    rivalMinisterId: rivalMin?.id || grandSec?.id || null,
+    consort: consort?.name || '贵妃',
+    consortId: consort?.id || null,
+    garrison: garrison?.name || '辽东镇',
+    garrisonId: garrison?.id || null,
+    province: region.name.split('·')[0],
+    factionId,
+  };
+}
+
+function interpolateTemplateText(text, ctx) {
+  if (typeof text !== 'string') return '';
+  return text
+    .replaceAll('{{dynasty}}', ctx.dynasty)
+    .replaceAll('{{era}}', ctx.era)
+    .replaceAll('{{minister}}', ctx.minister)
+    .replaceAll('{{grandSecretary}}', ctx.grandSecretary)
+    .replaceAll('{{revenueMinister}}', ctx.revenueMinister)
+    .replaceAll('{{warMinister}}', ctx.warMinister)
+    .replaceAll('{{rivalMinister}}', ctx.rivalMinister)
+    .replaceAll('{{consort}}', ctx.consort)
+    .replaceAll('{{garrison}}', ctx.garrison)
+    .replaceAll('{{province}}', ctx.province);
+}
+
+function resolveOpPlaceholders(rawOp, ctx, perceivedView) {
+  if (!rawOp || typeof rawOp !== 'object' || !AI_SAFE_BOUNDED_OPS.has(rawOp.type)) return null;
+  const op = structuredClone(rawOp);
+
+  const replaceToken = val => {
+    if (val === '__MINISTER_ID__') return ctx.ministerId;
+    if (val === '__RIVAL_MINISTER_ID__') return ctx.rivalMinisterId;
+    if (val === '__CONSORT_ID__') return ctx.consortId;
+    if (val === '__GARRISON_ID__') return ctx.garrisonId;
+    if (val === '__FACTION_ID__') return ctx.factionId;
+    return val;
+  };
+
+  if (op.ministerId) op.ministerId = replaceToken(op.ministerId);
+  if (op.targetMinisterId) op.targetMinisterId = replaceToken(op.targetMinisterId);
+  if (op.consortId) op.consortId = replaceToken(op.consortId);
+  if (op.garrisonId) op.garrisonId = replaceToken(op.garrisonId);
+  if (op.factionId) op.factionId = replaceToken(op.factionId);
+  if (typeof op.reason === 'string') op.reason = interpolateTemplateText(op.reason, ctx).slice(0, 80);
+  if (typeof op.title === 'string') op.title = interpolateTemplateText(op.title, ctx).slice(0, 80);
+
+  return sanitizeSingleAiOp(op, perceivedView);
+}
+
+export function sanitizeSingleAiOp(rawOp, perceivedView) {
+  if (!rawOp || typeof rawOp !== 'object' || !AI_SAFE_BOUNDED_OPS.has(rawOp.type)) return null;
+  const ministers = perceivedView?.courtView?.ministers || {};
+  const factions = perceivedView?.courtView?.factions || {};
+  const consorts = perceivedView?.haremView?.consorts || {};
+  const garrisons = perceivedView?.militaryView?.garrisons || {};
+  const groups = perceivedView?.strataView?.groups || {};
+
+  switch (rawOp.type) {
+    case 'APPLY_EMPEROR_DELTA': {
+      const cleaned = { type: 'APPLY_EMPEROR_DELTA' };
+      let hasAny = false;
+      const bounds = [
+        ['healthDelta', -15, 15],
+        ['stressDelta', -20, 20],
+        ['energyDelta', -2, 2],
+        ['prestigeDelta', -12, 12],
+        ['dreadDelta', -12, 12],
+      ];
+      for (const [k, lo, hi] of bounds) {
+        if (typeof rawOp[k] === 'number' && Number.isFinite(rawOp[k]) && rawOp[k] !== 0) {
+          cleaned[k] = clamp(Math.round(rawOp[k]), lo, hi);
+          hasAny = true;
+        }
+      }
+      const validTalents = ['statecraft', 'learning', 'martial', 'mysticism'];
+      if (
+        validTalents.includes(rawOp.talentKey) &&
+        typeof rawOp.talentDelta === 'number' &&
+        Number.isFinite(rawOp.talentDelta) &&
+        rawOp.talentDelta !== 0
+      ) {
+        cleaned.talentKey = rawOp.talentKey;
+        cleaned.talentDelta = clamp(Math.round(rawOp.talentDelta), -6, 8);
+        hasAny = true;
+      }
+      if (typeof rawOp.mood === 'string' && rawOp.mood.trim()) {
+        cleaned.mood = rawOp.mood.trim().slice(0, 16);
+        hasAny = true;
+      }
+      if (!hasAny) return null;
+      if (rawOp.reason) cleaned.reason = String(rawOp.reason).trim().slice(0, 80);
+      return cleaned;
+    }
+
+    case 'SEND_WORLD_ENVOY': {
+      const regionId = String(rawOp.regionId || '').trim().slice(0, 32);
+      const validMissions = ['explore', 'trade', 'ally', 'pressure'];
+      if (!regionId) return null;
+      return {
+        type: 'SEND_WORLD_ENVOY',
+        regionId,
+        missionKind: validMissions.includes(rawOp.missionKind) ? rawOp.missionKind : 'explore',
+        ...(typeof rawOp.attitudeDelta === 'number' && Number.isFinite(rawOp.attitudeDelta)
+          ? { attitudeDelta: clamp(Math.round(rawOp.attitudeDelta), -25, 25) }
+          : {}),
+        ...(rawOp.note ? { note: String(rawOp.note).trim().slice(0, 80) } : {}),
+      };
+    }
+
+    case 'UPDATE_WORLD_REGION': {
+      const regionId = String(rawOp.regionId || '').trim().slice(0, 32);
+      if (!regionId) return null;
+      const validLevels = ['unknown', 'heard', 'embassy', 'trade', 'hostile', 'ally'];
+      return {
+        type: 'UPDATE_WORLD_REGION',
+        regionId,
+        attitudeDelta: clamp(Math.round(Number(rawOp.attitudeDelta) || 0), -25, 25),
+        ...(validLevels.includes(rawOp.contactLevel) ? { contactLevel: rawOp.contactLevel } : {}),
+        ...(typeof rawOp.tradeActive === 'boolean' ? { tradeActive: rawOp.tradeActive } : {}),
+        ...(rawOp.summary ? { summary: String(rawOp.summary).trim().slice(0, 96) } : {}),
+      };
+    }
+
+    case 'APPLY_FISCAL_OUTCOME': {
+      const cleaned = { type: 'APPLY_FISCAL_OUTCOME' };
+      let hasDelta = false;
+      const bounds = [
+        ['treasuryDelta', -250000, 250000],
+        ['innerTreasuryDelta', -180000, 180000],
+        ['granaryDelta', -400000, 400000],
+        ['arrearsDelta', -200000, 200000],
+        ['corruptionDelta', -12, 12],
+      ];
+      for (const [k, lo, hi] of bounds) {
+        if (typeof rawOp[k] === 'number' && Number.isFinite(rawOp[k]) && rawOp[k] !== 0) {
+          cleaned[k] = clamp(Math.round(rawOp[k]), lo, hi);
+          hasDelta = true;
+        }
+      }
+      if (!hasDelta) return null;
+      if (rawOp.payArrearsFirst) cleaned.payArrearsFirst = true;
+      if (rawOp.reason) cleaned.reason = String(rawOp.reason).trim().slice(0, 80);
+      return cleaned;
+    }
+
+    case 'APPLY_STRATA_SHOCK': {
+      const cleaned = { type: 'APPLY_STRATA_SHOCK' };
+      let hasAny = false;
+      if (rawOp.groupId && (rawOp.groupId === 'all' || groups[rawOp.groupId])) {
+        cleaned.groupId = rawOp.groupId;
+      }
+      if (typeof rawOp.satisfactionDelta === 'number' && Number.isFinite(rawOp.satisfactionDelta) && rawOp.satisfactionDelta !== 0) {
+        cleaned.satisfactionDelta = clamp(Math.round(rawOp.satisfactionDelta), -18, 18);
+        hasAny = true;
+      }
+      if (typeof rawOp.wealthDelta === 'number' && Number.isFinite(rawOp.wealthDelta) && rawOp.wealthDelta !== 0) {
+        cleaned.wealthDelta = clamp(Math.round(rawOp.wealthDelta), -12, 12);
+        hasAny = true;
+      }
+      if (typeof rawOp.vagrantToYeoman === 'number' && Number.isFinite(rawOp.vagrantToYeoman) && rawOp.vagrantToYeoman !== 0) {
+        cleaned.vagrantToYeoman = clamp(Math.round(rawOp.vagrantToYeoman), -300, 300);
+        hasAny = true;
+      }
+      if (rawOp.groupDeltas && typeof rawOp.groupDeltas === 'object') {
+        const cleanMap = {};
+        for (const [gid, d] of Object.entries(rawOp.groupDeltas)) {
+          if (!groups[gid] || !d || typeof d !== 'object') continue;
+          const entry = {};
+          if (typeof d.satisfactionDelta === 'number' && Number.isFinite(d.satisfactionDelta) && d.satisfactionDelta !== 0) {
+            entry.satisfactionDelta = clamp(Math.round(d.satisfactionDelta), -18, 18);
+          }
+          if (typeof d.wealthDelta === 'number' && Number.isFinite(d.wealthDelta) && d.wealthDelta !== 0) {
+            entry.wealthDelta = clamp(Math.round(d.wealthDelta), -12, 12);
+          }
+          if (Object.keys(entry).length > 0) {
+            cleanMap[gid] = entry;
+            hasAny = true;
+          }
+        }
+        if (Object.keys(cleanMap).length > 0) cleaned.groupDeltas = cleanMap;
+      }
+      return hasAny ? cleaned : null;
+    }
+
+    case 'SHIFT_COURT_FACTION': {
+      const cleaned = { type: 'SHIFT_COURT_FACTION' };
+      let hasTarget = false;
+      if (rawOp.factionId && factions[rawOp.factionId]) {
+        cleaned.factionId = rawOp.factionId;
+        cleaned.powerDelta = clamp(Math.round(Number(rawOp.powerDelta) || 0), -20, 20);
+        hasTarget = true;
+      }
+      if (rawOp.ministerId && ministers[rawOp.ministerId]) {
+        cleaned.ministerId = rawOp.ministerId;
+        if (typeof rawOp.loyaltyDelta === 'number' && Number.isFinite(rawOp.loyaltyDelta)) {
+          cleaned.loyaltyDelta = clamp(Math.round(rawOp.loyaltyDelta), -20, 20);
+        }
+        if (typeof rawOp.prestigeDelta === 'number' && Number.isFinite(rawOp.prestigeDelta)) {
+          cleaned.prestigeDelta = clamp(Math.round(rawOp.prestigeDelta), -20, 20);
+        }
+        if (typeof rawOp.ambitionDelta === 'number' && Number.isFinite(rawOp.ambitionDelta)) {
+          cleaned.ambitionDelta = clamp(Math.round(rawOp.ambitionDelta), -20, 20);
+        }
+        if (typeof rawOp.integrityDelta === 'number' && Number.isFinite(rawOp.integrityDelta)) {
+          cleaned.integrityDelta = clamp(Math.round(rawOp.integrityDelta), -20, 20);
+        }
+        hasTarget = true;
+      }
+      if (typeof rawOp.balanceDelta === 'number' && Number.isFinite(rawOp.balanceDelta) && rawOp.balanceDelta !== 0) {
+        cleaned.balanceDelta = clamp(Math.round(rawOp.balanceDelta), -20, 20);
+        hasTarget = true;
+      }
+      return hasTarget ? cleaned : null;
+    }
+
+    case 'APPLY_HAREM_TWIST': {
+      const cleaned = { type: 'APPLY_HAREM_TWIST' };
+      if (rawOp.consortId && consorts[rawOp.consortId]) {
+        cleaned.consortId = rawOp.consortId;
+      } else if (rawOp.consortId) {
+        const firstConsort = Object.values(consorts)[0];
+        if (firstConsort) cleaned.consortId = firstConsort.id;
+      }
+      let hasAny = false;
+      const bounds = [
+        ['favorDelta', -20, 20],
+        ['healthDelta', -15, 15],
+        ['schemingDelta', -15, 15],
+        ['clanStipendDelta', -80000, 80000],
+        ['heirTalentDelta', -10, 15],
+      ];
+      for (const [k, lo, hi] of bounds) {
+        if (typeof rawOp[k] === 'number' && Number.isFinite(rawOp[k]) && rawOp[k] !== 0) {
+          cleaned[k] = clamp(Math.round(rawOp[k]), lo, hi);
+          hasAny = true;
+        }
+      }
+      if (rawOp.birthHeir === true) {
+        cleaned.birthHeir = true;
+        hasAny = true;
+      }
+      if (!hasAny) return null;
+      if (rawOp.reason) cleaned.reason = String(rawOp.reason).trim().slice(0, 80);
+      return cleaned;
+    }
+
+    case 'BOOST_GARRISON_MORALE':
+      return {
+        type: 'BOOST_GARRISON_MORALE',
+        bonus: clamp(Math.round(Number(rawOp.bonus) || 6), 1, 20),
+        ...(rawOp.garrisonId && garrisons[rawOp.garrisonId] ? { garrisonId: rawOp.garrisonId } : {}),
+      };
+
+    case 'ADJUST_FISCAL_LEVER': {
+      const levers = perceivedView?.fiscalView?.levers || {};
+      if (!(rawOp.lever in levers) || typeof rawOp.value !== 'number' || !Number.isFinite(rawOp.value)) return null;
+      return { type: 'ADJUST_FISCAL_LEVER', lever: rawOp.lever, value: clamp(Math.round(rawOp.value), 0, 100) };
+    }
+
+    case 'TRANSFER_INNER_TREASURY': {
+      const avail = perceivedView?.fiscalView?.innerTreasury ?? 0;
+      const amt = clamp(Math.round(Number(rawOp.amount) || 0), 0, Math.min(250000, avail));
+      return amt >= 10000 ? { type: 'TRANSFER_INNER_TREASURY', amount: amt } : null;
+    }
+
+    case 'DISPATCH_JINYIWEI_INVESTIGATION':
+      return rawOp.targetMinisterId && ministers[rawOp.targetMinisterId]
+        ? { type: 'DISPATCH_JINYIWEI_INVESTIGATION', targetMinisterId: rawOp.targetMinisterId }
+        : null;
+
+    case 'PUNISH_MINISTER':
+      return rawOp.ministerId &&
+        ministers[rawOp.ministerId] &&
+        ['reprimanded', 'dismissed', 'imprisoned'].includes(rawOp.severity)
+        ? { type: 'PUNISH_MINISTER', ministerId: rawOp.ministerId, severity: rawOp.severity }
+        : null;
+
+    case 'ALLOCATE_EMERGENCY_SUPPLY': {
+      const gid = rawOp.garrisonId && garrisons[rawOp.garrisonId]
+        ? rawOp.garrisonId
+        : Object.keys(garrisons)[0];
+      return gid ? { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: gid } : null;
+    }
+
+    case 'SET_SEA_BAN_POLICY':
+      return ['strict', 'licensed_trade'].includes(rawOp.policy)
+        ? { type: 'SET_SEA_BAN_POLICY', policy: rawOp.policy }
+        : null;
+
+    case 'START_REFORM': {
+      const ref = perceivedView?.fiscalView?.reforms?.[rawOp.reformId];
+      if (!ref || ref.unlocked || ref.progress > 0) return null;
+      return { type: 'START_REFORM', reformId: rawOp.reformId };
+    }
+
+    case 'QUEUE_EDICT': {
+      const title = String(rawOp.title || '').trim().slice(0, 80);
+      if (!title) return null;
+      return {
+        type: 'QUEUE_EDICT',
+        title,
+        cabinetStance: ['endorse', 'neutral', 'oppose'].includes(rawOp.cabinetStance)
+          ? rawOp.cabinetStance
+          : 'neutral',
+      };
+    }
+
+    case 'COLLECT_MARITIME_CUSTOMS':
+    case 'TIGHTEN_AUDIT_SWEEP':
+    case 'DREDGE_GRAND_CANAL':
+    case 'SIGN_FRONTIER_TRUCE':
+    case 'RESETTLE_VAGRANTS':
+    case 'CURB_CLAN_STIPEND':
+    case 'TUTOR_IMPERIAL_HEIR':
+      return { type: rawOp.type };
+
+    default:
+      return null;
+  }
+}
+
+export function sanitizeAiOps(rawOps, perceivedView) {
+  if (!Array.isArray(rawOps)) return [];
+  const out = [];
+  for (const raw of rawOps.slice(0, 5)) {
+    const clean = sanitizeSingleAiOp(raw, perceivedView);
+    if (clean) out.push(clean);
+  }
+  return out;
+}
+
+export function validateAndSanitizeMemorial(candidate, perceivedView, source = 'llm') {
+  if (!candidate || typeof candidate !== 'object') return null;
+  const title = String(candidate.title || '').trim().slice(0, 96);
+  const excerpt = String(candidate.excerpt || '').trim().slice(0, 550);
+  if (!title || excerpt.length < 12) return null;
+  if (!Array.isArray(candidate.options) || candidate.options.length === 0) return null;
+
+  const options = [];
+  for (let i = 0; i < Math.min(3, candidate.options.length); i++) {
+    const opt = candidate.options[i];
+    if (!opt || typeof opt !== 'object') continue;
+    const label = String(opt.label || '').trim().slice(0, 110);
+    if (!label) continue;
+    options.push({
+      id: String(opt.id || `ai_opt_${i + 1}`).slice(0, 48),
+      label,
+      rescriptText: String(opt.rescriptText || '知道了，着依议办理，钦此。').trim().slice(0, 180),
+      ops: sanitizeAiOps(opt.ops || [], perceivedView),
+    });
+  }
+  if (options.length === 0) return null;
+
+  const ministers = perceivedView?.courtView?.ministers || {};
+  const authorId = candidate.authorId && ministers[candidate.authorId] ? candidate.authorId : null;
+  const authorObj = authorId ? ministers[authorId] : null;
+  const authorName = String(
+    candidate.authorName || (authorObj ? `${authorObj.officeTitle}·${authorObj.name}` : '通政司八百里急递')
+  )
+    .trim()
+    .slice(0, 48);
+
+  return {
+    id: `mem_${source}_t${perceivedView?.meta?.turn || 1}_${title.length}_${options.length}`,
+    templateId: String(candidate.templateId || `ai_twist_t${perceivedView?.meta?.turn || 1}`).slice(0, 64),
+    category: String(candidate.category || 'emergent_twist').slice(0, 36),
+    authorId,
+    authorName,
+    urgency: ['urgent', 'high', 'normal'].includes(candidate.urgency) ? candidate.urgency : 'high',
+    title: title.startsWith('《') ? title : `《${title}》`,
+    excerpt,
+    cabinetDraft: String(candidate.cabinetDraft || '内阁票拟：此事变起仓促，伏候圣明乾纲独断。')
+      .trim()
+      .slice(0, 220),
+    secretWhisper: String(
+      candidate.secretWhisper || '厂卫密夹签：此奏牵动朝野多方暗利，请圣上权衡银粮与人心。'
+    )
+      .trim()
+      .slice(0, 240),
+    emergent: true,
+    source,
+    options,
+  };
+}
+
+/**
+ * Deterministic Heaven's Mandate Roll for Freeform Imperial Edicts
+ */
+export function rollMandateOutcomeTier(decreeText, perceivedView, salt = 0) {
+  const seed = perceivedView?.meta?.seed ?? 20261225;
+  const turn = perceivedView?.meta?.turn ?? 1;
+  const rng = new SeededRng(seed).fork(`mandate_roll:t${turn}:s${salt}:${String(decreeText).trim()}`);
+
+  const prestige = perceivedView?.emperor?.prestige ?? 55;
+  const corrP = perceivedView?.fiscalView?.corruptionPerceived;
+  const corrCenter = corrP ? Math.round((corrP.low + corrP.high) / 2) : 55;
+  const activeMinisters = Object.values(perceivedView?.courtView?.ministers || {}).filter(m => m.officeId);
+  const avgGov =
+    activeMinisters.length > 0
+      ? activeMinisters.reduce((s, m) => s + (m.governance || 65), 0) / activeMinisters.length
+      : 70;
+
+  const rawRoll = rng.nextFloat();
+  let tier;
+  if (rawRoll >= 0.8) {
+    tier = '意料之外反转';
+  } else {
+    const weighted = clamp(
+      rawRoll + (prestige - 55) * 0.004 + (avgGov - 70) * 0.003 - (corrCenter - 55) * 0.0035,
+      0,
+      1
+    );
+    if (weighted >= 0.54) {
+      tier = '大成奇效';
+    } else if (weighted >= 0.24) {
+      tier = '稳妥施行';
+    } else {
+      tier = '一波三折';
+    }
+  }
+
+  return { tier, rng };
+}
+
+function summarizeOpsInChinese(ops, perceivedView) {
+  const summary = [];
+  const ministers = perceivedView?.courtView?.ministers || {};
+  const factions = perceivedView?.courtView?.factions || {};
+  const consorts = perceivedView?.haremView?.consorts || {};
+
+  for (const op of ops) {
+    if (!op) continue;
+    switch (op.type) {
+      case 'APPLY_EMPEROR_DELTA': {
+        if (op.healthDelta) summary.push(`龙体 ${op.healthDelta > 0 ? '+' : ''}${op.healthDelta}`);
+        if (op.stressDelta) summary.push(`劳心 ${op.stressDelta > 0 ? '+' : ''}${op.stressDelta}`);
+        if (op.prestigeDelta) summary.push(`圣望 ${op.prestigeDelta > 0 ? '+' : ''}${op.prestigeDelta}`);
+        if (op.dreadDelta) summary.push(`帝威 ${op.dreadDelta > 0 ? '+' : ''}${op.dreadDelta}`);
+        const tNames = { statecraft: '心术', learning: '圣学', martial: '武略', mysticism: '玄修' };
+        if (op.talentKey && op.talentDelta) {
+          summary.push(`${tNames[op.talentKey] || '修为'} ${op.talentDelta > 0 ? '+' : ''}${op.talentDelta}`);
+        }
+        break;
+      }
+      case 'APPLY_FISCAL_OUTCOME':
+        if (op.treasuryDelta) summary.push(`太仓实银 ${op.treasuryDelta > 0 ? '+' : ''}${(op.treasuryDelta / 10000).toFixed(1)}万两`);
+        if (op.innerTreasuryDelta) summary.push(`御用内帑 ${op.innerTreasuryDelta > 0 ? '+' : ''}${(op.innerTreasuryDelta / 10000).toFixed(1)}万两`);
+        if (op.granaryDelta) summary.push(`京通仓粮 ${op.granaryDelta > 0 ? '+' : ''}${(op.granaryDelta / 10000).toFixed(1)}万石`);
+        if (op.corruptionDelta) summary.push(`吏治贪腐 ${op.corruptionDelta > 0 ? '+' : ''}${op.corruptionDelta}`);
+        break;
+      case 'APPLY_STRATA_SHOCK':
+        if (op.vagrantToYeoman) {
+          summary.push(op.vagrantToYeoman > 0 ? `流民归农 +${op.vagrantToYeoman} 户` : `失地流民 +${Math.abs(op.vagrantToYeoman)} 户`);
+        }
+        if (op.satisfactionDelta) summary.push(`天下民心 ${op.satisfactionDelta > 0 ? '+' : ''}${op.satisfactionDelta}`);
+        if (op.groupDeltas) {
+          const gNames = { gentry: '士绅', yeoman: '自耕农', merchant: '盐海商', military_household: '军户', vagrant: '流民', royal_clan: '宗室' };
+          for (const [gid, d] of Object.entries(op.groupDeltas)) {
+            if (d.satisfactionDelta) summary.push(`${gNames[gid] || gid}民心 ${d.satisfactionDelta > 0 ? '+' : ''}${d.satisfactionDelta}`);
+          }
+        }
+        break;
+      case 'SHIFT_COURT_FACTION':
+        if (op.factionId && op.powerDelta) {
+          summary.push(`${factions[op.factionId]?.name || op.factionId}势力 ${op.powerDelta > 0 ? '+' : ''}${op.powerDelta}`);
+        }
+        if (op.ministerId) {
+          const mName = ministers[op.ministerId]?.name || '重臣';
+          if (op.loyaltyDelta) summary.push(`${mName}忠诚 ${op.loyaltyDelta > 0 ? '+' : ''}${op.loyaltyDelta}`);
+          if (op.prestigeDelta) summary.push(`${mName}威望 ${op.prestigeDelta > 0 ? '+' : ''}${op.prestigeDelta}`);
+        }
+        break;
+      case 'APPLY_HAREM_TWIST': {
+        const cName = (op.consortId && consorts[op.consortId]?.name) || '后宫';
+        if (op.favorDelta) summary.push(`${cName}圣眷 ${op.favorDelta > 0 ? '+' : ''}${op.favorDelta}`);
+        if (op.clanStipendDelta) summary.push(`宗藩岁禄 ${op.clanStipendDelta > 0 ? '+' : ''}${(op.clanStipendDelta / 10000).toFixed(1)}万两`);
+        if (op.birthHeir) summary.push('六宫喜诞皇嗣');
+        break;
+      }
+      case 'BOOST_GARRISON_MORALE':
+        summary.push(`九边士气 +${op.bonus || 8}`);
+        break;
+      case 'START_REFORM':
+        summary.push('开启红梅变法新政');
+        break;
+      case 'SET_SEA_BAN_POLICY':
+        summary.push(op.policy === 'licensed_trade' ? '准月港开海通商' : '申严沿海海禁');
+        break;
+      case 'TRANSFER_INNER_TREASURY':
+        summary.push(`内帑济边 ${(op.amount / 10000).toFixed(1)}万两`);
+        break;
+      case 'SIGN_FRONTIER_TRUCE':
+        summary.push('边镇关市休兵议款');
+        break;
+      case 'DREDGE_GRAND_CANAL':
+        summary.push('挑浚京杭漕运金脉');
+        break;
+      case 'RESETTLE_VAGRANTS':
+        summary.push('开仓招抚流民复业');
+        break;
+      case 'TIGHTEN_AUDIT_SWEEP':
+        summary.push('厂卫突击核账廓清迷雾');
+        break;
+      case 'QUEUE_EDICT':
+        summary.push(`颁诏《${op.title}》交六科销号`);
+        break;
+      default:
+        break;
+    }
+  }
+  return summary.slice(0, 6);
+}
+
+function buildChainFollowUpMemorial(theme, decreeText, ctx) {
+  if (theme === 'incognito') {
+    return {
+      title: `《急奏微服私访余波：酒楼寒士连夜上呈万言治国策疏》`,
+      excerpt: `陛下微服「${decreeText.slice(0, 24)}」之行竟已被京城识者传为佳话！当日酒楼偶遇的那位落魄举子连夜叩阙，呈上揭发京畿漕粮黑幕的密账与盐政改良万言书，乞陛下破格召用。`,
+      cabinetDraft: `内阁首辅·${ctx.grandSecretary}票拟：天子轻车简从虽涉险，然能得此民间直声，可酌予褒奖。`,
+      secretWhisper: '厂卫密夹签：此寒士所揭账目直指两淮与通州仓官，若放手查办，立得十万两充饷！',
+      urgency: 'high',
+      authorName: `司礼监急递`,
+      category: 'edict_chain',
+      source: 'edict_chain',
+      options: [
+        {
+          id: 'chain_raid_corrupt_granary',
+          label: '朱批：按寒士密账连夜查抄贪官！赐寒士七品实职',
+          rescriptText: '民间大才岂可遗于野！着依账抄没贪官充饷，特授该生翰林待诏！',
+          ops: [
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 105000, corruptionDelta: -5, reason: '依微服所得密账查抄贪官' },
+            { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 7 },
+          ],
+        },
+        {
+          id: 'chain_quiet_reward',
+          label: '朱批：厚赐白银留中密账，以免打草惊蛇',
+          rescriptText: '嘉其忠忱，赐银遣归乡里，密账留作朕日后考核百官之凭。',
+          ops: [
+            { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -15000, reason: '密赏民间献策寒士' },
+            { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 6 },
+          ],
+        },
+      ],
+    };
+  }
+  if (theme === 'espionage_divide') {
+    return {
+      title: `《辽东密报：离间奇谋生效，关外诸部惊传内讧疑云疏》`,
+      excerpt: `奉密旨施行「${decreeText.slice(0, 24)}」后，关外细作飞报：敌营诸贝勒果然互相猜忌，竟有敌酋密遣使者叩关试探互市停战，然兵部亦有主战将领力请趁乱出兵偷袭！`,
+      cabinetDraft: `兵部尚书·${ctx.warMinister}议：敌既自乱，无论是趁机休兵喘息抑或奇袭扬威，皆千载良机！`,
+      secretWhisper: '厂卫密夹签：敌营虽乱而骑兵精锐未损，乘机敲定半年休兵或夺其外围草场最为稳妥。',
+      urgency: 'urgent',
+      authorName: `兵部尚书·${ctx.warMinister}`,
+      category: 'edict_chain',
+      source: 'edict_chain',
+      options: [
+        {
+          id: 'chain_press_truce',
+          label: '朱批：乘乱逼签半年关市休兵，专力整顿内政！',
+          rescriptText: '不战而屈人之兵！着边臣借势定约休兵半年，令九边养精蓄锐，钦此。',
+          ops: [
+            { type: 'SIGN_FRONTIER_TRUCE' },
+            { type: 'BOOST_GARRISON_MORALE', bonus: 8 },
+          ],
+        },
+        {
+          id: 'chain_raid_camp',
+          label: '朱批：令精骑夜袭敌军粮草大营，震慑塞外！',
+          rescriptText: '机不可失！着选敢死精骑踏破敌营草场，缴获尽赏三军，钦此！',
+          ops: [
+            { type: 'BOOST_GARRISON_MORALE', bonus: 14 },
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 55000, reason: '夜袭缴获塞外驼马军资' },
+          ],
+        },
+      ],
+    };
+  }
+  return {
+    title: `《御旨连锁急奏：「${decreeText.slice(0, 18)}」引发朝野剧烈回响疏》`,
+    excerpt: `自陛下亲颁「${decreeText.slice(0, 32)}」以来，两京官员商民议论沸腾！江南富商连夜递呈捐输请愿，而部分清流言官亦上疏争辩法度利弊，请旨定夺善后方略。`,
+    cabinetDraft: `内阁首辅·${ctx.grandSecretary}票拟：奇诏既出，当因势利导以收实效，切勿半途而废。`,
+    secretWhisper: '厂卫密夹签：朝中观望派正试探陛下决心，此刻顺势推进一步便可收银揽权。',
+    urgency: 'high',
+    authorName: `内阁首辅·${ctx.grandSecretary}`,
+    category: 'edict_chain',
+    source: 'edict_chain',
+    options: [
+      {
+        id: 'chain_press_advantage',
+        label: '朱批：乘胜追击！命户部趁势追缴羡余充实太仓',
+        rescriptText: '既起风雷便须收全功！着户部借势清核余款解入太仓，钦此。',
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 85000, corruptionDelta: -3, reason: '奇诏余势追缴太仓羡余' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 5 },
+        ],
+      },
+      {
+        id: 'chain_soothe_realm',
+        label: '朱批：见好就收，颁温旨安抚士民以固邦本',
+        rescriptText: '一张一弛文武之道，着地方官善加抚慰百姓，毋得借旨滋扰，钦此。',
+        ops: [
+          { type: 'APPLY_STRATA_SHOCK', satisfactionDelta: 7, groupId: 'yeoman', vagrantToYeoman: 60 },
+        ],
+      },
+    ],
+  };
+}
+
+function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng, hasCanonicalRule, canonicalOps }) {
+  const ctx = buildDynastyContext(perceivedView, rng);
+  const shortDecree = cleanText.slice(0, 36);
+
+  // Classify thematic archetype
+  let theme = 'general';
+  if (/微服|出宫|私访|酒楼|茶楼|茶馆|街市|百姓骂|听风/.test(cleanText)) theme = 'incognito';
+  else if (/离间|细作|反间|后金|建州|贝勒|刺杀|敌营|间谍/.test(cleanText)) theme = 'espionage_divide';
+  else if (/选秀|盐商|敲打|筹饷|捐输|抄商|富商|逼捐/.test(cleanText)) theme = 'extort_merchants';
+  else if (/大赦|祈雨|减免|宽民|休养|免税|恩科|普赦/.test(cleanText)) theme = 'amnesty_mercy';
+  else if (/夜探|东林|书院|严刑|肃贪|诏狱|清洗|拷问|抓捕/.test(cleanText)) theme = 'iron_purge';
+  else if (/奇技|望远镜|造船|火铳|番薯|土豆|红薯|蒸汽|机器|格物|科技|历法|炼钢/.test(cleanText)) theme = 'innovation';
+  else if (/盐茶|专卖|钱法|铸钱|开矿|商税|票号|纸钞|宝钞/.test(cleanText)) theme = 'fiscal_scheme';
+  else if (/后宫|贵妃|皇后|选妃|封妃|冷宫|东宫|宗室|和亲|皇嗣/.test(cleanText)) theme = 'harem_clan';
+  else if (hasCanonicalRule) theme = 'canonical';
+
+  let headline = '';
+  let narrative = '';
+  let twistOps = [];
+  let courtReaction = null;
+  let followUpMemorial = null;
+
+  if (theme === 'canonical') {
+    const reactionsByTier = {
+      大成奇效: {
+        headline: '雷霆新政得天时，百司奉行如响斯应',
+        narrative: `圣旨「${shortDecree}」甫出紫禁，朝野震动！${ctx.grandSecretary}连夜召集六部堂官拟定细则，地方有司不敢推诿，竟比预期更早见效，连坊间都传颂天子英断！`,
+        ops: [
+          { type: 'SHIFT_COURT_FACTION', ministerId: ctx.grandSecretaryId, loyaltyDelta: 6 },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 4 },
+        ],
+        line: `陛下此诏正中时弊！臣等奉旨不敢稍懈，六科销号俱称大顺！`,
+      },
+      稳妥施行: {
+        headline: '玉玺钤印颁行四海，各部循章稳步推进',
+        narrative: `司礼监用宝颁行「${shortDecree}」，六部堂官接旨领命。${ctx.revenueMinister}核算钱粮、各司按部就班推演，虽偶有保守老臣窃语，大局波澜不惊。`,
+        ops: [{ type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 3 }],
+        line: `臣谨遵圣谕，已饬令所属衙门依限办理，按月呈报进境。`,
+      },
+      一波三折: {
+        headline: '诏书下达遭逢阳奉阴违，部院暗中推诿扯皮',
+        narrative: `圣旨「${shortDecree}」发下后，虽已正式成案，但部分旧派堂官与江南豪右私下串联拖延文书。幸得天子威严犹在，政令仍勉强推行，唯官场杂音四起。`,
+        ops: [{ type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 4 }],
+        line: `启奏陛下，此政虽善，然触动旧例甚广，下面州县颇多观望，恳请宽限几日。`,
+      },
+      意料之外反转: {
+        headline: '一纸新诏竟惊动沉年暗桩，意外牵出朝野连锁波澜！',
+        narrative: `谁料「${shortDecree}」甫一落地，竟像一石激起千层浪——不仅原定政令火速生效，更意外震出几家心虚豪强连夜托人递话、暗献急报，御案转眼又添一道烫手连锁秘折！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 55000, reason: '新政震慑心虚豪右补缴陈欠' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 5 },
+        ],
+        line: `奇哉！圣旨刚出午门，外头便风声大变，几桩陈年旧案竟不打自招！`,
+      },
+    };
+    const pack = reactionsByTier[tier];
+    headline = pack.headline;
+    narrative = pack.narrative;
+    twistOps = pack.ops;
+    courtReaction = { speaker: ctx.grandSecretary, title: '内阁首辅', line: pack.line };
+    if (tier === '意料之外反转') {
+      followUpMemorial = buildChainFollowUpMemorial('general', cleanText, ctx);
+    }
+  } else if (theme === 'incognito') {
+    const map = {
+      大成奇效: {
+        headline: '微服酒楼听尽真言，顺手端掉京畿苛吏黑窝！',
+        narrative: `陛下换上青布儒衫潜出宣武门，在嘈杂老酒楼里一边喝着劣酒，一边听市井百姓痛骂税关贪官与豪强。陛下不动声色记下实名，回宫一声令下抄没贪吏私产，京师百姓口耳相传「天子就在咱们身旁」！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 75000, corruptionDelta: -5, reason: '微服暗访查抄贪横税吏' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 9, vagrantToYeoman: 70 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '陛下孤身微服涉险，臣闻之魂飞魄散！然此番直击民瘼、震慑百官，确胜过十道空文圣旨！',
+      },
+      稳妥施行: {
+        headline: '青衫游街体察人间烟火，暗记六部积弊回宫',
+        narrative: `陛下携两名便衣锦衣卫走街串巷，听茶客议论米价、听书生品评朝政，虽未惊动官府，却将民间真情与虚报漏洞一一记在袖中密笺，满载而归。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', corruptionDelta: -3, reason: '微服暗记官场漏洞' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 5 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '陛下今晨竟一语道破城南米铺斗秤猫腻，臣佩服得五体投地，立刻严查！',
+      },
+      一波三折: {
+        headline: '微服半途竟被微醺御史撞破，引来清流连夜哭谏！',
+        narrative: `陛下刚在酒楼坐定听得兴起，偏巧邻桌醉酒言官抬头瞥见龙颜，吓得酒杯落地、次日竟率十三道御史跪于午门哭谏「千金之子坐不垂堂，万不可轻出宫禁」！虽得些民情，却挨了一通唠叨。`,
+        ops: [
+          { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 6 },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 4 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '陛下乃九五之尊，万一街市有歹徒冲撞如何是好？臣恳请嗣后由厂卫代为采风！',
+      },
+      意料之外反转: {
+        headline: '酒楼听骂竟撞见落魄奇才，反钓出通州粮仓惊天密账！',
+        narrative: `陛下本想听百姓骂朕图个清醒，谁知隔壁桌上那名喝得半醉的落第寒士非但没骂天子，反而一针见血痛斥朝中贪墨，更拍出一本盗卖官粮的暗账！次日此生连夜叩阙，一道连锁急奏已呈上御案！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', corruptionDelta: -4, reason: '微服奇遇意外获密账线索' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 6 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '陛下真乃鸿福齐天！微服吃一顿酒竟能钓出如此奇才与大案！',
+        chain: 'incognito',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+    if (p.chain) followUpMemorial = buildChainFollowUpMemorial(p.chain, cleanText, ctx);
+  } else if (theme === 'espionage_divide') {
+    const map = {
+      大成奇效: {
+        headline: '反间密信直刺敌营心腹，塞外诸部顿生嫌隙！',
+        narrative: `陛下密遣精通满蒙语的死士携伪造密约潜入关外，果然挑起建州诸贝勒互相猜疑、撤兵自保！${ctx.garrison}趁势出击斩获颇丰，边镇士气大振！`,
+        ops: [
+          { type: 'BOOST_GARRISON_MORALE', bonus: 13 },
+          { type: 'SIGN_FRONTIER_TRUCE' },
+        ],
+        speaker: ctx.warMinister,
+        title: '兵部尚书',
+        line: '攻心为上，攻城为下！陛下一纸反间计胜过百万饷银，九边无不振奋！',
+      },
+      稳妥施行: {
+        headline: '死士潜入关外散布疑云，敌军探马明显迟疑',
+        narrative: `锦衣卫与边镇夜不收联手出关，成功将离间密笺送入敌营外围。虽未令敌酋立刻内讧，却成功打乱其秋冬季叩关部署，为我军争得宝贵喘息。`,
+        ops: [
+          { type: 'BOOST_GARRISON_MORALE', bonus: 7 },
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -20000, reason: '密赏关外死士活动银两' },
+        ],
+        speaker: ctx.warMinister,
+        title: '兵部尚书',
+        line: '敌骑近日只在长城外逡巡不前，陛下疑兵之计已见奇效！',
+      },
+      一波三折: {
+        headline: '细作半途险遭识破，耗银数万才勉强脱身回关',
+        narrative: `关外盘查骤严，派出的密使刚递出半截风声便被敌哨察觉，只得重金贿赂马市牙人方才脱身逃回，虽带回些许敌营粮草虚实，却也折损了暗桩经费。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -45000, reason: '营救暴露暗桩耗费密费' },
+          { type: 'BOOST_GARRISON_MORALE', bonus: 3 },
+        ],
+        speaker: ctx.warMinister,
+        title: '兵部尚书',
+        line: '敌酋狡诈异常，所幸死士拼死带回些军情，请陛下准许徐图再举。',
+      },
+      意料之外反转: {
+        headline: '将计就计引发关外真内讧！敌部密使竟连夜叩关献诚！',
+        narrative: `原本只是试探性的一招离间，谁料敌营内部本就积怨已深，陛下的密信竟成了压垮骆驼的最后一根稻草！不仅敌军仓皇退舍，更有关外密使星夜递来急奏！`,
+        ops: [
+          { type: 'BOOST_GARRISON_MORALE', bonus: 10 },
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -15000, reason: '厚赏离间有功死士' },
+        ],
+        speaker: ctx.warMinister,
+        title: '兵部尚书',
+        line: '天佑大明！臣在边关十载从未见过敌营如此自乱阵脚，急奏已置御案！',
+        chain: 'espionage_divide',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+    if (p.chain) followUpMemorial = buildChainFollowUpMemorial(p.chain, cleanText, ctx);
+  } else if (theme === 'extort_merchants') {
+    const map = {
+      大成奇效: {
+        headline: '敲山震虎立见奇功，江南盐海巨商连夜「报效」巨银！',
+        narrative: `陛下一招「${shortDecree}」精准点中江南大商命门！两淮与苏松豪贾吓得魂不附体，唯恐天子真掀盐引黑账，连夜凑齐十八万两雪花官银送抵太仓，口称「急公好义」！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 180000, payArrearsFirst: true, reason: '敲打江南盐商筹得巨额军饷' },
+          { type: 'APPLY_STRATA_SHOCK', groupDeltas: { merchant: { satisfactionDelta: -6 }, yeoman: { satisfactionDelta: 5 } } },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '奇谋啊陛下！臣催了一年江南欠税毫无动静，陛下一句敲打便进账十八万两！',
+      },
+      稳妥施行: {
+        headline: '富商权衡利弊顺势纳银，太仓入账十万解燃眉之急',
+        narrative: `朝廷风声传至江南，诸大盐商虽满腹牢骚，但仍乖乖凑出十万两银票充作捐输，换取朝廷暂免深查旧账。太仓银库立时宽裕不少。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 100000, reason: '江南商帮捐输筹饷' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: -5 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '十万两现银已验明入库，九边冬衣总算有着落了！',
+      },
+      一波三折: {
+        headline: '江南豪商串通盐官罢市叫苦，仅筹得微银反惹物议',
+        narrative: `消息走漏过早，江南大商竟联手关闭盐行、哄抬盐价以逼宫，并买通言官在朝中大呼「与民争利」。经多番角力仅追回五万两，市井颇有怨言。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 50000, reason: '角力之下仅筹得部分商银' },
+          { type: 'APPLY_STRATA_SHOCK', groupDeltas: { merchant: { satisfactionDelta: -11 }, gentry: { satisfactionDelta: -5 } } },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '东南商贾与士绅盘根错节，操之过急恐伤商路，宜恩威并施。',
+      },
+      意料之外反转: {
+        headline: '敲打盐商竟顺带抖出外戚私股！内帑意外暴涨！',
+        narrative: `原只想向江南盐商化缘十万，谁知大盐商为求自保，竟当场咬出京师勋戚与${ctx.rivalMinister}暗占干股！勋戚惊惧之下赶忙主动向御用内帑献银十四万两息事宁人！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 140000, corruptionDelta: -4, reason: '盐商供出干股吓得勋戚献银内帑' },
+          { type: 'SHIFT_COURT_FACTION', ministerId: ctx.rivalMinisterId, prestigeDelta: -8, loyaltyDelta: 6 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '真乃无心插柳柳成荫！敲一盐商竟震出满京勋戚的私房银子！',
+        chain: 'general',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+    if (p.chain) followUpMemorial = buildChainFollowUpMemorial(p.chain, cleanText, ctx);
+  } else if (theme === 'amnesty_mercy') {
+    const map = {
+      大成奇效: {
+        headline: '浩荡皇恩遍泽四海，百余户流民弃械欢呼归农！',
+        narrative: `「${shortDecree}」诏书悬于天下州县城门，百姓焚香跪谢，连山谷中啸聚的饥民都纷纷散去重返田亩！四境民心大振，史官挥毫记作中兴德政！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -45000, reason: '大赦减免与宽农抚恤耗银' },
+          { type: 'APPLY_STRATA_SHOCK', vagrantToYeoman: 180, groupDeltas: { yeoman: { satisfactionDelta: 11 }, vagrant: { satisfactionDelta: 12 } } },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '仁者无敌！陛下以德化民，胜过十万雄兵苦战！',
+      },
+      稳妥施行: {
+        headline: '宽政恩诏传遍南北，民间戾气渐消',
+        narrative: `州县官吏依旨开释轻囚、酌减杂派，田间地头复闻耕牛之声，天下动荡势头为之一缓。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -40000, reason: '恩诏宽免杂赋减收' },
+          { type: 'APPLY_STRATA_SHOCK', vagrantToYeoman: 95, satisfactionDelta: 6, groupId: 'yeoman' },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '宽一分民受一分之赐，今岁秋收大有可期。',
+      },
+      一波三折: {
+        headline: '恩诏遭州县胥吏截留私吞，实惠仅及十之三四',
+        narrative: `陛下一片仁心颁下恩诏，怎奈部分州县衙役依旧按旧册催逼「火耗」，反令百姓怨声微起，户部空损银两却未收全功。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -55000, corruptionDelta: 3, reason: '州县截留恩免钱粮' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 2 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '臣罪该万死！吏治不清则德政皆成胥吏肥肉，恳请严加考成！',
+      },
+      意料之外反转: {
+        headline: '恩诏祈雨竟真逢瑞雪甘霖！天下士绅感泣自发捐粮！',
+        narrative: `奇绝！圣旨甫出三日，久旱之地竟降透雨瑞雪！民间盛传天子至诚感天，江南义绅竟自发捐米十万石入官仓共襄善举！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', granaryDelta: 150000, reason: '瑞雨感天江南义绅自发捐米' },
+          { type: 'APPLY_STRATA_SHOCK', vagrantToYeoman: 140, satisfactionDelta: 10, groupId: 'yeoman' },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '至诚感天，天人相应！此诚大明百余年来未见之大瑞也！',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+  } else if (theme === 'iron_purge') {
+    const map = {
+      大成奇效: {
+        headline: '缇骑夜出风雷震动！直捣私党密窟起获巨额黑账！',
+        narrative: `陛下密令「${shortDecree}」，北镇抚司缇骑踏雪突袭，当场搜出密信数十封与暗账一箱！朝中贪渎之徒无不股栗，纷纷主动退赃补库！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 130000, corruptionDelta: -7, reason: '夜探肃贪震慑百官退赃' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 7 },
+        ],
+        speaker: ctx.rivalMinister,
+        title: '朝堂重臣',
+        line: '陛下明察秋毫如神明临照！臣等从此兢兢业业，万死不敢有半分欺瞒！',
+      },
+      稳妥施行: {
+        headline: '厂卫雷厉风行彻查可疑书院与私宅，朝风为之一肃',
+        narrative: `锦衣卫连夜查核名册、盘问涉案门客，虽未揪出滔天谋逆，却已令结党之徒胆寒收敛，吏治贪腐明显回落。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', corruptionDelta: -4, reason: '严查私党整肃政风' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: -4, balanceDelta: -4 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '雷霆雨露俱是君恩，只望锦衣卫慎用酷刑，勿令忠良寒心。',
+      },
+      一波三折: {
+        headline: '夜探书院惊动天下儒林，清流联章抗议厂卫专权！',
+        narrative: `缇骑破门搜查激怒了士林清流，次日数十名翰林与言官集体跪伏文华门外高呼「祖宗优礼士大夫，岂容缇骑横行书院」，朝堂气氛剑拔弩张！`,
+        ops: [
+          { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 7, balanceDelta: 6 },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'gentry', satisfactionDelta: -9 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '陛下！士林清议乃天下公器，如此动用缇骑，恐失天下读书人之心啊！',
+      },
+      意料之外反转: {
+        headline: '原查东林清议，却意外从暗格翻出外戚通敌走私铁证！',
+        narrative: `大反转！锦衣卫夜探本为敲打书院清流，谁料竟在暗巷隔壁误撞外戚私仓，人赃并获私运边关铁器的黑货！清流反倒拍手称赞天子神断！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 115000, corruptionDelta: -6, reason: '夜探意外截获走私铁器赃银' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'consort_kin', powerDelta: -8 },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 5 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '臣原以为陛下欲兴文字狱，不料竟是声东击西擒获大蠹！陛下圣明！',
+        chain: 'general',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+    if (p.chain) followUpMemorial = buildChainFollowUpMemorial(p.chain, cleanText, ctx);
+  } else if (theme === 'innovation') {
+    const map = {
+      大成奇效: {
+        headline: '格物奇思竟真试制大成！工部巧匠齐呼千古绝技！',
+        narrative: `陛下钦点「${shortDecree}」，礼工二部广召巧匠与泰西算师日夜钻研，竟真试制出可用实物！推广军民后，九边战力与民生稼穑同步跃升！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -30000, reason: '拨内帑奖赏工部格物巧匠' },
+          { type: 'BOOST_GARRISON_MORALE', bonus: 9 },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 7, wealthDelta: 4 },
+        ],
+        speaker: ctx.warMinister,
+        title: '兵部尚书',
+        line: '陛下天纵圣明！此等奇器新法若全面推开，十年之内何惧塞外铁骑！',
+      },
+      稳妥施行: {
+        headline: '工部设局试造新器，虽耗银钱却渐具雏形',
+        narrative: `工匠们依圣谕绘制图样试制样品，虽距大批量推广尚需时日，但京师作坊已兴起实学之风。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -35000, reason: '工部设局试造奇器' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 4 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '实学济世本非一日之功，工部既见眉目，可令按季呈报试效。',
+      },
+      一波三折: {
+        headline: '新器试炉当场炸膛惊坏老臣，酸儒痛斥奇技淫巧',
+        narrative: `试造之日轰然一声黑烟冲天，虽未伤人，却把旁观的礼部老官吓得冠带歪斜，纷纷上疏请陛下「毋效宋徽宗玩物耗财」。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -45000, reason: '奇器试制失败折损物料' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 4 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '陛下圣意虽美，然匠人技艺未精、耗银颇巨，暂且缓图为宜啊。',
+      },
+      意料之外反转: {
+        headline: '本造奇器未成，却意外炼出极廉精铁与高产新作！',
+        narrative: `妙极！原定奇想虽受限于时代工艺未能全成，工匠却在反复试炼中阴差阳错摸索出精炼军刀铁料与改良耕犁之法，商帮争相出银购买官许图样！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 90000, reason: '商帮出资认购工部改良图样' },
+          { type: 'APPLY_STRATA_SHOCK', groupDeltas: { merchant: { satisfactionDelta: 7 }, yeoman: { satisfactionDelta: 6 } } },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '失之东隅，收之桑榆！工部这回非但没亏钱，反替太仓赚回九万两！',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+  } else if (theme === 'fiscal_scheme') {
+    const map = {
+      大成奇效: {
+        headline: '理财奇策一举打通银脉！太仓实银滚滚涌入！',
+        narrative: `「${shortDecree}」新法一出，商帮竞相认领官引，原先流入私囊的盐茶矿税尽归公库！太仓银流顿宽，连吏治弊窦也顺带堵住大半！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 155000, corruptionDelta: -4, reason: '盐茶矿税新策大收奇效' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 6, wealthDelta: 4 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '陛下真乃管仲桑弘羊再生！太仓久旱逢甘霖，今月再不愁边饷欠缺矣！',
+      },
+      稳妥施行: {
+        headline: '户部依诏推行度支新措，库银稳增八万两',
+        narrative: `各省布政司与盐运司按诏执行，虽不免有些许折损，本月仍实打实为朝廷多筹八万两现银。`,
+        ops: [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 80000, reason: '度支新措稳步增收' }],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '银两俱已验足成色入库，请陛下放心调度！',
+      },
+      一波三折: {
+        headline: '新法遭地方牙行阳奉阴违，市面物价微起波澜',
+        narrative: `新策刚下，囤积居奇的牙商便趁机抬价转嫁百姓，导致银子没多收几两，市井却先起埋怨。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 25000, corruptionDelta: 3, reason: '新法遭地方牙商盘剥' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: -6 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '奸商刁滑，趁新法未稳借机抬价，臣请严拿几家首恶示众！',
+      },
+      意料之外反转: {
+        headline: '理财新策竟逼出地下私钱庄！连本带利抄回十五万！',
+        narrative: `谁承想一纸「${shortDecree}」直接戳穿了京师地下钱庄的空壳兑票！挤兑风潮中锦衣卫顺势查封奸商黑产，不仅稳住市面，还倒赚十五万两！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 150000, corruptionDelta: -5, reason: '借势查封地下黑钱庄充公' },
+          { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: -5 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '妙啊！这帮硕鼠盘踞市肆十年，竟被陛下一道奇诏连根拔起！',
+        chain: 'general',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+    if (p.chain) followUpMemorial = buildChainFollowUpMemorial(p.chain, cleanText, ctx);
+  } else if (theme === 'harem_clan') {
+    const map = {
+      大成奇效: {
+        headline: '六宫和睦宗室感戴，竟意外省出内廷巨费！',
+        narrative: `圣谕「${shortDecree}」传至坤宁与东西六宫，${ctx.consort}率六宫主动倡行节俭并倾心教养皇嗣，宫闱肃穆祥和，前朝外戚亦收敛锋芒！`,
+        ops: [
+          { type: 'APPLY_HAREM_TWIST', consortId: ctx.consortId, favorDelta: 12, healthDelta: 5, clanStipendDelta: -30000, heirTalentDelta: 4, reason: '六宫和睦节俭兴家' },
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 40000, reason: '六宫倡俭省银归内帑' },
+        ],
+        speaker: ctx.consort,
+        title: '六宫宫妃',
+        line: '陛下垂范宫闱，妾身与姐妹们敢不效法节俭、同心为社稷分忧！',
+      },
+      稳妥施行: {
+        headline: '宫廷礼制有序推行，六宫圣眷平稳流转',
+        narrative: `司礼监与尚宫局依旨施行「${shortDecree}」，六宫各有欢欣思量，后宫气象安稳。`,
+        ops: [
+          { type: 'APPLY_HAREM_TWIST', consortId: ctx.consortId, favorDelta: 7, reason: '奉旨整肃赏赐六宫' },
+        ],
+        speaker: ctx.consort,
+        title: '六宫宫妃',
+        line: '谢陛下隆恩，宫中一应事务皆遵祖制妥当办齐。',
+      },
+      一波三折: {
+        headline: '内廷旨意引动六宫争风，外戚暗中托词抱怨',
+        narrative: `旨意传出后，东西两宫各有猜度，外戚府邸亦暗通书信议论皇恩厚薄，幸未演成大风波。`,
+        ops: [
+          { type: 'APPLY_HAREM_TWIST', consortId: ctx.consortId, favorDelta: -6, schemingDelta: 6, reason: '宫闱争风暗生心计' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'consort_kin', powerDelta: 4 },
+        ],
+        speaker: ctx.consort,
+        title: '六宫宫妃',
+        line: '陛下圣心莫测，妾身唯愿诸姐妹莫要因此生出嫌隙才好。',
+      },
+      意料之外反转: {
+        headline: '大喜！宫闱佳音突降，太医脉诊竟报皇嗣吉兆！',
+        narrative: `圣旨「${shortDecree}」才下，宫中竟意外传出喜讯——${ctx.consort}凤体大安且玉牒添丁报喜！满朝文武山呼万岁，天下人望大振！`,
+        ops: [
+          { type: 'APPLY_HAREM_TWIST', consortId: ctx.consortId, favorDelta: 14, birthHeir: true, reason: '六宫添丁大喜' },
+          { type: 'APPLY_STRATA_SHOCK', satisfactionDelta: 5, groupId: 'royal_clan' },
+        ],
+        speaker: ctx.consort,
+        title: '六宫宫妃',
+        line: '天佑皇家绵延国本，妾身叩谢陛下鸿恩！',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+  } else {
+    // Universal creative wildcard edict drama across all 4 tiers!
+    const map = {
+      大成奇效: {
+        headline: `奇诏「${shortDecree.slice(0, 14)}」震动两京，竟收意想不到之奇效！`,
+        narrative: `满朝原本以为「${shortDecree}」乃是天子一时兴起，谁知付诸施行竟如神来之笔！${ctx.grandSecretary}赞叹「不拘一格方成大业」，不但太仓暗增羡余，四海民心亦随之雀跃！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 85000, corruptionDelta: -3, reason: '奇诏大成意外充实国库' },
+          { type: 'APPLY_STRATA_SHOCK', satisfactionDelta: 7, groupId: 'yeoman', vagrantToYeoman: 65 },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'imperial_loyalist', powerDelta: 6 },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '臣拘泥旧章险些误会圣意，陛下此策实有拨云见日之奇功！',
+      },
+      稳妥施行: {
+        headline: `御笔亲拟「${shortDecree.slice(0, 14)}」颁行百司，朝野平稳响应`,
+        narrative: `司礼监用宝发出圣谕「${shortDecree}」，六部堂官与京营依旨奉行，各项度支民情渐显温润之效，政令条理分明。`,
+        ops: [
+          { type: 'APPLY_STRATA_SHOCK', satisfactionDelta: 4, groupId: 'yeoman' },
+          { type: 'SHIFT_COURT_FACTION', ministerId: ctx.grandSecretaryId, loyaltyDelta: 5 },
+          { type: 'QUEUE_EDICT', title: shortDecree, cabinetStance: 'endorse' },
+        ],
+        speaker: ctx.grandSecretary,
+        title: '内阁首辅',
+        line: '圣谕明晰，内阁已票发六科建档督办，必不负圣望！',
+      },
+      一波三折: {
+        headline: `奇旨落地触动旧例，六科清流与实务派当廷激辩`,
+        narrative: `「${shortDecree}」一出，守旧言官连夜翻检《大明会典》指称于祖制无据，几番拉锯虽勉强推行，却耗去些许内帑打点周旋，朝堂暗流涌动。`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -25000, reason: '推行新奇诏旨周旋耗费' },
+          { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 5, ministerId: ctx.rivalMinisterId, prestigeDelta: 4 },
+          { type: 'QUEUE_EDICT', title: shortDecree, cabinetStance: 'oppose' },
+        ],
+        speaker: ctx.rivalMinister,
+        title: '朝堂重臣',
+        line: '陛下新意虽奇，然祖宗成宪不可轻变，还望容臣等细议利弊！',
+      },
+      意料之外反转: {
+        headline: `天命大反转！「${shortDecree.slice(0, 12)}」竟阴差阳错炸出朝堂隐藏大鱼！`,
+        narrative: `满朝谁也没料到，陛下随口颁下的「${shortDecree}」竟误打误撞击中某股暗藏势力的软肋！不仅意外震出银粮与军心，还立刻催生了一道烫手连锁密折直呈御案！`,
+        ops: [
+          { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 95000, corruptionDelta: -4, reason: '奇诏误中暗流意外抄获羡余' },
+          { type: 'BOOST_GARRISON_MORALE', bonus: 6 },
+        ],
+        speaker: ctx.revenueMinister,
+        title: '户部尚书',
+        line: '天意难测，圣心难料！一道看似随性的口谕竟掀出如此大变局，后续急奏已至御案！',
+        chain: 'general',
+      },
+    };
+    const p = map[tier];
+    headline = p.headline;
+    narrative = p.narrative;
+    twistOps = p.ops;
+    courtReaction = { speaker: p.speaker, title: p.title, line: p.line };
+    if (p.chain) followUpMemorial = buildChainFollowUpMemorial(p.chain, cleanText, ctx);
+  }
+
+  const sanitizedTwistOps = twistOps
+    .map(o => resolveOpPlaceholders(o, ctx, perceivedView))
+    .filter(Boolean);
+
+  const allEffectOps = hasCanonicalRule ? [...canonicalOps, ...sanitizedTwistOps] : sanitizedTwistOps;
+  const effectsSummary = summarizeOpsInChinese(allEffectOps, perceivedView);
+
+  return {
+    coreOps: hasCanonicalRule ? canonicalOps : [],
+    twistOps: sanitizedTwistOps,
+    followUpMemorial: followUpMemorial
+      ? validateAndSanitizeMemorial(followUpMemorial, perceivedView, 'edict_chain')
+      : null,
+    outcome: {
+      decreeText: cleanText,
+      outcomeTier: tier,
+      headline,
+      narrative,
+      effectsSummary: effectsSummary.length ? effectsSummary : ['诏旨已入六科销号备查'],
+      courtReaction,
+      source: 'offline_synthesizer',
+    },
+    source: 'offline_synthesizer',
+  };
+}
+
+/**
+ * Open-Ended Imperial Freeform Edict · AI Mandate-Twist Director (`FREEFORM_EDICT`)
+ */
+export async function resolveFreeformEdictWithTwist(
+  text,
+  perceivedView,
+  { gameId = 'local', agent, acceptAgent, edictSeq = 0 } = {}
+) {
+  const cleanText = String(text || '').trim();
+  if (!cleanText) {
+    return { coreOps: [], twistOps: [], outcome: null, followUpMemorial: null, source: 'empty' };
+  }
+
+  const canonicalOps = interpretFreeformEdictOffline(cleanText, perceivedView);
+  const hasCanonicalRule = !(canonicalOps.length === 1 && canonicalOps[0].type === 'QUEUE_EDICT');
+  const { tier, rng } = rollMandateOutcomeTier(cleanText, perceivedView, edictSeq);
+
+  if (typeof agent === 'function') {
+    try {
+      const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
+      const ministers = Object.values(perceivedView.courtView?.ministers || {}).map(m => ({
+        id: m.id,
+        name: m.name,
+        officeTitle: m.officeTitle,
+        factionId: m.factionId,
+        factionName: m.factionName,
+      }));
+      const consorts = Object.values(perceivedView.haremView?.consorts || {}).map(c => ({
+        id: c.id,
+        name: c.name,
+        title: c.title,
+      }));
+      const garrisons = Object.values(perceivedView.militaryView?.garrisons || {}).map(g => ({
+        id: g.id,
+        name: g.name,
+        arrearsMonths: g.arrearsMonths,
+        supplyDays: g.supplyDays,
+      }));
+
+      const system = [
+        `你是《天命·山河》的「AI 天命剧作导演」。皇帝亲口下了一道自由圣旨：「${cleanText}」。`,
+        `天命骰盘已掷出本次裁决档位：【${tier}】！`,
+        '请完全依照该天命档位与当下活生生的明代朝局，即兴演绎一幕跌宕起伏、充满历史细节与意外反差的朝野大戏（纯中文，严禁英文术语），并给出真实安全数值变动 ops 与某位真实大臣/太监/后妃的当场反应台词。',
+        '若档位是「意料之外反转」，可顺势生成一道后续连锁密折 followUpMemorial（否则设为 null）。',
+        '严格返回纯 JSON（不要 Markdown 代码块）：',
+        '{"headline":"8~22字吸睛裁决标题","narrative":"80~220字极具戏剧张力的明代朝野演绎","effectsSummary":["太仓实银 +8.0万两","民心 +6"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~80字当场台词"},"ops":[...],"followUpMemorial":null}',
+        'ops 仅允许使用以下安全有界指令（禁止造假不存在的ID）：',
+        '- APPLY_FISCAL_OUTCOME {treasuryDelta?:-250000..250000, innerTreasuryDelta?:-180000..180000, granaryDelta?:-400000..400000, corruptionDelta?:-12..12, reason}',
+        '- APPLY_STRATA_SHOCK {groupId?:"all"|"gentry"|"yeoman"|"merchant"|"military_household"|"vagrant"|"royal_clan", satisfactionDelta?:-18..18, vagrantToYeoman?:-300..300}',
+        '- SHIFT_COURT_FACTION {factionId?, powerDelta?:-20..20, ministerId?, loyaltyDelta?:-20..20, prestigeDelta?:-20..20}',
+        '- APPLY_HAREM_TWIST {consortId?, favorDelta?:-20..20, healthDelta?:-15..15, clanStipendDelta?:-80000..80000, reason}',
+        '- BOOST_GARRISON_MORALE {bonus:1..20}',
+        '- SIGN_FRONTIER_TRUCE {}, DREDGE_GRAND_CANAL {}, RESETTLE_VAGRANTS {}, TIGHTEN_AUDIT_SWEEP {}',
+      ].join('\n');
+
+      const response = await agent({
+        id: `${gameId}:mandate-twist-director`,
+        system,
+        prompt: JSON.stringify({
+          emperorDecree: cleanText,
+          outcomeTier: tier,
+          digest,
+          ministers,
+          consorts,
+          garrisons,
+          matchedCoreOps: hasCanonicalRule ? canonicalOps : [],
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (
+        parsed &&
+        typeof parsed.headline === 'string' &&
+        parsed.headline.trim().length >= 4 &&
+        typeof parsed.narrative === 'string' &&
+        parsed.narrative.trim().length >= 16
+      ) {
+        acceptAgent?.(response);
+        const coreTypes = new Set(hasCanonicalRule ? canonicalOps.map(o => o.type) : []);
+        const rawTwistOps = sanitizeAiOps(parsed.ops || [], perceivedView).filter(
+          o => !coreTypes.has(o.type)
+        );
+        const followUpMemorial = parsed.followUpMemorial
+          ? validateAndSanitizeMemorial(parsed.followUpMemorial, perceivedView, 'llm_chain')
+          : null;
+        const effectsSummary =
+          Array.isArray(parsed.effectsSummary) && parsed.effectsSummary.length > 0
+            ? parsed.effectsSummary.map(s => String(s).trim()).filter(Boolean).slice(0, 6)
+            : summarizeOpsInChinese(
+                [...(hasCanonicalRule ? canonicalOps : []), ...rawTwistOps],
+                perceivedView
+              );
+
+        return {
+          coreOps: hasCanonicalRule ? canonicalOps : [],
+          twistOps: rawTwistOps,
+          followUpMemorial,
+          outcome: {
+            decreeText: cleanText,
+            outcomeTier: tier,
+            headline: parsed.headline.trim().slice(0, 80),
+            narrative: parsed.narrative.trim().slice(0, 580),
+            effectsSummary: effectsSummary.length ? effectsSummary : ['朝野闻风震动'],
+            courtReaction: parsed.courtReaction || null,
+            source: 'llm',
+          },
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to offline classical mandate-twist synthesizer
+    }
+  }
+
+  return synthesizeOfflineFreeformOutcome(cleanText, perceivedView, {
+    tier,
+    rng,
+    hasCanonicalRule,
+    canonicalOps,
+  });
+}
+
+/**
+ * Deterministic Offline Draw from the 24-card Emergent Twist Deck
+ */
+export function drawOfflineEmergentMemorial(perceivedView, { seenTwistIds = [] } = {}) {
+  const seed = perceivedView?.meta?.seed ?? 20261225;
+  const turn = perceivedView?.meta?.turn ?? 1;
+  const rng = new SeededRng(seed).fork(`monthly_twist:t${turn}`);
+  const ctx = buildDynastyContext(perceivedView, rng);
+
+  const pendingIds = new Set((perceivedView.courtView?.pendingMemorials || []).map(m => m.templateId));
+  const seenSet = new Set(seenTwistIds || []);
+  const deck = EMERGENT_TWIST_DECK.memorialTwists || [];
+
+  let pool = deck.filter(t => !pendingIds.has(t.id) && !seenSet.has(t.id));
+  if (pool.length === 0) {
+    pool = deck.filter(t => !pendingIds.has(t.id));
+  }
+  if (pool.length === 0) pool = [...deck];
+
+  const isWinter = perceivedView.calendar?.season === '冬';
+  const seaOpen = perceivedView.diplomacyView?.seaBanPolicy === 'licensed_trade';
+  const corrP = perceivedView.fiscalView?.corruptionPerceived;
+  const highCorr = corrP ? (corrP.low + corrP.high) / 2 >= 52 : false;
+  const psiP = perceivedView.strataView?.psiEstimate;
+  const highPsi = psiP ? (psiP.low + psiP.high) / 2 >= 52 : false;
+  const frontierTense = Object.values(perceivedView.militaryView?.garrisons || {}).some(
+    g => g.arrearsMonths >= 2 || g.supplyDays < 35
+  );
+
+  const weighted = pool.map(tpl => {
+    let w = tpl.weight || 70;
+    const tags = tpl.tags || [];
+    if (isWinter && tags.includes('winter')) w += 55;
+    if (seaOpen && tags.includes('sea_open')) w += 40;
+    if (highCorr && tags.includes('high_corruption')) w += 30;
+    if (highPsi && tags.includes('high_psi')) w += 35;
+    if (frontierTense && tags.includes('frontier')) w += 30;
+    return { tpl, w };
+  });
+
+  const totalW = weighted.reduce((s, item) => s + item.w, 0);
+  let ticket = rng.nextFloat() * totalW;
+  let chosen = weighted[0].tpl;
+  for (const item of weighted) {
+    ticket -= item.w;
+    if (ticket <= 0) {
+      chosen = item.tpl;
+      break;
+    }
+  }
+
+  const officeHolderId = perceivedView.courtView?.offices?.[chosen.authorOffice] || null;
+  const authorObj = officeHolderId ? perceivedView.courtView?.ministers?.[officeHolderId] : null;
+  const authorName = authorObj
+    ? `${authorObj.officeTitle}·${authorObj.name}`
+    : chosen.fallbackAuthorName || '通政司急递';
+
+  const options = (chosen.options || []).map((opt, idx) => ({
+    id: opt.id || `tw_opt_${idx + 1}`,
+    label: interpolateTemplateText(opt.label, ctx),
+    rescriptText: interpolateTemplateText(opt.rescriptText, ctx),
+    ops: (opt.ops || []).map(o => resolveOpPlaceholders(o, ctx, perceivedView)).filter(Boolean),
+  }));
+
+  const memorial = {
+    id: `mem_t${turn}_${chosen.id}`,
+    templateId: chosen.id,
+    category: chosen.category || 'emergent_twist',
+    authorId: authorObj?.id || null,
+    authorName,
+    urgency: chosen.urgency || 'high',
+    title: interpolateTemplateText(chosen.title, ctx),
+    excerpt: interpolateTemplateText(chosen.excerpt, ctx),
+    cabinetDraft: interpolateTemplateText(chosen.cabinetDraft, ctx),
+    secretWhisper: interpolateTemplateText(chosen.secretWhisper, ctx),
+    emergent: true,
+    source: 'offline_deck',
+    options,
+  };
+
+  return { memorial, twistId: chosen.id, source: 'offline_deck' };
+}
+
+/**
+ * AI Monthly Drama Director (LLM first -> strictly validated -> seamless fallback to 24-card deck)
+ */
+export async function generateEmergentMonthlyMemorial(
+  settledPerceivedView,
+  turnEvents = [],
+  { gameId = 'local', agent, acceptAgent, seenTwistIds = [] } = {}
+) {
+  if (typeof agent === 'function') {
+    try {
+      const digest = buildScopedStateDigest(settledPerceivedView, { viewerRole: 'emperor' });
+      const ministers = Object.values(settledPerceivedView.courtView?.ministers || {}).map(m => ({
+        id: m.id,
+        name: m.name,
+        officeTitle: m.officeTitle,
+        factionId: m.factionId,
+        factionName: m.factionName,
+      }));
+      const consorts = Object.values(settledPerceivedView.haremView?.consorts || {}).map(c => ({
+        id: c.id,
+        name: c.name,
+        title: c.title,
+      }));
+      const recentEventTypes = turnEvents.slice(-8).map(e => e.type);
+
+      const system = [
+        '你是《天命·山河》月度风云剧作导演。请根据当前王朝的真实局势与人物，即兴创作 1 道绝不重样、充满明代历史张力与意外反差的突发奇遇/宫闱/朝堂暗流奏折！',
+        '严禁出现任何英文术语。提供 2~3 个鲜明取舍的朱批选项（附安全有界 ops）和 1 条辛辣的厂卫密夹签 secretWhisper。',
+        '严格返回纯 JSON（不要 Markdown）：',
+        '{"title":"《...疏》","authorId":"真实大臣id或null","authorName":"官职·姓名","urgency":"urgent|high|normal","excerpt":"80~180字古雅奏疏正文","cabinetDraft":"内阁票拟意见","secretWhisper":"厂卫密夹签辛辣内幕","options":[{"id":"opt1","label":"朱批：...","rescriptText":"...钦此。","ops":[{"type":"APPLY_FISCAL_OUTCOME","treasuryDelta":90000,"reason":"..."}]}]}',
+        'ops 仅限：APPLY_FISCAL_OUTCOME, APPLY_STRATA_SHOCK, SHIFT_COURT_FACTION, APPLY_HAREM_TWIST, BOOST_GARRISON_MORALE, DREDGE_GRAND_CANAL, SIGN_FRONTIER_TRUCE, RESETTLE_VAGRANTS, SET_SEA_BAN_POLICY, QUEUE_EDICT。',
+      ].join('\n');
+
+      const response = await agent({
+        id: `${gameId}:monthly-drama-director`,
+        system,
+        prompt: JSON.stringify({
+          digest,
+          ministers,
+          consorts,
+          recentEventTypes,
+          avoidRepeatingTitles: (settledPerceivedView.courtView?.pendingMemorials || []).map(m => m.title),
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      const clean = validateAndSanitizeMemorial(parsed, settledPerceivedView, 'llm');
+      if (clean) {
+        acceptAgent?.(response);
+        return { memorial: clean, twistId: clean.templateId, source: 'llm' };
+      }
+    } catch {
+      // Fall through silently to deterministic 24-card deck
+    }
+  }
+
+  return drawOfflineEmergentMemorial(settledPerceivedView, { seenTwistIds });
+}
+
+/**
+ * Builds the Month-End《大明邸报》Gazette Summary (100% Chinese, zero English jargon)
+ */
+export function buildMonthlyGazette(
+  settledPerceivedView,
+  turnEvents = [],
+  { emergentMemorial = null, source = 'offline_deck' } = {}
+) {
+  const cal = settledPerceivedView.calendar || {};
+  const lastEntry = settledPerceivedView.chronicleView?.entries?.at(-1);
+  const eraLabel = lastEntry?.eraLabel || `${cal.eraName}${cal.eraYear}年${cal.month}月`;
+  const psiEst = settledPerceivedView.strataView?.psiEstimate || { low: 45, high: 55 };
+  const realmMorale = Math.max(0, Math.min(100, 100 - Math.round((psiEst.low + psiEst.high) / 2)));
+  const arrears = settledPerceivedView.fiscalView?.arrearsReported ?? 0;
+
+  const bullets = [];
+  const revEvt = turnEvents.find(e => e.type === 'MONTHLY_REVENUE_COLLECTED');
+  const expEvt = turnEvents.find(e => e.type === 'MONTHLY_EXPENDITURE_SETTLED');
+  if (revEvt || expEvt) {
+    const netIn = ((revEvt?.payload?.netSilver || 0) / 10000).toFixed(1);
+    const totalOut = ((expEvt?.payload?.totalBill || 0) / 10000).toFixed(1);
+    const unpaid = expEvt?.payload?.unpaid || 0;
+    bullets.push(
+      unpaid > 0
+        ? `太仓月入 ${netIn}万两、岁出 ${totalOut}万两，新添欠饷 ${(unpaid / 10000).toFixed(1)}万两`
+        : `太仓月入 ${netIn}万两、足额支应 ${totalOut}万两，库银收支安稳`
+    );
+  }
+
+  for (const evt of turnEvents) {
+    const p = evt.payload || {};
+    if (evt.type === 'REFORM_COMPLETED') {
+      bullets.push(`【红梅大成】《${p.reformName}》新政功成，永著祖制！`);
+    } else if (evt.type === 'GARRISON_MUTINY_ERUPTED') {
+      bullets.push(`【九边军变】${p.garrisonName}久欠月饷爆发哗变，军心大震！`);
+    } else if (evt.type === 'FRONTIER_RAID_SIGNALED') {
+      bullets.push(`【边塞烽燧】${p.polityName}游骑叩关犯边，诸镇戒备！`);
+    } else if (evt.type === 'MINISTER_INTRIGUE_ERUPTED') {
+      bullets.push(`【朝堂暗流】${p.ministerName}暗结${p.factionName}串联党羽，图谋制衡同僚！`);
+    } else if (evt.type === 'HOOK_ACQUIRED') {
+      bullets.push(`【北镇抚司密报】已查实${p.targetMinisterName}阴私把柄，秘折已呈御案！`);
+    } else if (evt.type === 'TRIBUTE_ENVOY_ARRIVED') {
+      bullets.push(`【四夷来朝】${p.polityName}遣使献表朝贡，天威远播！`);
+    }
+  }
+
+  if (bullets.length < 3) {
+    const garrisons = Object.values(settledPerceivedView.militaryView?.garrisons || {});
+    if (garrisons[0]) {
+      bullets.push(`${garrisons[0].name}存粮 ${garrisons[0].supplyDays} 日、军心 ${garrisons[0].morale}`);
+    }
+    bullets.push(`四海民心 ${realmMorale} · 九边累计积欠 ${(arrears / 10000).toFixed(1)}万两`);
+  }
+
+  let mandateStatus = '危局待挽';
+  if (realmMorale >= 65 && arrears === 0) mandateStatus = '中兴气象';
+  else if (realmMorale >= 52 && arrears <= 250000) mandateStatus = '局势渐稳';
+  else if (realmMorale <= 30 || turnEvents.some(e => e.type === 'GARRISON_MUTINY_ERUPTED')) mandateStatus = '危机四伏';
+
+  const hasMutiny = turnEvents.some(e => e.type === 'GARRISON_MUTINY_ERUPTED');
+  const hasReformDone = turnEvents.some(e => e.type === 'REFORM_COMPLETED');
+  const hasIntrigue = turnEvents.some(e => e.type === 'MINISTER_INTRIGUE_ERUPTED');
+
+  let headline;
+  if (hasMutiny) headline = `${cal.dynastyName}邸报：边镇哗变震动京师，朝野急盼圣裁！`;
+  else if (hasReformDone) headline = `${cal.dynastyName}邸报：红梅新政大成，中兴气象初显！`;
+  else if (hasIntrigue) headline = `${cal.dynastyName}邸报：党争暗流骤起，急奏新呈御案！`;
+  else if (arrears === 0) headline = `${cal.dynastyName}邸报：太仓宿逋一清，四境军民渐安`;
+  else headline = `${cal.dynastyName}邸报：${eraLabel}风云变幻，新呈急奏候批`;
+
+  const twistSummary = emergentMemorial
+    ? `【本月突发风云】${emergentMemorial.title} 已置顶呈上御案，请陛下速往批红！`
+    : '本月宫府平顺，请审阅御案本章以定下月方略。';
+
+  return {
+    eraLabel,
+    headline,
+    twistSummary,
+    bullets: bullets.slice(0, 5),
+    mandateStatus,
+    emergentTitle: emergentMemorial?.title || null,
+    source,
+  };
+}
+
+/**
+ * Active Incognito Patrol / Random Encounter Generator (`TRIGGER_RANDOM_ENCOUNTER`)
+ */
+export async function generateRandomEncounter(
+  perceivedView,
+  { focus = 'any', seenIds = [], encounterIndex = 0, gameId = 'local', agent, acceptAgent } = {}
+) {
+  const seed = perceivedView?.meta?.seed ?? 20261225;
+  const turn = perceivedView?.meta?.turn ?? 1;
+  const rng = new SeededRng(seed).fork(`encounter:t${turn}:idx${encounterIndex}:${focus}`);
+  const ctx = buildDynastyContext(perceivedView, rng);
+
+  if (typeof agent === 'function') {
+    try {
+      const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
+      const system = [
+        `你是《天命·山河》「微服听风 / 突发奇遇」即兴导演。皇帝微服出巡或暗访（方位：${focus}）。`,
+        '请即兴编织一段充满明代烟火气与意外惊喜的随机遭遇（如酒楼听民怨、街市遇奇人、暗探截密信、宫苑偶遇等），绝不出现英文术语！',
+        '严格返回纯 JSON（不要 Markdown）：',
+        '{"id":"llm_enc","title":"短标题","headline":"10~20字奇遇主标题","narrative":"80~180字生动描写","outcomeTier":"微服奇遇|大成奇效|意料之外反转","effectsSummary":["太仓实银 +6.0万两"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~70字台词"},"ops":[{"type":"APPLY_FISCAL_OUTCOME","treasuryDelta":60000,"reason":"..."}]}',
+      ].join('\n');
+
+      const response = await agent({
+        id: `${gameId}:incognito-encounter`,
+        system,
+        prompt: JSON.stringify({
+          focus,
+          digest,
+          grandSecretary: ctx.grandSecretary,
+          revenueMinister: ctx.revenueMinister,
+          warMinister: ctx.warMinister,
+          consort: ctx.consort,
+          garrison: ctx.garrison,
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (
+        parsed &&
+        typeof parsed.headline === 'string' &&
+        parsed.headline.trim().length >= 4 &&
+        typeof parsed.narrative === 'string' &&
+        parsed.narrative.trim().length >= 16
+      ) {
+        acceptAgent?.(response);
+        const cleanOps = sanitizeAiOps(parsed.ops || [], perceivedView);
+        const effectsSummary =
+          Array.isArray(parsed.effectsSummary) && parsed.effectsSummary.length > 0
+            ? parsed.effectsSummary.map(s => String(s).trim()).filter(Boolean).slice(0, 6)
+            : summarizeOpsInChinese(cleanOps, perceivedView);
+        return {
+          encounterId: String(parsed.id || `llm_enc_t${turn}_${encounterIndex}`).slice(0, 48),
+          ops: cleanOps,
+          outcome: {
+            decreeText: String(parsed.title || '微服听风·巡察京师').slice(0, 60),
+            outcomeTier: String(parsed.outcomeTier || '微服奇遇').slice(0, 20),
+            headline: parsed.headline.trim().slice(0, 80),
+            narrative: parsed.narrative.trim().slice(0, 560),
+            effectsSummary: effectsSummary.length ? effectsSummary : ['体察民间真情'],
+            courtReaction: parsed.courtReaction || null,
+            source: 'llm',
+          },
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to offline encounter deck
+    }
+  }
+
+  const deck = EMERGENT_TWIST_DECK.randomEncounters || [];
+  const seenSet = new Set(seenIds || []);
+  let pool = deck.filter(e => !seenSet.has(e.id));
+  if (pool.length === 0) pool = [...deck];
+
+  if (focus && focus !== 'any') {
+    const focusMatches = pool.filter(e => e.focus === focus);
+    if (focusMatches.length > 0) pool = focusMatches;
+  }
+
+  const picked = rng.pick(pool);
+  const resolvedOps = (picked.ops || [])
+    .map(o => resolveOpPlaceholders(o, ctx, perceivedView))
+    .filter(Boolean);
+
+  return {
+    encounterId: picked.id,
+    ops: resolvedOps,
+    outcome: {
+      decreeText: interpolateTemplateText(picked.title, ctx),
+      outcomeTier: picked.outcomeTier || '微服奇遇',
+      headline: interpolateTemplateText(picked.headline, ctx),
+      narrative: interpolateTemplateText(picked.narrative, ctx),
+      effectsSummary: (picked.effectsSummary || []).map(s => interpolateTemplateText(s, ctx)),
+      courtReaction: picked.courtReaction
+        ? {
+            speaker: interpolateTemplateText(picked.courtReaction.speaker, ctx),
+            title: interpolateTemplateText(picked.courtReaction.title, ctx),
+            line: interpolateTemplateText(picked.courtReaction.line, ctx),
+          }
+        : null,
+      source: 'offline_deck',
+    },
+    source: 'offline_deck',
+  };
+}
+
+/**
+ * Multi-Turn AI Immersive Theater Turn Director Bridge (`directAiTheaterTurn`)
+ * Powers Screen 12 (`ai_theater`) in DSH Tavern online LLM mode with strict JSON & bounded-op validation.
+ * Returns `null` cleanly when `agent` is absent or fails schema validation so `scene-director.mjs`
+ * seamlessly falls back to its rich stateful multi-turn offline engine.
+ */
+export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
+  if (typeof agent !== 'function' || !context) return null;
+
+  const {
+    gameId = 'local',
+    mode = 'turn',
+    venue,
+    partner,
+    perceivedView,
+    turnCount = 1,
+    maxTurns = 4,
+    trust = 50,
+    fear = 30,
+    tension = 35,
+    history = [],
+    playerInput = null,
+    playerTone = '温言抚慰',
+  } = context;
+
+  try {
+    const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
+    const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
+    const ministers = Object.values(perceivedView?.courtView?.ministers || {}).map(m => ({
+      id: m.id,
+      name: m.name,
+      officeTitle: m.officeTitle,
+      factionId: m.factionId,
+      factionName: m.factionName,
+    }));
+    const consorts = Object.values(perceivedView?.haremView?.consorts || {}).map(c => ({
+      id: c.id,
+      name: c.name,
+      title: c.title,
+      favor: c.favor,
+    }));
+
+    const isOpening = mode === 'open';
+    const shouldWrapSoon = turnCount >= maxTurns;
+    const system = [
+      `你是《天命·山河》的「宋明宫廷 AI 多轮沉浸剧场导演」。`,
+      `当前地点：「${venue?.title || '禁苑燕居'}」（${venue?.subtitle || ''}），对手人物：${partner?.title || ''}·${partner?.name || '近臣'}（派系：${partner?.factionName || '内廷'}）。`,
+      `皇帝当前称号「${emp.personaTitle || '勤政新君'}」，心境「${emp.mood || '沉稳'}」，劳心 ${emp.stress ?? 24}，第 ${turnCount}/${maxTurns} 幕。`,
+      isOpening
+        ? '请起戏开场：营造极具电影画面感的宋明宫廷/夜色氛围，交代对手人物的神态动作与开场暗流对白，埋下一条与当下朝局/后宫/国库/九边相关的伏笔，并给出 3~4 个性格迥异的帝王抉择条。'
+        : `皇帝刚以【${playerTone}】之态说道/做出：「${playerInput || '静观其变'}」。请顺着前情对话与当前信任(${trust})/戒心(${fear})/场势(${tension})紧扣角色心理自然接戏，让剧情明显递进！${shouldWrapSoon ? '本幕已至高潮收尾，请给出震撼收官并设 concluded: true 与 conclusionSummary（起居注结语）。' : '请延续悬念并给出 3~4 个新的推进抉择。'}`,
+      '严格要求：100% 优雅明代古风白话/文言融合，严禁出现任何英文术语或现代出戏词汇！',
+      '必须严格返回纯 JSON 对象（不要 Markdown 代码块）：',
+      '{"title":"8~16字诗意剧目名","npcSpeech":"70~180字对手人物生动对白","stageDirection":"30~75字神态动作与光影场景描写","partnerMood":"4字神态微标如惶恐叩首/眸光微闪/含泪拉袖/微醺吐真","innerThought":"35~85字该人物此时未说出口的真实内心独白与算计","trustDelta":-15..15,"fearDelta":-15..15,"tensionDelta":-15..15,"choices":[{"id":"ch1","stanceTag":"温言|天威|权术|试探|亮出龙佩","tone":"温言抚慰|拍案震怒|笑里藏刀|随性戏谑","label":"14~32字抉择文案","previewHint":"8~16字后果暗示"}],"worldEffectsSummary":["劳心 -8","..."],"safeOps":[...],"concluded":false,"conclusionSummary":null,"followUpMemorial":null}',
+      'safeOps 仅限使用安全有界指令（且只用给定真实ID）：APPLY_EMPEROR_DELTA, APPLY_FISCAL_OUTCOME, SHIFT_COURT_FACTION, APPLY_HAREM_TWIST, APPLY_STRATA_SHOCK, BOOST_GARRISON_MORALE, DISPATCH_JINYIWEI_INVESTIGATION, TIGHTEN_AUDIT_SWEEP, SIGN_FRONTIER_TRUCE, DREDGE_GRAND_CANAL, RESETTLE_VAGRANTS, TUTOR_IMPERIAL_HEIR。',
+    ].join('\n');
+
+    const recentHistory = history.slice(-4).map(h => ({
+      turn: h.turn,
+      emperor: h.playerAction ? `【${h.playerAction.tone}】${h.playerAction.text}` : null,
+      npc: `${h.speaker}（${h.partnerMood}）：${h.npcSpeech}`,
+    }));
+
+    const response = await agent({
+      id: `${gameId}:ai-theater:${venue?.id || 'venue'}:${partner?.id || 'npc'}`,
+      system,
+      prompt: JSON.stringify({
+        mode,
+        turnCount,
+        maxTurns,
+        trust,
+        fear,
+        tension,
+        playerTone,
+        playerInput,
+        recentHistory,
+        digest,
+        ministers: ministers.slice(0, 8),
+        consorts: consorts.slice(0, 4),
+      }),
+    });
+
+    const parsed = extractJsonObject(response?.text);
+    if (
+      !parsed ||
+      typeof parsed.npcSpeech !== 'string' ||
+      parsed.npcSpeech.trim().length < 12
+    ) {
+      return null;
+    }
+
+    acceptAgent?.(response);
+
+    const safeOps = sanitizeAiOps(parsed.safeOps || [], perceivedView);
+    const followUpMemorial = parsed.followUpMemorial
+      ? validateAndSanitizeMemorial(parsed.followUpMemorial, perceivedView, 'llm_theater')
+      : null;
+
+    const validTones = ['温言抚慰', '拍案震怒', '笑里藏刀', '随性戏谑'];
+    const choices = Array.isArray(parsed.choices)
+      ? parsed.choices
+          .filter(c => c && typeof c.label === 'string' && c.label.trim())
+          .slice(0, 4)
+          .map((c, idx) => ({
+            id: String(c.id || `llm_ch_${turnCount}_${idx + 1}`).slice(0, 32),
+            stanceTag: String(c.stanceTag || '权术').trim().slice(0, 8),
+            tone: validTones.includes(c.tone) ? c.tone : validTones[idx % validTones.length],
+            label: c.label.trim().slice(0, 64),
+            previewHint: String(c.previewHint || '静观其变').trim().slice(0, 36),
+          }))
+      : [];
+
+    const effectsSummary =
+      Array.isArray(parsed.worldEffectsSummary) && parsed.worldEffectsSummary.length > 0
+        ? parsed.worldEffectsSummary.map(s => String(s).trim().slice(0, 48)).filter(Boolean).slice(0, 5)
+        : summarizeOpsInChinese(safeOps, perceivedView);
+
+    return {
+      title: typeof parsed.title === 'string' && parsed.title.trim() ? parsed.title.trim().slice(0, 40) : null,
+      npcSpeech: parsed.npcSpeech.trim().slice(0, 480),
+      stageDirection: String(parsed.stageDirection || '烛影微摇，殿中茶香幽然，二人目光相交。')
+        .trim()
+        .slice(0, 220),
+      partnerMood: String(parsed.partnerMood || '沉吟凝神').trim().slice(0, 12),
+      innerThought: String(
+        parsed.innerThought || '圣心莫测，今日一言一行俱关涉身家前程，不可不慎。'
+      )
+        .trim()
+        .slice(0, 240),
+      trustDelta: clamp(Math.round(Number(parsed.trustDelta) || 0), -18, 18),
+      fearDelta: clamp(Math.round(Number(parsed.fearDelta) || 0), -18, 18),
+      tensionDelta: clamp(Math.round(Number(parsed.tensionDelta) || 0), -18, 18),
+      choices,
+      worldEffectsSummary: effectsSummary,
+      safeOps,
+      concluded: Boolean(parsed.concluded) || turnCount >= maxTurns + 1,
+      conclusionSummary:
+        typeof parsed.conclusionSummary === 'string' && parsed.conclusionSummary.trim()
+          ? parsed.conclusionSummary.trim().slice(0, 240)
+          : null,
+      followUpMemorial,
+      source: 'llm',
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * AI Custom Policy Branch Designer (`designCustomReformNode`)
+ * Powers「御笔续枝 · AI 衍生新策」(`SPROUT_AI_REFORM`) on the 29-node Plum Policy Tech Tree.
+ * Online LLM designs authentic Ming institutional policy details; offline engine deterministically
+ * crafts bounded, poetic, thematically matched child policy branches from `ideaText` + `parentNode`.
+ */
+export async function designCustomReformNode(
+  { parentNode, ideaText, worldSummary = {}, rng = null, gameId = 'local' } = {},
+  agent = null,
+  acceptAgent = null
+) {
+  const cleanIdea = String(ideaText || '').trim().slice(0, 80);
+  if (!cleanIdea) {
+    throw new Error('请御笔写下欲续枝之新策构想');
+  }
+  const parentName = parentNode?.name || '一条鞭法';
+  const branch = ['fiscal', 'bureaucracy', 'commerce', 'military_tech'].includes(parentNode?.branch)
+    ? parentNode.branch
+    : 'fiscal';
+
+  if (typeof agent === 'function') {
+    try {
+      const system = [
+        `你是《天命·山河》的「内阁典章拟策师」。皇帝欲在既有国策《${parentName}》（所属枝干：${branch}）之下「御笔续枝」，亲创一枝新国策：「${cleanIdea}」。`,
+        '请以明代真实制度底色与古典雅致笔法，补全这枝新国策的官修名目、六字内简称、一句梅花题咏、实政效力、银两耗时与派系支持/反对，并附一句说明此策如何承接母国策的推演依据（全中文，严禁英文术语！）。',
+        '严格返回纯 JSON（不要 Markdown 代码块）：',
+        '{"name":"4~8字官修国策名","shortName":"2~4字梅花牌简称","poeticLine":"12~24字梅花古韵题句","effectSummary":"20~56字清晰实效说明","aiRationale":"20~60字承接母策与朝局的推演依据","costSilver":60000..320000,"durationMonths":2..8,"monthlySilverDelta":-20000..50000,"taxEfficiencyDelta":-0.02..0.06,"corruptionDelta":-4..2,"execRateDelta":-0.01..0.05,"militaryBoost":0..6,"factionSupport":["imperial_loyalist"],"factionOppose":["gentry"]}',
+      ].join('\n');
+
+      const response = await agent({
+        id: `${gameId}:custom-reform-sprout`,
+        system,
+        prompt: JSON.stringify({
+          parentNode: { id: parentNode?.id, name: parentName, branch },
+          ideaText: cleanIdea,
+          worldSummary,
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (parsed && typeof parsed.name === 'string' && parsed.name.trim().length >= 2) {
+        acceptAgent?.(response);
+        const validFactions = new Set(['qingliu', 'eunuch', 'military_nobles', 'consort_kin', 'imperial_loyalist']);
+        return {
+          name: parsed.name.trim().slice(0, 12),
+          shortName: String(parsed.shortName || parsed.name.trim().slice(0, 4)).trim().slice(0, 6),
+          branch,
+          parentId: parentNode?.id || 'single_whip',
+          poeticLine: String(parsed.poeticLine || '御笔生春添新枝，孤梅万里吐芳华。').trim().slice(0, 36),
+          effectSummary: String(parsed.effectSummary || `承《${parentName}》而行「${cleanIdea.slice(0, 22)}」，逐月增广国力。`).trim().slice(0, 80),
+          aiRationale: String(parsed.aiRationale || `此策自《${parentName}》生发，顺应当下度支与朝局之需。`).trim().slice(0, 96),
+          costSilver: clamp(Math.round(Number(parsed.costSilver) || 150000), 60000, 320000),
+          durationMonths: clamp(Math.round(Number(parsed.durationMonths) || 4), 2, 10),
+          monthlySilverDelta: clamp(Math.round(Number(parsed.monthlySilverDelta) || 18000), -30000, 60000),
+          taxEfficiencyDelta: Number(clamp(Number(parsed.taxEfficiencyDelta) || 0.02, -0.04, 0.08).toFixed(3)),
+          corruptionDelta: clamp(Math.round(Number(parsed.corruptionDelta) || -1), -4, 3),
+          execRateDelta: Number(clamp(Number(parsed.execRateDelta) || 0.01, -0.03, 0.06).toFixed(3)),
+          militaryBoost: clamp(Math.round(Number(parsed.militaryBoost) || 0), 0, 8),
+          factionSupport: Array.isArray(parsed.factionSupport)
+            ? parsed.factionSupport.filter(f => validFactions.has(f)).slice(0, 2)
+            : ['imperial_loyalist'],
+          factionOppose: Array.isArray(parsed.factionOppose)
+            ? parsed.factionOppose.filter(f => validFactions.has(f)).slice(0, 2)
+            : [],
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to classical offline designer
+    }
+  }
+
+  const pickRng = rng || new SeededRng(`${parentNode?.id || 'root'}:${cleanIdea}`);
+  let name = cleanIdea
+    .replace(/^[把将着命请于在试办推行设立拟]+/, '')
+    .replace(/[。！，,.!？?]+$/g, '')
+    .slice(0, 7);
+  if (name.length < 3) name = `钦定${name || '新政'}法`;
+
+  let poeticLine = '御笔生春添新枝，孤梅万里吐芳华。';
+  let monthlySilverDelta = 18000;
+  let taxEfficiencyDelta = 0.02;
+  let corruptionDelta = -1;
+  let execRateDelta = 0.01;
+  let militaryBoost = 0;
+  let costSilver = 140000;
+  let durationMonths = 4;
+  let factionSupport = ['imperial_loyalist'];
+  let factionOppose = ['qingliu'];
+  let effectSummary = '';
+  let aiRationale = '';
+
+  if (/银号|银行|票号|纸钞|宝钞|钱庄|国债|借贷|金融/.test(cleanIdea)) {
+    name =
+      name.length >= 4 && name.length <= 6 && /银号|钞引|票号|国债|钱庄/.test(name)
+        ? name
+        : '官办汇兑银号';
+    poeticLine = '朱票通流千江水，一枝红梅汇九州。';
+    monthlySilverDelta = 34000;
+    taxEfficiencyDelta = 0.03;
+    corruptionDelta = -2;
+    costSilver = 180000;
+    durationMonths = 5;
+    factionSupport = ['imperial_loyalist', 'eunuch'];
+    factionOppose = ['qingliu'];
+    effectSummary = '设官督汇兑银号畅通南北饷道，月增库银约3.4万两、赋效+3%、贪腐渐降';
+    aiRationale = `承《${parentName}》折银之制，进一步以官信统摄商汇，省却运银损耗与私钱盘剥。`;
+  } else if (/火|炮|铳|枪|船|舰|铁|钢|军|营|骑|兵|甲/.test(cleanIdea)) {
+    name = name.length >= 4 && /火|炮|铳|船|舰|军|营|兵/.test(name) ? name : '神机改良新营';
+    poeticLine = '雷霆火绽塞北雪，铁甲春风护山河。';
+    monthlySilverDelta = -8000;
+    taxEfficiencyDelta = 0;
+    corruptionDelta = 0;
+    militaryBoost = 6;
+    costSilver = 190000;
+    durationMonths = 4;
+    factionSupport = ['military_nobles', 'imperial_loyalist'];
+    factionOppose = ['qingliu'];
+    effectSummary = '依新策改进军械火器与营阵，九边常备战力与士气大振（+6），略耗月度维护银';
+    aiRationale = `自《${parentName}》生发军工实学，以利器代血肉，巩固九边与海疆防线。`;
+  } else if (/海|商|洋|番|市舶|关|税|盐|茶|矿/.test(cleanIdea)) {
+    name = name.length >= 4 && /海|商|洋|税|盐|茶|矿/.test(name) ? name : '通商榷税新例';
+    poeticLine = '风满月港番舶至，金蕊暗生百货香。';
+    monthlySilverDelta = 38000;
+    taxEfficiencyDelta = 0.02;
+    corruptionDelta = -1;
+    costSilver = 150000;
+    durationMonths = 4;
+    factionSupport = ['eunuch', 'imperial_loyalist'];
+    factionOppose = ['consort_kin'];
+    effectSummary = '以官引明税取代暗中私贩，太仓月增商海税银约3.8万两，赋税流失再减';
+    aiRationale = `借《${parentName}》制度根基化私利为公赋，为九边筹措长期源头活水。`;
+  } else if (/查|廉|察|监|考|密|律|刑|科|吏|反腐|肃贪/.test(cleanIdea)) {
+    name = name.length >= 4 && /查|廉|察|监|考|律|吏|肃/.test(name) ? name : '清吏督察新章';
+    poeticLine = '寒霜淬骨百枝净，朱印悬明奸鼠惊。';
+    monthlySilverDelta = 12000;
+    taxEfficiencyDelta = 0.025;
+    corruptionDelta = -3;
+    execRateDelta = 0.03;
+    costSilver = 120000;
+    durationMonths = 3;
+    factionSupport = ['imperial_loyalist'];
+    factionOppose = ['consort_kin', 'eunuch'];
+    effectSummary = '立限销号兼督吏治，政令执行度+3%、季度贪腐显著回落并追补漏赋';
+    aiRationale = `上承《${parentName}》考成精神，直击州县阳奉阴违与耗羡截留之顽疾。`;
+  } else if (/农|水|粮|仓|赈|田|种|番薯|土豆|蚕|桑|流民/.test(cleanIdea)) {
+    name = name.length >= 4 && /农|水|粮|仓|田|薯|蚕|桑/.test(name) ? name : '劝农兴利新法';
+    poeticLine = '沃野千重春雨足，满枝白花报丰年。';
+    monthlySilverDelta = 14000;
+    taxEfficiencyDelta = 0.035;
+    corruptionDelta = -1;
+    costSilver = 110000;
+    durationMonths = 3;
+    factionSupport = ['qingliu', 'imperial_loyalist'];
+    factionOppose = [];
+    effectSummary = '兴修水利推广高产粮作，赋收实效+3.5%、流民渐归农籍，奠定中兴根基';
+    aiRationale = `民惟邦本，在《${parentName}》框架上厚植农桑，可治本平抑天下动荡。`;
+  } else {
+    monthlySilverDelta = pickRng.nextInt(14, 28) * 1000;
+    taxEfficiencyDelta = 0.02;
+    corruptionDelta = -1;
+    execRateDelta = 0.02;
+    effectSummary = `依御笔「${cleanIdea.slice(0, 18)}」试行新政，月增羡余 ${(monthlySilverDelta / 10000).toFixed(1)}万两、政令执行+2%`;
+    aiRationale = `此策紧扣当下朝局痛点，自《${parentName}》抽枝扩展，兼顾开源与肃纪。`;
+  }
+
+  return {
+    name: name.slice(0, 12),
+    shortName: name.slice(0, 4),
+    branch,
+    parentId: parentNode?.id || 'single_whip',
+    poeticLine,
+    effectSummary: effectSummary.slice(0, 80),
+    aiRationale: aiRationale.slice(0, 96),
+    costSilver,
+    durationMonths,
+    monthlySilverDelta,
+    taxEfficiencyDelta,
+    corruptionDelta,
+    execRateDelta,
+    militaryBoost,
+    factionSupport,
+    factionOppose,
+    source: 'offline_designer',
+  };
+}
+
+/**
+ * AI Nightly Dream & Echoes Synthesizer (`composeImperialDream`)
+ * Runs on `SLEEP_END_DAY` to distill today's dailyLog, deepest NPC interactions, and open foreshadowThreads
+ * into an evocative Ming imperial dream omen (`sleepDream`) — showcasing true long-term AI memory!
+ */
+export async function composeImperialDream(
+  perceivedView,
+  {
+    dailyLog = [],
+    npcMemories = {},
+    foreshadowThreads = [],
+    firedForeshadow = null,
+    gameId = 'local',
+    agent = null,
+    acceptAgent = null,
+  } = {}
+) {
+  const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
+  const openThreads = (foreshadowThreads || []).filter(t => !t.resolved);
+  const memEntries = Object.entries(npcMemories || {});
+  const deepestMem =
+    memEntries.sort(
+      (a, b) =>
+        (b[1].rememberedQuotes?.length || 0) - (a[1].rememberedQuotes?.length || 0) ||
+        Math.abs((b[1].trust || 50) - 50) - Math.abs((a[1].trust || 50) - 50)
+    )[0] || null;
+  const lastQuote = deepestMem?.[1]?.rememberedQuotes?.at(-1) || '';
+  const memPersonName = deepestMem?.[1]?.name || (deepestMem ? deepestMem[0] : '宫中旧影');
+
+  if (typeof agent === 'function') {
+    try {
+      const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
+      const system = [
+        '你是《天命·山河》的「司天夜梦编织师」。天子刚结束一日朝寝，请依据今日真实经历、最近与臣妃对话留下的记忆原话，以及未结暗线伏笔，为皇帝编织一场幽微震撼的古雅梦兆！',
+        '严禁任何英文术语。严格返回纯 JSON（不要 Markdown）：',
+        '{"title":"6~12字诗意梦名","omen":"吉兆|警兆|玄机|暗流|吉凶参半","narrative":"70~160字梦幻意象，务必隐含或呼应今日真实发生之事与记忆原话","echoes":["回响1","回响2"],"aiTag":"记忆共鸣 · 伏笔预示"}',
+      ].join('\n');
+      const response = await agent({
+        id: `${gameId}:imperial-sleep-dream`,
+        system,
+        prompt: JSON.stringify({
+          digest,
+          personaTitle: emp.personaTitle,
+          mood: emp.mood,
+          dailyLog: dailyLog.slice(-6),
+          deepestMemory: deepestMem
+            ? { name: memPersonName, quote: lastQuote, impression: deepestMem[1].impression }
+            : null,
+          openForeshadow: openThreads.slice(0, 3),
+          firedForeshadow,
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (parsed && typeof parsed.narrative === 'string' && parsed.narrative.trim().length >= 16) {
+        acceptAgent?.(response);
+        return {
+          title: String(parsed.title || '寒灯紫微梦').trim().slice(0, 24),
+          omen: String(parsed.omen || '玄机').trim().slice(0, 12),
+          narrative: parsed.narrative.trim().slice(0, 320),
+          echoes: Array.isArray(parsed.echoes)
+            ? parsed.echoes.map(s => String(s).trim().slice(0, 60)).filter(Boolean).slice(0, 3)
+            : [],
+          aiTag: String(parsed.aiTag || '活态记忆 · 梦兆感应').trim().slice(0, 28),
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to classical dream synthesizer
+    }
+  }
+
+  const echoes = [];
+  if (lastQuote) {
+    const cleanQ = String(lastQuote).trim();
+    const trimmedQ = cleanQ.length > 48 ? `${cleanQ.slice(0, 48).replace(/[「『“、，,；;：:]+$/, '')}…` : cleanQ;
+    echoes.push(`耳畔萦绕与「${memPersonName}」所言：「${trimmedQ}」`);
+  }
+  if (firedForeshadow) {
+    echoes.push(`伏笔应验：「${firedForeshadow.title}」已化作明晨御案急奏！`);
+  } else if (openThreads[0]) {
+    echoes.push(`暗线未歇：「${openThreads[0].title}」（尚余 ${Math.max(1, openThreads[0].dueInDays)} 日或将生变）`);
+  }
+  if (dailyLog.length > 0) {
+    const rawEntry = typeof dailyLog.at(-1) === 'string' ? dailyLog.at(-1) : dailyLog.at(-1)?.text || '';
+    if (rawEntry) {
+      let trimmed = rawEntry.trim();
+      if (trimmed.length > 58) {
+        trimmed = trimmed.slice(0, 58).replace(/[（「『“、，,；;：:]+$/, '') + '…';
+      }
+      const openQuotes = (trimmed.match(/「/g) || []).length - (trimmed.match(/」/g) || []).length;
+      if (openQuotes > 0) trimmed += '」';
+      const openParens = (trimmed.match(/（/g) || []).length - (trimmed.match(/）/g) || []).length;
+      if (openParens > 0) trimmed += '）';
+      echoes.push(`今日起居回声：${trimmed}`);
+    }
+  }
+
+  let title = '玉漏长夜 · 山河灯影';
+  let omen = '玄机';
+  let narrative = '';
+
+  const absentStreak = emp.absentCourtStreak || 0;
+  const haremStreak = emp.haremDaysStreak || 0;
+  if (absentStreak >= 2 && haremStreak >= 2) {
+    title = '芙蓉帐暖 · 晨钟杳杳';
+    omen = '暗流';
+    narrative = `梦里锦帐重重、暖香醉人，宫外却隐约传来百官跪伏午门哭请早朝之声，司礼监掌印正手持朱笔笑吟吟立于屏风后。梦醒时分，枕畔余温尚存，前朝暗潮却已涌上宫阶！`;
+    echoes.unshift(`连日眷恋深宫（罢朝 ${absentStreak} 日 · 椒房 ${haremStreak} 日），司礼监权柄渐重`);
+  } else if (firedForeshadow) {
+    title = '赤鸢衔折 · 伏笔破晓';
+    omen = '警兆';
+    narrative = `五更鼓响前，梦中忽见一只朱喙黑鸢自宫墙外疾掠而入，将一封浸透雪水的密折重重掷于御案！「${firedForeshadow.title}」墨字骤然化作金火，惊得龙帐灯影剧颤——待醒来时，司礼监果真敲门高报：急奏已至！`;
+  } else if (lastQuote) {
+    title = `幽廊回声 · 梦遇${memPersonName}`;
+    omen = (emp.stress ?? 24) >= 55 ? '暗流' : '玄机';
+    narrative = `梦游紫禁长廊，雪光映地如银。转角处忽见${memPersonName}立于红灯下欲言又止，耳畔反复回荡白日那句「${lastQuote.slice(0, 22)}」。正欲细问，远方传来九边烽燧低沉鼓声，一缕檀香将天子缓缓唤回晨曦。`;
+  } else if ((emp.stress ?? 24) >= 60) {
+    title = '朱笔如山 · 惊漏还魂';
+    omen = '警兆';
+    narrative = `梦见奏折化作漫天雪片纷纷压向御案，每批一折便生出两折新章。忽有一朵绯红梅花自砚台破冰而出，化作清冽琴音散尽疲惫——提醒陛下劳逸有节，莫忘退朝燕居。`;
+  } else {
+    title = '紫微澄清 · 金乌初升';
+    omen = '吉兆';
+    narrative = `一梦酣畅，梦见千里江山化作温润青绿长卷，黄河与长江流金泛光，九边孤烟尽化炊烟。紫微垣星斗端稳，天子执玉笔临风而立，恰似中兴初曙。`;
+  }
+
+  return {
+    title,
+    omen,
+    narrative,
+    echoes: echoes.slice(0, 3),
+    aiTag: lastQuote || firedForeshadow ? '记忆回响 · 因果织梦' : '圣躬心象 · 夜半梦兆',
+    source: 'offline_dream',
+  };
+}
+
+/**
+ * Generates an evocative morning/phase transition daily brief (`dailyBrief`).
+ */
+export function buildPhaseDailyBrief(phase, perceivedView) {
+  const cal = perceivedView?.calendar || {};
+  const season = cal.season || '冬';
+  const emp = perceivedView?.emperorView || perceivedView?.emperor || {};
+  const openThreads = (emp.foreshadowThreads || []).filter(t => !t.resolved);
+  const hintThread = openThreads[0]?.title;
+
+  const weatherBySeason = {
+    春: '晨雾微润，御苑杏花带露',
+    夏: '薰风初起，宫檐蝉鸣渐晰',
+    秋: '天高云清，丹陛金桂飘香',
+    冬: '朔风微雪，琉璃瓦覆薄霜',
+  };
+
+  if (phase === 'dawn_wake') {
+    return {
+      weather: weatherBySeason[season] || weatherBySeason['冬'],
+      breakfastNote: '御膳房呈燕窝莲子羹、御焙细饼与龙井新茶。',
+      servantWhisper: hintThread
+        ? `司礼监秉笔低声道：「陛下，『${hintThread}』暗线仍未平息，今日早朝宜多留心。」`
+        : '司礼监秉笔轻声报：「辰时将至，百官已于午门外候驾朝参。」',
+      moodHint: '晨兴理政，万象更新',
+    };
+  }
+  if (phase === 'morning_court') {
+    return {
+      weather: weatherBySeason[season] || weatherBySeason['冬'],
+      breakfastNote: '奉天门钟鼓三响，九边羽书与六部章奏已备御案。',
+      servantWhisper: hintThread
+        ? `阁臣与言官似已在议论「${hintThread}」，请陛下乾纲独断。`
+        : '今日百司齐备，可批红、开廷议或微服听风。',
+      moodHint: '巳时御门，决断江山',
+    };
+  }
+  if (phase === 'midday_rest') {
+    return {
+      weather: '日影正中，雕花木窗透入暖金光柱',
+      breakfastNote: '御膳房已备松鼠桂鱼、八宝鸭与御酿黄酒，可独享或赏赐儒臣。',
+      servantWhisper: '文华殿内书案已拭净，西洋浑天图与经筵讲官候驾。',
+      moodHint: '午未闲憩，经筵论政',
+    };
+  }
+  if (phase === 'after_court') {
+    return {
+      weather: '夕阳熔金，太液池波光潋滟，宫灯初点',
+      breakfastNote: '退朝换穿常服，御茶房新沏碧螺春与桂花糖藕。',
+      servantWhisper: '西苑箭圃、御花园水榭与乾清偏殿均已备妥，任陛下移驾。',
+      moodHint: '申酉燕居，偷得浮生',
+    };
+  }
+  return {
+    weather: '夜幕四合，雪风轻扣朱窗，灯火如星',
+    breakfastNote: '尚食局备妥安神参汤与温热黄酒，可夜宴、椒房夜话或微服出宫。',
+    servantWhisper: hintThread
+      ? `宫灯曳动，暗桩密报「${hintThread}」近日似有异动，亦可趁夜寝观梦兆。`
+      : '若觉倦怠，随时可「就寝入梦」，静候司天梦兆与明晨新朝。',
+    moodHint: '戌亥夜游，暗流涌动',
+  };
+}
+
+/**
+ * Kunyu Global Diplomacy AI Adjudicator (`adjudicateWorldDiplomacy`)
+ * Powers `WORLD_REGION_ACTION` on the draggable/zoomable《坤舆万国全图》world map.
+ */
+const WORLD_POLITY_PROFILES = Object.freeze({
+  joseon: { name: '朝鲜王国', rulerTitle: '汉城宗藩大臣', persona: '恭顺礼敬，然苦于建州兵锋频逼' },
+  japan: { name: '日本长崎', rulerTitle: '幕府奉行', persona: '精明警觉，喜白银生丝却严防传教' },
+  ryukyu: { name: '琉球王国', rulerTitle: '中山王府正使', persona: '忠诚顺服，深谙东洋南洋转口航道' },
+  luzon: { name: '吕宋马尼拉', rulerTitle: '西班牙驻菲总督', persona: '手握美洲白银大帆船，觊觎月港丝瓷' },
+  malacca: { name: '满刺加', rulerTitle: '海峡港务总管', persona: '控马六甲咽喉，仰慕天朝宝船旧威' },
+  india: { name: '天竺果阿', rulerTitle: '葡属东印度总督', persona: '熟稔红夷火炮与泰西航海测算' },
+  persia: { name: '波斯萨法维', rulerTitle: '伊斯法罕御前宰相', persona: '豪阔善交，愿联手夹击草原与海寇' },
+  ottoman: { name: '奥斯曼', rulerTitle: '高门大维齐尔', persona: '雄视三洲，自诩天子同等之西域大邦' },
+  europe_west: { name: '泰西葡西', rulerTitle: '里斯本皇家使节', persona: '热衷贸易传教，敬畏天朝地大物博' },
+  holland: { name: '红毛荷兰', rulerTitle: '东印度公司巴达维亚总督', persona: '擅巨舰重炮与海上商业竞逐，硬朗务实' },
+  papal_rome: { name: '罗马教廷', rulerTitle: '远东教区宗座特使', persona: '博通天文历法几何，力求交流西学' },
+  americas: { name: '新大陆银矿', rulerTitle: '波托西矿镇商长', persona: '白银如山而孤悬万里，须借帆船通商' },
+});
+
+export async function adjudicateWorldDiplomacy(
+  {
+    regionId,
+    regionName,
+    missionKind = 'explore',
+    prompt = '',
+    perceivedView,
+    gameId = 'local',
+  } = {},
+  agent = null,
+  acceptAgent = null
+) {
+  const cleanPrompt = String(prompt || '').trim().slice(0, 120);
+  const profile = WORLD_POLITY_PROFILES[regionId] || {
+    name: regionName || regionId || '海外远邦',
+    rulerTitle: '远邦总督',
+    persona: '敬畏大明天朝，亦精于海贸算计',
+  };
+  const ctx = buildAiWorldContext(perceivedView, { regionId });
+  const lifestyleHint = buildLifestyleDramaHint(ctx.emperor);
+
+  const missionLabels = {
+    explore: '通使探查',
+    trade: '开市互市',
+    ally: '结好盟约',
+    pressure: '耀武施压',
+  };
+  const mLabel = missionLabels[missionKind] || '御笔远交';
+
+  if (typeof agent === 'function') {
+    try {
+      const system = [
+        `你是《天命·山河》的「坤舆四海万国司」。天子自紫禁城向【${profile.name}】（代表人物：${profile.rulerTitle}，${profile.persona}）发出外交国书/使团（方式：${mLabel}）。`,
+        cleanPrompt ? `皇帝亲笔国书/意图：「${cleanPrompt}」` : '',
+        lifestyleHint ? `天子当前宫廷状态参考：${lifestyleHint}` : '',
+        '请以极其生动的明代《坤舆万国全图》历史视角，演绎远邦回应、实得收益/风波与一条可选的全球暗线伏笔。全中文，严禁英文术语！',
+        '严格返回纯 JSON（不要 Markdown）：',
+        '{"headline":"8~18字外交回响标题","narrative":"70~180字生动描写","outcomeTier":"万国来朝|通商利市|不卑不亢|暗潮涌动","attitudeDelta":-20..25,"contactLevel":"heard|embassy|trade|ally|hostile","tradeActive":true|false,"silverDelta":-80000..160000,"courtReaction":{"speaker":"代表人物","title":"头衔","line":"30~75字回话"},"effectsSummary":["..."],"foreshadowTitle":"可选暗线伏笔短名或null","foreshadowSummary":"可选伏笔简述或null"}',
+      ]
+        .filter(Boolean)
+        .join('\n');
+
+      const response = await agent({
+        id: `${gameId}:kunyu-diplomacy:${regionId}`,
+        system,
+        prompt: JSON.stringify({
+          regionId,
+          profile,
+          missionKind,
+          emperorDecree: cleanPrompt,
+          digest: ctx.digest,
+          focusedWorldNode: ctx.worldState.focusedWorldNode,
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (parsed && typeof parsed.narrative === 'string' && parsed.narrative.trim().length >= 16) {
+        acceptAgent?.(response);
+        const attDelta = clamp(Math.round(Number(parsed.attitudeDelta) || 8), -25, 25);
+        const silverDelta = clamp(Math.round(Number(parsed.silverDelta) || 0), -80000, 160000);
+        const validLevels = ['unknown', 'heard', 'embassy', 'trade', 'hostile', 'ally'];
+        const contactLevel = validLevels.includes(parsed.contactLevel) ? parsed.contactLevel : 'embassy';
+        const tradeActive = Boolean(parsed.tradeActive);
+        const effectsSummary = Array.isArray(parsed.effectsSummary)
+          ? parsed.effectsSummary.map(s => String(s).trim()).filter(Boolean).slice(0, 5)
+          : [`${profile.name}态度 ${attDelta > 0 ? '+' : ''}${attDelta}`];
+
+        return {
+          regionId,
+          regionName: profile.name,
+          missionKind,
+          attitudeDelta: attDelta,
+          contactLevel,
+          tradeActive,
+          silverDelta,
+          outcome: {
+            kind: 'diplomacy',
+            decreeText: cleanPrompt || `${mLabel} · ${profile.name}`,
+            outcomeTier: String(parsed.outcomeTier || '万国来朝').slice(0, 16),
+            headline: String(parsed.headline || `${profile.name}遣使奉表回应天朝`).trim().slice(0, 60),
+            narrative: parsed.narrative.trim().slice(0, 420),
+            effectsSummary: effectsSummary.join(' · '),
+            courtReaction: parsed.courtReaction || {
+              speaker: profile.rulerTitle,
+              title: profile.name,
+              line: '天朝远德泽被四海，敝邦敢不谨遵国书！',
+            },
+            source: 'llm',
+          },
+          foreshadow:
+            parsed.foreshadowTitle && parsed.foreshadowSummary
+              ? {
+                  title: String(parsed.foreshadowTitle).trim().slice(0, 28),
+                  sourceVenue: `坤舆 · ${profile.name}`,
+                  seedSummary: String(parsed.foreshadowSummary).trim().slice(0, 120),
+                  ownerName: profile.rulerTitle,
+                  dueInDays: 2,
+                  severity: 'high',
+                }
+              : null,
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to offline global diplomacy synthesizer
+    }
+  }
+
+  const rng = new SeededRng(perceivedView?.meta?.seed ?? 20261225).fork(
+    `kunyu:${perceivedView?.meta?.turn || 1}:${regionId}:${missionKind}:${cleanPrompt.slice(0, 16)}`
+  );
+
+  let attitudeDelta = 10;
+  let contactLevel = 'embassy';
+  let tradeActive = false;
+  let silverDelta = 0;
+  let outcomeTier = '万国来朝';
+  let headline = '';
+  let narrative = '';
+  let reactionLine = '';
+  let foreshadow = null;
+
+  if (missionKind === 'trade' || /商|银|丝|瓷|茶|货|贸易|互市/.test(cleanPrompt)) {
+    attitudeDelta = rng.nextInt(10, 18);
+    contactLevel = 'trade';
+    tradeActive = true;
+    silverDelta = regionId === 'luzon' || regionId === 'americas' ? 115000 : regionId === 'japan' || regionId === 'holland' ? 85000 : 65000;
+    outcomeTier = '通商利市';
+    headline = `${profile.name}欣然开市，大帆船番银驶向月港！`;
+    narrative = `大明国书乘季风抵至${profile.name}！${profile.rulerTitle}见天朝准予丝绸、景德瓷与武夷茶互市，喜出望外，立遣满载白银与奇器的商船护送回航，太仓商路顿开！${cleanPrompt ? `（回应圣谕：「${cleanPrompt.slice(0, 26)}」）` : ''}`;
+    reactionLine = '愿与大明皇帝永保商航！下季季风一到，双倍番银即刻起航！';
+  } else if (missionKind === 'ally' || /盟|联|夹击|助|聘|火炮|历/.test(cleanPrompt)) {
+    attitudeDelta = rng.nextInt(14, 22);
+    contactLevel = 'ally';
+    tradeActive = true;
+    silverDelta = regionId === 'india' || regionId === 'papal_rome' ? -35000 : 40000;
+    outcomeTier = '万国来朝';
+    headline = `${profile.name}与大明结定远洋盟约，西学奇器渐入神州！`;
+    narrative = `天子「${cleanPrompt || '协和万邦、互通有无'}」国书令${profile.name}朝野动容！${profile.rulerTitle}特奉上精铜星盘、火炮图谱与方物重礼，誓与大明互为声援、牵制四方海寇与强敌！`;
+    reactionLine = '天朝既有万里气魄，敝邦愿派巧匠随使赴京效力！';
+    foreshadow = {
+      title: `${profile.name}远洋特使抵港`,
+      sourceVenue: `坤舆 · ${profile.name}`,
+      seedSummary: `${profile.name}已答应遣使携带珍奇火器图谱或白银航海赴华，不日将抵月港引发朝野激辩。`,
+      ownerName: profile.rulerTitle,
+      dueInDays: 2,
+      severity: 'medium',
+    };
+  } else if (missionKind === 'pressure' || /压|打|舰|炮|战|罚|逐|威/.test(cleanPrompt)) {
+    attitudeDelta = rng.nextInt(-18, -8);
+    contactLevel = attitudeDelta <= -14 ? 'hostile' : 'heard';
+    silverDelta = rng.chance(0.55) ? 75000 : 0;
+    outcomeTier = '暗潮涌动';
+    headline = `大明耀武${profile.name}，远邦震栗亦暗生戒备！`;
+    narrative = `天朝严旨「${cleanPrompt || '谨守航界、勿扰东海商旅'}」传抵${profile.name}！${profile.rulerTitle}虽惊惧大明天威、${silverDelta > 0 ? '连夜缴纳罚银赔礼，' : '口头收敛锋芒，'}然暗地里亦加紧修筑炮台、拉拢他国舰队以待变局。`;
+    reactionLine = '我等暂退三舍……但大洋辽阔，来日方长，请皇帝好自为之！';
+    foreshadow = {
+      title: `${profile.name}暗聚战船图谋报复`,
+      sourceVenue: `坤舆 · ${profile.name}`,
+      seedSummary: `受天朝施压后，${profile.name}暗中整备舰队并试探东南海防，数日后或有海上急报。`,
+      ownerName: profile.rulerTitle,
+      dueInDays: 2,
+      severity: 'high',
+    };
+  } else {
+    attitudeDelta = rng.nextInt(6, 12);
+    contactLevel = 'embassy';
+    silverDelta = 25000;
+    outcomeTier = '万国来朝';
+    headline = `使臣踏波抵${profile.name}，绘回《坤舆新图》与风物方志！`;
+    narrative = `奉天子命远航探查${profile.name}，${profile.rulerTitle}以礼相待，细叙当地物产、银矿盛衰与诸国虚实！使团带回奇珍样品并略献贡银，自此${profile.name}彻底纳入大明坤舆视野。`;
+    reactionLine = '早闻东土中华礼乐昌明，今日得见天朝仪仗，果名不虚传！';
+  }
+
+  const effectsList = [
+    `${profile.name}态度 ${attitudeDelta > 0 ? '+' : ''}${attitudeDelta}`,
+    silverDelta > 0 ? `太仓进项 +${(silverDelta / 10000).toFixed(1)}万两` : silverDelta < 0 ? `赏赐使费 ${(silverDelta / 10000).toFixed(1)}万两` : '',
+    tradeActive ? '已开通远洋互市' : '',
+  ].filter(Boolean);
+
+  return {
+    regionId,
+    regionName: profile.name,
+    missionKind,
+    attitudeDelta,
+    contactLevel,
+    tradeActive,
+    silverDelta,
+    outcome: {
+      kind: 'diplomacy',
+      decreeText: cleanPrompt || `${mLabel} · ${profile.name}`,
+      outcomeTier,
+      headline,
+      narrative,
+      effectsSummary: effectsList.join(' · '),
+      courtReaction: {
+        speaker: profile.rulerTitle,
+        title: profile.name,
+        line: reactionLine,
+      },
+      source: 'offline_kunyu',
+    },
+    foreshadow,
+    source: 'offline_kunyu',
+  };
+}
+
+/**
+ * Generates a vivid AI-flavored court/harem backlash/commentary outcome when the Emperor skips court
+ * to indulge in the harem, gardens, archery grounds, or night markets!
+ */
+export function buildIndulgeOutcome(destination, emperorSummary, perceivedView) {
+  const absent = (emperorSummary?.absentCourtStreak || 0) + 1;
+  const harem = destination === 'harem' ? (emperorSummary?.haremDaysStreak || 0) + 1 : emperorSummary?.haremDaysStreak || 0;
+  const cal = perceivedView?.calendar || {};
+  const grandSecName =
+    Object.values(perceivedView?.courtView?.ministers || {}).find(m => m.officeId === 'grand_secretary')?.name ||
+    '内阁首辅';
+  const eunuchName =
+    Object.values(perceivedView?.courtView?.ministers || {}).find(m => m.officeId === 'ceremonial_eunuch')?.name ||
+    '司礼监掌印';
+
+  if (destination === 'harem') {
+    return {
+      kind: 'lifestyle',
+      decreeText: '今日罢朝 · 径入后宫',
+      outcomeTier: absent >= 3 ? '春宵苦短' : '偷得浮生',
+      headline: absent >= 3 ? `连罢早朝 ${absent} 日！六宫恩浓而前朝议论沸腾` : '「从此君王不早朝？」——径幸椒房温柔乡',
+      narrative:
+        absent >= 3
+          ? `奉天门文武百官在寒风中空候两刻钟，闻传「今日免朝」，东林御史红着眼眶联名起草《恳请御朝疏》！与此同时，司礼监·${eunuchName}笑眯眯接过奏折箱代拟票批，而深宫锦帐内却暖香袭人……`
+          : `陛下挥手传免早朝，一身常服径赴坤宁/西宫赏雪听曲，劳心疲惫一扫而空！外朝${grandSecName}摇头长叹，后宫却传来笑语盈盈（连入后宫 ${harem} 日）。`,
+      effectsSummary: `劳心 -12 · 龙体 +4 · 罢朝 ${absent} 日 · 后宫眷恋 ${harem} 日`,
+      courtReaction: {
+        speaker: eunuchName,
+        title: '司礼监掌印',
+        line:
+          absent >= 3
+            ? '皇爷放心歇着，前朝那些唠叨折子奴婢替您先收着，天塌不下来！'
+            : '老奴已传旨百官各回部院办事，今夜六宫灯火绝不敢误了皇爷清兴。',
+      },
+      source: 'offline_lifestyle',
+    };
+  }
+  return {
+    kind: 'lifestyle',
+    decreeText: '今日罢朝 · 随性逸游',
+    outcomeTier: '逍遥圣君',
+    headline: `天子罢朝一日游乐，${cal.dynastyName || '大明'}市井津津乐道`,
+    narrative: `陛下暂抛堆积如山的红本奏折，换下衮服潇洒逍遥去也！朝堂清流虽啧有烦言，帝心却难得豁然开朗（已罢朝 ${absent} 日）。`,
+    effectsSummary: `劳心 -12 · 龙体 +3 · 罢朝 ${absent} 日`,
+    courtReaction: {
+      speaker: grandSecName,
+      title: '内阁首辅',
+      line: '臣不敢苛责圣上劳逸相济，只望皇爷玩兴既尽，仍以九边社稷为重！',
+    },
+    source: 'offline_lifestyle',
+  };
+}
+
+/**
+ * Imperial Examination Champion Generator (`generateImperialExamCandidate`)
+ * Powers `HOLD_IMPERIAL_EXAM` -> `RECRUIT_EXAM_MINISTER`.
+ */
+const EXAM_CANDIDATE_POOL = Object.freeze([
+  {
+    name: '陈子龙',
+    focus: 'military',
+    factionId: 'imperial_loyalist',
+    governance: 84,
+    loyalty: 88,
+    integrity: 90,
+    ambition: 42,
+    prestige: 76,
+    specialty: '海防兵策·经世诗文',
+    examEssay: '策论直指「以东南番银铸红夷火器、以实学整饬九边卫所」，笔锋凛然，主考拍案叹绝！',
+  },
+  {
+    name: '黄宗羲',
+    focus: 'fiscal',
+    factionId: 'qingliu',
+    governance: 89,
+    loyalty: 79,
+    integrity: 93,
+    ambition: 36,
+    prestige: 80,
+    specialty: '赋役清丈·史学大儒',
+    examEssay: '策论力陈「天下之大害惟君私之，必均田清丈、省宗藩冗禄而后太仓可盈」，言辞峭直振聋发聩！',
+  },
+  {
+    name: '顾炎武',
+    focus: 'integrity',
+    factionId: 'imperial_loyalist',
+    governance: 91,
+    loyalty: 86,
+    integrity: 94,
+    ambition: 32,
+    prestige: 82,
+    specialty: '郡县考成·舆地实学',
+    examEssay: '策论倡导「天下兴亡匹夫有责」，详考十三省漕道险隘与矿盐利弊，诚经国干才！',
+  },
+  {
+    name: '宋应星',
+    focus: 'fiscal',
+    factionId: 'imperial_loyalist',
+    governance: 86,
+    loyalty: 85,
+    integrity: 88,
+    ambition: 28,
+    prestige: 74,
+    specialty: '格物火器·水利农工',
+    examEssay: '策论弃八股空谈而献「水车水利、冶铁铸炮与火药配比」实录，满堂词臣皆惊叹奇才！',
+  },
+  {
+    name: '史可法',
+    focus: 'military',
+    factionId: 'qingliu',
+    governance: 82,
+    loyalty: 95,
+    integrity: 93,
+    ambition: 26,
+    prestige: 78,
+    specialty: '忠肝铁骨·督师安民',
+    examEssay: '策论恳切痛陈「恤民心以固根本、严军纪以安江北」，忠义之气透纸而出！',
+  },
+  {
+    name: '张煌言',
+    focus: 'military',
+    factionId: 'military_nobles',
+    governance: 80,
+    loyalty: 92,
+    integrity: 89,
+    ambition: 45,
+    prestige: 73,
+    specialty: '舟师海战·辽东奇谋',
+    examEssay: '策论独辟蹊径议「联合舟师扼守辽东海道、绝敌后勤」，极具奇袭兵家气象！',
+  },
+  {
+    name: '孙承宗',
+    focus: 'integrity',
+    factionId: 'imperial_loyalist',
+    governance: 90,
+    loyalty: 90,
+    integrity: 87,
+    ambition: 38,
+    prestige: 83,
+    specialty: '关宁筑城·统筹全局',
+    examEssay: '策论纵论「筑城屯田、稳扎稳打五年定辽」，气象宏阔，堪称宰辅之器！',
+  },
+]);
+
+export async function generateImperialExamCandidate(
+  { focus = 'any', existingNames = [], perceivedView, gameId = 'local' } = {},
+  agent = null,
+  acceptAgent = null
+) {
+  const ctx = buildAiWorldContext(perceivedView);
+  const takenSet = new Set(existingNames || []);
+
+  if (typeof agent === 'function') {
+    try {
+      const system = [
+        '你是《天命·山河》的「文华殿殿试主考」。天子诏开恩科抡才，请从天下寒士中拟出 1 位极具明代历史气韵、绝不与现有重臣重名的今科状元，并附殿试对策精华与榜眼探花短评。全中文，严禁英文术语！',
+        '严格返回纯 JSON（不要 Markdown）：',
+        '{"name":"2~3字古雅姓名","factionId":"qingliu|imperial_loyalist|military_nobles|consort_kin","governance":68..93,"loyalty":72..94,"integrity":65..95,"ambition":24..60,"prestige":64..85,"specialty":"4~10字专长","examEssay":"40~100字对策精华","otherRanksNote":"20~55字榜眼探花侧评"}',
+      ].join('\n');
+      const response = await agent({
+        id: `${gameId}:imperial-exam`,
+        system,
+        prompt: JSON.stringify({
+          focus,
+          era: ctx.digest.era,
+          arrearsReported: ctx.digest.arrearsReported,
+          avoidNames: [...takenSet].slice(0, 20),
+        }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (parsed && typeof parsed.name === 'string' && parsed.name.trim().length >= 2 && !takenSet.has(parsed.name.trim())) {
+        acceptAgent?.(response);
+        const validFactions = ['qingliu', 'imperial_loyalist', 'military_nobles', 'consort_kin'];
+        return {
+          name: parsed.name.trim().slice(0, 10),
+          factionId: validFactions.includes(parsed.factionId) ? parsed.factionId : 'imperial_loyalist',
+          governance: clamp(Math.round(Number(parsed.governance) || 82), 65, 94),
+          loyalty: clamp(Math.round(Number(parsed.loyalty) || 84), 60, 95),
+          integrity: clamp(Math.round(Number(parsed.integrity) || 85), 55, 95),
+          ambition: clamp(Math.round(Number(parsed.ambition) || 35), 20, 75),
+          prestige: clamp(Math.round(Number(parsed.prestige) || 72), 55, 90),
+          specialty: String(parsed.specialty || '经世实学').trim().slice(0, 24),
+          examEssay: String(parsed.examEssay || '对策切中时弊，条理分明。').trim().slice(0, 160),
+          otherRanksNote: String(parsed.otherRanksNote || '榜眼探花亦俱系一时俊彦，已分派翰林历练。').trim().slice(0, 90),
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to classical candidate pool
+    }
+  }
+
+  const rng = new SeededRng(perceivedView?.meta?.seed ?? 20261225).fork(
+    `exam:t${perceivedView?.meta?.turn || 1}:${existingNames.length}:${focus}`
+  );
+  let pool = EXAM_CANDIDATE_POOL.filter(c => !takenSet.has(c.name));
+  if (focus && focus !== 'any') {
+    const fMatches = pool.filter(c => c.focus === focus);
+    if (fMatches.length > 0) pool = fMatches;
+  }
+  const picked =
+    pool.length > 0
+      ? rng.pick(pool)
+      : {
+          name: `沈秉策${existingNames.length + 1}`,
+          factionId: 'imperial_loyalist',
+          governance: rng.nextInt(76, 89),
+          loyalty: rng.nextInt(78, 92),
+          integrity: rng.nextInt(78, 94),
+          ambition: rng.nextInt(25, 48),
+          prestige: rng.nextInt(68, 82),
+          specialty: '钱谷兵农·经世致用',
+          examEssay: '策论纵横开阖，直陈裁抑冗费、振刷考成与安抚九边三策，切中时弊！',
+        };
+
+  return {
+    ...picked,
+    otherRanksNote: '榜眼、探花亦已赐同进士出身，入翰林院编修储才以备大用。',
+    source: 'offline_exam',
+  };
+}
+
+/**
+ * Imperial Harem Selection Candidate Generator (`generateHaremSelectionCandidate`)
+ * Powers `HOLD_HAREM_SELECTION` -> `INDUCT_CONSORT`.
+ */
+const HAREM_CANDIDATE_POOL = Object.freeze([
+  {
+    name: '陈圆圆',
+    rankTitle: '才人',
+    clanName: '苏松名门',
+    favor: 64,
+    health: 84,
+    scheming: 44,
+    personality: '绝色善歌·柔婉聪慧',
+    secretNote: '出身江南梨园名门，妙音惊艳宫阙，然暗中颇受江南商绅托请关照。',
+    preference: 'grace',
+  },
+  {
+    name: '柳如是',
+    rankTitle: '贵人',
+    clanName: '吴江寒门',
+    favor: 60,
+    health: 86,
+    scheming: 56,
+    personality: '诗画冠世·刚烈知兵',
+    secretNote: '胸藏古今策论与文人清流人脉，可助天子暗察江南东林动向。',
+    preference: 'wit',
+  },
+  {
+    name: '李香君',
+    rankTitle: '选侍',
+    clanName: '秦淮清流',
+    favor: 58,
+    health: 82,
+    scheming: 42,
+    personality: '傲骨铮铮·忠贞明理',
+    secretNote: '虽出身微贱却疾恶如仇，敢于在御前直言讽刺奸佞权臣。',
+    preference: 'wit',
+  },
+  {
+    name: '陆令仪',
+    rankTitle: '嫔',
+    clanName: '畿辅勋戚',
+    favor: 62,
+    health: 88,
+    scheming: 52,
+    personality: '雍容端丽·精于理家',
+    secretNote: '娘家与京畿旧勋往来密切，若善加笼络可稳固外朝勋戚向背。',
+    preference: 'clan',
+  },
+  {
+    name: '沈青蘅',
+    rankTitle: '贵人',
+    clanName: '杭州书香',
+    favor: 66,
+    health: 85,
+    scheming: 34,
+    personality: '温婉娴雅·擅调香煮茗',
+    secretNote: '最擅疏解君王批折劳心之苦，与中宫和睦相处不争锋芒。',
+    preference: 'grace',
+  },
+  {
+    name: '董小宛',
+    rankTitle: '才人',
+    clanName: '如皋清门',
+    favor: 63,
+    health: 80,
+    scheming: 36,
+    personality: '蕙质兰心·精烹御膳',
+    secretNote: '巧手善制江南药膳参汤，常侍夜读以调养天子圣躬。',
+    preference: 'grace',
+  },
+]);
+
+export async function generateHaremSelectionCandidate(
+  { preference = 'any', existingNames = [], perceivedView, gameId = 'local' } = {},
+  agent = null,
+  acceptAgent = null
+) {
+  const ctx = buildAiWorldContext(perceivedView);
+  const takenSet = new Set(existingNames || []);
+
+  if (typeof agent === 'function') {
+    try {
+      const system = [
+        '你是《天命·山河》的「司礼监选妃录」。天子钦点选秀，请遴选 1 位绝不与现有六宫重名、极富宋明古韵与性格反差的佳人入宫（纯中文，严禁英文术语）。',
+        '严格返回纯 JSON（不要 Markdown）：',
+        '{"name":"2~3字典雅姓名","rankTitle":"才人|选侍|贵人|嫔","clanName":"4字内娘家门第","favor":52..72,"health":76..92,"scheming":28..64,"personality":"8~14字性情标签","secretNote":"30~75字暗藏身世与前朝联动伏笔"}',
+      ].join('\n');
+      const response = await agent({
+        id: `${gameId}:harem-selection`,
+        system,
+        prompt: JSON.stringify({ preference, era: ctx.digest.era, avoidNames: [...takenSet].slice(0, 16) }),
+      });
+      const parsed = extractJsonObject(response?.text);
+      if (parsed && typeof parsed.name === 'string' && parsed.name.trim().length >= 2 && !takenSet.has(parsed.name.trim())) {
+        acceptAgent?.(response);
+        return {
+          name: parsed.name.trim().slice(0, 10),
+          rankTitle: ['才人', '选侍', '贵人', '嫔'].includes(parsed.rankTitle) ? parsed.rankTitle : '才人',
+          clanName: String(parsed.clanName || '寒素清门').trim().slice(0, 12),
+          favor: clamp(Math.round(Number(parsed.favor) || 60), 40, 80),
+          health: clamp(Math.round(Number(parsed.health) || 84), 60, 95),
+          scheming: clamp(Math.round(Number(parsed.scheming) || 40), 20, 75),
+          personality: String(parsed.personality || '温婉灵秀').trim().slice(0, 24),
+          secretNote: String(parsed.secretNote || '初入宫阙，仪态端方。').trim().slice(0, 120),
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to offline pool
+    }
+  }
+
+  const rng = new SeededRng(perceivedView?.meta?.seed ?? 20261225).fork(
+    `select_consort:t${perceivedView?.meta?.turn || 1}:${existingNames.length}:${preference}`
+  );
+  let pool = HAREM_CANDIDATE_POOL.filter(c => !takenSet.has(c.name));
+  if (preference && preference !== 'any') {
+    const pMatches = pool.filter(c => c.preference === preference);
+    if (pMatches.length > 0) pool = pMatches;
+  }
+  const picked =
+    pool.length > 0
+      ? rng.pick(pool)
+      : {
+          name: `顾映雪`,
+          rankTitle: '才人',
+          clanName: '金陵书香',
+          favor: 62,
+          health: 86,
+          scheming: 38,
+          personality: '冰雪聪明·工于丹青',
+          secretNote: '久慕宫廷礼乐，初入禁苑静候圣裁。',
+        };
+
+  return {
+    ...picked,
+    source: 'offline_selection',
+  };
+}
+
+/**
+ * Optional AI Historian Polish for Temple Title & Posthumous Verdict (`polishTempleVerdictComment`)
+ */
+export async function polishTempleVerdictComment(verdict, perceivedView, agent = null, acceptAgent = null) {
+  if (typeof agent !== 'function' || !verdict) return verdict?.historianVerdict || '';
+  try {
+    const ctx = buildAiWorldContext(perceivedView);
+    const system =
+      '你是《明史》修撰太史公。根据规则评定出的真实庙号、谥号与在位实绩，撰写一段兼具春秋笔法、大气沉郁的《史臣曰》总评（50~110字，纯中文严禁英文术语，不可捏造数据）。严格返回纯 JSON：{"commentary":"史臣曰：..."}';
+    const response = await agent({
+      id: `local:temple-verdict`,
+      system,
+      prompt: JSON.stringify({
+        fullTitle: verdict.fullTitle,
+        score: verdict.score,
+        grade: verdict.grade,
+        meritTags: verdict.meritTags,
+        metrics: verdict.metrics,
+        emperorPersona: ctx.emperor.personaTitle,
+      }),
+    });
+    const parsed = extractJsonObject(response?.text);
+    if (parsed && typeof parsed.commentary === 'string' && parsed.commentary.trim().length >= 16) {
+      acceptAgent?.(response);
+      return parsed.commentary.trim().slice(0, 260);
+    }
+  } catch {
+    // Keep deterministic verdict commentary
+  }
+  return verdict.historianVerdict || '';
 }
