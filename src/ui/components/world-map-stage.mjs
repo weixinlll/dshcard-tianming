@@ -44,16 +44,166 @@ const WMS_ROUTE_META = Object.freeze({
 });
 
 const WMS_SPHERE_META = Object.freeze({
-  ming: Object.freeze({ label: '大明朝贡圈', short: '大明', color: '#A8261C', gradId: 'wms-sp-ming' }),
-  spain: Object.freeze({ label: '泰西葡西', short: '葡西', color: '#C08B22', gradId: 'wms-sp-spain' }),
-  holland: Object.freeze({ label: '红毛东印度', short: '红毛', color: '#C25F22', gradId: 'wms-sp-holland' }),
-  ottoman: Object.freeze({ label: '奥斯曼诸邦', short: '奥斯曼', color: '#1F6C5D', gradId: 'wms-sp-ottoman' }),
-  safavid: Object.freeze({ label: '波斯丝路', short: '波斯', color: '#6E4C85', gradId: 'wms-sp-safavid' }),
-  mughal: Object.freeze({ label: '天竺莫卧儿', short: '莫卧儿', color: '#3E7A48', gradId: 'wms-sp-mughal' }),
-  tokugawa: Object.freeze({ label: '德川幕府', short: '幕府', color: '#3F5A7B', gradId: 'wms-sp-tokugawa' }),
-  europe_north: Object.freeze({ label: '罗刹泰西', short: '泰西', color: '#5E554B', gradId: 'wms-sp-north' }),
-  independent: Object.freeze({ label: '自主外邦', short: '自主', color: '#7A6B52', gradId: 'wms-sp-north' }),
+  ming: Object.freeze({ label: '大明直辖', short: '大明', color: '#B52016', border: '#7C110B', gradId: 'wms-sp-ming' }),
+  spain: Object.freeze({ label: '泰西葡西', short: '葡西', color: '#C98912', border: '#875706', gradId: 'wms-sp-spain' }),
+  holland: Object.freeze({ label: '红毛东印度', short: '红毛', color: '#D25C16', border: '#8A3608', gradId: 'wms-sp-holland' }),
+  ottoman: Object.freeze({ label: '奥斯曼', short: '奥斯曼', color: '#147A5E', border: '#0B4D3B', gradId: 'wms-sp-ottoman' }),
+  safavid: Object.freeze({ label: '萨菲波斯', short: '波斯', color: '#753E96', border: '#4A2264', gradId: 'wms-sp-safavid' }),
+  mughal: Object.freeze({ label: '莫卧儿', short: '莫卧儿', color: '#2B803B', border: '#1A5224', gradId: 'wms-sp-mughal' }),
+  tokugawa: Object.freeze({ label: '德川幕府', short: '幕府', color: '#235698', border: '#133461', gradId: 'wms-sp-tokugawa' }),
+  europe_north: Object.freeze({ label: '罗刹泰西', short: '泰西', color: '#4B5E75', border: '#2D3A4A', gradId: 'wms-sp-north' }),
+  independent: Object.freeze({ label: '自主外邦', short: '自主', color: '#7A6B52', border: '#4D4230', gradId: 'wms-sp-north' }),
 });
+
+// Real geographic (lon, lat) political territory polygons for crisp EU4 / antique atlas sphere rendering
+const WMS_TERRITORY_POLYGONS = Object.freeze({
+  ming_core: Object.freeze({
+    labelPos: [108.5, 33.2],
+    labelSize: 16,
+    rings: [
+      [[96, 40.5], [104, 41.5], [113, 42], [120, 42.2], [124.2, 41.4], [123.5, 39.2], [121.6, 39.0], [119.5, 39.8], [118.2, 38.2], [122.4, 37.2], [120.2, 35.0], [121.9, 31.2], [121.8, 28.5], [119.5, 25.4], [115.6, 22.6], [110.2, 20.1], [107.8, 21.5], [103.5, 22.8], [98.2, 24.4], [99.4, 29.8], [101.6, 34.4], [96, 38.0]],
+    ],
+  }),
+  joseon: Object.freeze({
+    labelPos: [127.6, 37.6],
+    rings: [[[124.4, 40.2], [127.2, 41.6], [130.3, 42.3], [129.4, 38.4], [129.2, 35.1], [126.5, 34.5], [126.1, 37.4], [125.0, 38.4]]],
+  }),
+  japan: Object.freeze({
+    labelPos: [138.8, 36.2],
+    rings: [
+      [[130.0, 31.2], [131.6, 32.0], [132.0, 34.0], [136.0, 34.0], [139.8, 35.2], [141.6, 38.4], [141.4, 41.2], [139.8, 40.4], [138.6, 37.4], [135.4, 35.8], [131.0, 34.3], [129.6, 32.6]],
+      [[140.2, 41.8], [143.4, 42.2], [145.6, 43.8], [143.2, 44.6], [141.5, 45.4], [140.1, 43.2]],
+    ],
+  }),
+  ryukyu: Object.freeze({
+    labelPos: [128.0, 26.2],
+    rings: [[[125.8, 24.4], [128.5, 25.8], [130.2, 28.0], [129.0, 28.6], [126.8, 26.6], [124.8, 25.0]]],
+  }),
+  taiwan: Object.freeze({
+    labelPos: [121.0, 23.7],
+    rings: [[[120.2, 22.0], [121.2, 22.3], [122.0, 24.9], [121.5, 25.3], [120.4, 24.1], [120.0, 22.8]]],
+  }),
+  annam: Object.freeze({
+    labelPos: [106.2, 16.5],
+    rings: [[[103.4, 22.6], [107.6, 21.5], [106.6, 18.8], [109.2, 13.6], [108.8, 10.6], [105.2, 8.8], [104.5, 11.4], [106.4, 15.2], [104.2, 19.6]]],
+  }),
+  luzon: Object.freeze({
+    labelPos: [122.0, 14.8],
+    rings: [
+      [[119.8, 14.2], [121.0, 12.8], [124.2, 12.8], [122.5, 18.4], [120.4, 18.5], [119.8, 16.2]],
+      [[122.0, 6.8], [126.2, 7.2], [126.0, 10.6], [123.2, 10.8], [122.0, 8.6]],
+    ],
+  }),
+  siam: Object.freeze({
+    labelPos: [100.8, 15.2],
+    rings: [[[98.0, 19.8], [103.6, 19.4], [105.0, 14.8], [102.6, 12.0], [100.4, 13.4], [99.4, 9.2], [98.4, 13.0]]],
+  }),
+  malacca: Object.freeze({
+    labelPos: [102.2, 3.8],
+    rings: [[[99.8, 6.8], [102.6, 6.2], [104.2, 1.4], [102.0, 2.2], [100.2, 4.6]]],
+  }),
+  java: Object.freeze({
+    labelPos: [110.2, -7.2],
+    rings: [
+      [[105.2, -6.2], [114.4, -7.8], [114.2, -8.8], [105.4, -7.0]],
+      [[95.5, 5.4], [100.0, 3.2], [105.6, -5.6], [103.6, -5.8], [97.8, 1.2]],
+    ],
+  }),
+  spice_islands: Object.freeze({
+    labelPos: [124.0, -1.5],
+    rings: [[[119.0, -5.2], [126.5, -5.5], [130.4, -2.5], [128.4, 2.2], [121.2, 1.4], [118.8, -1.8]]],
+  }),
+  australia: Object.freeze({
+    labelPos: [133.0, -24.0],
+    rings: [[[114.0, -22.0], [129.0, -13.0], [143.0, -12.0], [152.5, -26.0], [148.0, -37.5], [132.0, -32.0], [115.0, -34.0]]],
+  }),
+  india: Object.freeze({
+    labelPos: [78.5, 22.0],
+    rings: [[[68.0, 24.0], [74.5, 32.5], [81.0, 29.5], [88.5, 26.5], [89.0, 21.8], [80.4, 13.0], [77.5, 8.2], [73.0, 15.6], [69.4, 22.4]]],
+  }),
+  ceylon: Object.freeze({
+    labelPos: [80.7, 7.8],
+    rings: [[[79.8, 9.8], [81.8, 8.2], [81.2, 6.0], [79.8, 6.6]]],
+  }),
+  samarkand: Object.freeze({
+    labelPos: [66.5, 41.5],
+    rings: [[[56.5, 43.5], [68.0, 46.5], [77.5, 44.0], [74.0, 37.2], [62.0, 36.2], [55.5, 39.2]]],
+  }),
+  persia: Object.freeze({
+    labelPos: [53.8, 32.5],
+    rings: [[[45.0, 38.8], [54.0, 37.8], [61.5, 35.5], [61.8, 25.4], [56.2, 26.8], [48.6, 30.2], [45.2, 34.4]]],
+  }),
+  arabia: Object.freeze({
+    labelPos: [45.5, 22.5],
+    rings: [[[35.5, 29.5], [47.5, 30.0], [59.5, 22.4], [54.0, 16.5], [43.4, 12.6], [39.0, 21.5]]],
+  }),
+  ottoman: Object.freeze({
+    labelPos: [32.5, 38.8],
+    rings: [[[19.5, 44.5], [29.0, 44.0], [41.5, 41.2], [43.5, 36.5], [36.2, 31.5], [31.5, 29.5], [25.0, 31.5], [27.0, 36.8], [22.0, 37.5]]],
+  }),
+  east_africa: Object.freeze({
+    labelPos: [42.0, 2.0],
+    rings: [[[35.0, 11.5], [51.0, 11.5], [46.5, 2.0], [40.5, -11.5], [34.5, -10.5], [34.5, 3.0]]],
+  }),
+  cape_good_hope: Object.freeze({
+    labelPos: [24.0, -29.0],
+    rings: [[[16.2, -23.0], [32.5, -23.0], [30.5, -31.5], [19.8, -34.8], [16.8, -30.5]]],
+  }),
+  russia: Object.freeze({
+    labelPos: [58.0, 58.0],
+    rings: [[[30.0, 60.0], [65.0, 66.5], [102.0, 66.0], [98.0, 52.0], [60.0, 51.0], [33.0, 50.0]]],
+  }),
+  spain: Object.freeze({
+    labelPos: [-4.0, 40.0],
+    rings: [[[-9.2, 43.2], [-1.8, 43.4], [3.2, 42.2], [-0.4, 37.8], [-5.6, 36.0], [-9.2, 37.0]]],
+  }),
+  holland: Object.freeze({
+    labelPos: [5.4, 52.3],
+    rings: [[[3.4, 51.2], [6.8, 53.5], [7.2, 51.0], [4.2, 50.5]]],
+  }),
+  france: Object.freeze({
+    labelPos: [2.2, 46.8],
+    rings: [[[-4.5, 48.4], [2.4, 51.0], [7.8, 49.0], [7.2, 43.6], [3.0, 42.6], [-1.6, 43.4], [-2.2, 46.5]]],
+  }),
+  england: Object.freeze({
+    labelPos: [-2.2, 54.0],
+    rings: [[[-5.6, 50.2], [1.6, 51.4], [1.2, 53.2], [-2.2, 57.8], [-5.8, 58.4], [-4.8, 53.6]]],
+  }),
+  venice: Object.freeze({
+    labelPos: [12.8, 43.2],
+    rings: [[[7.8, 45.8], [13.6, 45.8], [18.4, 40.2], [15.8, 38.0], [11.2, 42.4]]],
+  }),
+  new_spain: Object.freeze({
+    labelPos: [-101.0, 22.0],
+    rings: [[[-114.5, 31.5], [-97.5, 29.0], [-97.0, 21.5], [-87.0, 21.2], [-83.5, 11.0], [-92.0, 14.5], [-105.5, 19.5], [-111.0, 27.0]]],
+  }),
+  peru: Object.freeze({
+    labelPos: [-74.5, -11.0],
+    rings: [[[-81.0, -4.5], [-74.0, -1.0], [-68.0, -10.0], [-68.5, -19.5], [-72.5, -18.0], [-79.5, -8.5]]],
+  }),
+  brazil: Object.freeze({
+    labelPos: [-48.0, -12.0],
+    rings: [[[-62.0, 1.0], [-48.5, 0.5], [-34.8, -7.2], [-39.0, -18.5], [-49.5, -26.0], [-58.5, -18.0], [-64.0, -8.0]]],
+  }),
+  north_america: Object.freeze({
+    labelPos: [-80.0, 39.0],
+    rings: [[[-96.0, 48.0], [-66.0, 47.0], [-70.0, 41.5], [-80.5, 28.5], [-92.0, 30.0], [-97.0, 38.0]]],
+  }),
+});
+
+function WMS_buildTerritorySvgPath(rings, proj) {
+  if (!rings || !proj) return '';
+  return rings
+    .map(ring => {
+      const pts = ring.map(([lon, lat]) => proj.project(lon, lat));
+      return (
+        pts
+          .map((pt, idx) => `${idx === 0 ? 'M' : 'L'} ${pt[0].toFixed(1)} ${pt[1].toFixed(1)}`)
+          .join(' ') + ' Z'
+      );
+    })
+    .join(' ');
+}
 
 const WMS_SOVEREIGNTY_LABELS = Object.freeze({
   ming_core: Object.freeze({ label: '大明皇舆', tone: 'cinnabar' }),
@@ -1694,6 +1844,13 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                     h('radialGradient', { id: 'wms-sp-mughal' }, h('stop', { offset: '0%', stopColor: '#2B823C', stopOpacity: '0.52' }), h('stop', { offset: '68%', stopColor: '#3C964E', stopOpacity: '0.28' }), h('stop', { offset: '100%', stopColor: '#2B823C', stopOpacity: '0' })),
                     h('radialGradient', { id: 'wms-sp-tokugawa' }, h('stop', { offset: '0%', stopColor: '#245494', stopOpacity: '0.54' }), h('stop', { offset: '68%', stopColor: '#3668AB', stopOpacity: '0.30' }), h('stop', { offset: '100%', stopColor: '#245494', stopOpacity: '0' })),
                     h('radialGradient', { id: 'wms-sp-north' }, h('stop', { offset: '0%', stopColor: '#485A70', stopOpacity: '0.46' }), h('stop', { offset: '68%', stopColor: '#5D7088', stopOpacity: '0.24' }), h('stop', { offset: '100%', stopColor: '#485A70', stopOpacity: '0' })),
+                    // Diagonal hatch pattern for Ming Vassals (大明藩属 — instantly distinct from solid 大明直辖 & rival powers!)
+                    h(
+                      'pattern',
+                      { id: 'wms-vassal-ming', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
+                      h('rect', { width: 7, height: 7, fill: '#B52016', fillOpacity: '0.20' }),
+                      h('line', { x1: 0, y1: 0, x2: 0, y2: 7, stroke: '#9E1B13', strokeWidth: '2.4', strokeOpacity: '0.72' })
+                    ),
                     // GPU-fast feathered Fog-of-War mask gradients (zero CPU feGaussianBlur overhead -> smooth 60fps!)
                     h(
                       'radialGradient',
@@ -1744,107 +1901,105 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                       })
                     )
                   ),
-                  // Bold Sovereign Territory & Spheres-of-Influence (`势界`) Overlay (vivid borders, distinct faction hues & clear realm plaques!)
-                  layerMode !== 'terrain' || focusNodeId
+                  // REAL GEOGRAPHIC POLITICAL TERRITORIES (`势界` Mode — clean painted countries/borders, ZERO messy circles!)
+                  layerMode === 'spheres'
+                    ? (() => {
+                        const wProj = WMP_createProjection('world', WMS_VIEW_W, WMS_VIEW_H);
+                        const invZ = Math.pow(Math.max(1, zoom), 0.65);
+                        const mingCoreGeo = WMS_TERRITORY_POLYGONS.ming_core;
+                        const mingCoreD = WMS_buildTerritorySvgPath(mingCoreGeo.rings, wProj);
+                        const mingLabelPt = wProj.project(mingCoreGeo.labelPos[0], mingCoreGeo.labelPos[1]);
+
+                        return h(
+                          'g',
+                          { key: 'wms-political-territories' },
+                          // 1. 大明本土 (Solid Vermilion Imperial Territory + crisp dark-cinnabar national border!)
+                          h('path', {
+                            d: mingCoreD,
+                            fill: '#C8281E',
+                            fillOpacity: 0.50,
+                            stroke: '#82120B',
+                            strokeWidth: 2.0 / invZ,
+                            strokeLinejoin: 'round',
+                          }),
+                          h(
+                            'text',
+                            {
+                              x: mingLabelPt[0].toFixed(1),
+                              y: mingLabelPt[1].toFixed(1),
+                              textAnchor: 'middle',
+                              fontSize: (17 / invZ).toFixed(1),
+                              fontWeight: 800,
+                              letterSpacing: (6 / invZ).toFixed(1),
+                              fill: '#660D08',
+                              stroke: 'rgba(248, 240, 224, 0.85)',
+                              strokeWidth: 3.2 / invZ,
+                              paintOrder: 'stroke',
+                              fontFamily: '"Huiwen-mincho", "Noto Serif SC", serif',
+                            },
+                            '大明'
+                          ),
+                          // 2. All Known Overseas Realms (actual country polygons colored by sphere / Ming vassal hatch!)
+                          worldNodes
+                            .filter(n => n.layer === 'world' && n.fogLevel === 'known')
+                            .map(node => {
+                              const polyDef = WMS_TERRITORY_POLYGONS[node.id];
+                              if (!polyDef) return null;
+                              const spMeta = WMS_SPHERE_META[node.sphere] || WMS_SPHERE_META.independent;
+                              const d = WMS_buildTerritorySvgPath(polyDef.rings, wProj);
+                              const isVassal = node.sovereignty === 'ming_vassal';
+                              const isProtectorate = node.sovereignty === 'ming_protectorate';
+                              const isAtWar = node.warState === 'at_war';
+                              const isFocus = focusNodeId && node.id === focusNodeId;
+                              const lblPt = wProj.project(polyDef.labelPos[0], polyDef.labelPos[1]);
+                              const showRealmText =
+                                zoom >= 1.35 ||
+                                ['japan', 'luzon', 'india', 'persia', 'ottoman', 'russia', 'spain', 'new_spain', 'peru', 'brazil', 'java', 'siam', 'arabia'].includes(
+                                  node.id
+                                );
+                              const realmText = isProtectorate
+                                ? '明护'
+                                : isVassal
+                                  ? ''
+                                  : spMeta.short;
+                              return h(
+                                'g',
+                                { key: `pol-${node.id}` },
+                                h('path', {
+                                  d,
+                                  fill: isVassal ? 'url(#wms-vassal-ming)' : isProtectorate ? '#C8281E' : spMeta.color,
+                                  fillOpacity: isVassal ? 0.94 : isFocus ? 0.72 : 0.54,
+                                  stroke: isFocus ? '#F4C95D' : isAtWar ? '#D41E14' : spMeta.border || spMeta.color,
+                                  strokeWidth: (isFocus ? 2.4 : isAtWar ? 2.2 : 1.7) / invZ,
+                                  strokeDasharray: isVassal ? `${4 / invZ} ${2 / invZ}` : isAtWar ? `${5 / invZ} ${2 / invZ}` : undefined,
+                                  strokeLinejoin: 'round',
+                                }),
+                                showRealmText && realmText
+                                  ? h(
+                                      'text',
+                                      {
+                                        x: lblPt[0].toFixed(1),
+                                        y: lblPt[1].toFixed(1),
+                                        textAnchor: 'middle',
+                                        fontSize: (9.2 / invZ).toFixed(1),
+                                        fontWeight: 700,
+                                        letterSpacing: (1.5 / invZ).toFixed(1),
+                                        fill: spMeta.border || spMeta.color,
+                                        stroke: 'rgba(248, 240, 224, 0.90)',
+                                        strokeWidth: 2.6 / invZ,
+                                        paintOrder: 'stroke',
+                                        fontFamily: '"Noto Serif SC", "Songti SC", serif',
+                                      },
+                                      realmText
+                                    )
+                                  : null
+                              );
+                            })
+                        );
+                      })()
+                    : layerMode !== 'terrain'
                     ? worldNodes.map(node => {
                         if (node.fogLevel !== 'known') return null;
-                        const isSphereLayer = layerMode === 'spheres';
-                        const isFocusedNode = focusNodeId && node.id === focusNodeId;
-                        if (isSphereLayer || (layerMode === 'terrain' && isFocusedNode)) {
-                          const spMeta = WMS_SPHERE_META[node.sphere] || WMS_SPHERE_META.independent;
-                          const baseR = node.layer === 'china' ? 46 : node.sovereignty === 'ming_protectorate' ? 44 : 38;
-                          const borderR = node.layer === 'china' ? 30 : node.sovereignty === 'ming_protectorate' ? 26 : 21;
-                          const isAtWar = node.warState === 'at_war';
-                          const isMingCore = node.layer === 'china';
-                          const isMingOverseas = node.layer === 'world' && (node.sovereignty === 'ming_vassal' || node.sovereignty === 'ming_protectorate');
-                          const invZ = Math.pow(Math.max(1, zoom), 0.65);
-                          const sphereBadgeText = isMingCore
-                            ? ''
-                            : node.sovereignty === 'ming_protectorate'
-                              ? '大明都护'
-                              : node.sovereignty === 'ming_vassal'
-                                ? '明藩'
-                                : spMeta.shortLabel || spMeta.label;
-                          const badgeOffMap = {
-                            joseon: [4, -27],
-                            japan: [34, -8],
-                            ryukyu: [32, 10],
-                            taiwan: [30, 14],
-                            annam: [-28, 12],
-                            luzon: [30, 14],
-                          };
-                          const bOff = badgeOffMap[node.id] || [0, -(borderR + 7)];
-                          const badgeW = Math.max(28, sphereBadgeText.length * 8.5 + 8);
-                          return h(
-                            'g',
-                            { key: `sp-${node.id}`, opacity: isSphereLayer ? 1 : 0.78 },
-                            // Bold tinted sovereign territory wash
-                            h('circle', { cx: node.mapX, cy: node.mapY, r: baseR, fill: `url(#${spMeta.gradId})` }),
-                            // Crisp visible solid/double faction frontier border ring!
-                            isSphereLayer
-                              ? h('circle', {
-                                  cx: node.mapX,
-                                  cy: node.mapY,
-                                  r: borderR,
-                                  fill: spMeta.color,
-                                  fillOpacity: isMingCore ? 0.14 : isMingOverseas ? 0.18 : 0.24,
-                                  stroke: spMeta.color,
-                                  strokeWidth: (isMingCore ? 1.8 : isMingOverseas ? 2.0 : 1.75) / invZ,
-                                  strokeDasharray: isMingCore ? 'none' : isMingOverseas ? 'none' : '4 2.5',
-                                  opacity: isMingCore ? 0.65 : 0.90,
-                                })
-                              : null,
-                            // Crisp non-overlapping faction sovereignty pill in `势界` mode!
-                            isSphereLayer && sphereBadgeText
-                              ? h(
-                                  'g',
-                                  {
-                                    transform: `translate(${(node.mapX + bOff[0] / invZ).toFixed(1)}, ${(node.mapY + bOff[1] / invZ).toFixed(1)})`,
-                                  },
-                                  h('rect', {
-                                    x: (-badgeW / 2 / invZ).toFixed(1),
-                                    y: (-7.5 / invZ).toFixed(1),
-                                    width: (badgeW / invZ).toFixed(1),
-                                    height: (11.5 / invZ).toFixed(1),
-                                    rx: (3 / invZ).toFixed(1),
-                                    fill: spMeta.color,
-                                    fillOpacity: 0.94,
-                                    stroke: '#FAF1DC',
-                                    strokeWidth: 0.8 / invZ,
-                                  }),
-                                  h(
-                                    'text',
-                                    {
-                                      y: (0.8 / invZ).toFixed(1),
-                                      textAnchor: 'middle',
-                                      fontSize: (7.4 / invZ).toFixed(1),
-                                      fontWeight: 700,
-                                      fill: '#FFF7E8',
-                                      fontFamily: '"Noto Serif SC", "Songti SC", serif',
-                                    },
-                                    sphereBadgeText
-                                  )
-                                )
-                              : null,
-                            isAtWar
-                              ? h(
-                                  'circle',
-                                  {
-                                    cx: node.mapX,
-                                    cy: node.mapY,
-                                    r: 16 / invZ,
-                                    fill: 'none',
-                                    stroke: '#D42216',
-                                    strokeWidth: 2.0 / invZ,
-                                    strokeDasharray: '4 2',
-                                    opacity: 0.94,
-                                  },
-                                  h('animate', { attributeName: 'r', values: '12;28;12', dur: '2.2s', repeatCount: 'indefinite' }),
-                                  h('animate', { attributeName: 'opacity', values: '0.95;0.2;0.95', dur: '2.2s', repeatCount: 'indefinite' })
-                                )
-                              : null
-                          );
-                        }
                         if (layerMode === 'stability') {
                           const att = Number(node.attitude ?? 0);
                           const fill = att < -10 || node.contactLevel === 'hostile'
