@@ -508,7 +508,8 @@ function projectHaremView(state) {
       spriteKey: normalizedSprite,
       personality: c.personality ? String(c.personality) : '',
       bio: c.bio ? String(c.bio) : '',
-      confined: Boolean(c.confined),
+      confined: Boolean(c.inColdPalace ?? c.confined),
+      inColdPalace: Boolean(c.inColdPalace ?? c.confined),
       bedchamberMemories: memories,
     };
   }
@@ -549,7 +550,7 @@ export function projectPlayerView(state, balanceConfig) {
       id: m.id,
       name: m.name,
       officeId: m.officeId || null,
-      officeTitle: m.officeId ? officeTitleMap[m.officeId] || m.officeId : '闲住勋戚',
+      officeTitle: m.officeId ? officeTitleMap[m.officeId] || m.officeId : (m.reserveTitle || '闲住勋戚'),
       factionId: m.factionId,
       factionName: factionNameMap[m.factionId] || m.factionId,
       clanId: m.clanId || null,
@@ -748,7 +749,7 @@ export function projectPlayerView(state, balanceConfig) {
   return Object.freeze({
     meta: { ...state.meta },
     calendar: { ...state.calendar },
-    emperor: { ...state.emperor },
+    emperor: structuredClone(state.emperor),
     emperorView: projectEmperorView(state),
     frameworkMeta: MING_FRAMEWORK,
     debateTopics: MEMORIAL_CATALOG.debateTopics,

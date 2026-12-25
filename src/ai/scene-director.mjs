@@ -266,6 +266,32 @@ function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceivedView,
 
   // Explicit partner selection from UI (e.g. Screen 03/08/11)
   if (partnerId) {
+    if (partnerId === 'folk_storyteller') {
+      return {
+        kind: 'citizen',
+        id: 'folk_storyteller',
+        name: '柳敬亭',
+        title: '京师说书奇人',
+        factionName: '民间士林',
+        portraitFile: 'portrait_censor_qingliu.jpg',
+        spriteKey: 'sprite_censor_qingliu.webp',
+        archetype: 'storyteller',
+        bio: '前门老茶楼说书名家，洞悉京师市井暗流与九边风闻。',
+      };
+    }
+    if (partnerId === 'folk_merchant') {
+      return {
+        kind: 'citizen',
+        id: 'folk_merchant',
+        name: '汪伯年',
+        title: '通州商帮执耳',
+        factionName: '江南商帮',
+        portraitFile: 'portrait_merchant_salt.jpg',
+        spriteKey: 'sprite_merchant_salt.webp',
+        archetype: 'salt_merchant',
+        bio: '徽州大盐商，熟稔两淮盐引暗账与东南海贸行情。',
+      };
+    }
     if ((partnerKind === 'consort' || !perceivedView?.courtView?.ministers?.[partnerId]) && perceivedView?.haremView?.consorts?.[partnerId]) {
       const c = perceivedView.haremView.consorts[partnerId];
       return {
@@ -945,35 +971,33 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
   }
   if (venueId === 'morning_toilette') {
     return {
-      title: `乾清晨曦 · ${partner.name}侍奉早膳呈报`,
-      stageDirection: `卯辰之交，金阳斜照乾清宫龙帐，铜盆温水冒出白雾。${partner.name}轻手轻脚奉上一盏温润碧螺春与燕窝莲子羹，低声禀告宫内外晨间动静。`,
-      npcSpeech: `皇爷早安！昨夜风雪已渐敛，今晨百官已在午门外候驾。奴婢备好了御膳，顺便听闻司礼监与通政司今早又收到边镇与太仓新风声（积欠约 ${snap.arrearsWan} 万两），不知皇爷今日想先整哪一桩、或是先立何等圣心？`,
-      partnerMood: '谨饬伺候',
-      innerThought: `（早起这一杯茶最见圣上今日龙颜喜怒，我须把宫外风声恰到好处地透出来！）`,
-      trust: 72,
-      fear: 34,
-      tension: 26,
-      choices: [
+      title: `《晨间密奏余波：${partner.name}核实午门风闻呈报六部滞案疏》`,
+      excerpt: `今晨乾清宫早膳间，${partner.name}承旨暗访午门待漏院动向，查明部院有数笔积年银粮核销拖延未报（太仓积欠约 ${snap.arrearsWan} 万两），特赶呈密折候旨定夺！`,
+      cabinetDraft: `司礼监密签：此系晨起御前问策牵出之部院滞案，拟请责成六科限期销号。`,
+      secretWhisper: `厂卫密夹签：户部书办确有压折吃回扣之举，此刻雷霆清核最易收效。`,
+      urgency: 'high',
+      authorId: partner.kind === 'minister' ? partner.id : null,
+      authorName: `${partner.title || '司礼监'}·${partner.name}`,
+      category: 'theater_chain',
+      source: 'theater_chain',
+      options: [
         {
-          id: 'mt_ask_rumor',
-          stanceTag: '打探',
-          tone: '笑里藏刀',
-          label: `呷口早茶轻声问：「今日午门外，哪些大臣聚在一起咬耳朵？」`,
-          previewHint: '掌握朝堂暗流，心术 +3',
+          id: 'th_mt_audit',
+          label: '朱批：即命六科会同厂卫追核滞案，补征亏欠银八万两',
+          rescriptText: '晨间一言既明弊端，岂容部院再拖！着限十日清核追缴，钦此！',
+          ops: [
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 80000, corruptionDelta: -3, reason: '依晨间密报清核部院滞案' },
+            { type: 'APPLY_EMPEROR_DELTA', prestigeDelta: 3, talentKey: 'statecraft', talentDelta: 2, reason: '明察秋毫振肃朝纲' },
+          ],
         },
         {
-          id: 'mt_calm',
-          stanceTag: '养气',
-          tone: '温言抚慰',
-          label: `舒展眉目：「且慢急，先陪朕安静用完这盏莲子羹，再谈朝局」`,
-          previewHint: '大减劳心养龙体',
-        },
-        {
-          id: 'mt_vow',
-          stanceTag: '定调',
-          tone: '拍案震怒',
-          label: `拂袖起身：「今日早朝，朕要让那些尸位素餐的堂官好好出一番汗！」`,
-          previewHint: '立扬天威，帝威 +5',
+          id: 'th_mt_warn',
+          label: '朱批：密传申饬令部堂自行补齐，不兴大狱以安官心',
+          rescriptText: '姑念初犯，着各部堂官自查补齐，若再玩忽定严惩不贷！',
+          ops: [
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 45000, reason: '申饬部堂自行补齐欠账' },
+            { type: 'APPLY_EMPEROR_DELTA', stressDelta: -4, prestigeDelta: 2, reason: '宽严相济稳驭百官' },
+          ],
         },
       ],
     };
@@ -981,35 +1005,32 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
 
   if (venueId === 'midday_banquet') {
     return {
-      title: `暖午赐膳 · 与${partner.name}对食论政`,
-      stageDirection: `日影正午，暖阁摆开松鼠桂鱼、八宝鸭与青梅温酒。${partner.name}受赐同膳，受宠若惊地连连告罪，举箸之际神情渐露真心。`,
-      npcSpeech: `臣蒙天子午间赐膳，实乃三生殊荣！如今四海民心约 ${snap.morale}，太仓积欠 ${snap.arrearsWan} 万两，陛下上午批阅章奏辛苦，午后不妨听臣讲一件朝野里不曾写进折子的真事……`,
-      partnerMood: '受宠若惊',
-      innerThought: `（一顿午膳便胜过十道赏赐！趁着圣心松弛，我定要把最要紧的实话献给皇上。）`,
-      trust: 66,
-      fear: 26,
-      tension: 32,
-      choices: [
+      title: `《暖午经筵策议：${partner.name}条陈均赋裕民实策疏》`,
+      excerpt: `午膳赐食论政后，${partner.name}感念知遇，退回公署即整理出江南赋役与漕运节流条陈呈御（当前四境民心约 ${snap.morale}），乞陛下准予试行！`,
+      cabinetDraft: `内阁票拟：此策源于御前赐膳实谈，切合时弊，拟请敕下户部参酌施行。`,
+      secretWhisper: `厂卫密夹签：${partner.name}确系倾心效命，所献账目条陈并无私弊。`,
+      urgency: 'high',
+      authorId: partner.kind === 'minister' ? partner.id : null,
+      authorName: `${partner.title || '朝堂重臣'}·${partner.name}`,
+      category: 'theater_chain',
+      source: 'theater_chain',
+      options: [
         {
-          id: 'mb_toast',
-          stanceTag: '恩赏',
-          tone: '温言抚慰',
-          label: `夹菜赐酒微笑：「不必拘礼，卿且把没写进折子的真话原原本本说来」`,
-          previewHint: '增进信任并减劳心',
+          id: 'th_mb_adopt',
+          label: '朱批：嘉纳实策！拨银恤农并清核江南盐粮',
+          rescriptText: '卿午膳之言诚为老成谋国，着即照策试行，以舒民困！',
+          ops: [
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 90000, corruptionDelta: -3, reason: '采纳暖午论政清核盐粮' },
+            { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 6 },
+          ],
         },
         {
-          id: 'mb_reform',
-          stanceTag: '实学',
-          tone: '随性戏谑',
-          label: `指点桌上佳肴打趣：「先吃菜，再替朕算算江南那笔盐粮糊涂账」`,
-          previewHint: '套出财政实情并增圣学',
-        },
-        {
-          id: 'mb_stern',
-          stanceTag: '考成',
-          tone: '拍案震怒',
-          label: `搁下象牙箸：「这饭菜香是香，可朕念着九边将士咽干粮，着实咽不下！」`,
-          previewHint: '激升圣望与边军士气',
+          id: 'th_mb_scholar',
+          label: '朱批：留置经筵详议，厚赏进策以励言路',
+          rescriptText: '着交文华殿经筵详加推敲，赏赐文绮以嘉忠荩！',
+          ops: [
+            { type: 'APPLY_EMPEROR_DELTA', talentKey: 'learning', talentDelta: 4, prestigeDelta: 4, reason: '经筵纳谏圣望日隆' },
+          ],
         },
       ],
     };
@@ -1029,7 +1050,7 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
         {
           id: 'th_harem_seize',
           label: '朱批：按密册追缴江南隐田漏赋十二万两，并厚赏后宫！',
-          rescriptText: '六宫亦能为社稷分忧，善！着户部照册追征隐田欠赋，赐${partner.name}玉如意！',
+          rescriptText: `六宫亦能为社稷分忧，善！着户部照册追征隐田欠赋，赐${partner.name}玉如意！`,
           ops: [
             { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 120000, corruptionDelta: -4, reason: '依坤宁密册追缴江南漏赋' },
             ...(partner.id ? [{ type: 'APPLY_HAREM_TWIST', consortId: partner.id, favorDelta: 10, reason: '献策有功赐赏后宫' }] : []),
@@ -1456,6 +1477,7 @@ export async function openAfterCourtScene({
   venueId,
   partnerId = null,
   partnerKind = null,
+  customTopic = '',
   narrativeStyle = null,
   proseLength = null,
   writerPreset = null,
@@ -1468,6 +1490,7 @@ export async function openAfterCourtScene({
   agent = null,
   acceptAgent = null,
 } = {}) {
+  const cleanTopic = String(customTopic || '').trim().slice(0, 80);
   const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
   const effStyle = narrativeStyle || cfg.narrativeStyle || (venueId === 'harem_night' ? 'palace_romance' : 'chronicle');
   const effLength = proseLength || cfg.proseLength || 'standard';
@@ -1534,6 +1557,7 @@ export async function openAfterCourtScene({
       history: [],
       npcMemory: existingMem,
       recalledMemoryQuote,
+      customTopic: cleanTopic,
       lifestyleHint,
       narrativeStyle: effStyle,
       proseLength: effLength,
@@ -1568,6 +1592,9 @@ export async function openAfterCourtScene({
     fear = memFear !== null ? Math.round(memFear * 0.65 + offline.fear * 0.35) : offline.fear;
     tension = offline.tension;
     let openingSpeech = offline.npcSpeech;
+    if (cleanTopic) {
+      openingSpeech = `（天子此番特为「${cleanTopic}」召晤。）${openingSpeech}`;
+    }
     if (recalledMemoryQuote) {
       openingSpeech = `「陛下……臣/妾至今还记得前回陛下亲口说过『${recalledMemoryQuote.slice(0, 26)}』，故而今日绝不敢相欺。」${openingSpeech}`;
     } else if (lifestyleHint && (spec.id === 'harem_night' || spec.id === 'private_banquet')) {

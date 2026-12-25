@@ -3481,7 +3481,7 @@ export function createEmperorLifeScreens({
                 },
                 'aria-hidden': 'true',
               },
-              (data?.dynastyName || '大明').slice(0, 2)
+              (data?.calendar?.dynastyName || data?.dynastyName || '大明').slice(0, 2)
             ),
             h(
               'div',
@@ -3692,8 +3692,13 @@ export function createEmperorLifeScreens({
             const treasuryText = Number.isFinite(treasuryReported)
               ? `${Math.round(treasuryReported / 10000)}万两`
               : '账目待核';
-            const garrisonArr = Object.values(data?.frontierView?.garrisons || {});
-            const crisisCount = garrisonArr.filter(g => Number(g?.mutinyRisk || 0) >= 55 || Number(g?.supplyMonths || 3) <= 1).length;
+            const garrisonArr = Object.values(data?.militaryView?.garrisons || {});
+            const crisisCount = garrisonArr.filter(
+              g =>
+                Number(g?.arrearsMonths || 0) >= 3 ||
+                Number(g?.supplyDays ?? 45) < 20 ||
+                Number(g?.morale ?? 60) < 40
+            ).length;
             const borderText = crisisCount > 0 ? `${crisisCount}镇告警` : '九边靖安';
             const haremText = pregnantConsort
               ? `${pregnantConsort.name}有喜`
@@ -3859,7 +3864,7 @@ export function createEmperorLifeScreens({
                                   },
                                   '✦ 重览昨夜梦兆'
                                 )
-                              : `${data?.dynastyName || '大明'}起居注 · 史官直笔录`
+                              : `${data?.calendar?.dynastyName || data?.dynastyName || '大明'}起居注 · 史官直笔录`
                           ),
                           h('span', { className: 'tm11-chronicle-red-seal', 'aria-hidden': 'true' }, '御览之宝')
                         )

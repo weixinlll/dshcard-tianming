@@ -55,8 +55,34 @@ ${chunks.join('\n\n')}
       name: ${JSON.stringify(PLUGIN_PACKAGE_NAME)},
       inject: ['tavernUi'],
       apply(ctx) {
-        const hostUi = ctx.tavernUi;
+        const hostUi = ctx?.tavernUi;
+        if (!hostUi || typeof hostUi.registerGameModeView !== 'function') return;
+
         let latestPerceived = null;
+        let latestGameId = '';
+
+        function buildSlimPreviewProjection(view) {
+          if (!view || typeof view !== 'object') return null;
+          const ministers = {};
+          for (const [id, m] of Object.entries(view.courtView?.ministers || {})) {
+            if (!m) continue;
+            ministers[id] = { id: m.id, name: m.name, officeId: m.officeId || null, officeTitle: m.officeTitle || '' };
+          }
+          const garrisons = {};
+          for (const [id, g] of Object.entries(view.militaryView?.garrisons || {})) {
+            if (!g) continue;
+            garrisons[id] = { id: g.id, name: g.name, arrearsMonths: g.arrearsMonths || 0, supplyDays: g.supplyDays || 0 };
+          }
+          return {
+            courtView: { ministers },
+            fiscalView: {
+              innerTreasury: view.fiscalView?.innerTreasury ?? 0,
+              reforms: view.fiscalView?.reforms || {},
+            },
+            militaryView: { garrisons },
+            diplomacyView: { seaBanPolicy: view.diplomacyView?.seaBanPolicy || 'strict_ban' },
+          };
+        }
 
         const ui = createTianmingUi({
           React,
@@ -65,19 +91,21 @@ ${chunks.join('\n\n')}
             const clean = String(rel || '').replace(/^\\/+/, '');
             return clean && typeof hostUi.assetUrl === 'function' ? hostUi.assetUrl('art/' + clean) : '';
           },
-          previewFreeformHandler: ({ text }) =>
+          previewFreeformHandler: ({ text, gameId } = {}) =>
             hostUi.callHost(${JSON.stringify(PLUGIN_PACKAGE_NAME + ':preview-edict')}, {
+              gameId: gameId || latestGameId || undefined,
               text,
-              perceivedView: latestPerceived,
+              perceivedView: buildSlimPreviewProjection(latestPerceived),
             }),
           loadHostAiCatalog: ({ gameId } = {}) =>
             hostUi.callHost(${JSON.stringify(PLUGIN_PACKAGE_NAME + ':host-ai-catalog')}, {
-              gameId,
+              gameId: gameId || latestGameId || undefined,
             }),
         });
 
         function WrappedPageView(props) {
           latestPerceived = props.data || null;
+          if (props.gameId) latestGameId = String(props.gameId);
           return React.createElement(ui.PageView, props);
         }
 
@@ -97,6 +125,7 @@ ${chunks.join('\n\n')}
             return {
               scene(props) {
                 latestPerceived = props.data || null;
+                if (props.gameId) latestGameId = String(props.gameId);
                 return ui.stage.scene(props);
               },
               hud: ui.stage.hud,
@@ -104,11 +133,24 @@ ${chunks.join('\n\n')}
           },
         };
 
-        const dispose = hostUi.registerGameModeView(stageView);
-        if (!stageSupported) {
-          dispose?.();
-          hostUi.registerGameModeView(pageView);
+        let activeDispose = null;
+        try {
+          const dispose = hostUi.registerGameModeView(stageView);
+          if (!stageSupported) {
+            try { dispose?.(); } catch {}
+            activeDispose = hostUi.registerGameModeView(pageView);
+          } else {
+            activeDispose = dispose;
+          }
+        } catch {
+          try {
+            activeDispose = hostUi.registerGameModeView(pageView);
+          } catch {}
         }
+
+        return () => {
+          try { activeDispose?.(); } catch {}
+        };
       },
     };
   },
@@ -167,7 +209,7 @@ export async function buildDshCard({
   const problem = pluginManifestProblem(pluginPkg);
   if (problem) throw new Error(problem);
 
-  const pluginIndexWrapper = `export { name, inject, apply } from './src/host/dsh-plugin-index.mjs';\n`;
+  const pluginIndexWrapper = `export { default, name, inject, apply } from './src/host/dsh-plugin-index.mjs';\n`;
   const clientJs = await compileDshClientBundle();
 
   const card = {

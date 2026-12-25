@@ -57,6 +57,7 @@ export const EspionageHooksModule = Object.freeze({
       apply(state) {
         const espionage = structuredClone(state.espionage);
         espionage.agentsActive += 1;
+        espionage.sweepAgentsThisTurn = (Number(espionage.sweepAgentsThisTurn) || 0) + 1;
         espionage.auditCoverage = clamp01(Number((espionage.auditCoverage + 0.22).toFixed(2)));
         return {
           slicePatches: { espionage },
@@ -105,6 +106,13 @@ export const EspionageHooksModule = Object.freeze({
       espionage.auditCoverage = clamp01(
         Number((espionage.auditCoverage * 0.6 + baselineAudit * 0.4).toFixed(3))
       );
+
+      // Release temporary audit sweep agents dispatched during the month
+      const sweepAgents = Math.max(0, Math.round(Number(espionage.sweepAgentsThisTurn) || 0));
+      if (sweepAgents > 0) {
+        espionage.agentsActive = Math.max(0, espionage.agentsActive - sweepAgents);
+        espionage.sweepAgentsThisTurn = 0;
+      }
 
       const remaining = [];
       const events = [];

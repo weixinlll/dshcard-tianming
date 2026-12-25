@@ -158,18 +158,31 @@ export function buildPersonaCallArgs({
 
 export async function invokeAgentWithTimeout(agent, callArgs, timeoutMs = 38000) {
   if (typeof agent !== 'function') return null;
+  const signal = callArgs?.signal || agent?.__abortSignal || null;
+  if (signal?.aborted) {
+    throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+  }
   let timer = null;
+  let onAbort = null;
   try {
     const racePromise = new Promise((_, reject) => {
       timer = setTimeout(() => reject(new Error('AI_AGENT_TIMEOUT')), timeoutMs);
       if (typeof timer?.unref === 'function') timer.unref();
+      if (signal && typeof signal.addEventListener === 'function') {
+        onAbort = () =>
+          reject(signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' }));
+        signal.addEventListener('abort', onAbort, { once: true });
+      }
     });
     const agentPromise = Promise.resolve().then(() => agent(callArgs));
-    // Neutralize late rejections after timeout so Node host never sees UnhandledPromiseRejection
+    // Neutralize late rejections after timeout/abort so Node host never sees UnhandledPromiseRejection
     agentPromise.catch(() => {});
     return await Promise.race([agentPromise, racePromise]);
   } finally {
     if (timer) clearTimeout(timer);
+    if (signal && onAbort && typeof signal.removeEventListener === 'function') {
+      signal.removeEventListener('abort', onAbort);
+    }
   }
 }
 
@@ -385,7 +398,11 @@ async function extractProseMetadataFast({
     );
     const parsed = tryExtractLegacyJson(response?.text);
     if (!parsed) return fallback;
-    acceptAgent?.(response);
+
+    const numOr = (val, fb) => {
+      const n = Number(val);
+      return Number.isFinite(n) ? n : fb;
+    };
 
     const validTones = ['温言抚慰', '拍案震怒', '笑里藏刀', '随性戏谑'];
     const extractedChoices = Array.isArray(parsed.choices)
@@ -402,18 +419,20 @@ async function extractProseMetadataFast({
       : [];
 
     const safeOps = sanitizeAiOps(parsed.safeOps || [], perceivedView);
-    return {
+    const result = {
       ...fallback,
       partnerMood: String(parsed.partnerMood || fallback.partnerMood).trim().slice(0, 12),
       stageDirection: String(parsed.stageDirection || fallback.stageDirection).trim().slice(0, 180),
       innerThought: String(parsed.innerThought || fallback.innerThought).trim().slice(0, 220),
-      trustDelta: clamp(Math.round(Number(parsed.trustDelta) ?? fallback.trustDelta), -18, 18),
-      fearDelta: clamp(Math.round(Number(parsed.fearDelta) ?? fallback.fearDelta), -18, 18),
-      tensionDelta: clamp(Math.round(Number(parsed.tensionDelta) ?? fallback.tensionDelta), -18, 18),
+      trustDelta: clamp(Math.round(numOr(parsed.trustDelta, fallback.trustDelta)), -18, 18),
+      fearDelta: clamp(Math.round(numOr(parsed.fearDelta, fallback.fearDelta)), -18, 18),
+      tensionDelta: clamp(Math.round(numOr(parsed.tensionDelta, fallback.tensionDelta)), -18, 18),
       memoryQuote: String(parsed.memoryQuote || fallback.memoryQuote).trim().slice(0, 48),
       choices: extractedChoices.length >= 2 ? extractedChoices : fallback.choices,
       safeOps,
     };
+    acceptAgent?.(response);
+    return result;
   } catch {
     return fallback;
   }
@@ -2890,6 +2909,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     playerInput = null,
     playerTone = '温言抚慰',
     existingProse = '',
+    customTopic = '',
     narrativeStyle = null,
     proseLength = null,
     writerPreset = null,
@@ -2952,8 +2972,10 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     ];
 
     if (isOpening) {
+      const cleanTopic = String(customTopic || '').trim().slice(0, 80);
       promptLines.push(
-        `【本轮任务：开场起戏】请立刻拉开本场戏幕，生动铺陈「${venue?.title || '宫苑'}」的光影氛围、${partnerName}见驾时的神态举止与开场对白，并自然带出一条与当前朝局或深宫情愫相关的暗流。`
+        `【本轮任务：开场起戏】请立刻拉开本场戏幕，生动铺陈「${venue?.title || '宫苑'}」的光影氛围、${partnerName}见驾时的神态举止与开场对白，并自然带出一条与当前朝局或深宫情愫相关的暗流。` +
+          (cleanTopic ? `\n【天子本次亲定议题】本场密晤围绕「${cleanTopic}」展开。` : '')
       );
     } else if (isContinue) {
       promptLines.push(
@@ -3667,7 +3689,13 @@ export async function adjudicateWorldDiplomacy(
   let foreshadow = null;
 
   if (missionKind === 'invade' || /征伐|出兵|攻打|远征|踏平|奇袭|水师攻|讨伐/.test(cleanPrompt)) {
-    const mingPower = 55 + Number(perceivedView?.militaryView?.avgMorale || 55) * 0.45 + Number(perceivedView?.emperorView?.authority || 50) * 0.25;
+    const garrisonVals = Object.values(perceivedView?.militaryView?.garrisons || {});
+    const avgGarrisonMorale = garrisonVals.length
+      ? garrisonVals.reduce((sum, g) => sum + Number(g?.morale ?? 55), 0) / garrisonVals.length
+      : 55;
+    const empPower =
+      (Number(perceivedView?.emperorView?.prestige ?? 55) + Number(perceivedView?.emperorView?.dread ?? 35)) / 2;
+    const mingPower = 55 + avgGarrisonMorale * 0.45 + empPower * 0.25;
     const rawGain = clamp(Math.round(44 + (mingPower - curDefense) * 0.55 + rng.nextInt(-6, 12)), 26, 78);
     const nextProg = clamp(curProgress + rawGain, 0, 100);
     campaignProgressDelta = rawGain;

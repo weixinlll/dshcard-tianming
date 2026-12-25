@@ -76,17 +76,22 @@ export function compileClassicalEventSentence(evt) {
     case 'CUSTOM_REFORM_SPROUTED':
       return `御笔续枝，于《${p.parentName || '祖制'}》下新萌国策《${p.reformName || '新策'}》`;
     case 'FORESHADOW_TRIGGERED':
+    case 'FORESHADOW_RESOLVED':
       return `【暗线伏笔应验】${p.title || '前日密事今朝发难'}，急奏已呈御案`;
     case 'IMPERIAL_DREAM_RECORDED':
-      return `【夜半梦兆】${p.title || '深宫异梦'}——${p.omen || '天人相应'}`;
+    case 'EMPEROR_SLEPT_DREAM':
+      return `【夜半梦兆】${p.dreamTitle || p.title || '深宫异梦'}——${p.omen || '天人相应'}`;
     case 'COURT_SKIPPED_FOR_LEISURE':
       return p.summary || '上免早朝，移驾内廷游憩，外朝议论微起';
     case 'WORLD_ENVOY_SENT':
       return `遣使航海赴坤舆远邦（${p.regionName || p.regionId || '海外'}），广宣天朝德威`;
     case 'WORLD_REGION_UPDATED':
       return p.summary || `远邦邦交风势更易`;
-    case 'WORLD_TRADE_PROFIT':
-      return `四海市舶抵港，岁纳番银${Math.round((p.silver || 0) / 10000)}万两充入太仓`;
+    case 'WORLD_TRADE_PROFIT': {
+      if (typeof p.summary === 'string' && p.summary.trim()) return p.summary.trim();
+      const silverAmt = Number.isFinite(p.silverProfit) ? p.silverProfit : Number(p.silver) || 0;
+      return `四海市舶抵港，岁纳番银${(silverAmt / 10000).toFixed(1)}万两充入太仓`;
+    }
     case 'EXAM_MINISTER_RECRUITED':
       return `殿试策士，钦点${p.ministerName || '新科进士'}入朝，授${p.officeTitle || '侍读学士·候补清流'}`;
     case 'CONSORT_INDUCTED':
@@ -341,7 +346,8 @@ export const CalendarChronicleModule = Object.freeze({
       apply(state, op) {
         const chronicle = structuredClone(state.chronicle);
         if (!Array.isArray(chronicle.audienceLines)) chronicle.audienceLines = [];
-        const seq = chronicle.audienceLines.length + 1;
+        const seq = Math.max(Number(chronicle.nextLineSeq) || 0, chronicle.audienceLines.length) + 1;
+        chronicle.nextLineSeq = seq;
         const line = {
           id: op.lineId || `line_${state.meta.seed}_t${state.meta.turn}_${seq}`,
           speaker: op.speaker || null,
@@ -393,7 +399,8 @@ export const CalendarChronicleModule = Object.freeze({
         const cal = state.calendar;
         const eraLabel = `${cal.eraName}${cal.eraYear}年${cal.month}月`;
         const raw = op.outcome;
-        const seq = (chronicle.recentOutcomes?.length || 0) + 1;
+        const seq = Math.max(Number(chronicle.nextOutcomeSeq) || 0, chronicle.recentOutcomes?.length || 0) + 1;
+        chronicle.nextOutcomeSeq = seq;
 
         let reactionText = '';
         let reactionDetail = null;
@@ -446,8 +453,10 @@ export const CalendarChronicleModule = Object.freeze({
 
         if (op.appendToLog !== false) {
           if (!Array.isArray(chronicle.audienceLines)) chronicle.audienceLines = [];
+          const lineSeq = Math.max(Number(chronicle.nextLineSeq) || 0, chronicle.audienceLines.length) + 1;
+          chronicle.nextLineSeq = lineSeq;
           chronicle.audienceLines.push({
-            id: `line_${state.meta.seed}_out_t${state.meta.turn}_${chronicle.audienceLines.length + 1}`,
+            id: `line_${state.meta.seed}_out_t${state.meta.turn}_${lineSeq}`,
             speaker: `【${outcome.outcomeTier}】`,
             text: `${outcome.headline}——${outcome.narrative.slice(0, 140)}`,
             emotion: outcome.outcomeTier === '意料之外反转' ? '惊异' : '威严',

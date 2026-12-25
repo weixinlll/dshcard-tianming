@@ -72,6 +72,8 @@ export function extractTavernPresetPrompt(rawText, maxChars = 2800) {
   return parts.join('\n\n').slice(0, maxChars).trim();
 }
 
+const cleanId = value => (typeof value === 'string' ? value.trim() : '');
+
 export function apply(ctx) {
   const tavern = ctx?.tavern;
   if (!tavern || tavern.capabilities?.gameMode !== 1) {
@@ -83,10 +85,24 @@ export function apply(ctx) {
     if (typeof fn === 'function') disposers.push(fn);
     return fn;
   };
+  const disposeAll = () => {
+    for (const dispose of disposers.splice(0)) {
+      try {
+        dispose();
+      } catch {}
+    }
+  };
+  if (typeof ctx.effect === 'function') {
+    try {
+      ctx.effect(() => disposeAll);
+    } catch {}
+  }
 
   // Disable unrelated generic background agents while programmatic gameMode governs the dynasty
   if (tavern.capabilities?.hostBehavior === 1 && typeof tavern.hostBehavior === 'function') {
-    keep(tavern.hostBehavior({ backgroundAgents: false }));
+    try {
+      keep(tavern.hostBehavior({ backgroundAgents: false }));
+    } catch {}
   }
 
   // Subscribe cleanly to DSH Tavern's native LLM registry (same pattern as official plot-compass)
@@ -114,16 +130,22 @@ export function apply(ctx) {
   const useConversation = tavern.capabilities?.gameModeAgentConversation === 1;
   const presetCache = new Map();
 
-  const resolveHostStoryPrefix = () => {
+  // Official DSH Tavern v8 API: `tavern.getStorySettingPrefix({ gameId })` is ASYNC and requires non-empty `gameId`!
+  const resolveHostStoryPrefix = async ({ gameId } = {}) => {
+    const safeGameId = cleanId(gameId);
+    if (!safeGameId || typeof tavern.getStorySettingPrefix !== 'function') {
+      return '';
+    }
     try {
-      if (typeof tavern.getStorySettingPrefix === 'function') {
-        const prefix = tavern.getStorySettingPrefix();
-        return typeof prefix === 'string' ? prefix.slice(0, 1800) : '';
-      }
+      const prefix = await tavern.getStorySettingPrefix({ gameId: safeGameId });
+      if (typeof prefix === 'string') return prefix.slice(0, 1800);
+      if (prefix && typeof prefix.prefix === 'string') return prefix.prefix.slice(0, 1800);
+      if (prefix && typeof prefix.text === 'string') return prefix.text.slice(0, 1800);
+      return '';
     } catch {
       // Safe silent fallback if host denies or omits story prefix API
+      return '';
     }
-    return '';
   };
 
   // Directly reads the player's native DSH Tavern Preset Library (auto-follows bound game preset!)
@@ -133,17 +155,19 @@ export function apply(ctx) {
     }
     const mode = aiConfig?.presetMode || 'follow_game';
     if (mode === 'none') return '';
+    const safeGameId = cleanId(gameId);
+    const safePresetId = cleanId(aiConfig?.presetId);
     try {
       const target =
-        mode === 'preset' && aiConfig?.presetId
-          ? { id: aiConfig.presetId }
-          : gameId
-            ? { gameId }
+        mode === 'preset' && safePresetId
+          ? { id: safePresetId }
+          : safeGameId
+            ? { gameId: safeGameId }
             : null;
       if (!target) return '';
       const raw = await tavern.readGenerationPreset(target);
       if (!raw || typeof raw.text !== 'string') return '';
-      const cacheKey = `${raw.id || gameId}:${raw.revision || ''}`;
+      const cacheKey = `${raw.id || safeGameId}:${raw.revision || ''}`;
       if (presetCache.has(cacheKey)) return presetCache.get(cacheKey);
       const extracted = extractTavernPresetPrompt(raw.text, 2600);
       if (presetCache.size > 24) presetCache.clear();
@@ -172,8 +196,42 @@ export function apply(ctx) {
   // Native DSH Tavern Model Catalog & Preset Library Bridge RPC
   keep(
     tavern.handle(`${PLUGIN_PACKAGE_NAME}:host-ai-catalog`, async ({ gameId } = {}) => {
+      const safeGameId = cleanId(gameId);
       let modelCatalog = [];
-      if (runtimeLlm && typeof runtimeLlm.listProviders === 'function' && typeof runtimeLlm.listModels === 'function') {
+      let defaultModel = null;
+
+      // 1. Prefer official `tavern.taskModels({ gameId })` (returns `{ catalog, background }` without requiring `ctx.inject(['llm'])`)
+      if (safeGameId && typeof tavern.taskModels === 'function') {
+        try {
+          const taskInfo = await tavern.taskModels({ gameId: safeGameId });
+          if (Array.isArray(taskInfo?.catalog)) {
+            modelCatalog = taskInfo.catalog
+              .filter(g => g && g.provider && Array.isArray(g.models))
+              .map(g => ({
+                provider: String(g.provider),
+                providerName: String(g.providerName || g.name || g.provider),
+                models: g.models
+                  .filter(m => m && m.id && (!Array.isArray(m.inputModalities) || m.inputModalities.includes('text')))
+                  .map(m => ({ id: String(m.id), name: String(m.name || m.id) })),
+              }))
+              .filter(g => g.models.length > 0);
+          }
+          const bg = taskInfo?.background;
+          if (bg && (bg.model || bg.id)) {
+            defaultModel = { provider: String(bg.provider || ''), model: String(bg.model || bg.id || '') };
+          }
+        } catch {
+          modelCatalog = [];
+        }
+      }
+
+      // 2. Fallback to runtime `llm` service registry when `taskModels` is unavailable or returned empty
+      if (
+        modelCatalog.length === 0 &&
+        runtimeLlm &&
+        typeof runtimeLlm.listProviders === 'function' &&
+        typeof runtimeLlm.listModels === 'function'
+      ) {
         try {
           const providers = await Promise.resolve(runtimeLlm.listProviders());
           const groups = await Promise.all(
@@ -209,9 +267,9 @@ export function apply(ctx) {
         } catch {
           presets = [];
         }
-        if (gameId && typeof tavern.readGenerationPreset === 'function') {
+        if (safeGameId && typeof tavern.readGenerationPreset === 'function') {
           try {
-            const bound = await tavern.readGenerationPreset({ gameId });
+            const bound = await tavern.readGenerationPreset({ gameId: safeGameId });
             if (bound?.id) gameBoundPreset = { id: String(bound.id), name: String(bound.name || bound.id) };
           } catch {
             gameBoundPreset = null;
@@ -219,14 +277,20 @@ export function apply(ctx) {
         }
       }
 
-      let defaultModel = null;
-      try {
-        const bg = typeof tavern.backgroundModel === 'function' ? await tavern.backgroundModel({ gameId }) : tavern.backgroundModel;
-        if (bg && (bg.model || bg.id)) {
-          defaultModel = { provider: String(bg.provider || ''), model: String(bg.model || bg.id || '') };
+      if (!defaultModel) {
+        try {
+          const bg =
+            typeof tavern.backgroundModel === 'function'
+              ? safeGameId
+                ? await tavern.backgroundModel({ gameId: safeGameId })
+                : null
+              : tavern.backgroundModel;
+          if (bg && (bg.model || bg.id)) {
+            defaultModel = { provider: String(bg.provider || ''), model: String(bg.model || bg.id || '') };
+          }
+        } catch {
+          defaultModel = null;
         }
-      } catch {
-        defaultModel = null;
       }
 
       return {
@@ -240,11 +304,7 @@ export function apply(ctx) {
     })
   );
 
-  return () => {
-    for (const dispose of disposers.splice(0)) {
-      try {
-        dispose();
-      } catch {}
-    }
-  };
+  return disposeAll;
 }
+
+export default { name, inject, apply };

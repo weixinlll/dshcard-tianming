@@ -601,7 +601,15 @@ export function createTianmingUi({
                 ? h('div', { className: 'tm-rescript-quote', style: { margin: 0 } }, activeOutcomeModal.effectsSummary)
                 : null,
               activeOutcomeModal.courtReaction
-                ? h('div', { className: 'tm-whisper-slip', style: { margin: 0 } }, activeOutcomeModal.courtReaction)
+                ? h(
+                    'div',
+                    { className: 'tm-whisper-slip', style: { margin: 0 } },
+                    typeof activeOutcomeModal.courtReaction === 'string'
+                      ? activeOutcomeModal.courtReaction
+                      : activeOutcomeModal.courtReaction?.line
+                        ? `${activeOutcomeModal.courtReaction.speaker || '朝臣'}：「${activeOutcomeModal.courtReaction.line}」`
+                        : ''
+                  )
                 : null,
               activeOutcomeModal.followUpMemorialTitle
                 ? h(

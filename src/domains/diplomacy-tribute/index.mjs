@@ -483,6 +483,8 @@ export const DiplomacyTributeModule = Object.freeze({
       const diplomacy = ensureWorldState(structuredClone(state.diplomacy));
       const events = [];
       const dipCfg = balanceConfig.diplomacy;
+      // Reset last turn's arrived expedition profit bucket before accumulating this turn's arrivals
+      diplomacy.pendingExpeditionSilver = 0;
 
       for (const p of Object.values(diplomacy.polities)) {
         if (p.truceMonths > 0) {
@@ -586,6 +588,10 @@ export const DiplomacyTributeModule = Object.freeze({
           const silverProfit = Number.isFinite(exp.projectedSilverProfit)
             ? exp.projectedSilverProfit
             : computeExpeditionProfit(node, exp.missionKind, diplomacy.seaBanPolicy);
+          if (silverProfit > 0) {
+            diplomacy.pendingExpeditionSilver =
+              (Number(diplomacy.pendingExpeditionSilver) || 0) + Math.round(silverProfit);
+          }
           const meta = MISSION_META[exp.missionKind] || MISSION_META.explore;
           const profitWan = (silverProfit / 10000).toFixed(1);
           const arrivalSummary =

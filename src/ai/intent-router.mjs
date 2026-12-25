@@ -130,11 +130,28 @@ export async function dispatchPlayerIntent({
   state,
   intent,
   gameId = 'local',
+  signal = null,
   agent = null,
   acceptAgent = null,
   useConversation = false,
   hostStoryPrefix = '',
 }) {
+  if (signal?.aborted) {
+    throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+  }
+  const rawAgent = agent;
+  if (typeof rawAgent === 'function' && signal) {
+    const wrappedAgent = callArgs => {
+      if (signal.aborted) {
+        return Promise.reject(
+          signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' })
+        );
+      }
+      return rawAgent({ ...callArgs, signal });
+    };
+    wrappedAgent.__abortSignal = signal;
+    agent = wrappedAgent;
+  }
   const safeHostPrefix = typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 3800) : '';
   const kind = intent?.kind;
   const payload = intent?.payload || {};
@@ -374,11 +391,13 @@ export async function dispatchPlayerIntent({
     const allReceipts = [];
 
     if (encounter.ops.length > 0) {
-      const opRes = engine.executeOperations(nextState, encounter.ops, { actorRole: ACTOR_ROLES.SYSTEM });
-      if (opRes.committed) {
-        nextState = opRes.state;
-        allEvents.push(...opRes.events);
-        allReceipts.push(...opRes.receipts);
+      for (const eop of encounter.ops) {
+        const opRes = engine.executeOperations(nextState, [eop], { actorRole: ACTOR_ROLES.PLAYER });
+        if (opRes.committed) {
+          nextState = opRes.state;
+          allEvents.push(...opRes.events);
+          allReceipts.push(...opRes.receipts);
+        }
       }
     }
 
@@ -590,6 +609,7 @@ export async function dispatchPlayerIntent({
       venueId,
       partnerId: payload.partnerId || null,
       partnerKind: payload.partnerKind || null,
+      customTopic: payload.customTopic || '',
       narrativeStyle: payload.narrativeStyle || null,
       proseLength: payload.proseLength || null,
       writerPreset: payload.writerPreset ?? null,
@@ -636,13 +656,15 @@ export async function dispatchPlayerIntent({
 
     // Apply any safe opening ops returned by LLM director
     if (opened.openingSafeOps?.length > 0) {
-      const opRes = engine.executeOperations(nextState, opened.openingSafeOps, {
-        actorRole: ACTOR_ROLES.SYSTEM,
-      });
-      if (opRes.committed) {
-        nextState = opRes.state;
-        allEvents.push(...opRes.events);
-        allReceipts.push(...opRes.receipts);
+      for (const sop of opened.openingSafeOps) {
+        const opRes = engine.executeOperations(nextState, [sop], {
+          actorRole: ACTOR_ROLES.PLAYER,
+        });
+        if (opRes.committed) {
+          nextState = opRes.state;
+          allEvents.push(...opRes.events);
+          allReceipts.push(...opRes.receipts);
+        }
       }
     }
 
@@ -703,13 +725,15 @@ export async function dispatchPlayerIntent({
     const allReceipts = [];
 
     if (stepped.safeOps?.length > 0) {
-      const opRes = engine.executeOperations(nextState, stepped.safeOps, {
-        actorRole: ACTOR_ROLES.SYSTEM,
-      });
-      if (opRes.committed) {
-        nextState = opRes.state;
-        allEvents.push(...opRes.events);
-        allReceipts.push(...opRes.receipts);
+      for (const sop of stepped.safeOps) {
+        const opRes = engine.executeOperations(nextState, [sop], {
+          actorRole: ACTOR_ROLES.PLAYER,
+        });
+        if (opRes.committed) {
+          nextState = opRes.state;
+          allEvents.push(...opRes.events);
+          allReceipts.push(...opRes.receipts);
+        }
       }
     }
 
@@ -945,11 +969,13 @@ export async function dispatchPlayerIntent({
       [{ type: 'INTIMATE_CHAMBER_ACTION', consortId: consort.id, action }],
       { actorRole: ACTOR_ROLES.PLAYER }
     );
-    if (actRes.committed) {
-      nextState = actRes.state;
-      allEvents.push(...actRes.events);
-      allReceipts.push(...actRes.receipts);
+    if (!actRes.committed) {
+      const reason = actRes.receipts.map(r => r.reason).filter(Boolean).join('；') || '当前无法施行此宫闱仪节';
+      throw new Error(reason);
     }
+    nextState = actRes.state;
+    allEvents.push(...actRes.events);
+    allReceipts.push(...actRes.receipts);
 
     const updatedConsort = nextState.harem?.consorts?.[consort.id] || consort;
     const chamberEvt = actRes.events?.find(e => e.type === 'HAREM_CHAMBER_ACTION')?.payload || {};
@@ -995,7 +1021,10 @@ export async function dispatchPlayerIntent({
         bond: Math.min(100, (updatedConsort.intimacy ?? 55) + 6),
         lastTopic: sceneText.headline,
         rememberedQuote: sceneText.memoryQuote,
-        secretKnown: action === 'pillow_talk',
+        secretKnown:
+          action === 'pillow_talk'
+            ? String(sceneText.whisperLine || sceneText.memoryQuote || '枕边深宫密闻').slice(0, 64)
+            : '',
       },
       {
         type: 'RECORD_DAILY_LOG',
@@ -1056,12 +1085,18 @@ export async function dispatchPlayerIntent({
   if (kind === INTENT_KINDS.WORLD_REGION_ACTION) {
     const regionId = String(payload.regionId || '').trim();
     if (!regionId) throw new Error('请先于《坤舆万国全图》择定一处海外邦国');
+    const VALID_WORLD_MISSIONS = new Set([
+      'explore', 'trade', 'ally', 'pressure', 'invade', 'vassalize', 'annex', 'subvert',
+    ]);
+    const normalizedMissionKind = VALID_WORLD_MISSIONS.has(payload.missionKind)
+      ? payload.missionKind
+      : 'explore';
     const perceived = engine.project(workingState);
     const result = await adjudicateWorldDiplomacy(
       {
         regionId,
         regionName: payload.regionName || regionId,
-        missionKind: payload.missionKind || 'explore',
+        missionKind: normalizedMissionKind,
         prompt: payload.prompt || payload.text || '',
         perceivedView: perceived,
         gameId,
@@ -1074,36 +1109,56 @@ export async function dispatchPlayerIntent({
     const allEvents = [];
     const allReceipts = [];
 
-    const dipOps = [
-      {
-        type: 'UPDATE_WORLD_REGION',
-        regionId: result.regionId,
-        attitudeDelta: result.attitudeDelta,
-        contactLevel: result.contactLevel,
-        tradeActive: result.tradeActive,
-        sphere: result.sphere,
-        sovereignty: result.sovereignty,
-        warState: result.warState,
-        campaignProgress: result.campaignProgress,
-        campaignProgressDelta: result.campaignProgressDelta,
-        defenseDelta: result.defenseDelta,
-        fogLevel: result.fogLevel || 'known',
-        summary: result.outcome.headline,
-      },
-      {
-        type: 'SEND_WORLD_ENVOY',
-        regionId: result.regionId,
-        missionKind: result.missionKind,
-        note: result.outcome.decreeText,
-      },
-    ];
-    for (const dop of dipOps) {
-      const dr = engine.executeOperations(nextState, [dop], { actorRole: ACTOR_ROLES.SYSTEM });
-      if (dr.committed) {
-        nextState = dr.state;
-        allEvents.push(...dr.events);
-        allReceipts.push(...dr.receipts);
-      }
+    const envoyMissionKind = VALID_WORLD_MISSIONS.has(result.missionKind)
+      ? result.missionKind
+      : normalizedMissionKind;
+
+    const updateRes = engine.executeOperations(
+      nextState,
+      [
+        {
+          type: 'UPDATE_WORLD_REGION',
+          regionId: result.regionId,
+          attitudeDelta: result.attitudeDelta,
+          contactLevel: result.contactLevel,
+          tradeActive: result.tradeActive,
+          sphere: result.sphere,
+          sovereignty: result.sovereignty,
+          warState: result.warState,
+          campaignProgress: result.campaignProgress,
+          campaignProgressDelta: result.campaignProgressDelta,
+          defenseDelta: result.defenseDelta,
+          fogLevel: result.fogLevel || 'known',
+          summary: result.outcome.headline,
+        },
+      ],
+      { actorRole: ACTOR_ROLES.SYSTEM }
+    );
+    if (updateRes.committed) {
+      nextState = updateRes.state;
+      allEvents.push(...updateRes.events);
+      allReceipts.push(...updateRes.receipts);
+    }
+
+    // `SEND_WORLD_ENVOY` requires PLAYER role; pass attitudeDelta: 0 & silverCost: 0 because UPDATE_WORLD_REGION / APPLY_FISCAL_OUTCOME already apply immediate deltas
+    const envoyRes = engine.executeOperations(
+      nextState,
+      [
+        {
+          type: 'SEND_WORLD_ENVOY',
+          regionId: result.regionId,
+          missionKind: envoyMissionKind,
+          attitudeDelta: 0,
+          silverCost: 0,
+          note: result.outcome.decreeText,
+        },
+      ],
+      { actorRole: ACTOR_ROLES.PLAYER }
+    );
+    if (envoyRes.committed) {
+      nextState = envoyRes.state;
+      allEvents.push(...envoyRes.events);
+      allReceipts.push(...envoyRes.receipts);
     }
 
     const sysOps = [{ type: 'RECORD_DECREE_OUTCOME', outcome: result.outcome }];
@@ -1156,7 +1211,14 @@ export async function dispatchPlayerIntent({
       `sprout_reform:t${workingState.meta.turn}:${parentId}:${ideaText}`
     );
     const designed = await designCustomReformNode(
-      { parentNode, ideaText, worldSummary, rng, gameId },
+      {
+        parentNode,
+        ideaText,
+        worldSummary,
+        rng,
+        gameId,
+        aiConfig: workingState.emperor?.aiConfig || null,
+      },
       agent,
       acceptAgent
     );
@@ -1351,11 +1413,11 @@ export async function dispatchPlayerIntent({
             kind: 'selection',
             decreeText: '钦选秀女 · 册封六宫佳人',
             outcomeTier: '椒房添芳',
-            headline: `册封${cand.clanName}「${cand.name}」为${cand.rankTitle}！`,
+            headline: `册封${cand.clanName}「${inductedName}」为${cand.rankTitle}！`,
             narrative: `【性情】${cand.personality}。${cand.secretNote}`,
             effectsSummary: `位分「${cand.rankTitle}」 · 圣眷 ${cand.favor} · 凤体 ${cand.health} · 门第「${cand.clanName}」`,
             courtReaction: {
-              speaker: cand.name,
+              speaker: inductedName,
               title: cand.rankTitle,
               line: '妾身叩谢陛下天恩，入宫自当谨守礼法、抚慰圣躬！',
             },

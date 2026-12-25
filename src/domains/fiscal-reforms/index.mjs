@@ -636,10 +636,18 @@ export const FiscalReformsModule = Object.freeze({
           ? balanceConfig.diplomacy.licensedTradeMonthlySilver
           : 0) +
         (maritimeUnlocked ? balanceConfig.diplomacy.maritimeReformExtraSilver || 0 : 0);
+      const overseasTributeBonus = Math.max(0, Math.round(Number(state.diplomacy?.overseasTributeMonthly) || 0));
+      const expeditionProfitBonus = Math.max(0, Math.round(Number(state.diplomacy?.pendingExpeditionSilver) || 0));
 
       const netSilver = Math.max(
         0,
-        Math.round(grossSilver * (1 - corruptionLeak) + maritimeBonus + extraMonthlySilver)
+        Math.round(
+          grossSilver * (1 - corruptionLeak) +
+            maritimeBonus +
+            overseasTributeBonus +
+            expeditionProfitBonus +
+            extraMonthlySilver
+        )
       );
       fiscal.treasuryTrue += netSilver;
 
@@ -652,6 +660,8 @@ export const FiscalReformsModule = Object.freeze({
             payload: {
               netSilver,
               maritimeBonus,
+              overseasTributeBonus,
+              expeditionProfitBonus,
               extraMonthlySilver,
               corruptionLeak: Number(corruptionLeak.toFixed(3)),
             },

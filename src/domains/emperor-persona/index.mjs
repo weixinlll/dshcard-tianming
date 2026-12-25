@@ -1135,12 +1135,12 @@ export const EmperorPersonaModule = Object.freeze({
         emperor.stress = clamp100(emperor.stress - 10);
         if (emperor.health < 95) emperor.health = clamp100(emperor.health + 2);
 
-        // 3.5 Track consecutive absent-court days naturally without blocking player freedom
-        if (emperor.skipCourtToday || emperor.dayPhase !== 'morning_court') {
+        // 3.5 Track consecutive absent-court days naturally without double-counting days already marked skipCourtToday
+        if (!emperor.skipCourtToday && emperor.dayPhase !== 'morning_court') {
           const workedCourt = (emperor.dailyLog || []).some(
             l => l.includes('批红') || l.includes('早朝') || l.includes('廷议')
           );
-          if (emperor.skipCourtToday || !workedCourt) {
+          if (!workedCourt) {
             emperor.absentCourtStreak = Math.min(99, (emperor.absentCourtStreak || 0) + 1);
           }
         }
@@ -1420,6 +1420,7 @@ export const EmperorPersonaModule = Object.freeze({
       // 6. Reset monthly cycle state for new day & morning court
       emperor.dayNumber += 1;
       emperor.dayPhase = 'morning_court';
+      emperor.skipCourtToday = false;
       emperor.activitiesDoneThisMonth = [];
       emperor.activeScene = null;
       emperor.dailyLog = [];

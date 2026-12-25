@@ -81,10 +81,18 @@ export function formatForegroundSummary(data) {
         thought
     );
   } else if (latestOutcome && latestOutcome.narrative) {
+    const reactionText =
+      typeof latestOutcome.courtReaction === 'string'
+        ? latestOutcome.courtReaction
+        : latestOutcome.courtReaction &&
+            typeof latestOutcome.courtReaction === 'object' &&
+            latestOutcome.courtReaction.line
+          ? `${latestOutcome.courtReaction.speaker || '朝臣'}：「${latestOutcome.courtReaction.line}」`
+          : '';
     parts.push(
       `【${latestOutcome.outcomeTier || '御旨回响'} · ${latestOutcome.headline || ''}】\n` +
         `${latestOutcome.narrative}` +
-        (latestOutcome.courtReaction ? `\n${latestOutcome.courtReaction}` : '')
+        (reactionText ? `\n${reactionText}` : '')
     );
   }
 
@@ -157,15 +165,21 @@ export function createGameModeController({
       return formatForegroundSummary(data);
     },
 
-    async advance({ gameId, state, input, agent, acceptAgent }) {
+    async advance({ gameId, state, input, signal, agent, acceptAgent }) {
+      if (signal?.aborted) {
+        throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+      }
       const prefixChunks = [];
       if (typeof getHostStoryPrefix === 'function') {
         try {
-          const val = getHostStoryPrefix({ gameId, state, input });
+          const val = await getHostStoryPrefix({ gameId, state, input });
           if (typeof val === 'string' && val.trim()) prefixChunks.push(val.trim().slice(0, 1400));
         } catch {
           // Safe silent fallback
         }
+      }
+      if (signal?.aborted) {
+        throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
       }
       if (typeof resolveHostPresetText === 'function') {
         try {
@@ -182,17 +196,24 @@ export function createGameModeController({
           // Safe silent fallback
         }
       }
+      if (signal?.aborted) {
+        throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+      }
       const hostStoryPrefix = prefixChunks.join('\n\n').slice(0, 3800);
       const result = await dispatchPlayerIntent({
         engine,
         state,
         intent: input,
         gameId: gameId || 'dsh-game',
+        signal,
         agent,
         acceptAgent,
         useConversation,
         hostStoryPrefix,
       });
+      if (signal?.aborted) {
+        throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
+      }
       return {
         state: result.state,
         events: result.events || [],

@@ -1637,7 +1637,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
         onWorldAction({
           regionId: selectedRegion.id,
           regionName: selectedRegion.name,
-          missionKind: 'freeform',
+          missionKind: 'explore',
           prompt: trimmed,
           region: selectedRegion,
         });

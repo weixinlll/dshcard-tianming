@@ -137,6 +137,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
 
   function StageHud(props) {
     const { gameId, data, busy, advance, invalidate, GameControls } = props;
+    if (!data) return null;
     const mode = getClientMode(gameId, data);
     const ministers = Object.values(data.courtView?.ministers || {});
     const targetId = audienceTargetByGame.get(gameId) || ministers[0]?.id || '';
