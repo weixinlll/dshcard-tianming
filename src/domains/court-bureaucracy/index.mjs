@@ -1,13 +1,21 @@
+import { MEMORIAL_CATALOG, MING_FRAMEWORK } from '../../data/index.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
-import { clamp } from '../../kernel/invariants.mjs';
+import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
 /**
- * Domain 1: court-bureaucracy (朝堂官制、奏折朱批、委托代理执行度与人事任免)
+ * Domain 1: court-bureaucracy (朝堂官制、奏折朱批、动态因果章奏生成、把柄敲打与委托代理执行度)
  * Owned Slice: 'court'
- * Cross-domain coupling: ZERO (communicates via FactEvents like MINISTER_PUNISHED / MEMORIAL_RESCRIPTED).
+ * Cross-domain coupling: ZERO (communicates strictly via FactEvents).
  */
 
-export function computeEdictExecutionRate(minister, emperorDread, { cabinetStance = 'neutral', kaochengUnlocked = false }, execCfg) {
+const OFFICE_TITLE_MAP = Object.fromEntries(MING_FRAMEWORK.offices.map(o => [o.id, o.title]));
+
+export function computeEdictExecutionRate(
+  minister,
+  emperorDread,
+  { cabinetStance = 'neutral', kaochengUnlocked = false } = {},
+  execCfg
+) {
   const w = execCfg.weights;
   const ministerMod = clamp(
     w.governance * (minister.governance - execCfg.baselineStat) +
@@ -25,14 +33,110 @@ export function computeEdictExecutionRate(minister, emperorDread, { cabinetStanc
         ? execCfg.cabinetOpposePenalty
         : 0;
   const kaochengBonus = kaochengUnlocked ? execCfg.kaochengReformBonus : 0;
+  const blackmailBonus = minister.blackmailed ? execCfg.hookBlackmailExecBonus || 0 : 0;
 
   return Number(
     clamp(
-      execCfg.baseExecRate * (1 + ministerMod) + cabDelta + kaochengBonus,
+      execCfg.baseExecRate * (1 + ministerMod) + cabDelta + kaochengBonus + blackmailBonus,
       execCfg.minExecRate,
       execCfg.maxExecRate
     ).toFixed(4)
   );
+}
+
+function findEligibleHookedMinisterId(state) {
+  for (const [mId, hk] of Object.entries(state.espionage.hooks || {})) {
+    if (hk?.investigated && !hk?.consumed && state.court.ministers[mId]) {
+      return mId;
+    }
+  }
+  return null;
+}
+
+function evaluateMemorialTrigger(trigger, state) {
+  switch (trigger) {
+    case 'has_strong_hook':
+      return Boolean(findEligibleHookedMinisterId(state));
+    case 'winter_canal_freeze':
+      return state.calendar.season === '冬' && state.military.canalIntegrity < 0.92;
+    case 'sea_open_or_maritime_reform':
+      return (
+        state.diplomacy.seaBanPolicy === 'licensed_trade' ||
+        Boolean(state.fiscal.reforms?.maritime_trade?.unlocked)
+      );
+    case 'high_corruption_or_clan_burden':
+      return state.fiscal.corruptionIndex >= 52 || state.harem.annualClanStipendLoad >= 350000;
+    case 'frontier_well_supplied':
+      return Object.values(state.military.garrisons || {}).some(
+        g => g.supplyDays >= 35 && g.morale >= 55 && g.arrearsMonths <= 2
+      );
+    case 'high_psi_or_vagrants':
+      return state.strata.psi >= 52 || (state.strata.groups.vagrant?.population ?? 0) >= 900;
+    case 'always_available':
+      return true;
+    default:
+      return false;
+  }
+}
+
+function instantiateDynamicMemorial(tpl, state, turn) {
+  const holderId = state.court.offices[tpl.authorOffice];
+  const author = holderId ? state.court.ministers[holderId] : Object.values(state.court.ministers)[0];
+  const officeTitle = OFFICE_TITLE_MAP[tpl.authorOffice] || tpl.fallbackAuthorName;
+  const hookedId = findEligibleHookedMinisterId(state);
+  const topConsort = Object.values(state.harem.consorts || {})[0];
+  const cannonReady =
+    Boolean(state.fiscal.reforms?.maritime_trade?.unlocked) &&
+    !state.fiscal.reforms?.red_barbarian_cannon?.unlocked &&
+    (state.fiscal.reforms?.red_barbarian_cannon?.progress ?? 0) === 0;
+
+  const options = tpl.options.map(opt => {
+    let ops = opt.ops ? structuredClone(opt.ops) : [];
+    if (opt.opsTemplate === 'CONFISCATE_HOOKED_MINISTER' && hookedId) {
+      ops = [
+        { type: 'CONFISCATE_ILLICIT_ESTATE', ministerId: hookedId },
+        { type: 'CONSUME_MINISTER_HOOK', ministerId: hookedId },
+        { type: 'PUNISH_MINISTER', ministerId: hookedId, severity: 'dismissed' },
+      ];
+    } else if (opt.opsTemplate === 'BLACKMAIL_HOOKED_MINISTER' && hookedId) {
+      ops = [
+        { type: 'BLACKMAIL_MINISTER', ministerId: hookedId },
+        { type: 'CONSUME_MINISTER_HOOK', ministerId: hookedId },
+      ];
+    } else if (opt.opsTemplate === 'PROMOTE_CANNON_AND_GARRISON') {
+      ops = cannonReady
+        ? [{ type: 'START_REFORM', reformId: 'red_barbarian_cannon' }, { type: 'BOOST_GARRISON_MORALE', bonus: 6 }]
+        : [{ type: 'BOOST_GARRISON_MORALE', bonus: 8 }];
+    } else if (opt.opsTemplate === 'CONSOLE_TOP_CONSORT' && topConsort) {
+      ops = [{ type: 'BESTOW_HAREM_FAVOR', consortId: topConsort.id }];
+    }
+    return {
+      id: opt.id,
+      label: opt.label,
+      rescriptText: opt.rescriptText,
+      ops,
+    };
+  });
+
+  const hookedName = hookedId ? state.court.ministers[hookedId]?.name : null;
+  const dynamicTitle =
+    tpl.id === 'tpl_hook_confiscation' && hookedName
+      ? `《北镇抚司密奏查实「${hookedName}」私庄窖银请旨抄没或留中握柄疏》`
+      : tpl.title;
+
+  return {
+    id: `mem_t${turn}_${tpl.id}`,
+    templateId: tpl.id,
+    category: tpl.category,
+    authorId: author?.id || null,
+    authorName: author ? `${officeTitle}·${author.name}` : officeTitle,
+    urgency: tpl.urgency,
+    title: dynamicTitle,
+    excerpt: tpl.excerpt,
+    cabinetDraft: tpl.cabinetDraft,
+    secretWhisper: tpl.secretWhisper || null,
+    options,
+  };
 }
 
 export const CourtBureaucracyModule = Object.freeze({
@@ -46,7 +150,8 @@ export const CourtBureaucracyModule = Object.freeze({
         const minister = state.court.ministers[op.ministerId];
         if (!minister) return { ok: false, code: 'MINISTER_NOT_FOUND', reason: '查无此臣' };
         if (!(op.officeId in state.court.offices)) return { ok: false, code: 'OFFICE_NOT_FOUND', reason: '查无此官职' };
-        return { ok: true, summary: `拟授 ${minister.name} 为 ${op.officeId}` };
+        const title = OFFICE_TITLE_MAP[op.officeId] || op.officeId;
+        return { ok: true, summary: `拟授 ${minister.name} 任 ${title}` };
       },
       apply(state, op) {
         const court = structuredClone(state.court);
@@ -60,10 +165,12 @@ export const CourtBureaucracyModule = Object.freeze({
         }
         court.offices[op.officeId] = op.ministerId;
         targetMinister.officeId = op.officeId;
+        targetMinister.loyalty = clamp100(targetMinister.loyalty + 5);
+        const title = OFFICE_TITLE_MAP[op.officeId] || op.officeId;
 
         return {
           slicePatches: { court },
-          summary: `诏授 ${targetMinister.name} 任 ${op.officeId}`,
+          summary: `诏授 ${targetMinister.name} 任 ${title}`,
           events: [
             {
               type: 'MINISTER_APPOINTED',
@@ -73,6 +180,7 @@ export const CourtBureaucracyModule = Object.freeze({
                 ministerName: targetMinister.name,
                 clanId: targetMinister.clanId,
                 officeId: op.officeId,
+                officeTitle: title,
               },
             },
           ],
@@ -105,6 +213,11 @@ export const CourtBureaucracyModule = Object.freeze({
           }
           minister.officeId = null;
         }
+        if (court.factions[minister.factionId]) {
+          court.factions[minister.factionId].power = clamp100(
+            court.factions[minister.factionId].power - (op.severity === 'imprisoned' ? 6 : 3)
+          );
+        }
 
         return {
           slicePatches: { court },
@@ -122,6 +235,36 @@ export const CourtBureaucracyModule = Object.freeze({
                 severity: op.severity,
                 backlash,
               },
+            },
+          ],
+        };
+      },
+    },
+
+    BLACKMAIL_MINISTER: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
+      validate(state, op) {
+        const minister = state.court.ministers[op.ministerId];
+        if (!minister) return { ok: false, code: 'MINISTER_NOT_FOUND', reason: '查无此臣' };
+        if (!state.espionage.hooks[op.ministerId]?.investigated) {
+          return { ok: false, code: 'HOOK_REQUIRED', reason: '须先由锦衣卫查获该臣阴私把柄方可留中敲打' };
+        }
+        return { ok: true, summary: `暖阁独召 ${minister.name} 示以黑档留中不发，收其死力` };
+      },
+      apply(state, op, { balanceConfig }) {
+        const court = structuredClone(state.court);
+        const minister = court.ministers[op.ministerId];
+        minister.loyalty = Math.max(minister.loyalty, balanceConfig.espionage.blackmailLoyaltyFloor);
+        minister.blackmailed = true;
+
+        return {
+          slicePatches: { court },
+          summary: `${minister.name} 汗出如浆叩谢不杀之恩，嗣后奉旨执行率跃升`,
+          events: [
+            {
+              type: 'MINISTER_BLACKMAILED',
+              visibility: VISIBILITY_LEVELS.SECRET,
+              payload: { ministerId: minister.id, ministerName: minister.name },
             },
           ],
         };
@@ -256,6 +399,64 @@ export const CourtBureaucracyModule = Object.freeze({
         });
       }
       court.queuedEdicts = [];
+      return { slicePatches: { court }, events };
+    },
+
+    events_and_chronicle({ state, turn, rng, turnEvents, balanceConfig }) {
+      const court = structuredClone(state.court);
+      const maxCap = balanceConfig.court?.maxPendingMemorials ?? 5;
+      const spawnTarget = balanceConfig.court?.monthlyMemorialSpawnCount ?? 2;
+      const existingTemplates = new Set((court.pendingMemorials || []).map(m => m.templateId));
+
+      const candidates = MEMORIAL_CATALOG.templates.filter(
+        tpl => !existingTemplates.has(tpl.id) && evaluateMemorialTrigger(tpl.trigger, state)
+      );
+
+      const events = [];
+      let spawned = 0;
+      const pool = [...candidates];
+
+      // Guarantee newly acquired Jinyiwei hook secret report preempts routine memorials immediately!
+      const hookJustAcquired = (turnEvents || []).some(e => e.type === 'HOOK_ACQUIRED');
+      const hookIdx = hookJustAcquired ? pool.findIndex(t => t.id === 'tpl_hook_confiscation') : -1;
+      if (hookIdx >= 0) {
+        const [urgentHookTpl] = pool.splice(hookIdx, 1);
+        if (court.pendingMemorials.length >= maxCap) {
+          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent');
+          court.pendingMemorials.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+        }
+        const mem = instantiateDynamicMemorial(urgentHookTpl, state, turn + 1);
+        court.pendingMemorials.unshift(mem);
+        spawned += 1;
+        events.push({
+          type: 'DYNAMIC_MEMORIAL_SUBMITTED',
+          visibility: VISIBILITY_LEVELS.COURT,
+          payload: { memorialId: mem.id, title: mem.title, category: mem.category },
+        });
+      }
+
+      while (court.pendingMemorials.length < maxCap && spawned < spawnTarget && pool.length > 0) {
+        const totalWeight = pool.reduce((s, c) => s + (c.weight || 50), 0);
+        let ticket = rng.nextFloat() * totalWeight;
+        let chosenIdx = 0;
+        for (let i = 0; i < pool.length; i++) {
+          ticket -= pool[i].weight || 50;
+          if (ticket <= 0) {
+            chosenIdx = i;
+            break;
+          }
+        }
+        const [pickedTpl] = pool.splice(chosenIdx, 1);
+        const mem = instantiateDynamicMemorial(pickedTpl, state, turn + 1);
+        court.pendingMemorials.push(mem);
+        spawned += 1;
+        events.push({
+          type: 'DYNAMIC_MEMORIAL_SUBMITTED',
+          visibility: VISIBILITY_LEVELS.COURT,
+          payload: { memorialId: mem.id, title: mem.title, category: mem.category },
+        });
+      }
+
       return { slicePatches: { court }, events };
     },
   },

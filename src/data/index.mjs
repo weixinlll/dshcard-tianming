@@ -23,3 +23,4 @@ export const MING_FRAMEWORK = loadJson('./institutions/ming-framework.json');
 export const MING_MACRO_MAP = loadJson('./geography/ming-macro-map.json');
 export const SCENARIO_CHONGZHEN_1627 = loadJson('./scenarios/ming-1627-chongzhen.json');
 export const CUSTOM_DYNASTY_LEXICON = loadJson('./scenarios/custom-dynasty-lexicon.json');
+export const MEMORIAL_CATALOG = loadJson('./events/memorial-catalog.json');

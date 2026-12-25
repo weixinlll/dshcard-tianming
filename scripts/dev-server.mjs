@@ -32,7 +32,7 @@ const DEV_HTML = `<!doctype html>
     import { createTianmingUi } from '/src/ui/app.mjs';
 
     // Zero-dependency Hooks-capable Micro-React Runtime for offline standalone preview
-    const SVG_TAGS = new Set(['svg','defs','filter','feTurbulence','feDisplacementMap','linearGradient','stop','g','path','rect','circle','polygon','line','text']);
+    const SVG_TAGS = new Set(['svg','defs','filter','feTurbulence','feDisplacementMap','linearGradient','stop','g','path','rect','circle','ellipse','polygon','polyline','line','text']);
     const Fragment = Symbol('Fragment');
     let hooks = [];
     let hookCursor = 0;

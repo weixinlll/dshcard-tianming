@@ -1,0 +1,230 @@
+{
+  "templates": [
+    {
+      "id": "tpl_hook_confiscation",
+      "category": "espionage_surprise",
+      "trigger": "has_strong_hook",
+      "weight": 100,
+      "urgency": "urgent",
+      "authorOffice": "jinyiwei_commander",
+      "fallbackAuthorName": "北镇抚司指挥使",
+      "title": "《北镇抚司密奏查实重臣私庄窖银请旨拿问或留中握柄疏》",
+      "excerpt": "臣奉密旨缉得铁证：朝中勋臣暗蓄江南私庄、私通盐引，窖藏白银不下二十八万两！今黑档已具，究系明正典刑籍没充饷，抑或留中示恩以收其死力，伏候圣裁。",
+      "cabinetDraft": "司礼监密签：此系北镇抚司独呈御前绝密折，未经内阁票拟。",
+      "secretWhisper": "厂卫密注：籍没可得巨银济边，然其同宗外戚必生怨望；若留中敲打，彼必战栗归心，政令奉行无敢怠慢。",
+      "options": [
+        {
+          "id": "confiscate_estate",
+          "label": "朱批：着锦衣卫即行抄没家产二十八万两充入太仓！",
+          "rescriptText": "国用浩繁而臣工贪墨至此，断不可贷！着北镇抚司籍没其私庄窖银尽解太仓，钦此。",
+          "opsTemplate": "CONFISCATE_HOOKED_MINISTER"
+        },
+        {
+          "id": "blackmail_loyalty",
+          "label": "朱批：留中不发，密召暖阁示以黑档，令其戴罪效死",
+          "rescriptText": "朕念其往日微劳，黑档暂留御前。传旨密谕：嗣后凡朝廷新政，敢有阳奉阴违者，二罪并罚！",
+          "opsTemplate": "BLACKMAIL_HOOKED_MINISTER"
+        }
+      ]
+    },
+    {
+      "id": "tpl_little_ice_age_canal",
+      "category": "climate_crisis",
+      "trigger": "winter_canal_freeze",
+      "weight": 75,
+      "urgency": "high",
+      "authorOffice": "ministry_works",
+      "fallbackAuthorName": "工部尚书",
+      "title": "《题为小冰河奇寒淮黄冰合漕船阻冻乞发夫挑浚河道疏》",
+      "excerpt": "今冬奇寒彻骨，清口至临清段运河冰坚数尺，南粮北运纲船阻滞中流。若不星夜募夫破冰挑浚，恐开春京通仓廒告竭、九边断炊。",
+      "cabinetDraft": "内阁票拟：拟动支河道银两募沿河饥民以工代赈，一举两得。",
+      "secretWhisper": "六科风闻：河道衙门素有冒领河工银两积弊，然挑浚漕脉确系京师命根。",
+      "options": [
+        {
+          "id": "dredge_canal_relief",
+          "label": "朱批：准以工代赈挑浚京杭漕脉，畅通粮道",
+          "rescriptText": "漕运乃国家咽喉，着工部会同漕督募沿河饥民破冰浚河，按日给粮，钦此。",
+          "ops": [
+            { "type": "DREDGE_GRAND_CANAL" },
+            { "type": "ADJUST_FISCAL_LEVER", "lever": "reliefBudget", "value": 35 }
+          ]
+        },
+        {
+          "id": "preserve_silver_wait_thaw",
+          "label": "朱批：太仓支绌，待春暖冰融自行起运",
+          "rescriptText": "河工糜费甚巨，着各帮漕船就地守冻看护粮米，待惊蛰冰泮星夜北上，钦此。",
+          "ops": []
+        }
+      ]
+    },
+    {
+      "id": "tpl_portuguese_cannon_surprise",
+      "category": "maritime_surprise",
+      "trigger": "sea_open_or_maritime_reform",
+      "weight": 85,
+      "urgency": "normal",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《题为濠镜澳西洋巧匠进呈红夷大炮铸造图谱与番银互市疏》",
+      "excerpt": "自月港弛禁以来，海舶云集，市舶司税银大增。今有泰西算学传教士偕濠镜炮师抵京，愿献红夷巨炮铜模测算之术，助守关宁坚城。",
+      "cabinetDraft": "内阁票拟：奇技淫巧虽惹迂儒非议，然凭城击远实乃克制铁骑利器，宜准试铸。",
+      "secretWhisper": "厂卫密查：试验火炮射程逾十里，洞穿重甲，边镇将士闻之大振。",
+      "options": [
+        {
+          "id": "cast_red_cannons",
+          "label": "朱批：大善！着礼兵二部开局督铸《红夷火器》，犒赏边军",
+          "rescriptText": "师夷制器以固金汤！着即设局督铸西洋大炮解赴关宁，钦此。",
+          "opsTemplate": "PROMOTE_CANNON_AND_GARRISON"
+        },
+        {
+          "id": "collect_customs_only",
+          "label": "朱批：厚赏遣还，专收市舶番银充实内帑国用",
+          "rescriptText": "嘉其远来恭顺，赐绸缎遣还，着市舶司严核番银羡余解京，钦此。",
+          "ops": [
+            { "type": "COLLECT_MARITIME_CUSTOMS" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tpl_consort_pillow_plea",
+      "category": "harem_court_linkage",
+      "trigger": "high_corruption_or_clan_burden",
+      "weight": 70,
+      "urgency": "normal",
+      "authorOffice": "ministry_revenue",
+      "fallbackAuthorName": "户部尚书",
+      "title": "《题为宗藩岁禄与勋戚皇庄溢额侵夺州县正赋恳请裁抑疏》",
+      "excerpt": "臣查河南、山西诸藩宗禄岁耗逾百万，兼之京畿外戚勋庄诡寄民田、抗不纳粮。昨夜宫中内侍传言中宫与贵妃俱为外家惶恐泣请宽免，臣不敢隐，伏候乾断。",
+      "cabinetDraft": "内阁票拟：裁抑宗禄勋庄最易招致宫闱怨望，然不裁则太仓终无盈日。",
+      "secretWhisper": "内廷密报：昨夜坤宁宫灯火彻夜未熄，外戚家书已递入六宫。",
+      "options": [
+        {
+          "id": "cut_clan_stipend",
+          "label": "朱批：祖宗天下重于私恩！核减宗藩勋戚岁禄二成",
+          "rescriptText": "国家经费有常，岂容勋藩坐耗民膏！着宗人府会同户部核减冗禄，钦此。",
+          "ops": [
+            { "type": "CURB_CLAN_STIPEND" }
+          ]
+        },
+        {
+          "id": "console_harem_clan",
+          "label": "朱批：天家骨肉宜存体面，免予深究，另由内帑贴补",
+          "rescriptText": "念系皇亲勋旧，姑免清丈，着宫中传旨慰谕六宫，钦此。",
+          "opsTemplate": "CONSOLE_TOP_CONSORT"
+        }
+      ]
+    },
+    {
+      "id": "tpl_frontier_victory_or_standoff",
+      "category": "frontier_war",
+      "trigger": "frontier_well_supplied",
+      "weight": 80,
+      "urgency": "high",
+      "authorOffice": "ministry_war",
+      "fallbackAuthorName": "兵部尚书",
+      "title": "《塘报关宁铁骑凭城用炮击退游骑斩级献捷请旨叙功疏》",
+      "excerpt": "据辽东镇八百里露布：因朝廷粮饷及时抵镇，三军用命，于锦州城外设伏凭炮击溃来犯精骑，斩获首级三百余颗、驼马器械无算！边鄙人心大振。",
+      "cabinetDraft": "内阁票拟：边镇久无捷音，宜颁诏宣捷、犒赏将士，亦可借势与塞外议款休兵半年。",
+      "secretWhisper": "兵科核验：首级功次俱系实斩，并无冒功杀良情弊。",
+      "options": [
+        {
+          "id": "celebrate_and_boost_morale",
+          "label": "朱批：宣捷午门！厚赏有功将士以扬国威",
+          "rescriptText": "将士用命，朕心深慰！着兵部即行叙功升赏，传首九边以壮军声，钦此。",
+          "ops": [
+            { "type": "BOOST_GARRISON_MORALE", "bonus": 10 }
+          ]
+        },
+        {
+          "id": "negotiate_frontier_truce",
+          "label": "朱批：乘胜许其叩关互市议和，争取半年休兵整顿内政",
+          "rescriptText": "兵凶战危，既挫其锋，准边臣相机羁縻议款，容朝廷休养生息，钦此。",
+          "ops": [
+            { "type": "SIGN_FRONTIER_TRUCE" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tpl_vagrant_unrest_warning",
+      "category": "cliodynamics_crisis",
+      "trigger": "high_psi_or_vagrants",
+      "weight": 90,
+      "urgency": "urgent",
+      "authorOffice": "grand_secretary",
+      "fallbackAuthorName": "内阁首辅",
+      "title": "《急奏逃军饥民啸聚山谷竖旗劫掠州县请旨招抚或进剿疏》",
+      "excerpt": "警报沓至：因岁荒赋重，裁撤驿卒与破产流民合流数万，号称闯营，攻掠州县仓廒。抚臣请发银招抚编户归农，督臣力主调边兵合围痛剿。",
+      "cabinetDraft": "内阁票拟：剿抚兼施，然无粮则抚必复叛、剿亦乏饷。",
+      "secretWhisper": "缇骑探报：贼中泰半皆系昨日完粮良民，得一饱饭即散；若一味严催田赋，势必愈剿愈多。",
+      "options": [
+        {
+          "id": "pacify_and_resettle",
+          "label": "朱批：发赈招抚流民归农，减免催科以釜底抽薪",
+          "rescriptText": "赤子弄兵实迫饥寒！着即开仓招抚流民复业，轻减田赋，钦此。",
+          "ops": [
+            { "type": "RESETTLE_VAGRANTS" },
+            { "type": "ADJUST_FISCAL_LEVER", "lever": "reliefBudget", "value": 45 }
+          ]
+        },
+        {
+          "id": "stern_suppression_edict",
+          "label": "朱批：乱民敢尔犯上！严旨督抚限期会剿毋留余孽",
+          "rescriptText": "盗风断不可长！着兵部严饬各镇总兵星夜进剿，逾期不平定当拿问，钦此。",
+          "ops": [
+            { "type": "QUEUE_EDICT", "title": "五省总督合围进剿流寇诏", "cabinetStance": "endorse" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tpl_imperial_academy_heir",
+      "category": "dynasty_legacy",
+      "trigger": "always_available",
+      "weight": 45,
+      "urgency": "normal",
+      "authorOffice": "ministry_rites",
+      "fallbackAuthorName": "礼部尚书",
+      "title": "《题为简选翰林端方宿儒充任东宫讲官并开经筵日讲疏》",
+      "excerpt": "国本系于储贰，圣学成于日新。臣请钦定文华殿经筵日讲仪注，并选词林清望大儒教习皇嗣经史韬略。",
+      "cabinetDraft": "内阁票拟：经筵日讲乃祖宗美政，既隆圣望，亦育储才。",
+      "secretWhisper": "司礼监记注：清流词臣最重经筵殊荣，准奏可平添朝野清议拥戴。",
+      "options": [
+        {
+          "id": "open_classics_mat",
+          "label": "朱批：准开文华殿经筵，并命宿儒教习东宫皇嗣",
+          "rescriptText": "准奏。朕当亲御经筵与诸臣讲求治道，并着礼部简选端士辅导皇储，钦此。",
+          "ops": [
+            { "type": "TUTOR_IMPERIAL_HEIR" }
+          ]
+        },
+        {
+          "id": "focus_practical_statecraft",
+          "label": "朱批：免去虚文繁礼，命六部专修钱谷兵刑实务要览",
+          "rescriptText": "方今多事之秋，虚文无益，着各部条陈钱谷兵农实策呈览，钦此。",
+          "ops": [
+            { "type": "QUEUE_EDICT", "title": "六部条陈实政考功诏", "cabinetStance": "neutral" }
+          ]
+        }
+      ]
+    }
+  ],
+  "debateTopics": [
+    {
+      "id": "topic_liao_fiscal",
+      "title": "九边筹饷：加派田赋抑或清查江南士绅勋戚隐田？",
+      "prompt": "太仓空虚而九边欠饷日久，究应加征夏秋正赋济急，抑或冒天下清议清丈士绅勋戚优免田庄、并发内帑？"
+    },
+    {
+      "id": "topic_maritime_cannon",
+      "title": "海禁开阖：严守祖制禁海抑或月港开海引番银铸红夷大炮？",
+      "prompt": "东南海商私通番舶，究应片板不许下海以防倭患，抑或设市舶司开海征税、引进泰西红夷火器？"
+    },
+    {
+      "id": "topic_bandit_strategy",
+      "title": "流民剿抚：调边军雷霆痛剿抑或轻徭发赈招抚归农？",
+      "prompt": "饥民逃卒啸聚山谷，究应严旨限期合围剿灭以儆效尤，抑或宽减赋役、开仓招抚以绝乱源？"
+    }
+  ]
+}

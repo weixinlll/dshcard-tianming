@@ -1,7 +1,7 @@
 /**
- * Layer 4a Song-Ming Luxury Chronicle & Ink-Wash Stylesheet
- * Tea-dyed Xuan silk, double woodblock borders, black fishtails, rosewood abacus sliders,
- * dry-brush ink strokes, and weathered cinnabar seals. Zero generic dark-RPG boxes.
+ * Layer 4a Song-Ming Luxury Chronicle & Ink-Wash Stylesheet (V4 Polished Museum Edition)
+ * Tea-dyed Xuan silk, double woodblock borders, black fishtails, concertina vermilion-ruled memorials,
+ * three-scroll court debate, rosewood abacus sliders, dry-brush ink strokes, and weathered cinnabar seals.
  */
 
 export const CHRONICLE_CSS = `
@@ -35,8 +35,8 @@ export const CHRONICLE_CSS = `
   min-height: calc(100vh - 24px);
   width: 100%;
   background:
-    radial-gradient(ellipse at 50% 10%, rgba(58, 86, 89, 0.22), transparent 65%),
-    linear-gradient(180deg, #171512 0%, #100F0D 100%);
+    radial-gradient(ellipse at 50% 8%, rgba(58, 86, 89, 0.25), transparent 65%),
+    linear-gradient(180deg, #171512 0%, #0F0E0C 100%);
   color: var(--tm-ink);
   font-family: var(--tm-serif);
   padding: 12px 14px;
@@ -58,9 +58,9 @@ export const CHRONICLE_CSS = `
   flex-wrap: wrap;
   gap: 12px;
   padding: 10px 18px;
-  background: linear-gradient(90deg, #191613 0%, #221E19 50%, #191613 100%);
-  border: 1px solid rgba(184, 149, 79, 0.55);
-  box-shadow: inset 0 0 0 2px #12100E, inset 0 0 0 3px rgba(184, 149, 79, 0.24), 0 8px 24px rgba(0, 0, 0, 0.45);
+  background: linear-gradient(90deg, #181512 0%, #231F19 50%, #181512 100%);
+  border: 1px solid rgba(184, 149, 79, 0.6);
+  box-shadow: inset 0 0 0 2px #12100E, inset 0 0 0 3px rgba(184, 149, 79, 0.25), 0 8px 24px rgba(0, 0, 0, 0.48);
   color: var(--tm-xuan-light);
 }
 .tm-era-plaque {
@@ -72,7 +72,7 @@ export const CHRONICLE_CSS = `
   font-size: 21px;
   font-weight: 700;
   letter-spacing: 0.16em;
-  color: #F2E8D5;
+  color: #F3E9D7;
 }
 .tm-era-sub {
   font-size: 12px;
@@ -107,10 +107,10 @@ export const CHRONICLE_CSS = `
   letter-spacing: 0.04em;
 }
 .tm-metric-val.cinnabar {
-  color: #E56B61;
+  color: #E87066;
 }
 .tm-metric-val.gold {
-  color: #DEC081;
+  color: #E2C383;
 }
 
 .tm-top-actions {
@@ -133,7 +133,7 @@ export const CHRONICLE_CSS = `
   flex: 1 0 auto;
   min-width: 84px;
   padding: 7px 12px;
-  background: linear-gradient(180deg, #D5C7AC 0%, #C6B698 100%);
+  background: linear-gradient(180deg, #D5C7AC 0%, #C5B495 100%);
   color: var(--tm-ink);
   border: 1px solid #5C4F3D;
   border-bottom: 2px solid #2C251D;
@@ -151,7 +151,7 @@ export const CHRONICLE_CSS = `
   background: linear-gradient(180deg, #EAE0CC 0%, #D9CCB3 100%);
 }
 .tm-nav-tab[aria-selected="true"] {
-  background: linear-gradient(180deg, #F1E8D6 0%, #DFD3BC 100%);
+  background: linear-gradient(180deg, #F3EAD9 0%, #DFD3BC 100%);
   color: var(--tm-cinnabar);
   font-weight: 700;
   border-color: var(--tm-cinnabar);
@@ -175,16 +175,16 @@ export const CHRONICLE_CSS = `
 .tm-folio {
   position: relative;
   flex: 1;
-  min-height: 540px;
+  min-height: 550px;
   background:
-    radial-gradient(circle at 18% 22%, rgba(255, 250, 240, 0.35), transparent 55%),
-    radial-gradient(circle at 82% 78%, rgba(164, 142, 108, 0.22), transparent 50%),
+    radial-gradient(circle at 18% 22%, rgba(255, 250, 240, 0.38), transparent 55%),
+    radial-gradient(circle at 82% 78%, rgba(164, 142, 108, 0.24), transparent 50%),
     var(--tm-xuan);
   border: 3px solid #2A241D;
   box-shadow:
     inset 0 0 0 3px var(--tm-xuan),
     inset 0 0 0 4px #2A241D,
-    0 14px 38px rgba(0, 0, 0, 0.6);
+    0 14px 38px rgba(0, 0, 0, 0.62);
   padding: 16px 20px;
   display: flex;
   flex-direction: column;
@@ -235,7 +235,7 @@ export const CHRONICLE_CSS = `
 /* Grid & Scroll Cards */
 .tm-workspace-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.35fr) minmax(290px, 0.95fr);
+  grid-template-columns: minmax(0, 1.38fr) minmax(300px, 0.95fr);
   gap: 18px;
   flex: 1;
   min-height: 0;
@@ -248,11 +248,69 @@ export const CHRONICLE_CSS = `
   padding-right: 4px;
 }
 .tm-scroll-card {
-  background: linear-gradient(180deg, rgba(238, 229, 211, 0.92), rgba(221, 208, 184, 0.88));
+  background: linear-gradient(180deg, rgba(240, 231, 214, 0.94), rgba(222, 209, 185, 0.9));
   border: 1px solid #4A3F32;
-  box-shadow: inset 0 0 0 2px rgba(238, 229, 211, 0.8), inset 0 0 0 3px rgba(74, 63, 50, 0.25);
+  box-shadow: inset 0 0 0 2px rgba(240, 231, 214, 0.82), inset 0 0 0 3px rgba(74, 63, 50, 0.24);
   padding: 13px 15px;
 }
+/* Concertina Vermilion-Ruled Memorial Card (朱丝栏经折装奏本) */
+.tm-memorial-folio {
+  background:
+    repeating-linear-gradient(90deg, transparent 0 36px, rgba(158, 34, 27, 0.11) 36px 37px),
+    linear-gradient(180deg, #EFE6D5 0%, #E1D4BB 100%);
+  border: 1px solid #5B3A2E;
+  border-top: 4px solid #2A211B;
+  box-shadow: inset 0 0 0 2px rgba(245, 238, 224, 0.7), 0 4px 14px rgba(28, 22, 16, 0.12);
+  padding: 14px 16px;
+}
+.tm-whisper-slip {
+  margin: 8px 0;
+  padding: 7px 11px;
+  background: linear-gradient(90deg, #211D19, #2B241E);
+  color: #E6D5B8;
+  border-left: 3px solid var(--tm-gold);
+  font-size: 12.5px;
+  line-height: 1.65;
+  letter-spacing: 0.04em;
+}
+.tm-whisper-locked {
+  margin: 6px 0;
+  padding: 5px 10px;
+  background: rgba(42, 36, 29, 0.07);
+  border-left: 2px dashed #7D6F5D;
+  color: var(--tm-ink-muted);
+  font-size: 12px;
+}
+
+/* Three-Scroll Golden Hall Debate Layout (皇极门三立轴争鸣) */
+.tm-debate-scrolls {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.tm-hanging-scroll {
+  background: linear-gradient(180deg, #F1E8D7 0%, #DFD1B6 100%);
+  border: 1px solid #534636;
+  border-top: 6px solid #3A5659;
+  border-bottom: 5px solid #2B241C;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  box-shadow: 0 5px 14px rgba(0, 0, 0, 0.14);
+}
+.tm-stance-seal {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 7px;
+  background: var(--tm-cinnabar);
+  color: #F8EFE2;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+}
+
 .tm-scroll-card.dark-rubbing {
   background: linear-gradient(180deg, #1E1B18, #151310);
   color: #E7DCC8;
@@ -285,16 +343,16 @@ export const CHRONICLE_CSS = `
 .tm-btn {
   font-family: var(--tm-serif);
   font-size: 13px;
-  letter-spacing: 0.1em;
-  padding: 7px 14px;
+  letter-spacing: 0.09em;
+  padding: 7px 13px;
   background: #EAE0CC;
   color: var(--tm-ink);
   border: 1px solid #3B3227;
   cursor: pointer;
-  transition: background 0.15s ease, color 0.15s ease;
+  transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
 }
 .tm-btn:hover:enabled {
-  background: #F4ECDC;
+  background: #F5EDDF;
   border-color: var(--tm-cinnabar);
 }
 .tm-btn:disabled {
@@ -309,7 +367,7 @@ export const CHRONICLE_CSS = `
   font-weight: 700;
 }
 .tm-btn-cinnabar:hover:enabled {
-  background: linear-gradient(180deg, #BE3027 0%, #992019 100%);
+  background: linear-gradient(180deg, #C13229 0%, #9B211A 100%);
 }
 .tm-btn-gold {
   background: linear-gradient(180deg, #C7A35B 0%, #9E7C3B 100%);
@@ -399,7 +457,7 @@ export const CHRONICLE_CSS = `
   line-height: 1.65;
   padding: 6px 10px;
   border-left: 3px solid var(--tm-cinnabar);
-  background: rgba(158, 34, 27, 0.06);
+  background: rgba(158, 34, 27, 0.065);
   margin: 6px 0;
 }
 .tm-brush-textarea {
@@ -424,25 +482,58 @@ export const CHRONICLE_CSS = `
 .tm-map-stage {
   position: relative;
   flex: 1;
-  min-height: 490px;
+  min-height: 500px;
   background:
-    radial-gradient(circle at 60% 35%, rgba(239, 230, 212, 0.96), rgba(212, 198, 171, 0.94)),
+    radial-gradient(circle at 55% 38%, rgba(241, 233, 217, 0.97), rgba(209, 194, 166, 0.95)),
     var(--tm-xuan);
   border: 1px solid #3D3327;
   overflow: hidden;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 1fr) 320px;
+}
+.tm-map-canvas-box {
+  position: relative;
+  min-height: 490px;
+  display: flex;
+  flex-direction: column;
+}
+.tm-map-layer-pills {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  z-index: 2;
+  display: flex;
+  gap: 6px;
+  background: rgba(25, 22, 18, 0.82);
+  padding: 5px 7px;
+  border: 1px solid rgba(184, 149, 79, 0.55);
+}
+.tm-map-pill {
+  font-family: var(--tm-serif);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  padding: 4px 10px;
+  background: transparent;
+  color: #DFD3BC;
+  border: 1px solid transparent;
+  cursor: pointer;
+}
+.tm-map-pill.active {
+  background: var(--tm-cinnabar);
+  color: #FAF2E6;
+  border-color: #E3C283;
+  font-weight: 700;
 }
 .tm-map-svg {
   width: 100%;
   height: 100%;
-  min-height: 480px;
+  min-height: 490px;
   display: block;
   user-select: none;
 }
 .tm-map-drawer {
   border-left: 2px solid #2A241D;
-  background: linear-gradient(180deg, rgba(235, 225, 206, 0.96), rgba(217, 204, 180, 0.96));
+  background: linear-gradient(180deg, rgba(236, 226, 208, 0.97), rgba(217, 204, 180, 0.97));
   padding: 14px 16px;
   display: flex;
   flex-direction: column;
@@ -453,10 +544,23 @@ export const CHRONICLE_CSS = `
   cursor: pointer;
 }
 .tm-region-node:hover .tm-region-ring {
-  stroke-width: 3px;
+  stroke-width: 3.2px;
+}
+@keyframes tm-canal-flow {
+  to { stroke-dashoffset: -30; }
+}
+.tm-canal-animated {
+  animation: tm-canal-flow 2.4s linear infinite;
+}
+@keyframes tm-beacon-pulse {
+  0% { opacity: 0.85; r: 16; }
+  100% { opacity: 0; r: 34; }
+}
+.tm-beacon-wave {
+  animation: tm-beacon-pulse 1.9s ease-out infinite;
 }
 
-/* Status Toast / Error Banner */
+/* Status Toast / Imperial Seal Feedback Ribbon */
 .tm-banner {
   display: flex;
   align-items: center;
@@ -468,10 +572,22 @@ export const CHRONICLE_CSS = `
   color: #FAECE9;
   font-size: 13px;
 }
+.tm-toast-ribbon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 14px;
+  background: linear-gradient(90deg, #241F19, #31271D, #241F19);
+  border: 1px solid rgba(184, 149, 79, 0.6);
+  color: #F0E3CA;
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+}
 .tm-receipt-box {
   margin-top: 8px;
   padding: 9px 12px;
-  background: rgba(58, 86, 89, 0.1);
+  background: rgba(58, 86, 89, 0.11);
   border: 1px solid var(--tm-celadon);
   font-size: 13px;
 }
@@ -507,10 +623,11 @@ export const CHRONICLE_CSS = `
   border: 1px solid #594B3A;
 }
 
-@media (max-width: 920px) {
+@media (max-width: 960px) {
   .tm-workspace-grid,
   .tm-map-stage,
-  .tm-setup-wrap {
+  .tm-setup-wrap,
+  .tm-debate-scrolls {
     grid-template-columns: 1fr;
   }
   .tm-map-drawer {

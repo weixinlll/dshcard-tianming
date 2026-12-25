@@ -12,6 +12,16 @@ import { createStageBridge } from './stage-adapter.mjs';
  * Strictly decoupled: consumes `PerceivedView` (`props.data`) and emits `PlayerIntent` via `props.advance(intent)`.
  */
 
+const ACTION_ECHO_LABELS = {
+  SELECT_SCENARIO: '宝玺既钤，新朝正朔已颁行天下！',
+  RESOLVE_MEMORIAL_OPTION: '司礼监已遵旨朱批用印，发交六科给事中挂号奉行。',
+  FREEFORM_EDICT: '黄绫圣旨已钤宝下发，朝野百司凛遵奉行。',
+  CONVENE_COURT_DEBATE: '皇极门鸣鞭开议，三方重臣已呈奏争鸣与圣裁票拟。',
+  AUDIENCE_SPEAK: '暖阁召对已录起居注。',
+  END_MONTH: '十二步月终结算毕功，国史馆已修撰新卷并呈递新岁章奏。',
+  EXECUTE_OPS: '圣裁政令已下达各该衙署即刻遵办。',
+};
+
 export function createTianmingUi({ React, createPortal = null, previewFreeformHandler = null }) {
   const h = React.createElement;
   const primitives = createChroniclePrimitives({ React });
@@ -38,11 +48,15 @@ export function createTianmingUi({ React, createPortal = null, previewFreeformHa
     const [activeScreen, setActiveScreen] = React.useState(V4_SCREENS.INK_MAP);
     const [showSetupModal, setShowSetupModal] = React.useState(false);
     const [localError, setLocalError] = React.useState('');
+    const [actionEcho, setActionEcho] = React.useState('');
 
     const sendIntent = async intent => {
       setLocalError('');
       try {
         const res = await advance(intent);
+        if (res !== false) {
+          setActionEcho(ACTION_ECHO_LABELS[intent?.kind] || '钦此下发施行。');
+        }
         return res;
       } catch (err) {
         setLocalError(err?.message || String(err));
@@ -107,7 +121,23 @@ export function createTianmingUi({ React, createPortal = null, previewFreeformHa
                       '知悉并恢复'
                     )
                   )
-                : null,
+                : actionEcho
+                  ? h(
+                      'div',
+                      { className: 'tm-toast-ribbon', role: 'status' },
+                      h('span', null, `【司礼监回执】${actionEcho}`),
+                      h(
+                        'button',
+                        {
+                          type: 'button',
+                          className: 'tm-btn',
+                          style: { padding: '2px 8px', fontSize: '11px' },
+                          onClick: () => setActionEcho(''),
+                        },
+                        '收卷'
+                      )
+                    )
+                  : null,
 
               h(NavigationTabs, {
                 activeScreen,

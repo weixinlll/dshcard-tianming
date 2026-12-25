@@ -1,5 +1,5 @@
 {
-  "version": "1.1.0",
+  "version": "1.2.0",
   "execution": {
     "baseExecRate": 0.75,
     "minExecRate": 0.05,
@@ -16,7 +16,13 @@
     },
     "cabinetEndorseBonus": 0.1,
     "cabinetOpposePenalty": -0.15,
-    "kaochengReformBonus": 0.12
+    "kaochengReformBonus": 0.12,
+    "hookBlackmailExecBonus": 0.16
+  },
+  "court": {
+    "maxPendingMemorials": 5,
+    "monthlyMemorialSpawnCount": 2,
+    "secretWhisperAuditThreshold": 0.38
   },
   "fiscal": {
     "lieSlope": 0.45,
@@ -25,13 +31,22 @@
     "intelPrecisionGain": 0.65,
     "baseSilverPerPeasantUnit": 1.2,
     "gentryExemptionLeakageFactor": 0.4,
+    "landSurveyLeakageReduction": 0.16,
     "reformLaunchSilverCost": 180000,
     "reformInitialProgress": 20,
     "reformMonthlyProgressStep": 15,
-    "kaochengCorruptionDrop": 2
+    "kaochengCorruptionDrop": 2,
+    "minStructuralCorruption": 12,
+    "naturalCorruptionCreep": 1,
+    "confiscateStrongHookSilver": 280000,
+    "confiscateWeakHookSilver": 110000,
+    "confiscateCorruptionDrop": 4
   },
   "cliodynamics": {
     "wealthExponentAlpha": 0.75,
+    "reliefVagrantReabsorbFactor": 0.45,
+    "highTaxThreshold": 65,
+    "lowTaxRecoveryThreshold": 45,
     "psiWeights": {
       "vagrantMassImmiseration": 120.0,
       "eliteAndClanSqueeze": 65.0,
@@ -50,16 +65,19 @@
       "weak": 0.45,
       "strong": 0.9
     },
-    "monthlyInvestigationBaseGain": 34
+    "monthlyInvestigationBaseGain": 36,
+    "blackmailLoyaltyFloor": 88
   },
   "military": {
     "monthlyGrainPerSoldier": 0.03,
-    "monthlySilverPerSoldier": 0.015,
+    "monthlySilverPerSoldier": 0.34,
     "canalDistanceLossPerHop": 0.04,
     "minCanalArrivalRate": 0.2,
     "emergencySupplyGrainBatch": 250000,
     "emergencySupplyDaysGain": 24,
     "emergencyCourierMonths": 1,
+    "cannonMoraleBonus": 6,
+    "canalDredgeGain": 0.12,
     "mutiny": {
       "minArrearsMonthsTrigger": 3,
       "minSupplyDaysTrigger": 15,
@@ -70,9 +88,12 @@
     }
   },
   "diplomacy": {
-    "licensedTradeMonthlySilver": 45000,
+    "licensedTradeMonthlySilver": 52000,
+    "maritimeReformExtraSilver": 48000,
+    "tributeEnvoyBonusSilver": 35000,
     "raidHostilityThreshold": 85,
-    "monthlyRaidChance": 0.15
+    "monthlyRaidChance": 0.15,
+    "peaceTalkTruceMonths": 6
   },
   "harem": {
     "clanPunishmentFavorDrop": {
@@ -83,6 +104,8 @@
     },
     "clanPromotionFavorGain": 10,
     "bestowFavorGain": 12,
+    "tutorHeirTalentGain": 5,
+    "clanStipendReformCutRatio": 0.22,
     "annualClanGrowthRate": 0.032,
     "perCapitaClanStipend": 4.95
   }

@@ -1,4 +1,4 @@
-import { MING_FRAMEWORK, MING_MACRO_MAP } from '../data/index.mjs';
+import { MING_FRAMEWORK, MING_MACRO_MAP, MEMORIAL_CATALOG } from '../data/index.mjs';
 import { SeededRng } from './rng.mjs';
 import { clamp01, clamp100 } from './invariants.mjs';
 import { VISIBILITY_LEVELS } from './contracts.mjs';
@@ -15,7 +15,6 @@ export function projectRumorRange(trueValue, { seed, turn, key, corruptionIndex,
   const effectiveIntel = clamp01(intelCoverage);
   const halfWidthRatio = baseWidth * (1 + corruptionIndex / 100) * (1 - precisionGain * effectiveIntel);
 
-  // Deterministic per-turn seeded jitter so refreshing the view within the same turn never flickers
   const rng = new SeededRng(seed).fork(`fog:${turn}:${key}`);
   const centerBiasRatio = (rng.nextFloat() * 2 - 1) * (halfWidthRatio * 0.4);
   const center = Math.max(0, trueValue * (1 + centerBiasRatio));
@@ -51,7 +50,9 @@ function projectMacroMapRegions(state, psiEstimateCenter) {
       alertLevel = 'watch';
       statusNote = '流民渐增，催科日紧';
     } else if (region.kind === 'wealth_hub') {
-      statusNote = '东南财赋重地，士绅优免盘根';
+      statusNote = state.fiscal.reforms?.land_survey?.unlocked
+        ? '鱼鳞黄册清丈毕功，豪右隐田尽归正赋'
+        : '东南财赋重地，士绅优免盘根';
     }
 
     const stabilityScore = clamp100(
@@ -83,6 +84,7 @@ function projectMacroMapRegions(state, psiEstimateCenter) {
 
 export function projectPlayerView(state, balanceConfig) {
   const fiscalCfg = balanceConfig.fiscal;
+  const whisperThreshold = balanceConfig.court?.secretWhisperAuditThreshold ?? 0.38;
   const seed = state.meta.seed;
   const turn = state.meta.turn;
   const corruption = state.fiscal.corruptionIndex;
@@ -111,6 +113,7 @@ export function projectPlayerView(state, balanceConfig) {
       clanId: m.clanId || null,
       governance: m.governance,
       prestige: m.prestige,
+      blackmailed: Boolean(m.blackmailed),
       bio: m.bio || '',
       integrityPerceived: investigated
         ? m.integrity
@@ -124,8 +127,25 @@ export function projectPlayerView(state, balanceConfig) {
           }),
       loyaltyKnown: investigated ? m.loyalty : null,
       hookStrength: hooks[id]?.strength || 'none',
+      hookConsumed: Boolean(hooks[id]?.consumed),
     };
   }
+
+  // Filter secret whispers on pending memorials unless Jinyiwei audit is high enough or author is hooked
+  const visibleMemorials = (state.court.pendingMemorials || []).map(mem => {
+    const authorHooked = mem.authorId && Boolean(hooks[mem.authorId]?.investigated);
+    const showWhisper = auditCoverage >= whisperThreshold || authorHooked;
+    return {
+      ...structuredClone(mem),
+      secretWhisper: showWhisper
+        ? mem.secretWhisper ||
+          (authorHooked
+            ? '厂卫密夹签：该臣底牌已入北镇抚司黑档，所奏未敢欺瞒。'
+            : '六科风闻夹签：此疏牵涉部院钱粮考成，宜察各党利害。')
+        : null,
+      whisperLocked: !showWhisper,
+    };
+  });
 
   const psiEstimate = projectRumorRange(state.strata.psi, {
     seed,
@@ -137,12 +157,12 @@ export function projectPlayerView(state, balanceConfig) {
   });
   const psiCenter = Math.round((psiEstimate.low + psiEstimate.high) / 2);
 
-  // Filter chronicle facts to only those visible to the Emperor (exclude 'hidden' unexposed plots)
   const visibleFacts = (state.chronicle.turnFacts || []).filter(
     f => f.visibility !== VISIBILITY_LEVELS.HIDDEN
   );
 
   const audienceLines = structuredClone(state.chronicle.audienceLines || []);
+  const activeDebate = structuredClone(state.chronicle.activeDebate || null);
   const activeMinisters = Object.values(visibleMinisters).filter(m => m.officeId);
 
   return Object.freeze({
@@ -150,6 +170,7 @@ export function projectPlayerView(state, balanceConfig) {
     calendar: { ...state.calendar },
     emperor: { ...state.emperor },
     frameworkMeta: MING_FRAMEWORK,
+    debateTopics: MEMORIAL_CATALOG.debateTopics,
     mapView: {
       viewBox: MING_MACRO_MAP.viewBox,
       rivers: MING_MACRO_MAP.rivers,
@@ -189,8 +210,9 @@ export function projectPlayerView(state, balanceConfig) {
       offices: { ...state.court.offices },
       factions: structuredClone(state.court.factions),
       ministers: visibleMinisters,
-      pendingMemorials: structuredClone(state.court.pendingMemorials),
+      pendingMemorials: visibleMemorials,
       queuedEdicts: structuredClone(state.court.queuedEdicts),
+      activeDebate,
     },
     strataView: {
       psiEstimate,

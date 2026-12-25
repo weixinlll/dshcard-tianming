@@ -3,7 +3,7 @@ import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
 /**
- * Domain 2: fiscal-reforms (户部度支、明暗双账、内帑拨付与红梅变法树)
+ * Domain 2: fiscal-reforms (户部度支、明暗双账、内帑拨付、抄家充饷与红梅变法树)
  * Owned Slice: 'fiscal'
  */
 
@@ -83,6 +83,68 @@ export const FiscalReformsModule = Object.freeze({
       },
     },
 
+    CONFISCATE_ILLICIT_ESTATE: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
+      validate(state, op) {
+        const minister = state.court.ministers[op.ministerId];
+        if (!minister) return { ok: false, code: 'MINISTER_NOT_FOUND', reason: '查无此臣' };
+        const hook = state.espionage.hooks[op.ministerId];
+        if (!hook?.investigated || hook?.consumed) {
+          return { ok: false, code: 'VALID_HOOK_REQUIRED', reason: '须凭北镇抚司未结案把柄方可奉旨抄没私庄' };
+        }
+        return { ok: true, summary: `奉旨籍没 ${minister.name} 贪墨私庄充饷` };
+      },
+      apply(state, op, { balanceConfig }) {
+        const fiscal = structuredClone(state.fiscal);
+        const minister = state.court.ministers[op.ministerId];
+        const hook = state.espionage.hooks[op.ministerId];
+        const cfg = balanceConfig.fiscal;
+        const seized =
+          hook?.strength === 'strong' ? cfg.confiscateStrongHookSilver : cfg.confiscateWeakHookSilver;
+
+        const debtPaid = Math.min(fiscal.arrearsSilver, seized);
+        fiscal.arrearsSilver -= debtPaid;
+        fiscal.treasuryTrue += seized - debtPaid;
+        fiscal.corruptionIndex = clamp100(fiscal.corruptionIndex - cfg.confiscateCorruptionDrop);
+
+        return {
+          slicePatches: { fiscal },
+          summary: `锦衣卫抄没 ${minister.name} 私庄窖银 ${seized} 两解入太仓，百官震栗！`,
+          previewImpact: { seizedSilver: seized, debtPaid },
+          events: [
+            {
+              type: 'ESTATE_CONFISCATED',
+              visibility: VISIBILITY_LEVELS.PUBLIC,
+              payload: { ministerId: minister.id, ministerName: minister.name, seizedSilver: seized },
+            },
+          ],
+        };
+      },
+    },
+
+    COLLECT_MARITIME_CUSTOMS: {
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
+      validate() {
+        return { ok: true, summary: '提解市舶司番银羡余充入御用内帑' };
+      },
+      apply(state, _op, { balanceConfig }) {
+        const fiscal = structuredClone(state.fiscal);
+        const gain = (balanceConfig.diplomacy.tributeEnvoyBonusSilver || 35000) * 2;
+        fiscal.innerTreasury += gain;
+        return {
+          slicePatches: { fiscal },
+          summary: `市舶司起解西洋番银 ${gain} 两入御用内帑`,
+          events: [
+            {
+              type: 'MARITIME_CUSTOMS_COLLECTED',
+              visibility: VISIBILITY_LEVELS.COURT,
+              payload: { gain },
+            },
+          ],
+        };
+      },
+    },
+
     START_REFORM: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
       validate(state, op, { balanceConfig }) {
@@ -139,13 +201,21 @@ export const FiscalReformsModule = Object.freeze({
       const cfg = balanceConfig.fiscal;
       const yeomanPop = state.strata.groups.yeoman?.population ?? 0;
       const taxFactor = fiscal.levers.landTaxRate / 50;
-      const corruptionLeak = (fiscal.corruptionIndex / 100) * cfg.gentryExemptionLeakageFactor;
+      const surveyBonus = fiscal.reforms?.land_survey?.unlocked ? cfg.landSurveyLeakageReduction || 0 : 0;
+      const corruptionLeak = Math.max(
+        0.04,
+        (fiscal.corruptionIndex / 100) * cfg.gentryExemptionLeakageFactor - surveyBonus
+      );
 
       const grossSilver = yeomanPop * cfg.baseSilverPerPeasantUnit * 20 * taxFactor;
       const maritimeBonus =
-        state.diplomacy.seaBanPolicy === 'licensed_trade'
+        (state.diplomacy.seaBanPolicy === 'licensed_trade'
           ? balanceConfig.diplomacy.licensedTradeMonthlySilver
-          : 0;
+          : 0) +
+        (fiscal.reforms?.maritime_trade?.unlocked
+          ? balanceConfig.diplomacy.maritimeReformExtraSilver || 0
+          : 0);
+
       const netSilver = Math.max(0, Math.round(grossSilver * (1 - corruptionLeak) + maritimeBonus));
       fiscal.treasuryTrue += netSilver;
 
@@ -169,7 +239,8 @@ export const FiscalReformsModule = Object.freeze({
         totalTroops * milCfg.monthlySilverPerSoldier * (fiscal.levers.frontierStipendRate / 60)
       );
       const monthlyClanBill = Math.round((state.harem.annualClanStipendLoad || 0) / 12);
-      const totalBill = militaryBill + monthlyClanBill;
+      const reliefBill = Math.round((fiscal.levers.reliefBudget / 100) * 60000);
+      const totalBill = militaryBill + monthlyClanBill + reliefBill;
 
       let unpaid = 0;
       if (fiscal.treasuryTrue >= totalBill) {
@@ -212,7 +283,15 @@ export const FiscalReformsModule = Object.freeze({
       }
 
       if (fiscal.reforms.kaocheng?.unlocked) {
-        fiscal.corruptionIndex = clamp100(fiscal.corruptionIndex - balanceConfig.fiscal.kaochengCorruptionDrop);
+        const floor = balanceConfig.fiscal.minStructuralCorruption ?? 10;
+        fiscal.corruptionIndex = Math.max(
+          floor,
+          clamp100(fiscal.corruptionIndex - balanceConfig.fiscal.kaochengCorruptionDrop)
+        );
+      } else if (state.calendar.month % 3 === 0) {
+        fiscal.corruptionIndex = clamp100(
+          fiscal.corruptionIndex + (balanceConfig.fiscal.naturalCorruptionCreep ?? 1)
+        );
       }
 
       return { slicePatches: { fiscal }, events };
