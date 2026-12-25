@@ -1,0 +1,70 @@
+import { CORE_BALANCE, MING_FRAMEWORK } from '../data/index.mjs';
+import { CommandBus } from '../kernel/command-bus.mjs';
+import { TurnPipeline } from '../kernel/turn-pipeline.mjs';
+import { projectPlayerView } from '../kernel/visibility-projector.mjs';
+import { createInitialWorldState, computeStateHash } from '../kernel/state-factory.mjs';
+
+import { CourtBureaucracyModule } from '../domains/court-bureaucracy/index.mjs';
+import { FiscalReformsModule } from '../domains/fiscal-reforms/index.mjs';
+import { StrataCliodynamicsModule } from '../domains/strata-cliodynamics/index.mjs';
+import { EspionageHooksModule } from '../domains/espionage-hooks/index.mjs';
+import { MilitaryLogisticsModule } from '../domains/military-logistics/index.mjs';
+import { DiplomacyTributeModule } from '../domains/diplomacy-tribute/index.mjs';
+import { HaremClanModule } from '../domains/harem-clan/index.mjs';
+import { CalendarChronicleModule } from '../domains/calendar-chronicle/index.mjs';
+
+/**
+ * Layer 4b Composition Root (`createTianmingEngine`)
+ * The ONLY place where all 8 orthogonal domain modules are assembled into the Kernel.
+ * Ready to mount directly onto DSH Tavern's `ctx.tavern.gameMode({ create, advance, project })`.
+ */
+
+export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
+  const commandBus = new CommandBus();
+  const pipeline = new TurnPipeline(commandBus);
+
+  const orderedModules = [
+    CourtBureaucracyModule,
+    FiscalReformsModule,
+    StrataCliodynamicsModule,
+    EspionageHooksModule,
+    MilitaryLogisticsModule,
+    DiplomacyTributeModule,
+    HaremClanModule,
+    CalendarChronicleModule,
+  ];
+
+  for (const mod of orderedModules) {
+    pipeline.registerModule(mod);
+  }
+
+  return Object.freeze({
+    balanceConfig,
+    frameworkData: MING_FRAMEWORK,
+    registeredDomains: pipeline.listModules(),
+
+    createGame(overrides = {}) {
+      return createInitialWorldState(overrides);
+    },
+
+    previewOperations(state, ops, options = {}) {
+      return commandBus.previewOps(state, ops, { ...options, balanceConfig });
+    },
+
+    executeOperations(state, ops, options = {}) {
+      return commandBus.confirmOps(state, ops, { ...options, balanceConfig });
+    },
+
+    endMonthlyTurn(state) {
+      return pipeline.resolveMonthlyTurn(state, { balanceConfig });
+    },
+
+    project(state) {
+      return projectPlayerView(state, balanceConfig);
+    },
+
+    hashState(state) {
+      return computeStateHash(state);
+    },
+  });
+}

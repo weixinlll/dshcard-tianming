@@ -1,0 +1,75 @@
+{
+  "version": "1.0.0",
+  "execution": {
+    "baseExecRate": 0.75,
+    "minExecRate": 0.05,
+    "maxExecRate": 1.0,
+    "minMinisterMod": -0.65,
+    "maxMinisterMod": 0.5,
+    "baselineStat": 50,
+    "baselineDread": 30,
+    "weights": {
+      "governance": 0.008,
+      "loyalty": 0.005,
+      "integrity": 0.005,
+      "dread": 0.004
+    },
+    "cabinetEndorseBonus": 0.1,
+    "cabinetOpposePenalty": -0.15,
+    "kaochengReformBonus": 0.12
+  },
+  "fiscal": {
+    "lieSlope": 0.45,
+    "auditEffectiveness": 0.85,
+    "rumorBaseHalfWidthRatio": 0.35,
+    "intelPrecisionGain": 0.65,
+    "baseSilverPerPeasantUnit": 1.2,
+    "gentryExemptionLeakageFactor": 0.4
+  },
+  "cliodynamics": {
+    "wealthExponentAlpha": 0.75,
+    "psiWeights": {
+      "vagrantMassImmiseration": 120.0,
+      "eliteAndClanSqueeze": 65.0,
+      "fiscalDistress": 55.0,
+      "stateCapacityRelief": 0.35
+    },
+    "thresholds": {
+      "peaceful": 30,
+      "latentUnrest": 60,
+      "widespreadRebellion": 85
+    }
+  },
+  "espionage": {
+    "hookSuppression": {
+      "none": 0.0,
+      "weak": 0.45,
+      "strong": 0.9
+    },
+    "monthlyInvestigationBaseGain": 28
+  },
+  "military": {
+    "monthlyGrainPerSoldier": 0.03,
+    "monthlySilverPerSoldier": 0.015,
+    "canalDistanceLossPerHop": 0.04,
+    "minCanalArrivalRate": 0.2,
+    "mutiny": {
+      "minArrearsMonthsTrigger": 3,
+      "minSupplyDaysTrigger": 15,
+      "arrearsQuadCoeff": 0.045,
+      "lowMoraleSlope": 0.008,
+      "generalLoyaltyDampener": 0.004,
+      "maxMonthlyMutinyProb": 0.85
+    }
+  },
+  "harem": {
+    "clanPunishmentFavorDrop": {
+      "reprimanded": -8,
+      "dismissed": -18,
+      "imprisoned": -32,
+      "executed": -55
+    },
+    "clanPromotionFavorGain": 10,
+    "annualClanGrowthRate": 0.032
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "offices": [
+    { "id": "grand_secretary", "title": "内阁首辅", "tier": "pivot", "branch": "cabinet" },
+    { "id": "ceremonial_eunuch", "title": "司礼监掌印", "tier": "pivot", "branch": "inner_court" },
+    { "id": "ministry_personnel", "title": "吏部尚书", "tier": "ministry", "branch": "outer_court" },
+    { "id": "ministry_revenue", "title": "户部尚书", "tier": "ministry", "branch": "outer_court" },
+    { "id": "ministry_rites", "title": "礼部尚书", "tier": "ministry", "branch": "outer_court" },
+    { "id": "ministry_war", "title": "兵部尚书", "tier": "ministry", "branch": "outer_court" },
+    { "id": "ministry_justice", "title": "刑部尚书", "tier": "ministry", "branch": "outer_court" },
+    { "id": "ministry_works", "title": "工部尚书", "tier": "ministry", "branch": "outer_court" },
+    { "id": "jinyiwei_commander", "title": "锦衣卫指挥使", "tier": "security", "branch": "inner_court" }
+  ],
+  "factions": [
+    { "id": "qingliu", "name": "东林清流", "alignedStrata": ["gentry"] },
+    { "id": "eunuch", "name": "司礼内廷", "alignedStrata": ["merchant"] },
+    { "id": "military_nobles", "name": "九边勋贵", "alignedStrata": ["military_household", "royal_clan"] },
+    { "id": "consort_kin", "name": "外戚宗室", "alignedStrata": ["royal_clan"] },
+    { "id": "imperial_loyalist", "name": "天子孤臣", "alignedStrata": ["yeoman"] }
+  ],
+  "strata": [
+    { "id": "gentry", "name": "士绅", "defaultInstitutionMultiplier": 1.6 },
+    { "id": "yeoman", "name": "自耕农", "defaultInstitutionMultiplier": 0.8 },
+    { "id": "merchant", "name": "盐海商", "defaultInstitutionMultiplier": 1.1 },
+    { "id": "military_household", "name": "军户", "defaultInstitutionMultiplier": 0.9 },
+    { "id": "vagrant", "name": "流民", "defaultInstitutionMultiplier": 0.5 },
+    { "id": "royal_clan", "name": "宗室", "defaultInstitutionMultiplier": 1.4 }
+  ],
+  "reforms": [
+    { "id": "single_whip", "name": "一条鞭法", "prereqs": [], "costProgress": 100, "resistedBy": ["gentry"] },
+    { "id": "kaocheng", "name": "考成法", "prereqs": [], "costProgress": 100, "resistedBy": ["gentry", "consort_kin"] },
+    { "id": "land_survey", "name": "清丈田亩", "prereqs": ["single_whip", "kaocheng"], "costProgress": 140, "resistedBy": ["gentry", "royal_clan"] },
+    { "id": "maritime_trade", "name": "开海通商", "prereqs": ["single_whip"], "costProgress": 120, "resistedBy": ["gentry"] },
+    { "id": "red_barbarian_cannon", "name": "红夷火器", "prereqs": ["maritime_trade"], "costProgress": 130, "resistedBy": [] }
+  ],
+  "haremRanks": [
+    { "id": "empress", "title": "皇后", "maxCount": 1, "stipendWeight": 10 },
+    { "id": "imperial_noble_consort", "title": "皇贵妃", "maxCount": 1, "stipendWeight": 7 },
+    { "id": "consort", "title": "四妃", "maxCount": 4, "stipendWeight": 5 },
+    { "id": "concubine", "title": "九嫔", "maxCount": 9, "stipendWeight": 3 }
+  ]
+}
