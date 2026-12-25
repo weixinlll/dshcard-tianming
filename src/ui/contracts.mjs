@@ -62,6 +62,12 @@ export const V4_ART_ASSETS = Object.freeze({
     plumCanvas: 'bg_16_plum_scroll_canvas.jpg',
     inkPlumMaster: 'bg_17_ink_plum_master.jpg',
     kunyuWorldMap: 'bg_18_kunyu_world_map.jpg',
+    observatoryNight: 'bg_19_observatory_night.jpg',
+    wenhuaStudy: 'bg_20_wenhua_study.jpg',
+    middayBanquet: 'bg_21_midday_banquet.jpg',
+    forbiddenCityHall: 'bg_22_forbidden_city_hall.jpg',
+    taiyeGardenGuqin: 'bg_23_taiye_garden_guqin.jpg',
+    chronicleXuanFolio: 'bg_24_chronicle_xuan_folio.jpg',
   }),
   portraits: Object.freeze({
     elderCabinet: 'portrait_elder_cabinet.jpg',

@@ -21,7 +21,21 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
     const [seed, setSeed] = React.useState(20261225);
     const [showAdvanced, setShowAdvanced] = React.useState(false);
 
-    const bgUrl = typeof resolveAssetUrl === 'function' ? resolveAssetUrl(V4_ART_ASSETS.backgrounds.map) : '';
+    const bgUrl =
+      typeof resolveAssetUrl === 'function'
+        ? resolveAssetUrl(V4_ART_ASSETS.backgrounds.forbiddenCityHall || V4_ART_ASSETS.backgrounds.map)
+        : '';
+    const folioTexUrl =
+      typeof resolveAssetUrl === 'function'
+        ? resolveAssetUrl(V4_ART_ASSETS.backgrounds.chronicleXuanFolio)
+        : '';
+    const scrollFolioStyle = folioTexUrl
+      ? {
+          backgroundImage: `linear-gradient(180deg, rgba(244, 236, 218, 0.72), rgba(228, 212, 180, 0.78)), url("${folioTexUrl}")`,
+          backgroundSize: 'cover',
+          backgroundPosition: 'center',
+        }
+      : undefined;
     const emperorUrl = typeof resolveAssetUrl === 'function' ? resolveAssetUrl(V4_ART_ASSETS.portraits.emperorYoung) : '';
     const customSeal = sealText || `受命于天${eraName}${dynastyName}`;
 
@@ -87,7 +101,7 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
             h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' }),
             h(
               'article',
-              { className: 'tm-silk-scroll-card tm-lobby-card' },
+              { className: 'tm-silk-scroll-card tm-lobby-card', style: scrollFolioStyle },
               h(HuiwenCorners, { color: '#9C7B3E', size: 22, inset: 10, opacity: 0.72 }),
               h(
                 'div',
@@ -152,7 +166,7 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
             h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' }),
             h(
               'article',
-              { className: 'tm-silk-scroll-card tm-lobby-card' },
+              { className: 'tm-silk-scroll-card tm-lobby-card', style: scrollFolioStyle },
               h(HuiwenCorners, { color: '#9C7B3E', size: 22, inset: 10, opacity: 0.72 }),
               h(
                 'div',

@@ -37,8 +37,8 @@ const EMPEROR_LIFE_DAY_PHASES = Object.freeze([
     label: '巳时·宣政朝堂',
     screenTitle: '紫禁朝堂',
     prompt: '皇极殿金钟微鸣，可临轩议政、披阅章奏、展观山河舆图，亦可径往后宫或微服偷闲。',
-    backdropFile: 'bg_04_golden_hall.jpg',
-    fallbackBackdropFile: 'bg_11_after_court_palace.jpg',
+    backdropFile: 'bg_22_forbidden_city_hall.jpg',
+    fallbackBackdropFile: 'bg_04_golden_hall.jpg',
     toneClass: 'phase-court',
   }),
   Object.freeze({
@@ -47,7 +47,7 @@ const EMPEROR_LIFE_DAY_PHASES = Object.freeze([
     label: '午未·午膳经筵',
     screenTitle: '午膳经筵',
     prompt: '午后日影微斜，最宜御书房读史参政、西苑射猎舒筋，或御花园听琴小憩。',
-    backdropFile: 'bg_11_after_court_palace.jpg',
+    backdropFile: 'bg_23_taiye_garden_guqin.jpg',
     fallbackBackdropFile: 'bg_11_after_court_palace.jpg',
     toneClass: 'phase-midday',
   }),
@@ -83,8 +83,8 @@ const EMPEROR_LIFE_PHASE_LABEL_MAP = Object.freeze({
 
 const EMPEROR_LIFE_BACKDROP_MAP = Object.freeze({
   after_court: 'bg_11_after_court_palace.jpg',
-  imperial_garden: 'bg_11_after_court_palace.jpg',
-  alchemy_stargaze: 'bg_11_after_court_palace.jpg',
+  imperial_garden: 'bg_23_taiye_garden_guqin.jpg',
+  alchemy_stargaze: 'bg_19_observatory_night.jpg',
   night_market: 'bg_12_night_market_beijing.jpg',
   incognito_beijing: 'bg_12_night_market_beijing.jpg',
   palace_banquet: 'bg_13_palace_banquet_night.jpg',
@@ -92,11 +92,12 @@ const EMPEROR_LIFE_BACKDROP_MAP = Object.freeze({
   kunning_snow: 'bg_08_kunning_snow.jpg',
   harem_night: 'bg_08_kunning_snow.jpg',
   warm_pavilion: 'bg_07_warm_pavilion.jpg',
-  study_arts: 'bg_07_warm_pavilion.jpg',
-  midday_banquet: 'bg_07_warm_pavilion.jpg',
+  study_arts: 'bg_20_wenhua_study.jpg',
+  midday_banquet: 'bg_21_midday_banquet.jpg',
   morning_chamber: 'bg_14_imperial_morning_chamber.jpg',
   morning_toilette: 'bg_14_imperial_morning_chamber.jpg',
   dawn_wake: 'bg_14_imperial_morning_chamber.jpg',
+  morning_court: 'bg_22_forbidden_city_hall.jpg',
   leopard_house: 'bg_15_leopard_house_archery.jpg',
   archery_ground: 'bg_15_leopard_house_archery.jpg',
 });
@@ -124,7 +125,7 @@ const EMPEROR_LIFE_DEFAULT_VENUES = Object.freeze([
     preferredPhases: Object.freeze(['midday_rest']),
     energyCost: 0,
     effectPreview: '赏膳笼臣 · 恢复龙体 · 探问朝情',
-    backdropKey: 'bg_07_warm_pavilion.jpg',
+    backdropKey: 'bg_21_midday_banquet.jpg',
     sfx: 'goblet',
     pickerKind: 'minister',
   }),
@@ -137,7 +138,7 @@ const EMPEROR_LIFE_DEFAULT_VENUES = Object.freeze([
     preferredPhases: Object.freeze(['midday_rest', 'after_court']),
     energyCost: 1,
     effectPreview: '舒缓劳心 · 涵养文采 · 偶遇知音',
-    backdropKey: 'bg_11_after_court_palace.jpg',
+    backdropKey: 'bg_23_taiye_garden_guqin.jpg',
     sfx: 'scroll',
     pickerKind: null,
   }),
@@ -163,7 +164,7 @@ const EMPEROR_LIFE_DEFAULT_VENUES = Object.freeze([
     preferredPhases: Object.freeze(['dawn_wake', 'midday_rest', 'after_court']),
     energyCost: 1,
     effectPreview: '深研心术 · 增进圣学 · 洞察朝机',
-    backdropKey: 'bg_07_warm_pavilion.jpg',
+    backdropKey: 'bg_20_wenhua_study.jpg',
     sfx: 'scroll',
     pickerKind: null,
   }),
@@ -202,7 +203,7 @@ const EMPEROR_LIFE_DEFAULT_VENUES = Object.freeze([
     preferredPhases: Object.freeze(['palace_night', 'after_court']),
     energyCost: 1,
     effectPreview: '玄修格物 · 观象占运 · 偶得奇验',
-    backdropKey: 'bg_11_after_court_palace.jpg',
+    backdropKey: 'bg_19_observatory_night.jpg',
     sfx: 'bell',
     pickerKind: null,
   }),
@@ -382,10 +383,7 @@ function emperorLifeNormalizeView(data) {
         : v.preferredPhase
           ? Array.from(new Set([v.preferredPhase, ...(base.preferredPhases || [])]))
           : base.preferredPhases;
-      const mergedBackdrop =
-        v.id === 'leopard_house' && (!v.backdropKey || v.backdropKey === 'bg_11_after_court_palace.jpg')
-          ? 'bg_15_leopard_house_archery.jpg'
-          : v.backdropKey || v.backdrop || base.backdropKey;
+      const mergedBackdrop = EMPEROR_LIFE_BACKDROP_MAP[v.id] || base.backdropKey || v.backdropKey || v.backdrop;
       venueMap.set(v.id, {
         ...base,
         ...v,
@@ -659,19 +657,22 @@ const EMPEROR_LIFE_THEATER_CSS = `
 .tm11-huiwen-c.bl { bottom: 0; left: 0; transform: scaleY(-1); }
 .tm11-huiwen-c.br { bottom: 0; right: 0; transform: scale(-1, -1); }
 
-/* Shared Translucent Obsidian-Lacquer Gilded Glass Surface */
+/* Shared Song-Ming Imperial Chronicle Tome Surface (Carved Dark Walnut + Brocade Grain + Antique Gold Filigree) */
 .tm11-lacquer-glass {
   position: relative;
-  background: linear-gradient(166deg, rgba(17, 13, 10, 0.80) 0%, rgba(22, 17, 13, 0.74) 54%, rgba(14, 11, 8, 0.84) 100%);
+  background:
+    repeating-linear-gradient(135deg, rgba(214, 174, 96, 0.032) 0 1px, transparent 1px 9px),
+    repeating-linear-gradient(45deg, rgba(164, 42, 32, 0.025) 0 1px, transparent 1px 11px),
+    linear-gradient(166deg, rgba(24, 17, 12, 0.88) 0%, rgba(18, 13, 9, 0.86) 54%, rgba(13, 9, 7, 0.92) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  border: 1px solid rgba(202, 166, 98, 0.56);
+  border: 1.5px solid rgba(208, 168, 94, 0.68);
   box-shadow:
-    inset 0 0 0 1px rgba(12, 9, 7, 0.75),
-    inset 0 0 0 2.5px rgba(212, 176, 108, 0.16),
-    inset 0 18px 34px rgba(228, 184, 102, 0.04),
-    0 14px 36px rgba(0, 0, 0, 0.56);
-  border-radius: 4px;
+    inset 0 0 0 2px rgba(14, 10, 7, 0.88),
+    inset 0 0 0 3.5px rgba(214, 176, 102, 0.24),
+    inset 0 24px 48px rgba(204, 152, 68, 0.07),
+    0 16px 40px rgba(0, 0, 0, 0.66);
+  border-radius: 3px;
 }
 
 /* ==================== SCREEN 11 TOP BAR ==================== */
@@ -896,38 +897,53 @@ const EMPEROR_LIFE_THEATER_CSS = `
 }
 .tm11-dock-btn {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
   font-family: inherit;
   font-size: 12px;
   font-weight: 700;
   letter-spacing: 0.1em;
-  padding: 5px 11px;
+  padding: 4px 10px 4px 5px;
   border-radius: 3px;
-  color: #F2E4C8;
-  background: rgba(34, 26, 18, 0.72);
-  border: 1px solid rgba(198, 162, 92, 0.42);
+  color: #F4E7CC;
+  background: linear-gradient(180deg, rgba(38, 27, 19, 0.88) 0%, rgba(22, 16, 11, 0.94) 100%);
+  border: 1px solid rgba(206, 168, 94, 0.52);
+  box-shadow: inset 0 0 0 1px rgba(14, 10, 7, 0.7), 0 3px 10px rgba(0, 0, 0, 0.42);
   cursor: pointer;
   white-space: nowrap;
-  transition: all 0.15s ease;
+  transition: all 0.16s ease;
+}
+.tm11-dock-thumb {
+  width: 28px;
+  height: 20px;
+  border-radius: 2px;
+  object-fit: cover;
+  border: 1px solid rgba(224, 186, 108, 0.68);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  flex: none;
 }
 .tm11-dock-btn:hover:enabled {
-  background: rgba(128, 32, 24, 0.78);
-  border-color: #F2CE82;
-  color: #FFF8E8;
+  background: linear-gradient(180deg, rgba(132, 32, 24, 0.86) 0%, rgba(86, 18, 13, 0.94) 100%);
+  border-color: #F4D284;
+  color: #FFF9EB;
   transform: translateY(-1px);
 }
 .tm11-dock-btn.map-btn {
-  background: linear-gradient(180deg, rgba(46, 86, 78, 0.85) 0%, rgba(28, 56, 50, 0.90) 100%);
-  border-color: rgba(146, 206, 186, 0.65);
-  color: #E8F8F2;
+  background: linear-gradient(180deg, rgba(44, 84, 74, 0.90) 0%, rgba(24, 52, 46, 0.95) 100%);
+  border-color: rgba(162, 214, 194, 0.72);
+  color: #EAF9F3;
 }
 .tm11-dock-btn.map-btn:hover:enabled {
-  background: linear-gradient(180deg, rgba(58, 110, 98, 0.94) 0%, rgba(34, 72, 64, 0.96) 100%);
+  background: linear-gradient(180deg, rgba(58, 110, 98, 0.95) 0%, rgba(34, 72, 64, 0.98) 100%);
   border-color: #BCE8D8;
 }
 .tm11-dock-btn.month-btn {
-  background: linear-gradient(180deg, #9C241B 0%, #6E140F 100%);
-  border-color: #E5C174;
-  color: #FFF4DC;
+  padding: 5px 14px;
+  background: linear-gradient(180deg, #A8281E 0%, #70150F 100%);
+  border-color: #E8C476;
+  color: #FFF5DE;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 232, 184, 0.22), 0 4px 12px rgba(0, 0, 0, 0.48);
 }
 .tm11-dock-badge {
   display: inline-flex;
@@ -1200,65 +1216,164 @@ const EMPEROR_LIFE_THEATER_CSS = `
   border-radius: 999px;
 }
 
-/* Left Panel Bottom Living-AI Intelligence Tabs (起居 / 伏笔 / 故人记忆) */
+/* Left Panel Bottom Living-AI Ming Chronicle Book (大明起居注 · 宣纸朱丝栏线装史册) */
 .tm11-ai-drawer {
+  position: relative;
   flex: 1;
-  min-height: 116px;
+  min-height: 158px;
   display: flex;
   flex-direction: column;
-  background: rgba(11, 9, 7, 0.5);
-  border: 1px solid rgba(196, 160, 90, 0.34);
-  border-radius: 3px;
+  background-color: #EBE0C9;
+  background-size: cover;
+  background-position: center;
+  border: 1.5px solid #59452D;
+  border-right: 11px solid #233348;
+  box-shadow:
+    inset 0 0 26px rgba(96, 66, 30, 0.24),
+    inset 0 0 0 2.5px rgba(249, 243, 228, 0.72),
+    inset 0 0 0 3.5px rgba(158, 34, 27, 0.26),
+    0 8px 22px rgba(0, 0, 0, 0.44);
+  border-radius: 2px;
   overflow: hidden;
+  color: #1F1812;
+}
+.tm11-ai-drawer::after {
+  content: "";
+  position: absolute;
+  top: 14%;
+  bottom: 14%;
+  right: -9px;
+  width: 7px;
+  pointer-events: none;
+  background:
+    linear-gradient(90deg, rgba(244, 236, 220, 0.8) 0 100%) 0 0 / 7px 1.5px no-repeat,
+    linear-gradient(90deg, rgba(244, 236, 220, 0.8) 0 100%) 0 33% / 7px 1.5px no-repeat,
+    linear-gradient(90deg, rgba(244, 236, 220, 0.8) 0 100%) 0 66% / 7px 1.5px no-repeat,
+    linear-gradient(90deg, rgba(244, 236, 220, 0.8) 0 100%) 0 100% / 7px 1.5px no-repeat;
 }
 .tm11-ai-tabs {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  border-bottom: 1px solid rgba(196, 160, 90, 0.28);
-  background: rgba(18, 14, 10, 0.72);
+  border-bottom: 1.5px solid rgba(158, 34, 27, 0.36);
+  background: linear-gradient(180deg, rgba(232, 219, 192, 0.94) 0%, rgba(219, 202, 170, 0.92) 100%);
 }
 .tm11-ai-tab {
   font-family: inherit;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
   padding: 6px 4px;
   border: 0;
   background: transparent;
-  color: #C7B79A;
+  color: #5E4B37;
   cursor: pointer;
   border-bottom: 2px solid transparent;
   transition: all 0.15s ease;
 }
 .tm11-ai-tab.active {
-  color: #F8E5B8;
-  background: rgba(196, 160, 90, 0.14);
-  border-bottom-color: #E5BD6B;
+  color: #9E221B;
+  background: rgba(158, 34, 27, 0.09);
+  border-bottom-color: #9E221B;
 }
 .tm11-ai-pane {
+  position: relative;
   flex: 1;
   min-height: 0;
   overflow-y: auto;
-  padding: 8px 10px;
+  padding: 9px 11px 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  justify-content: space-between;
+  gap: 8px;
   font-size: 11.5px;
   line-height: 1.55;
-  color: #E3D6BC;
+  color: #261D15;
+  background:
+    repeating-linear-gradient(
+      to left,
+      transparent 0 34px,
+      rgba(158, 34, 27, 0.11) 34px 35px
+    );
 }
 .tm11-brief-line {
+  padding: 6px 9px;
+  background: rgba(252, 247, 236, 0.72);
+  border: 1px solid rgba(138, 106, 62, 0.34);
+  border-left: 3px solid #9E221B;
+  color: #241B13;
+  font-weight: 500;
+  box-shadow: 0 1px 4px rgba(42, 28, 12, 0.08);
+}
+.tm11-chronicle-ledger-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.tm11-ledger-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  text-align: left;
+  font-family: inherit;
   padding: 5px 8px;
-  background: rgba(196, 160, 90, 0.09);
-  border-left: 2px solid #D9B162;
-  color: #EFE2C8;
+  background: rgba(250, 243, 229, 0.78);
+  border: 1px solid rgba(114, 88, 52, 0.42);
+  border-top: 2px solid rgba(158, 34, 27, 0.52);
+  border-radius: 2px;
+  color: #231B13;
+  cursor: pointer;
+  transition: transform 0.14s ease, border-color 0.14s ease, background 0.14s ease;
+}
+.tm11-ledger-cell:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 250, 238, 0.94);
+  border-color: #9E221B;
+}
+.tm11-ledger-k {
+  font-size: 10px;
+  color: #6B553E;
+  letter-spacing: 0.08em;
+}
+.tm11-ledger-v {
+  font-size: 12px;
+  font-weight: 700;
+  color: #1C150F;
+  letter-spacing: 0.04em;
+}
+.tm11-ledger-v.alert {
+  color: #9E221B;
+}
+.tm11-chronicle-colophon {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 1px dashed rgba(114, 88, 52, 0.36);
+}
+.tm11-chronicle-red-seal {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border: 1.6px solid #A4221B;
+  color: #A4221B;
+  font-family: var(--tm-kaiti, "STKaiti", serif);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.08;
+  display: grid;
+  place-items: center;
+  text-align: center;
+  background: rgba(164, 34, 27, 0.06);
+  transform: rotate(-3deg);
 }
 .tm11-thread-item {
   padding: 6px 8px;
-  background: rgba(164, 96, 32, 0.14);
-  border: 1px solid rgba(226, 174, 86, 0.32);
-  border-left: 2.5px solid #E8B85D;
+  background: rgba(252, 245, 231, 0.80);
+  border: 1px solid rgba(158, 34, 27, 0.35);
+  border-left: 3px solid #9E221B;
   border-radius: 2px;
+  color: #2A1E15;
 }
 .tm11-thread-title {
   display: flex;
@@ -1266,18 +1381,42 @@ const EMPEROR_LIFE_THEATER_CSS = `
   align-items: center;
   gap: 6px;
   font-weight: 700;
-  color: #F7DEA0;
+  color: #8C1D16;
   font-size: 11.5px;
 }
 .tm11-memory-item {
   padding: 6px 8px;
-  background: rgba(42, 68, 66, 0.24);
-  border: 1px solid rgba(138, 190, 174, 0.3);
-  border-left: 2.5px solid #85BEA9;
+  background: rgba(243, 236, 221, 0.82);
+  border: 1px solid rgba(46, 90, 82, 0.38);
+  border-left: 3px solid #2F6459;
   border-radius: 2px;
   display: flex;
   flex-direction: column;
   gap: 2px;
+  color: #231C14;
+}
+.tm11-ai-drawer .tm11-talent-jade {
+  background: rgba(250, 244, 231, 0.82);
+  border-color: rgba(124, 96, 58, 0.48);
+  box-shadow: inset 0 0 0 1px rgba(255, 250, 236, 0.65);
+}
+.tm11-ai-drawer .tm11-talent-head {
+  color: #2A2016;
+}
+.tm11-ai-drawer .tm11-talent-monogram {
+  background: rgba(158, 34, 27, 0.1);
+  border-color: rgba(158, 34, 27, 0.45);
+}
+.tm11-ai-drawer .tm11-talent-bar {
+  background: rgba(88, 66, 38, 0.16);
+}
+.tm11-ai-drawer .tm11-vital-label,
+.tm11-ai-drawer .tm11-vital-val {
+  color: #2B2016;
+}
+.tm11-ai-drawer .tm11-vital-track {
+  background: rgba(88, 66, 38, 0.18);
+  border-color: rgba(114, 88, 52, 0.32);
 }
 
 /* ==================== RIGHT AREA: BREATHING PALACE VENUE GALLERY ==================== */
@@ -1407,56 +1546,86 @@ const EMPEROR_LIFE_THEATER_CSS = `
 .tm11-featured-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 13px;
 }
+/* Illustrated Song-Ming Album-Leaf Painting Card (宋明宫苑画卷册页卡 — rich art, NOT flat text boxes!) */
 .tm11-venue-slip {
   position: relative;
+  overflow: hidden;
+  min-height: 152px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
   gap: 8px;
-  padding: 13px 14px 12px;
+  padding: 10px 13px 11px;
   text-align: left;
-  background: linear-gradient(158deg, rgba(16, 12, 9, 0.78) 0%, rgba(25, 19, 13, 0.70) 58%, rgba(14, 11, 8, 0.84) 100%);
-  backdrop-filter: blur(7px);
-  -webkit-backdrop-filter: blur(7px);
-  border: 1px solid rgba(212, 176, 104, 0.56);
+  background: #17120D;
+  border: 1.5px solid rgba(214, 176, 102, 0.68);
   box-shadow:
-    inset 0 0 0 1px rgba(14, 10, 8, 0.65),
-    0 10px 26px rgba(0, 0, 0, 0.46);
+    inset 0 0 0 1.5px rgba(14, 10, 7, 0.78),
+    inset 0 0 0 3px rgba(226, 188, 112, 0.20),
+    0 12px 30px rgba(0, 0, 0, 0.58);
   border-radius: 4px;
   cursor: pointer;
-  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.tm11-venue-art-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 38%;
+  z-index: 0;
+  pointer-events: none;
+  filter: brightness(0.84) saturate(1.06) contrast(1.05);
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), filter 0.3s ease;
+}
+.tm11-venue-slip:hover .tm11-venue-art-bg {
+  transform: scale(1.06);
+  filter: brightness(0.95) saturate(1.12) contrast(1.06);
+}
+.tm11-venue-art-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(16, 11, 8, 0.38) 0%, rgba(16, 11, 8, 0.08) 38%, rgba(14, 10, 7, 0.76) 76%, rgba(11, 8, 6, 0.94) 100%),
+    radial-gradient(ellipse at 50% 30%, rgba(242, 198, 112, 0.08) 0%, rgba(10, 8, 6, 0.38) 100%);
+}
+.tm11-venue-layer {
+  position: relative;
+  z-index: 3;
 }
 .tm11-venue-slip.phase-featured {
-  border-color: rgba(238, 198, 114, 0.78);
+  border-color: rgba(238, 198, 114, 0.84);
   box-shadow:
-    inset 0 0 0 1px rgba(14, 10, 8, 0.65),
-    inset 0 0 18px rgba(232, 182, 92, 0.10),
-    0 10px 28px rgba(0, 0, 0, 0.52);
+    inset 0 0 0 1.5px rgba(14, 10, 7, 0.78),
+    inset 0 0 0 3px rgba(238, 198, 114, 0.24),
+    0 12px 32px rgba(0, 0, 0, 0.62);
 }
 .tm11-venue-slip:hover {
-  transform: translateY(-2px);
-  border-color: #F6D88E;
-  background: linear-gradient(158deg, rgba(32, 22, 15, 0.88) 0%, rgba(22, 17, 12, 0.82) 100%);
+  transform: translateY(-3px);
+  border-color: #FCE09B;
   box-shadow:
-    inset 0 0 0 1px rgba(18, 12, 9, 0.7),
-    0 14px 30px rgba(0, 0, 0, 0.62),
-    0 0 18px rgba(226, 178, 92, 0.24);
+    inset 0 0 0 1.5px rgba(18, 12, 8, 0.78),
+    0 16px 36px rgba(0, 0, 0, 0.72),
+    0 0 22px rgba(232, 184, 92, 0.34);
 }
 .tm11-venue-hover-cue {
   font-size: 11px;
   font-weight: 700;
-  color: #F4D285;
+  color: #F6D88C;
   letter-spacing: 0.1em;
-  opacity: 0.58;
+  opacity: 0.76;
   transition: opacity 0.18s ease, transform 0.18s ease;
 }
 .tm11-venue-slip:hover .tm11-venue-hover-cue {
   opacity: 1;
   transform: translateX(2px);
 }
-/* Compact Secondary Anytime Silk Chips (uncluttered freedom!) */
+/* Compact Secondary Illustrated Medallion Silk Chips */
 .tm11-other-venues-row {
   display: flex;
   flex-wrap: wrap;
@@ -1466,39 +1635,37 @@ const EMPEROR_LIFE_THEATER_CSS = `
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  padding: 6px 11px;
+  padding: 4px 11px 4px 4px;
   font-family: inherit;
-  color: #EDE0C5;
-  background: rgba(16, 13, 10, 0.66);
+  color: #F2E5C9;
+  background: linear-gradient(180deg, rgba(24, 18, 13, 0.82) 0%, rgba(14, 11, 8, 0.88) 100%);
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
-  border: 1px solid rgba(196, 160, 92, 0.40);
+  border: 1px solid rgba(206, 168, 96, 0.48);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.42);
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.16s ease;
 }
 .tm11-venue-chip:hover {
-  background: rgba(34, 24, 16, 0.86);
-  border-color: #F0CA7A;
-  color: #FFF6E0;
+  background: linear-gradient(180deg, rgba(46, 28, 18, 0.92) 0%, rgba(24, 16, 11, 0.95) 100%);
+  border-color: #F4D284;
+  color: #FFF8E6;
   transform: translateY(-1px);
 }
-.tm11-venue-chip-seal {
-  width: 20px;
-  height: 20px;
+.tm11-venue-chip-thumb {
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
-  background: linear-gradient(160deg, #9C241C 0%, #6A140F 100%);
-  border: 1px solid rgba(232, 194, 118, 0.72);
-  color: #FFF4E0;
-  font-size: 11px;
-  font-weight: 700;
-  display: grid;
-  place-items: center;
+  object-fit: cover;
+  border: 1.2px solid rgba(232, 194, 118, 0.78);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+  flex: none;
 }
 .tm11-venue-chip-cost {
   font-size: 10px;
-  color: #D7BA80;
-  opacity: 0.85;
+  color: #DFC286;
+  opacity: 0.9;
 }
 .tm11-venue-top {
   display: flex;
@@ -2855,9 +3022,9 @@ export function createEmperorLifeScreens({
       },
       h('style', { 'data-tm-emperor-life': '1' }, EMPEROR_LIFE_THEATER_CSS),
 
-      // Full-bleed Song-Ming Imperial Palace / Court Hall Backdrop (Golden Hall for 朝堂, Palace for leisure)
+      // Full-bleed Song-Ming Imperial Palace / Court Hall Backdrop (Golden Hall Courtyard for 朝堂, Palace for leisure)
       h(FullBleedBackdrop, {
-        primaryFile: ev.dayPhase === 'morning_court' ? 'bg_04_golden_hall.jpg' : ev.phaseMeta.backdropFile || ev.dayPhaseBackdropKey,
+        primaryFile: ev.dayPhase === 'morning_court' ? 'bg_22_forbidden_city_hall.jpg' : ev.phaseMeta.backdropFile || ev.dayPhaseBackdropKey,
         fallbackFile: ev.phaseMeta.fallbackBackdropFile,
         className: `tm11-bg-img ${ev.phaseMeta.toneClass}`,
         propResolver: props.resolveAssetUrl,
@@ -2874,10 +3041,38 @@ export function createEmperorLifeScreens({
           { className: 'tm11-topbar-left' },
           h(
             'div',
-            { className: 'tm11-title-plaque' },
+            { className: 'tm11-title-plaque', style: { flexDirection: 'row', alignItems: 'center', gap: '10px' } },
             renderFrameCorners(),
-            h('h1', { className: 'tm11-title-main' }, ev.phaseMeta.screenTitle),
-            h('div', { className: 'tm11-title-sub' }, `${reignDate} · ${ev.dayLabel}`)
+            h(
+              'span',
+              {
+                style: {
+                  width: '30px',
+                  height: '30px',
+                  flex: 'none',
+                  border: '1.5px solid #E5C175',
+                  background: 'linear-gradient(160deg, #B22A20 0%, #74150F 100%)',
+                  color: '#FFF4DE',
+                  fontFamily: 'var(--tm-kaiti, "STKaiti", serif)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  lineHeight: 1.05,
+                  display: 'grid',
+                  placeItems: 'center',
+                  textAlign: 'center',
+                  borderRadius: '2px',
+                  boxShadow: 'inset 0 0 0 1px rgba(255, 236, 198, 0.28), 0 2px 6px rgba(0,0,0,0.45)',
+                },
+                'aria-hidden': 'true',
+              },
+              (data?.dynastyName || '大明').slice(0, 2)
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', flexDirection: 'column', gap: '1px' } },
+              h('h1', { className: 'tm11-title-main' }, ev.phaseMeta.screenTitle),
+              h('div', { className: 'tm11-title-sub' }, `${reignDate} · ${ev.dayLabel}`)
+            )
           ),
           h(
             'nav',
@@ -3062,176 +3257,269 @@ export function createEmperorLifeScreens({
             )
           ),
 
-          // Clean 3-Tab Drawer: 起居近况 | 圣躬修为 (4 talents + 威望) | 伏笔故人
-          h(
-            'div',
-            { className: 'tm11-ai-drawer' },
-            h(
+          // Authentic Ming Thread-Stitched Chronicle Folio (大明起居注 · 宣纸朱丝栏)
+          (() => {
+            const xuanFolioUrl = resolveArt('bg_24_chronicle_xuan_folio.jpg', props.resolveAssetUrl);
+            const treasuryText = Number.isFinite(treasuryReported)
+              ? `${Math.round(treasuryReported / 10000)}万两`
+              : '账目待核';
+            const garrisonArr = Object.values(data?.frontierView?.garrisons || {});
+            const crisisCount = garrisonArr.filter(g => Number(g?.mutinyRisk || 0) >= 55 || Number(g?.supplyMonths || 3) <= 1).length;
+            const borderText = crisisCount > 0 ? `${crisisCount}镇告警` : '九边靖安';
+            const haremText = pregnantConsort
+              ? `${pregnantConsort.name}有喜`
+              : `六宫 ${consorts.length} 位`;
+
+            return h(
               'div',
-              { className: 'tm11-ai-tabs', role: 'tablist' },
+              {
+                className: 'tm11-ai-drawer',
+                style: xuanFolioUrl
+                  ? {
+                      backgroundImage: `linear-gradient(180deg, rgba(246, 238, 222, 0.78), rgba(232, 217, 189, 0.84)), url("${xuanFolioUrl}")`,
+                    }
+                  : undefined,
+              },
               h(
-                'button',
-                {
-                  type: 'button',
-                  role: 'tab',
-                  'aria-selected': leftTab === 'daily' ? 'true' : 'false',
-                  className: 'tm11-ai-tab' + (leftTab === 'daily' ? ' active' : ''),
-                  onClick: () => setLeftTab('daily'),
-                },
-                '近况'
+                'div',
+                { className: 'tm11-ai-tabs', role: 'tablist' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': leftTab === 'daily' ? 'true' : 'false',
+                    className: 'tm11-ai-tab' + (leftTab === 'daily' ? ' active' : ''),
+                    onClick: () => setLeftTab('daily'),
+                  },
+                  '起居实录'
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': leftTab === 'talents' ? 'true' : 'false',
+                    className: 'tm11-ai-tab' + (leftTab === 'talents' ? ' active' : ''),
+                    onClick: () => setLeftTab('talents'),
+                  },
+                  '圣躬修为'
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    role: 'tab',
+                    'aria-selected': leftTab === 'threads' ? 'true' : 'false',
+                    className: 'tm11-ai-tab' + (leftTab === 'threads' ? ' active' : ''),
+                    onClick: () => setLeftTab('threads'),
+                  },
+                  `伏笔·故人 (${activeThreads.length + memoryEntries.length})`
+                )
               ),
               h(
-                'button',
-                {
-                  type: 'button',
-                  role: 'tab',
-                  'aria-selected': leftTab === 'talents' ? 'true' : 'false',
-                  className: 'tm11-ai-tab' + (leftTab === 'talents' ? ' active' : ''),
-                  onClick: () => setLeftTab('talents'),
-                },
-                '圣躬修为'
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  role: 'tab',
-                  'aria-selected': leftTab === 'threads' ? 'true' : 'false',
-                  className: 'tm11-ai-tab' + (leftTab === 'threads' ? ' active' : ''),
-                  onClick: () => setLeftTab('threads'),
-                },
-                `伏笔·故人 (${activeThreads.length + memoryEntries.length})`
-              )
-            ),
-            h(
-              'div',
-              { className: 'tm11-ai-pane' },
-              leftTab === 'daily'
-                ? h(
-                    React.Fragment,
-                    null,
-                    ev.dailyBrief
-                      ? h(
-                          'div',
-                          { className: 'tm11-brief-line' },
-                          ev.dailyBrief.servantWhisper
-                            ? h('div', null, ev.dailyBrief.servantWhisper)
-                            : ev.dailyBrief.breakfastNote
-                              ? h('div', null, ev.dailyBrief.breakfastNote)
-                              : h('div', null, ev.dailyBrief.moodHint || '紫禁清宁，可择一宫苑移驾。')
-                        )
-                      : h(
-                          'div',
-                          { className: 'tm11-brief-line' },
-                          ev.stress >= 60
-                            ? '连日劳神，宜往太液听琴或椒房小憩。'
-                            : '点击右侧任一宫苑，即可直接展开 AI 实景对戏。'
-                        ),
-                    ev.dailyLog.length > 0
-                      ? ev.dailyLog.slice(-2).map((line, idx) =>
-                          h(
-                            'div',
-                            { key: idx, style: { color: '#CBBBA0', fontSize: '11px' } },
-                            `· ${typeof line === 'string' ? line : line?.text || line?.summary || ''}`
-                          )
-                        )
-                      : null,
-                    ev.sleepDream
-                      ? h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm11-gilded-pill-btn night-moon',
-                            style: { alignSelf: 'flex-start', marginTop: '2px', fontSize: '11px', padding: '3px 10px' },
-                            onClick: () => setDreamModalOpen(true),
-                          },
-                          `✦ 重览昨夜梦兆`
-                        )
-                      : null
-                  )
-                : leftTab === 'talents'
+                'div',
+                { className: 'tm11-ai-pane' },
+                leftTab === 'daily'
                   ? h(
                       React.Fragment,
                       null,
                       h(
                         'div',
-                        { className: 'tm11-vital-row', style: { marginBottom: '4px' } },
-                        h('span', { className: 'tm11-vital-label' }, '天子威望'),
-                        h(
-                          'div',
-                          { className: 'tm11-vital-track' },
-                          h('div', { className: 'tm11-vital-fill gold', style: { width: `${ev.prestige}%` } })
-                        ),
-                        h('span', { className: 'tm11-vital-val' }, `${ev.prestige}·威${ev.dread}`)
+                        { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                        ev.dailyBrief
+                          ? h(
+                              'div',
+                              { className: 'tm11-brief-line' },
+                              ev.dailyBrief.servantWhisper
+                                ? h('div', null, ev.dailyBrief.servantWhisper)
+                                : ev.dailyBrief.breakfastNote
+                                  ? h('div', null, ev.dailyBrief.breakfastNote)
+                                  : h('div', null, ev.dailyBrief.moodHint || '紫禁清宁，可择一宫苑移驾。')
+                            )
+                          : h(
+                              'div',
+                              { className: 'tm11-brief-line' },
+                              ev.stress >= 60
+                                ? '连日劳神，宜往太液听琴或椒房小憩。'
+                                : '点击右侧任一宫苑画册，即可直接展开 AI 实景对戏。'
+                            ),
+                        ev.dailyLog.length > 0
+                          ? ev.dailyLog.slice(-2).map((line, idx) =>
+                              h(
+                                'div',
+                                { key: idx, style: { color: '#4E3D2B', fontSize: '11px' } },
+                                `· ${typeof line === 'string' ? line : line?.text || line?.summary || ''}`
+                              )
+                            )
+                          : null
                       ),
                       h(
                         'div',
-                        { className: 'tm11-talents-grid', 'aria-label': '天子四维修为' },
-                        EMPEROR_LIFE_TALENT_META.map(tm => {
-                          const val = Math.max(0, Math.min(100, Number(ev.talents[tm.key] ?? 40)));
-                          return h(
+                        { style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
+                        h(
+                          'div',
+                          { className: 'tm11-chronicle-ledger-grid', 'aria-label': '国朝纲纪简录' },
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm11-ledger-cell',
+                              onClick: () => {
+                                fireSfx('scroll', props);
+                                goToScreen(V4_SCREENS.PLUM_REFORM || '05_plum_tree_fiscal_abacus', props);
+                              },
+                            },
+                            h('span', { className: 'tm11-ledger-k' }, '户部太仓'),
+                            h('span', { className: 'tm11-ledger-v' + (Number.isFinite(treasuryReported) && treasuryReported < 600000 ? ' alert' : '') }, treasuryText)
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm11-ledger-cell',
+                              onClick: () => {
+                                fireSfx('scroll', props);
+                                goToScreen(V4_SCREENS.MEMORIAL_DESK || '02_imperial_memorial_rescript', props);
+                              },
+                            },
+                            h('span', { className: 'tm11-ledger-k' }, '御案章奏'),
+                            h('span', { className: 'tm11-ledger-v' + (pendingMemCount > 0 ? ' alert' : '') }, pendingMemCount > 0 ? `待批 ${pendingMemCount} 折` : '案牍清宁')
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm11-ledger-cell',
+                              onClick: () => {
+                                fireSfx('drum', props);
+                                goToScreen(V4_SCREENS.FRONTIER_WAR || '09_nine_garrisons_war_scroll', props);
+                              },
+                            },
+                            h('span', { className: 'tm11-ledger-k' }, '九边防务'),
+                            h('span', { className: 'tm11-ledger-v' + (crisisCount > 0 ? ' alert' : '') }, borderText)
+                          ),
+                          h(
+                            'button',
+                            {
+                              type: 'button',
+                              className: 'tm11-ledger-cell',
+                              onClick: () => {
+                                fireSfx('lantern', props);
+                                goToScreen(V4_SCREENS.HAREM_JADE || '08_kunning_harem_jade_scroll', props);
+                              },
+                            },
+                            h('span', { className: 'tm11-ledger-k' }, '后宫玉牒'),
+                            h('span', { className: 'tm11-ledger-v' }, haremText)
+                          )
+                        ),
+                        h(
+                          'div',
+                          { className: 'tm11-chronicle-colophon' },
+                          h(
                             'div',
-                            { key: tm.key, className: 'tm11-talent-jade' },
-                            h('span', { className: 'tm11-talent-monogram', style: { color: tm.tone } }, tm.seal),
-                            h(
-                              'div',
-                              { className: 'tm11-talent-info' },
-                              h(
-                                'div',
-                                { className: 'tm11-talent-head' },
-                                h('span', null, tm.label),
-                                h('strong', { style: { color: tm.tone } }, val)
-                              ),
-                              h(
-                                'div',
-                                { className: 'tm11-talent-bar' },
-                                h('div', {
-                                  className: 'tm11-talent-bar-fill',
-                                  style: { width: `${val}%`, background: tm.tone },
-                                })
-                              )
-                            )
-                          );
-                        })
+                            { style: { fontSize: '10.5px', color: '#5A4632', lineHeight: 1.45 } },
+                            ev.sleepDream
+                              ? h(
+                                  'button',
+                                  {
+                                    type: 'button',
+                                    className: 'tm11-gilded-pill-btn night-moon',
+                                    style: { fontSize: '10.5px', padding: '2px 9px' },
+                                    onClick: () => setDreamModalOpen(true),
+                                  },
+                                  '✦ 重览昨夜梦兆'
+                                )
+                              : `${data?.dynastyName || '大明'}起居注 · 史官直笔录`
+                          ),
+                          h('span', { className: 'tm11-chronicle-red-seal', 'aria-hidden': 'true' }, '御览之宝')
+                        )
                       )
                     )
-                  : h(
-                      React.Fragment,
-                      null,
-                      activeThreads.slice(0, 3).map((th, idx) =>
+                  : leftTab === 'talents'
+                    ? h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
                         h(
                           'div',
-                          { key: th.id || idx, className: 'tm11-thread-item' },
+                          { className: 'tm11-vital-row', style: { marginBottom: '2px' } },
+                          h('span', { className: 'tm11-vital-label' }, '天子威望'),
                           h(
                             'div',
-                            { className: 'tm11-thread-title' },
-                            h('span', null, `✦ ${th.title || '宫廷暗线'}`),
-                            h('span', { style: { fontSize: '10px', color: '#E8B67A' } }, th.dueInDays ? `${th.dueInDays}日内` : '暗涌')
+                            { className: 'tm11-vital-track' },
+                            h('div', { className: 'tm11-vital-fill gold', style: { width: `${ev.prestige}%` } })
                           ),
-                          h('div', { style: { color: '#DDD0B5', fontSize: '11px', marginTop: '2px' } }, th.seedSummary || '似有隐情待发…')
-                        )
-                      ),
-                      memoryEntries.slice(0, 4).map(mem =>
+                          h('span', { className: 'tm11-vital-val' }, `${ev.prestige}·威${ev.dread}`)
+                        ),
                         h(
                           'div',
-                          { key: mem.personId, className: 'tm11-memory-item' },
+                          { className: 'tm11-talents-grid', 'aria-label': '天子四维修为' },
+                          EMPEROR_LIFE_TALENT_META.map(tm => {
+                            const val = Math.max(0, Math.min(100, Number(ev.talents[tm.key] ?? 40)));
+                            return h(
+                              'div',
+                              { key: tm.key, className: 'tm11-talent-jade' },
+                              h('span', { className: 'tm11-talent-monogram', style: { color: '#9E221B' } }, tm.seal),
+                              h(
+                                'div',
+                                { className: 'tm11-talent-info' },
+                                h(
+                                  'div',
+                                  { className: 'tm11-talent-head' },
+                                  h('span', null, tm.label),
+                                  h('strong', { style: { color: '#8C1D16' } }, val)
+                                ),
+                                h(
+                                  'div',
+                                  { className: 'tm11-talent-bar' },
+                                  h('div', {
+                                    className: 'tm11-talent-bar-fill',
+                                    style: { width: `${val}%`, background: '#9E221B' },
+                                  })
+                                )
+                              )
+                            );
+                          })
+                        )
+                      )
+                    : h(
+                        'div',
+                        { style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                        activeThreads.slice(0, 3).map((th, idx) =>
                           h(
                             'div',
-                            { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
-                            h('strong', { style: { color: '#E8F7F1' } }, mem.name),
-                            h('span', { style: { color: '#F0CC7E', fontSize: '10.5px' } }, mem.impression)
-                          ),
-                          mem.quote
-                            ? h('div', { style: { color: '#C6DBD2', fontSize: '11px' } }, `「${mem.quote}」`)
-                            : null
-                        )
-                      ),
-                      activeThreads.length === 0 && memoryEntries.length === 0
-                        ? h('div', { style: { color: '#BBA98A', padding: '4px 2px' } }, '私晤臣妃与微服出宫的言行，皆会在此化为暗线与故人印记。')
-                        : null
-                    )
-            )
-          )
+                            { key: th.id || idx, className: 'tm11-thread-item' },
+                            h(
+                              'div',
+                              { className: 'tm11-thread-title' },
+                              h('span', null, `✦ ${th.title || '宫廷暗线'}`),
+                              h('span', { style: { fontSize: '10px', color: '#9E221B' } }, th.dueInDays ? `${th.dueInDays}日内` : '暗涌')
+                            ),
+                            h('div', { style: { color: '#453526', fontSize: '11px', marginTop: '2px' } }, th.seedSummary || '似有隐情待发…')
+                          )
+                        ),
+                        memoryEntries.slice(0, 4).map(mem =>
+                          h(
+                            'div',
+                            { key: mem.personId, className: 'tm11-memory-item' },
+                            h(
+                              'div',
+                              { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
+                              h('strong', { style: { color: '#1F3F38' } }, mem.name),
+                              h('span', { style: { color: '#8C1D16', fontSize: '10.5px', fontWeight: 700 } }, mem.impression)
+                            ),
+                            mem.quote
+                              ? h('div', { style: { color: '#4B3C2E', fontSize: '11px' } }, `「${mem.quote}」`)
+                              : null
+                          )
+                        ),
+                        activeThreads.length === 0 && memoryEntries.length === 0
+                          ? h('div', { style: { color: '#614D39', padding: '4px 2px' } }, '私晤臣妃与微服出宫的言行，皆会在此化为暗线与故人印记。')
+                          : null
+                      )
+              )
+            );
+          })()
         ),
 
         // RIGHT BREATHING CURATED PALACE GALLERY (Focus First, Freedom Always!)
@@ -3334,6 +3622,7 @@ export function createEmperorLifeScreens({
                   const isConsortVenue = venue.pickerKind === 'consort';
                   const pickedPartner = isMinisterVenue ? chosenMinister : isConsortVenue ? chosenConsort : null;
                   const costVal = Number(venue.energyCost ?? 1);
+                  const venueArtUrl = resolveArt(venue.backdropKey || 'bg_11_after_court_palace.jpg', props.resolveAssetUrl);
 
                   return h(
                     'div',
@@ -3352,21 +3641,21 @@ export function createEmperorLifeScreens({
                         }
                       },
                     },
+                    venueArtUrl
+                      ? h('img', {
+                          className: 'tm11-venue-art-bg',
+                          src: venueArtUrl,
+                          alt: '',
+                          'aria-hidden': 'true',
+                        })
+                      : null,
+                    h('div', { className: 'tm11-venue-art-veil', 'aria-hidden': 'true' }),
                     renderFrameCorners(),
+                    // Top right delicate badges floating over upper painting sky
                     h(
                       'div',
-                      { className: 'tm11-venue-top' },
-                      h(
-                        'div',
-                        { className: 'tm11-venue-head-left' },
-                        h('span', { className: 'tm11-venue-seal' }, venue.sealGlyph || String(venue.title).slice(0, 1)),
-                        h(
-                          'div',
-                          null,
-                          h('div', { className: 'tm11-venue-title' }, venue.title),
-                          h('div', { className: 'tm11-venue-sub' }, venue.subtitle || venue.timeHint || '')
-                        )
-                      ),
+                      { className: 'tm11-venue-layer', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' } },
+                      h('span', { className: 'tm11-venue-seal' }, venue.sealGlyph || String(venue.title).slice(0, 1)),
                       h(
                         'div',
                         { className: 'tm11-venue-badges' },
@@ -3376,39 +3665,52 @@ export function createEmperorLifeScreens({
                         isVisited ? h('span', { className: 'tm11-visited-tag' }, '已游') : null
                       )
                     ),
-                    isMinisterVenue || isConsortVenue
-                      ? h(
+                    // Bottom rich calligraphy caption & partner slip resting over dark vignette
+                    h(
+                      'div',
+                      { className: 'tm11-venue-layer', style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+                      h(
+                        'div',
+                        { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '8px' } },
+                        h(
                           'div',
-                          {
-                            className: 'tm11-green-slip-bar',
-                            onClick: e => e.stopPropagation(),
-                          },
-                          h(
-                            'span',
-                            { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
-                            pickedPartner ? `陪侍：${pickedPartner.name}` : isMinisterVenue ? '择臣赐酒' : '翻牌宣召'
-                          ),
-                          h(
-                            'button',
+                          null,
+                          h('div', { className: 'tm11-venue-title', style: { textShadow: '0 2px 6px rgba(0,0,0,0.85)' } }, venue.title),
+                          h('div', { className: 'tm11-venue-sub', style: { textShadow: '0 1px 4px rgba(0,0,0,0.85)' } }, venue.subtitle || venue.timeHint || '')
+                        ),
+                        !isMinisterVenue && !isConsortVenue
+                          ? h('span', { className: 'tm11-venue-hover-cue' }, '起驾 →')
+                          : null
+                      ),
+                      isMinisterVenue || isConsortVenue
+                        ? h(
+                            'div',
                             {
-                              type: 'button',
-                              className: 'tm11-green-slip-change',
-                              disabled: busy,
-                              onClick: e => {
-                                e.stopPropagation();
-                                fireSfx('scroll', props);
-                                setPickerState({ kind: isMinisterVenue ? 'minister' : 'consort', venueId: venue.id });
-                              },
+                              className: 'tm11-green-slip-bar',
+                              onClick: e => e.stopPropagation(),
                             },
-                            '换人'
+                            h(
+                              'span',
+                              { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } },
+                              pickedPartner ? `陪侍：${pickedPartner.name}` : isMinisterVenue ? '择臣赐酒' : '翻牌宣召'
+                            ),
+                            h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm11-green-slip-change',
+                                disabled: busy,
+                                onClick: e => {
+                                  e.stopPropagation();
+                                  fireSfx('scroll', props);
+                                  setPickerState({ kind: isMinisterVenue ? 'minister' : 'consort', venueId: venue.id });
+                                },
+                              },
+                              '换人'
+                            )
                           )
-                        )
-                      : h(
-                          'div',
-                          { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '2px' } },
-                          h('span', { style: { fontSize: '11px', color: 'rgba(222, 206, 178, 0.78)' } }, venue.timeHint || '随时可往'),
-                          h('span', { className: 'tm11-venue-hover-cue' }, '起驾 →')
-                        )
+                        : null
+                    )
                   );
                 })
               ),
@@ -3427,6 +3729,7 @@ export function createEmperorLifeScreens({
                       { className: 'tm11-other-venues-row' },
                       secondaryList.map(venue => {
                         const costVal = Number(venue.energyCost ?? 1);
+                        const thumbUrl = resolveArt(venue.backdropKey || 'bg_11_after_court_palace.jpg', props.resolveAssetUrl);
                         return h(
                           'button',
                           {
@@ -3437,7 +3740,9 @@ export function createEmperorLifeScreens({
                             title: `${venue.title}：${venue.subtitle}（${venue.effectPreview}）`,
                             onClick: () => handleStartVenue(venue),
                           },
-                          h('span', { className: 'tm11-venue-chip-seal' }, venue.sealGlyph || String(venue.title).slice(0, 1)),
+                          thumbUrl
+                            ? h('img', { className: 'tm11-venue-chip-thumb', src: thumbUrl, alt: '', 'aria-hidden': 'true' })
+                            : h('span', { className: 'tm11-venue-chip-seal' }, venue.sealGlyph || String(venue.title).slice(0, 1)),
                           h('span', { style: { fontSize: '12.5px', fontWeight: 700, letterSpacing: '0.06em' } }, venue.title),
                           h('span', { className: 'tm11-venue-chip-cost' }, costVal === 0 ? '免' : `-${costVal}`)
                         );
@@ -3450,92 +3755,40 @@ export function createEmperorLifeScreens({
         )
       ),
 
-      // Bottom Emperor-Sim Free Palace Navigation Dock (可选宫殿与舆图，绝不强迫上朝!)
+      // Bottom Emperor-Sim Illustrated Palace Gallery Dock (每殿附宋明古画缩略图，非必选!)
       h(
         'nav',
         { className: 'tm11-palace-dock', 'aria-label': '紫禁宫殿自由入口' },
         h(
           'div',
           { className: 'tm11-dock-group' },
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-dock-btn',
-              disabled: busy,
-              onClick: () => {
-                fireSfx('bell', props);
-                goToScreen(V4_SCREENS.GOLDEN_HALL || '04_golden_hall_court', props);
+          [
+            { id: V4_SCREENS.COURT_DEBATE || '04_golden_hall_debate_edict', label: '宣政上朝', art: 'bg_22_forbidden_city_hall.jpg', sfx: 'bell' },
+            { id: V4_SCREENS.MEMORIAL_DESK || '02_imperial_memorial_rescript', label: '御案批奏', art: 'bg_02_imperial_desk.jpg', sfx: 'scroll', badge: pendingMemCount },
+            { id: V4_SCREENS.PLUM_REFORM || '05_plum_tree_fiscal_abacus', label: '变法国策', art: 'bg_17_ink_plum_master.jpg', sfx: 'scroll' },
+            { id: V4_SCREENS.COURT_SCROLL || '03_six_ministries_scroll', label: '六部布政', art: 'bg_03_court_palace.jpg', sfx: 'scroll' },
+            { id: V4_SCREENS.JINYIWEI_WEB || '06_jinyiwei_beijing_web', label: '厂卫密网', art: 'bg_06_beijing_rubbing.jpg', sfx: 'whisper' },
+            { id: V4_SCREENS.FRONTIER_WAR || '09_nine_garrisons_war_scroll', label: '九边烽火', art: 'bg_09_frontier_war_scroll.jpg', sfx: 'drum' },
+            { id: V4_SCREENS.VERITABLE_RECORD || '10_veritable_record_armillary', label: '大明实录', art: 'bg_10_chronicle_desk.jpg', sfx: 'scroll' },
+          ].map(item => {
+            const tUrl = resolveArt(item.art, props.resolveAssetUrl);
+            return h(
+              'button',
+              {
+                key: item.id,
+                type: 'button',
+                className: 'tm11-dock-btn',
+                disabled: busy,
+                onClick: () => {
+                  fireSfx(item.sfx, props);
+                  goToScreen(item.id, props);
+                },
               },
-            },
-            '宣政上朝'
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-dock-btn',
-              disabled: busy,
-              onClick: () => {
-                fireSfx('scroll', props);
-                goToScreen(V4_SCREENS.MEMORIAL_DESK || '02_imperial_memorial_rescript', props);
-              },
-            },
-            '御案批奏',
-            pendingMemCount > 0 ? h('span', { className: 'tm11-dock-badge' }, pendingMemCount) : null
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-dock-btn',
-              disabled: busy,
-              onClick: () => {
-                fireSfx('scroll', props);
-                goToScreen(V4_SCREENS.PLUM_REFORM || '05_plum_reform_fiscal', props);
-              },
-            },
-            '变法国策'
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-dock-btn',
-              disabled: busy,
-              onClick: () => {
-                fireSfx('scroll', props);
-                goToScreen(V4_SCREENS.SIX_MINISTRIES || '03_six_ministries_personnel', props);
-              },
-            },
-            '六部布政'
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-dock-btn',
-              disabled: busy,
-              onClick: () => {
-                fireSfx('whisper', props);
-                goToScreen(V4_SCREENS.SHADOW_WEB || '06_jinyiwei_shadow_web', props);
-              },
-            },
-            '厂卫密网'
-          ),
-          h(
-            'button',
-            {
-              type: 'button',
-              className: 'tm11-dock-btn',
-              disabled: busy,
-              onClick: () => {
-                fireSfx('drum', props);
-                goToScreen(V4_SCREENS.FRONTIER_WAR || '09_frontier_war_scroll', props);
-              },
-            },
-            '九边烽火'
-          ),
+              tUrl ? h('img', { className: 'tm11-dock-thumb', src: tUrl, alt: '', 'aria-hidden': 'true' }) : null,
+              h('span', null, item.label),
+              item.badge > 0 ? h('span', { className: 'tm11-dock-badge' }, item.badge) : null
+            );
+          }),
           h(
             'button',
             {
@@ -3545,7 +3798,15 @@ export function createEmperorLifeScreens({
               onClick: handleOpenWorldMap,
               title: '随时展卷九州山河与坤舆四海，非必选',
             },
-            '🗺 山河舆图'
+            resolveArt('bg_18_kunyu_world_map.jpg', props.resolveAssetUrl)
+              ? h('img', {
+                  className: 'tm11-dock-thumb',
+                  src: resolveArt('bg_18_kunyu_world_map.jpg', props.resolveAssetUrl),
+                  alt: '',
+                  'aria-hidden': 'true',
+                })
+              : null,
+            h('span', null, '山河舆图')
           )
         ),
         h(

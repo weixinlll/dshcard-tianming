@@ -563,10 +563,11 @@ export const CHRONICLE_CSS = `
   cursor: default;
 }
 
-/* Shared Museum-Mounted Containers for Inner Scrolls (Aged Xuan Paper + Silk Brocade + Vignette) */
+/* Shared Museum-Mounted Containers for Inner Scrolls (Aged Xuan Paper + Zhu-Si-Lan Vermilion Rulings + Silk Brocade + Vignette) */
 .tm-stitched-book {
   position: relative;
   background:
+    repeating-linear-gradient(to left, transparent 0 38px, rgba(158, 34, 27, 0.085) 38px 39px),
     repeating-linear-gradient(0deg, rgba(114, 86, 50, 0.025) 0 1px, transparent 1px 4px),
     repeating-linear-gradient(90deg, rgba(114, 86, 50, 0.02) 0 1px, transparent 1px 6px),
     radial-gradient(ellipse at 32% 24%, rgba(255, 251, 242, 0.62) 0%, rgba(236, 224, 200, 0.25) 55%, rgba(154, 120, 76, 0.22) 100%),
@@ -577,7 +578,7 @@ export const CHRONICLE_CSS = `
   box-shadow:
     inset 0 0 32px rgba(108, 76, 38, 0.24),
     inset 0 0 0 3px rgba(248, 240, 224, 0.78),
-    inset 0 0 0 4.5px rgba(62, 50, 36, 0.68),
+    inset 0 0 0 4.5px rgba(158, 34, 27, 0.34),
     0 16px 40px rgba(0, 0, 0, 0.52);
   padding: 16px 18px;
 }
