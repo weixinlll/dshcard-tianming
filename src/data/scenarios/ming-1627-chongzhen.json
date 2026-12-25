@@ -1,0 +1,401 @@
+{
+  "id": "ming_1627_chongzhen",
+  "title": "崇祯元年·戊辰危局 (1627)",
+  "subtitle": "大厦将倾，内帑空虚，九边欠饷，陕北旱荒，阉党余波未平",
+  "mode": "historical",
+  "sealText": "受命于天既寿永昌",
+  "calendar": {
+    "dynastyName": "大明",
+    "eraName": "崇祯",
+    "eraYear": 1,
+    "year": 1627,
+    "month": 11,
+    "season": "冬"
+  },
+  "emperor": {
+    "name": "朱由检",
+    "templeTitle": "思宗",
+    "age": 18,
+    "health": 84,
+    "energy": 4,
+    "maxEnergy": 4,
+    "prestige": 58,
+    "dread": 38,
+    "ambitionId": "restore_dynasty"
+  },
+  "court": {
+    "cabinetVsEunuchBalance": 52,
+    "offices": {
+      "grand_secretary": "m_han_kuang",
+      "ceremonial_eunuch": "m_wang_chengen",
+      "ministry_personnel": "m_wang_yongguang",
+      "ministry_revenue": "m_bi_ziyan",
+      "ministry_rites": "m_xu_guangqi",
+      "ministry_war": "m_yuan_chonghuan",
+      "ministry_justice": "m_qiao_yunshang",
+      "ministry_works": "m_liu_zongzhou",
+      "jinyiwei_commander": "m_luo_yangxing"
+    },
+    "factions": {
+      "qingliu": { "id": "qingliu", "name": "东林清流", "power": 52 },
+      "eunuch": { "id": "eunuch", "name": "司礼内廷", "power": 30 },
+      "military_nobles": { "id": "military_nobles", "name": "九边勋贵", "power": 36 },
+      "consort_kin": { "id": "consort_kin", "name": "外戚宗室", "power": 28 },
+      "imperial_loyalist": { "id": "imperial_loyalist", "name": "天子孤臣", "power": 32 }
+    },
+    "ministers": {
+      "m_han_kuang": {
+        "id": "m_han_kuang",
+        "name": "韩爌",
+        "courtesy": "象云",
+        "officeId": "grand_secretary",
+        "clanId": "clan_han",
+        "factionId": "qingliu",
+        "governance": 78,
+        "loyalty": 76,
+        "integrity": 84,
+        "ambition": 28,
+        "prestige": 82,
+        "bio": "三朝元老，清流领袖，持重守成而惮于剧烈刮骨。"
+      },
+      "m_wang_chengen": {
+        "id": "m_wang_chengen",
+        "name": "王承恩",
+        "courtesy": "内侍",
+        "officeId": "ceremonial_eunuch",
+        "clanId": null,
+        "factionId": "eunuch",
+        "governance": 66,
+        "loyalty": 95,
+        "integrity": 74,
+        "ambition": 18,
+        "prestige": 46,
+        "bio": "潜邸旧人，谨饬忠谨，掌司礼监批红印信。"
+      },
+      "m_wang_yongguang": {
+        "id": "m_wang_yongguang",
+        "name": "王永光",
+        "courtesy": "有孚",
+        "officeId": "ministry_personnel",
+        "clanId": "clan_wang",
+        "factionId": "consort_kin",
+        "governance": 71,
+        "loyalty": 62,
+        "integrity": 49,
+        "ambition": 55,
+        "prestige": 65,
+        "bio": "久历铨曹，深谙官场潜规，与东林多有龃龉。"
+      },
+      "m_bi_ziyan": {
+        "id": "m_bi_ziyan",
+        "name": "毕自严",
+        "courtesy": "景曾",
+        "officeId": "ministry_revenue",
+        "clanId": "clan_bi",
+        "factionId": "qingliu",
+        "governance": 86,
+        "loyalty": 78,
+        "integrity": 81,
+        "ambition": 26,
+        "prestige": 74,
+        "bio": "精于度支钱谷，日夜筹措辽饷而苦于江南欠赋。"
+      },
+      "m_xu_guangqi": {
+        "id": "m_xu_guangqi",
+        "name": "徐光启",
+        "courtesy": "子先",
+        "officeId": "ministry_rites",
+        "clanId": "clan_xu",
+        "factionId": "imperial_loyalist",
+        "governance": 89,
+        "loyalty": 86,
+        "integrity": 88,
+        "ambition": 30,
+        "prestige": 79,
+        "bio": "通晓历算农政与西洋红夷火器，力主实学经世。"
+      },
+      "m_yuan_chonghuan": {
+        "id": "m_yuan_chonghuan",
+        "name": "袁崇焕",
+        "courtesy": "元素",
+        "officeId": "ministry_war",
+        "clanId": null,
+        "factionId": "military_nobles",
+        "governance": 82,
+        "loyalty": 75,
+        "integrity": 68,
+        "ambition": 72,
+        "prestige": 77,
+        "bio": "宁远立功，自许五年复辽，然性刚气盛易招物议。"
+      },
+      "m_qiao_yunshang": {
+        "id": "m_qiao_yunshang",
+        "name": "乔允升",
+        "courtesy": "吉甫",
+        "officeId": "ministry_justice",
+        "clanId": null,
+        "factionId": "qingliu",
+        "governance": 72,
+        "loyalty": 70,
+        "integrity": 76,
+        "ambition": 24,
+        "prestige": 64,
+        "bio": "执律严明，主审钦定逆案。"
+      },
+      "m_liu_zongzhou": {
+        "id": "m_liu_zongzhou",
+        "name": "刘宗周",
+        "courtesy": "起东",
+        "officeId": "ministry_works",
+        "clanId": null,
+        "factionId": "qingliu",
+        "governance": 74,
+        "loyalty": 84,
+        "integrity": 94,
+        "ambition": 20,
+        "prestige": 85,
+        "bio": "蕺山先生，刚方清介，直言敢谏不避乘舆。"
+      },
+      "m_luo_yangxing": {
+        "id": "m_luo_yangxing",
+        "name": "骆养性",
+        "courtesy": "太和",
+        "officeId": "jinyiwei_commander",
+        "clanId": null,
+        "factionId": "imperial_loyalist",
+        "governance": 73,
+        "loyalty": 79,
+        "integrity": 52,
+        "ambition": 54,
+        "prestige": 50,
+        "bio": "世袭锦衣，掌北镇抚司诏狱与京师缇骑密探。"
+      },
+      "m_zhou_kui": {
+        "id": "m_zhou_kui",
+        "name": "周奎",
+        "courtesy": "嘉定伯",
+        "officeId": null,
+        "clanId": "clan_zhou",
+        "factionId": "consort_kin",
+        "governance": 40,
+        "loyalty": 60,
+        "integrity": 34,
+        "ambition": 52,
+        "prestige": 55,
+        "bio": "国丈嘉定伯，坐拥江南良田巨资而素惜锱铢。"
+      }
+    },
+    "pendingMemorials": [
+      {
+        "id": "mem_1627_liaodong_arrears",
+        "authorId": "m_bi_ziyan",
+        "authorName": "户部尚书·毕自严",
+        "urgency": "urgent",
+        "title": "《题为辽镇缺饷已逾三月恳发内帑以安军心疏》",
+        "excerpt": "臣查太仓见在银不足支应九边一季之饷，宁锦士卒冬衣未给，伏乞皇上暂发御用内帑二十万两济急，或严旨催征江南积欠。",
+        "cabinetDraft": "内阁票拟：拟准户部所请，由内帑拨银二十万两解往辽东，免致哗变。",
+        "options": [
+          {
+            "id": "approve_inner_silver",
+            "label": "朱批：准奏，发内帑二十万两驰援九边",
+            "rescriptText": "知道了。着即发内帑银二十万两并太仓银交兵部星夜解赴辽东，钦此。",
+            "ops": [
+              { "type": "TRANSFER_INNER_TREASURY", "amount": 200000 }
+            ]
+          },
+          {
+            "id": "levy_surcharge",
+            "label": "朱批：内帑匮乏，着加派田赋催科筹饷",
+            "rescriptText": "内帑亦供典礼急需，着户部上调田赋算珠一成，严限各省布政使完粮，钦此。",
+            "ops": [
+              { "type": "ADJUST_FISCAL_LEVER", "lever": "landTaxRate", "value": 60 }
+            ]
+          },
+          {
+            "id": "audit_ministry_first",
+            "label": "朱批：留中，密令锦衣卫先核外戚隐田侵欺",
+            "rescriptText": "留中不发。密谕骆养性遣缇骑暗查嘉定伯等勋戚隐匿江南皇庄钱粮实数。",
+            "ops": [
+              { "type": "DISPATCH_JINYIWEI_INVESTIGATION", "targetMinisterId": "m_zhou_kui" }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mem_1627_shaanxi_famine",
+        "authorId": "m_liu_zongzhou",
+        "authorName": "工部尚书·刘宗周",
+        "urgency": "high",
+        "title": "《题为延绥旱灾赤地千里驿卒逃散乞开仓赈济疏》",
+        "excerpt": "臣闻陕北霜早禾枯，军户流民相聚山谷。若徒事催科而不施抚恤，恐潢池弄兵之祸起于萧墙。",
+        "cabinetDraft": "内阁票拟：着该抚按酌量动支常平仓粮平粜，徐议蠲免。",
+        "options": [
+          {
+            "id": "dispatch_shaanxi_grain",
+            "label": "朱批：发常平仓粮二十五万石急赈陕西三边",
+            "rescriptText": "百姓皆朕赤子，着发太仓漕粮二十五万石由驿道解赴陕西三边军前赈济，钦此。",
+            "ops": [
+              { "type": "ALLOCATE_EMERGENCY_SUPPLY", "garrisonId": "shaanxi_three_borders" }
+            ]
+          },
+          {
+            "id": "relief_lever_up",
+            "label": "朱批：增列户部抚恤度支，轻徭宽农",
+            "rescriptText": "着户部增拨抚恤银额，稍减田赋催逼，以苏民困，钦此。",
+            "ops": [
+              { "type": "ADJUST_FISCAL_LEVER", "lever": "reliefBudget", "value": 35 },
+              { "type": "ADJUST_FISCAL_LEVER", "lever": "landTaxRate", "value": 45 }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "mem_1627_kaocheng_reform",
+        "authorId": "m_han_kuang",
+        "authorName": "内阁首辅·韩爌",
+        "urgency": "normal",
+        "title": "《题为申明六科考成旧制以振刷百司积弊疏》",
+        "excerpt": "江陵柄国时立考成之法，立限销号，事无留滞。今章奏沉阁、政令不行，宜否重开考成变法？",
+        "cabinetDraft": "内阁票拟：重申考成，虽触士绅清议，实乃整饬纪纲之本。",
+        "options": [
+          {
+            "id": "launch_kaocheng",
+            "label": "朱批：毅然重开《考成法》国策变法",
+            "rescriptText": "法立贵在必行！着内阁会同六科重立考成账册，按月稽核销号，钦此。",
+            "ops": [
+              { "type": "START_REFORM", "reformId": "kaocheng" }
+            ]
+          },
+          {
+            "id": "defer_kaocheng",
+            "label": "朱批：新政伊始宜稳朝局，暂缓施行",
+            "rescriptText": "知道了。待各部堂官铨补齐备再议，钦此。",
+            "ops": []
+          }
+        ]
+      }
+    ],
+    "queuedEdicts": []
+  },
+  "fiscal": {
+    "treasuryTrue": 1200000,
+    "innerTreasury": 850000,
+    "granaryTrue": 3800000,
+    "arrearsSilver": 450000,
+    "corruptionIndex": 64,
+    "levers": {
+      "landTaxRate": 50,
+      "frontierStipendRate": 60,
+      "reliefBudget": 20,
+      "espionageBudget": 35
+    },
+    "reforms": {
+      "single_whip": { "unlocked": true, "progress": 100 },
+      "kaocheng": { "unlocked": false, "progress": 0 },
+      "land_survey": { "unlocked": false, "progress": 0 },
+      "maritime_trade": { "unlocked": false, "progress": 0 },
+      "red_barbarian_cannon": { "unlocked": false, "progress": 0 }
+    }
+  },
+  "strata": {
+    "psi": 56,
+    "groups": {
+      "gentry": { "population": 240, "wealth": 85, "satisfaction": 58 },
+      "yeoman": { "population": 6200, "wealth": 28, "satisfaction": 46 },
+      "merchant": { "population": 480, "wealth": 72, "satisfaction": 52 },
+      "military_household": { "population": 1100, "wealth": 18, "satisfaction": 38 },
+      "vagrant": { "population": 950, "wealth": 5, "satisfaction": 20 },
+      "royal_clan": { "population": 85, "wealth": 92, "satisfaction": 65 }
+    }
+  },
+  "espionage": {
+    "agentsTotal": 8,
+    "agentsActive": 2,
+    "auditCoverage": 0.25,
+    "missions": [],
+    "hooks": {}
+  },
+  "military": {
+    "canalIntegrity": 0.82,
+    "garrisons": {
+      "liaodong": {
+        "id": "liaodong",
+        "name": "辽东宁锦镇",
+        "troops": 120000,
+        "morale": 54,
+        "arrearsMonths": 3,
+        "supplyDays": 42,
+        "generalLoyalty": 76
+      },
+      "xuanda": {
+        "id": "xuanda",
+        "name": "宣大总督镇",
+        "troops": 85000,
+        "morale": 61,
+        "arrearsMonths": 2,
+        "supplyDays": 50,
+        "generalLoyalty": 72
+      },
+      "shaanxi_three_borders": {
+        "id": "shaanxi_three_borders",
+        "name": "陕西三边镇",
+        "troops": 75000,
+        "morale": 46,
+        "arrearsMonths": 3,
+        "supplyDays": 28,
+        "generalLoyalty": 68
+      }
+    },
+    "courierQueue": []
+  },
+  "diplomacy": {
+    "seaBanPolicy": "strict",
+    "polities": {
+      "later_jin": { "id": "later_jin", "name": "建州后金", "hostility": 92, "truceMonths": 0 },
+      "mongol_chahar": { "id": "mongol_chahar", "name": "漠南察哈尔", "hostility": 64, "truceMonths": 4 },
+      "joseon": { "id": "joseon", "name": "朝鲜王国", "tributaryStatus": "loyal", "hostility": 5, "truceMonths": 0 }
+    }
+  },
+  "harem": {
+    "consorts": {
+      "c_empress_zhou": {
+        "id": "c_empress_zhou",
+        "name": "周皇后",
+        "title": "中宫皇后",
+        "rankId": "empress",
+        "clanId": "clan_zhou",
+        "favor": 78,
+        "health": 86,
+        "scheming": 36,
+        "bio": "苏松平民入潜邸，端谨节俭，统摄六宫。"
+      },
+      "c_consort_tian": {
+        "id": "c_consort_tian",
+        "name": "田贵妃",
+        "title": "礼妃·西宫",
+        "rankId": "imperial_noble_consort",
+        "clanId": "clan_wang",
+        "favor": 84,
+        "health": 79,
+        "scheming": 58,
+        "bio": "精通琴棋书画，深得圣眷，外家颇涉江南盐引。"
+      },
+      "c_consort_yuan": {
+        "id": "c_consort_yuan",
+        "name": "袁淑妃",
+        "title": "淑妃·东宫",
+        "rankId": "consort",
+        "clanId": "clan_han",
+        "favor": 66,
+        "health": 88,
+        "scheming": 28,
+        "bio": "温婉寡言，素与中宫和睦。"
+      }
+    },
+    "heirs": [
+      { "id": "h_first_prince", "name": "皇长子·慈烺", "age": 1, "motherId": "c_empress_zhou", "talent": 76 }
+    ],
+    "clanPopulation": 85000,
+    "annualClanStipendLoad": 420000
+  }
+}

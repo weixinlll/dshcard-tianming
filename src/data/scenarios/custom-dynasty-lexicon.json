@@ -1,0 +1,34 @@
+{
+  "presets": [
+    {
+      "id": "custom_chen",
+      "dynastyName": "大宸",
+      "eraName": "永昌",
+      "emperorName": "萧景琰",
+      "sealText": "受命于天永昌大宸",
+      "startYear": 1580,
+      "difficulty": "balanced"
+    },
+    {
+      "id": "custom_yu",
+      "dynastyName": "大虞",
+      "eraName": "天启",
+      "emperorName": "姬玄策",
+      "sealText": "钦文之玺天命攸归",
+      "startYear": 1612,
+      "difficulty": "crisis"
+    }
+  ],
+  "surnames": ["沈", "裴", "谢", "陆", "顾", "温", "崔", "卢", "严", "张", "杨", "高", "徐", "夏", "戚", "谭"],
+  "givenFirst": ["居", "廷", "文", "秉", "承", "世", "崇", "道", "希", "明", "振", "守", "怀", "景"],
+  "givenSecond": ["正", "衡", "渊", "谦", "岳", "清", "远", "礼", "仁", "枢", "钧", "诚", "敬", "直"],
+  "consortSurnames": ["苏", "甄", "沈", "裴", "崔", "谢"],
+  "consortGiven": ["婉仪", "清漪", "静姝", "昭华", "凝霜", "蕙兰"],
+  "eunuchSurnames": ["冯", "刘", "陈", "怀", "吕", "曹"],
+  "eunuchGiven": ["保", "瑾", "矩", "恩", "芳", "吉祥"],
+  "polityTemplates": [
+    { "id": "northern_khanate", "name": "瀚海北庭汗国", "hostility": 86, "truceMonths": 0 },
+    { "id": "eastern_jurchen", "name": "辽海女真诸部", "hostility": 78, "truceMonths": 2 },
+    { "id": "southern_tributary", "name": "安南朝贡国", "tributaryStatus": "loyal", "hostility": 10, "truceMonths": 0 }
+  ]
+}

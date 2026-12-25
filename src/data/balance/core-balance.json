@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "execution": {
     "baseExecRate": 0.75,
     "minExecRate": 0.05,
@@ -24,7 +24,11 @@
     "rumorBaseHalfWidthRatio": 0.35,
     "intelPrecisionGain": 0.65,
     "baseSilverPerPeasantUnit": 1.2,
-    "gentryExemptionLeakageFactor": 0.4
+    "gentryExemptionLeakageFactor": 0.4,
+    "reformLaunchSilverCost": 180000,
+    "reformInitialProgress": 20,
+    "reformMonthlyProgressStep": 15,
+    "kaochengCorruptionDrop": 2
   },
   "cliodynamics": {
     "wealthExponentAlpha": 0.75,
@@ -46,13 +50,16 @@
       "weak": 0.45,
       "strong": 0.9
     },
-    "monthlyInvestigationBaseGain": 28
+    "monthlyInvestigationBaseGain": 34
   },
   "military": {
     "monthlyGrainPerSoldier": 0.03,
     "monthlySilverPerSoldier": 0.015,
     "canalDistanceLossPerHop": 0.04,
     "minCanalArrivalRate": 0.2,
+    "emergencySupplyGrainBatch": 250000,
+    "emergencySupplyDaysGain": 24,
+    "emergencyCourierMonths": 1,
     "mutiny": {
       "minArrearsMonthsTrigger": 3,
       "minSupplyDaysTrigger": 15,
@@ -62,6 +69,11 @@
       "maxMonthlyMutinyProb": 0.85
     }
   },
+  "diplomacy": {
+    "licensedTradeMonthlySilver": 45000,
+    "raidHostilityThreshold": 85,
+    "monthlyRaidChance": 0.15
+  },
   "harem": {
     "clanPunishmentFavorDrop": {
       "reprimanded": -8,
@@ -70,6 +82,8 @@
       "executed": -55
     },
     "clanPromotionFavorGain": 10,
-    "annualClanGrowthRate": 0.032
+    "bestowFavorGain": 12,
+    "annualClanGrowthRate": 0.032,
+    "perCapitaClanStipend": 4.95
   }
 }

@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { SCENARIO_CHONGZHEN_1627, CUSTOM_DYNASTY_LEXICON, MING_FRAMEWORK } from '../data/index.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
+import { SeededRng } from './rng.mjs';
 
 /**
  * Canonical Deterministic JSON Serialization & State Hashing
@@ -19,6 +21,9 @@ export function computeStateHash(state) {
   return createHash('sha256').update(canonicalStringify(state)).digest('hex');
 }
 
+/**
+ * Base deterministic state constructor (backward-compatible with unit tests & custom overrides).
+ */
 export function createInitialWorldState(overrides = {}) {
   const base = {
     meta: {
@@ -28,6 +33,7 @@ export function createInitialWorldState(overrides = {}) {
       seed: 20261225,
       turn: 1,
       turnPhase: 'court',
+      sealText: '受命于天既寿永昌',
       ...overrides.meta,
     },
     calendar: {
@@ -132,6 +138,8 @@ export function createInitialWorldState(overrides = {}) {
         single_whip: { unlocked: true, progress: 100 },
         kaocheng: { unlocked: false, progress: 0 },
         land_survey: { unlocked: false, progress: 0 },
+        maritime_trade: { unlocked: false, progress: 0 },
+        red_barbarian_cannon: { unlocked: false, progress: 0 },
       },
       ...overrides.fiscal,
     },
@@ -175,7 +183,7 @@ export function createInitialWorldState(overrides = {}) {
       seaBanPolicy: 'strict',
       polities: {
         later_jin: { id: 'later_jin', name: '建州后金', hostility: 92, truceMonths: 0 },
-        joseon: { id: 'joseon', name: '朝鲜', tributaryStatus: 'loyal', hostility: 5 },
+        joseon: { id: 'joseon', name: '朝鲜', tributaryStatus: 'loyal', hostility: 5, truceMonths: 0 },
       },
       ...overrides.diplomacy,
     },
@@ -199,10 +207,344 @@ export function createInitialWorldState(overrides = {}) {
     chronicle: {
       entries: [],
       turnFacts: [],
+      audienceLines: [],
       ...overrides.chronicle,
     },
   };
 
   assertWorldInvariants(base);
   return base;
+}
+
+/**
+ * Creates a full Historical Scenario WorldState from a pure Layer 0 JSON Scenario Pack.
+ */
+export function createHistoricalScenarioState(
+  scenario = SCENARIO_CHONGZHEN_1627,
+  { seed = 20261225, turnPhase = 'court' } = {}
+) {
+  const cloned = structuredClone(scenario);
+  return createInitialWorldState({
+    meta: {
+      schemaVersion: 1,
+      scenarioId: cloned.id,
+      mode: 'historical',
+      seed: Number(seed) || 20261225,
+      turn: 1,
+      turnPhase,
+      sealText: cloned.sealText || '受命于天既寿永昌',
+    },
+    calendar: cloned.calendar,
+    emperor: cloned.emperor,
+    court: cloned.court,
+    fiscal: cloned.fiscal,
+    strata: cloned.strata,
+    espionage: cloned.espionage,
+    military: cloned.military,
+    diplomacy: cloned.diplomacy,
+    harem: cloned.harem,
+    chronicle: {
+      entries: [
+        {
+          eraLabel: `${cloned.calendar.eraName}${cloned.calendar.eraYear}年${cloned.calendar.month}月`,
+          year: cloned.calendar.year,
+          month: cloned.calendar.month,
+          factCount: 1,
+          highlights: [
+            {
+              id: 'evt_coronation',
+              type: 'EMPEROR_ACCESSION',
+              payload: {
+                summary: `${cloned.calendar.dynastyName}${cloned.calendar.eraName}天子 ${cloned.emperor.name} 奉天承运，登极视事。`,
+              },
+            },
+          ],
+        },
+      ],
+      turnFacts: [],
+      audienceLines: [
+        {
+          id: `line_${seed}_init_0`,
+          speaker: null,
+          text: `${cloned.calendar.dynastyName}${cloned.calendar.eraName}元年冬，乾清宫暖阁烛火摇曳，司礼监呈上三道紧要本章。`,
+        },
+      ],
+    },
+  });
+}
+
+/**
+ * Deterministically builds a Ming-institution Fictional Dynasty from custom parameters + SeededRng.
+ */
+export function createCustomDynastyState(
+  spec = {},
+  {
+    lexicon = CUSTOM_DYNASTY_LEXICON,
+    framework = MING_FRAMEWORK,
+    baseTemplate = SCENARIO_CHONGZHEN_1627,
+    turnPhase = 'court',
+  } = {}
+) {
+  const seed = Number(spec.seed) || 15800815;
+  const rng = new SeededRng(seed).fork('custom_dynasty_gen');
+  const dynastyName = String(spec.dynastyName || '大宸').trim().slice(0, 8) || '大宸';
+  const eraName = String(spec.eraName || '永昌').trim().slice(0, 8) || '永昌';
+  const emperorName = String(spec.emperorName || '萧景琰').trim().slice(0, 12) || '萧景琰';
+  const startYear = Number(spec.startYear) || 1580;
+  const difficulty = spec.difficulty === 'crisis' ? 'crisis' : 'balanced';
+  const sealText =
+    String(spec.sealText || `受命于天${eraName}${dynastyName}`).trim().slice(0, 12) || '受命于天既寿永昌';
+
+  const pick = list => list[rng.nextInt(0, list.length - 1)];
+  const usedNames = new Set([emperorName]);
+  const nextScholarName = isEunuch => {
+    for (let attempt = 0; attempt < 40; attempt++) {
+      const surname = isEunuch ? pick(lexicon.eunuchSurnames) : pick(lexicon.surnames);
+      const given = isEunuch
+        ? pick(lexicon.eunuchGiven)
+        : pick(lexicon.givenFirst) + pick(lexicon.givenSecond);
+      const candidate = surname + given;
+      if (!usedNames.has(candidate)) {
+        usedNames.add(candidate);
+        return { fullName: candidate, surname };
+      }
+    }
+    return { fullName: `沈秉正${usedNames.size}`, surname: '沈' };
+  };
+
+  const offices = {};
+  const ministers = {};
+  const factionIds = framework.factions.map(f => f.id);
+
+  for (let i = 0; i < framework.offices.length; i++) {
+    const off = framework.offices[i];
+    const isEunuch = off.id === 'ceremonial_eunuch';
+    const { fullName, surname } = nextScholarName(isEunuch);
+    const id = `m_custom_${i + 1}`;
+    const clanId = isEunuch ? null : `clan_${surname}_${i}`;
+    const factionId = isEunuch
+      ? 'eunuch'
+      : off.id === 'ministry_war'
+        ? 'military_nobles'
+        : factionIds[rng.nextInt(0, factionIds.length - 1)];
+
+    offices[off.id] = id;
+    ministers[id] = {
+      id,
+      name: fullName,
+      officeId: off.id,
+      clanId,
+      factionId,
+      governance: rng.nextInt(58, 92),
+      loyalty: rng.nextInt(55, 90),
+      integrity: rng.nextInt(42, 90),
+      ambition: rng.nextInt(20, 75),
+      prestige: rng.nextInt(48, 86),
+      bio: `${dynastyName}${off.title}，出自${surname}氏门第。`,
+    };
+  }
+
+  // Add an unappointed Consort-Kin Marquis linked to the Empress's clan
+  const empressSurname = pick(lexicon.consortSurnames);
+  const empressClanId = `clan_${empressSurname}_empress`;
+  const kinId = 'm_custom_kin';
+  ministers[kinId] = {
+    id: kinId,
+    name: `${empressSurname}${pick(lexicon.givenFirst)}${pick(lexicon.givenSecond)}`,
+    officeId: null,
+    clanId: empressClanId,
+    factionId: 'consort_kin',
+    governance: rng.nextInt(38, 64),
+    loyalty: rng.nextInt(55, 78),
+    integrity: rng.nextInt(30, 56),
+    ambition: rng.nextInt(45, 72),
+    prestige: rng.nextInt(50, 70),
+    bio: `${dynastyName}国丈恩泽侯，执掌外戚田庄与京畿盐引。`,
+  };
+
+  const secId = offices.grand_secretary;
+  const revId = offices.ministry_revenue;
+
+  const consorts = {
+    c_custom_empress: {
+      id: 'c_custom_empress',
+      name: `${empressSurname}皇后`,
+      title: '中宫皇后',
+      rankId: 'empress',
+      clanId: empressClanId,
+      favor: 80,
+      health: 88,
+      scheming: 38,
+      bio: `${dynastyName}元配中宫，母仪天下，与外戚恩泽侯同宗。`,
+    },
+    c_custom_noble: {
+      id: 'c_custom_noble',
+      name: `${ministers[secId].name.slice(0, 1)}${pick(lexicon.consortGiven)}`,
+      title: '皇贵妃',
+      rankId: 'imperial_noble_consort',
+      clanId: ministers[secId].clanId,
+      favor: 76,
+      health: 84,
+      scheming: 52,
+      bio: `内阁首辅同族贵女，工于诗词弈道。`,
+    },
+  };
+
+  const factions = {};
+  for (const f of framework.factions) {
+    factions[f.id] = { id: f.id, name: f.name, power: rng.nextInt(28, 56) };
+  }
+
+  const polities = {};
+  for (const pol of lexicon.polityTemplates) {
+    polities[pol.id] = { ...pol };
+  }
+
+  const templateClone = structuredClone(baseTemplate);
+  const crisisMod = difficulty === 'crisis';
+
+  const pendingMemorials = [
+    {
+      id: 'mem_custom_fiscal',
+      authorId: revId,
+      authorName: `户部尚书·${ministers[revId].name}`,
+      urgency: 'urgent',
+      title: `《题为${eraName}新政核定天下钱粮与九边军饷疏》`,
+      excerpt: `臣谨奏：${dynastyName}新元伊始，九边卫所待哺，江南豪右多隐田漏赋，伏乞圣裁度支方略。`,
+      cabinetDraft: `内阁首辅·${ministers[secId].name}票拟：宜拨内帑以安边军，徐图考成清丈。`,
+      options: [
+        {
+          id: 'custom_inner_silver',
+          label: '朱批：发内帑银二十万两充实太仓',
+          rescriptText: '准奏。着司礼监拨内帑二十万两解交太仓以备军国重需，钦此。',
+          ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: 200000 }],
+        },
+        {
+          id: 'custom_launch_kaocheng',
+          label: '朱批：立开《考成法》整顿百官吏治',
+          rescriptText: '纪纲不振则万事皆堕，着即行考成新政，按月销号稽核，钦此。',
+          ops: [{ type: 'START_REFORM', reformId: 'kaocheng' }],
+        },
+        {
+          id: 'custom_audit_kin',
+          label: '朱批：密遣锦衣卫暗查外戚田庄隐匿',
+          rescriptText: '留中。密令北镇抚司暗核京畿勋戚庄田实数，毋得徇私。',
+          ops: [{ type: 'DISPATCH_JINYIWEI_INVESTIGATION', targetMinisterId: kinId }],
+        },
+      ],
+    },
+  ];
+
+  return createInitialWorldState({
+    meta: {
+      schemaVersion: 1,
+      scenarioId: `custom_${seed}`,
+      mode: 'custom',
+      seed,
+      turn: 1,
+      turnPhase,
+      sealText,
+    },
+    calendar: {
+      dynastyName,
+      eraName,
+      eraYear: 1,
+      year: startYear,
+      month: 1,
+      season: '春',
+    },
+    emperor: {
+      name: emperorName,
+      age: 21,
+      health: 88,
+      energy: 4,
+      maxEnergy: 4,
+      prestige: crisisMod ? 52 : 66,
+      dread: crisisMod ? 36 : 45,
+      ambitionId: 'founding_renaissance',
+    },
+    court: {
+      cabinetVsEunuchBalance: 50,
+      offices,
+      factions,
+      ministers,
+      pendingMemorials,
+      queuedEdicts: [],
+    },
+    fiscal: {
+      ...templateClone.fiscal,
+      treasuryTrue: crisisMod ? 1050000 : 1850000,
+      innerTreasury: crisisMod ? 700000 : 1100000,
+      arrearsSilver: crisisMod ? 520000 : 150000,
+      corruptionIndex: crisisMod ? 66 : 44,
+    },
+    strata: {
+      ...templateClone.strata,
+      psi: crisisMod ? 58 : 34,
+    },
+    espionage: {
+      agentsTotal: 8,
+      agentsActive: 2,
+      auditCoverage: 0.3,
+      missions: [],
+      hooks: {},
+    },
+    military: templateClone.military,
+    diplomacy: {
+      seaBanPolicy: 'strict',
+      polities,
+    },
+    harem: {
+      consorts,
+      heirs: [],
+      clanPopulation: crisisMod ? 75000 : 24000,
+      annualClanStipendLoad: crisisMod ? 370000 : 120000,
+    },
+    chronicle: {
+      entries: [
+        {
+          eraLabel: `${eraName}1年1月`,
+          year: startYear,
+          month: 1,
+          factCount: 1,
+          highlights: [
+            {
+              id: 'evt_custom_coronation',
+              type: 'EMPEROR_ACCESSION',
+              payload: {
+                summary: `${dynastyName}改元${eraName}，天子 ${emperorName} 御奉天殿受朝贺，颁宝玺「${sealText}」。`,
+              },
+            },
+          ],
+        },
+      ],
+      turnFacts: [],
+      audienceLines: [
+        {
+          id: `line_${seed}_init_0`,
+          speaker: null,
+          text: `${dynastyName}${eraName}元年孟春，山河初定，百官于奉天门候旨，户部新呈钱粮本章已置御案。`,
+        },
+      ],
+    },
+  });
+}
+
+/**
+ * Unified game factory supporting setup phase, historical scenarios, and custom dynasties.
+ */
+export function buildScenarioWorldState(input = null) {
+  if (!input || input.mode === 'setup') {
+    return createHistoricalScenarioState(SCENARIO_CHONGZHEN_1627, {
+      seed: Number(input?.seed) || 20261225,
+      turnPhase: 'setup',
+    });
+  }
+  if (input.mode === 'custom') {
+    return createCustomDynastyState(input, { turnPhase: 'court' });
+  }
+  return createHistoricalScenarioState(SCENARIO_CHONGZHEN_1627, {
+    seed: Number(input.seed) || 20261225,
+    turnPhase: 'court',
+  });
 }

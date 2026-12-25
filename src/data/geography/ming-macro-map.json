@@ -1,0 +1,53 @@
+{
+  "viewBox": [0, 0, 1600, 900],
+  "rivers": [
+    {
+      "id": "yellow_river",
+      "name": "黄河",
+      "kind": "river",
+      "d": "M 360 390 Q 470 300 575 260 T 730 355 Q 830 395 960 355 T 1135 320"
+    },
+    {
+      "id": "yangtze_river",
+      "name": "长江",
+      "kind": "river",
+      "d": "M 330 560 Q 520 595 680 545 T 930 535 Q 1060 505 1195 495"
+    },
+    {
+      "id": "grand_canal",
+      "name": "京杭漕运金脉",
+      "kind": "canal",
+      "d": "M 1015 245 L 1035 335 L 1075 430 L 1125 505 L 1145 555"
+    },
+    {
+      "id": "great_wall",
+      "name": "九边长城",
+      "kind": "wall",
+      "d": "M 510 250 Q 650 220 790 215 T 1035 195 L 1160 185"
+    }
+  ],
+  "mountainRanges": [
+    { "id": "yan_mountains", "name": "燕山崇岭", "x": 1005, "y": 175, "scale": 1.15 },
+    { "id": "taihang", "name": "太行山脉", "x": 890, "y": 285, "scale": 1.05 },
+    { "id": "qinling", "name": "秦岭终南", "x": 695, "y": 435, "scale": 1.2 },
+    { "id": "wuyi", "name": "武夷仙霞", "x": 1085, "y": 650, "scale": 0.95 },
+    { "id": "hengduan", "name": "巴蜀剑阁", "x": 505, "y": 530, "scale": 1.25 }
+  ],
+  "regions": [
+    { "id": "beizhili", "name": "北直隶·京师", "kind": "capital", "x": 1012, "y": 238, "taxWeight": 1.1, "grainWeight": 0.8, "linkedWorkspace": "03_six_ministries_scroll" },
+    { "id": "liaodong", "name": "辽东都司", "kind": "frontier", "garrisonId": "liaodong", "x": 1175, "y": 172, "taxWeight": 0.3, "grainWeight": 0.3, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
+    { "id": "xuanda", "name": "宣大重镇", "kind": "frontier", "garrisonId": "xuanda", "x": 895, "y": 205, "taxWeight": 0.4, "grainWeight": 0.4, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
+    { "id": "shaanxi_frontier", "name": "陕西三边", "kind": "frontier", "garrisonId": "shaanxi_three_borders", "x": 680, "y": 310, "taxWeight": 0.5, "grainWeight": 0.4, "linkedWorkspace": "09_nine_garrisons_war_scroll" },
+    { "id": "shandong", "name": "山东布政司", "kind": "canal_hub", "x": 1075, "y": 335, "taxWeight": 1.1, "grainWeight": 1.2, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
+    { "id": "shanxi", "name": "山西布政司", "kind": "heartland", "x": 865, "y": 315, "taxWeight": 1.0, "grainWeight": 0.9, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
+    { "id": "henan", "name": "河南布政司", "kind": "heartland", "x": 935, "y": 405, "taxWeight": 1.0, "grainWeight": 1.1, "linkedWorkspace": "10_veritable_record_armillary" },
+    { "id": "nanzhili", "name": "南直隶·应天", "kind": "wealth_hub", "x": 1118, "y": 478, "taxWeight": 2.2, "grainWeight": 2.0, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
+    { "id": "zhejiang", "name": "浙江布政司", "kind": "maritime", "x": 1152, "y": 565, "taxWeight": 1.9, "grainWeight": 1.6, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
+    { "id": "jiangxi", "name": "江西布政司", "kind": "heartland", "x": 1020, "y": 605, "taxWeight": 1.3, "grainWeight": 1.5, "linkedWorkspace": "10_veritable_record_armillary" },
+    { "id": "hugwang", "name": "湖广布政司", "kind": "granary", "x": 885, "y": 555, "taxWeight": 1.3, "grainWeight": 2.1, "linkedWorkspace": "10_veritable_record_armillary" },
+    { "id": "sichuan", "name": "四川布政司", "kind": "heartland", "x": 605, "y": 545, "taxWeight": 1.0, "grainWeight": 1.3, "linkedWorkspace": "10_veritable_record_armillary" },
+    { "id": "fujian", "name": "福建月港", "kind": "maritime", "x": 1115, "y": 675, "taxWeight": 1.2, "grainWeight": 0.9, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
+    { "id": "guangdong", "name": "广东市舶司", "kind": "maritime", "x": 960, "y": 745, "taxWeight": 1.4, "grainWeight": 1.0, "linkedWorkspace": "05_plum_tree_fiscal_abacus" },
+    { "id": "yunnan_guizhou", "name": "云贵土司", "kind": "borderland", "x": 635, "y": 715, "taxWeight": 0.6, "grainWeight": 0.6, "linkedWorkspace": "09_nine_garrisons_war_scroll" }
+  ]
+}

@@ -9,6 +9,8 @@
   "scripts": {
     "test": "node --test tests/*.test.mjs",
     "test:arch": "node --test tests/architecture-boundary.test.mjs",
-    "test:kernel": "node --test tests/kernel-pipeline.test.mjs"
+    "test:kernel": "node --test tests/kernel-pipeline.test.mjs",
+    "build": "node build.mjs",
+    "dev": "node scripts/dev-server.mjs"
   }
 }

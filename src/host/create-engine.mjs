@@ -2,7 +2,11 @@ import { CORE_BALANCE, MING_FRAMEWORK } from '../data/index.mjs';
 import { CommandBus } from '../kernel/command-bus.mjs';
 import { TurnPipeline } from '../kernel/turn-pipeline.mjs';
 import { projectPlayerView } from '../kernel/visibility-projector.mjs';
-import { createInitialWorldState, computeStateHash } from '../kernel/state-factory.mjs';
+import {
+  createInitialWorldState,
+  buildScenarioWorldState,
+  computeStateHash,
+} from '../kernel/state-factory.mjs';
 
 import { CourtBureaucracyModule } from '../domains/court-bureaucracy/index.mjs';
 import { FiscalReformsModule } from '../domains/fiscal-reforms/index.mjs';
@@ -45,6 +49,10 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
 
     createGame(overrides = {}) {
       return createInitialWorldState(overrides);
+    },
+
+    createScenarioGame(input = null) {
+      return buildScenarioWorldState(input);
     },
 
     previewOperations(state, ops, options = {}) {

@@ -1,0 +1,345 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { resolve, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { apply as applyDshPlugin } from '../src/host/dsh-plugin-index.mjs';
+import { createTianmingUi } from '../src/ui/app.mjs';
+import { V4_SCREENS, createPlayerIntent } from '../src/ui/contracts.mjs';
+import { buildDshCard, compileDshClientBundle } from '../build.mjs';
+import { readZipEntries } from '../lib/zip-entries.mjs';
+import { startDevServer } from '../scripts/dev-server.mjs';
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+function createHeadlessReact() {
+  return {
+    Fragment: Symbol('Fragment'),
+    createElement(type, props, ...children) {
+      if (typeof type === 'function') {
+        return type({ ...(props || {}), children });
+      }
+      return { type, props: props || {}, children };
+    },
+    useState(init) {
+      const val = typeof init === 'function' ? init() : init;
+      return [val, () => {}];
+    },
+    useRef(init) {
+      return { current: init };
+    },
+    useCallback(fn) {
+      return fn;
+    },
+    useEffect() {},
+    useLayoutEffect() {},
+  };
+}
+
+test('Foundation E2E 1: DSH Plugin registers gameMode, enforces intra-month turnEnd:false and month-end turnEnd:true', async () => {
+  let registeredMode = null;
+  const handlers = new Map();
+  let bgDisabled = false;
+
+  const mockCtx = {
+    tavern: {
+      capabilities: { gameMode: 1, hostBehavior: 1, gameModeAgentConversation: 1 },
+      hostBehavior({ backgroundAgents }) {
+        if (backgroundAgents === false) bgDisabled = true;
+      },
+      gameMode(spec) {
+        registeredMode = spec;
+      },
+      handle(name, fn) {
+        handlers.set(name, fn);
+      },
+    },
+  };
+
+  applyDshPlugin(mockCtx);
+  assert.ok(bgDisabled, 'Should disable unrelated host backgroundAgents during gameMode');
+  assert.equal(registeredMode.name, 'imperial-chronicle');
+  assert.ok(handlers.has('dsh-card-tianming:preview-edict'));
+
+  // 1. Auto-create with null input enters 'setup' phase
+  const created = await registeredMode.create({ gameId: 'g1', input: null });
+  let state = created.state;
+  assert.equal(state.meta.turnPhase, 'setup');
+
+  // 2. Inaugurate Historical Chongzhen 1627 scenario (turnEnd: false)
+  const step1 = await registeredMode.advance({
+    gameId: 'g1',
+    state,
+    input: createPlayerIntent('SELECT_SCENARIO', { mode: 'historical', seed: 20261225 }),
+  });
+  assert.equal(step1.turnEnd, false);
+  state = step1.state;
+  assert.equal(state.meta.turnPhase, 'court');
+  assert.equal(state.calendar.dynastyName, '大明');
+  assert.equal(state.court.pendingMemorials.length, 3);
+
+  // 3. Red-ink rescript on first memorial (transfers 200,000 inner treasury silver) -> turnEnd: false
+  const firstMem = state.court.pendingMemorials[0];
+  const step2 = await registeredMode.advance({
+    gameId: 'g1',
+    state,
+    input: createPlayerIntent('RESOLVE_MEMORIAL_OPTION', {
+      memorialId: firstMem.id,
+      optionId: firstMem.options[0].id,
+    }),
+  });
+  assert.equal(step2.turnEnd, false);
+  state = step2.state;
+  assert.equal(state.court.pendingMemorials.length, 2);
+  assert.equal(state.fiscal.innerTreasury, 650000);
+
+  // 4. Freeform imperial decree (offline fallback: start kaocheng reform & open sea trade) -> turnEnd: false
+  const step3 = await registeredMode.advance({
+    gameId: 'g1',
+    state,
+    input: createPlayerIntent('FREEFORM_EDICT', { text: '着即重开考成法，并准月港开海通商' }),
+  });
+  assert.equal(step3.turnEnd, false);
+  state = step3.state;
+  assert.equal(state.fiscal.reforms.kaocheng.progress, 20);
+  assert.equal(state.diplomacy.seaBanPolicy, 'licensed_trade');
+
+  // 5. Warm Pavilion Audience dialogue -> turnEnd: false & appends stable lines to projection
+  const step4 = await registeredMode.advance({
+    gameId: 'g1',
+    state,
+    input: createPlayerIntent('AUDIENCE_SPEAK', {
+      subjectKind: 'minister',
+      subjectId: 'm_bi_ziyan',
+      text: '太仓钱粮可足支应辽东否？',
+    }),
+  });
+  assert.equal(step4.turnEnd, false);
+  state = step4.state;
+  const projectedBeforeEnd = registeredMode.project({ state });
+  assert.ok(projectedBeforeEnd.stageView.lines.length >= 3);
+  assert.equal(projectedBeforeEnd.fiscalView.treasuryTrue, undefined, 'Truth treasuryTrue must NEVER leak into PerceivedView');
+
+  // 6. End Month -> runs 12-phase deterministic settlement and returns turnEnd: true!
+  const step5 = await registeredMode.advance({
+    gameId: 'g1',
+    state,
+    input: createPlayerIntent('END_MONTH'),
+  });
+  assert.equal(step5.turnEnd, true);
+  assert.equal(step5.state.meta.turn, 2);
+  assert.equal(step5.state.calendar.month, 12);
+  assert.equal(step5.state.fiscal.reforms.kaocheng.progress, 35);
+});
+
+test('Foundation E2E 2: Custom Fictional Dynasty Generator is deterministic and preserves outer-court <-> harem clan linkage', async () => {
+  let registeredMode = null;
+  applyDshPlugin({
+    tavern: {
+      capabilities: { gameMode: 1 },
+      gameMode(spec) {
+        registeredMode = spec;
+      },
+      handle() {},
+    },
+  });
+
+  const customInput = {
+    mode: 'custom',
+    dynastyName: '大宸',
+    eraName: '永昌',
+    emperorName: '萧景琰',
+    sealText: '受命于天永昌大宸',
+    startYear: 1588,
+    difficulty: 'balanced',
+    seed: 88881588,
+  };
+
+  const a = await registeredMode.create({ input: customInput });
+  const b = await registeredMode.create({ input: customInput });
+  assert.deepEqual(a.state, b.state, 'Same custom dynasty seed must produce bit-identical WorldState');
+  assert.equal(a.state.calendar.dynastyName, '大宸');
+  assert.equal(a.state.meta.sealText, '受命于天永昌大宸');
+
+  // Punish custom Consort-Kin Marquis -> verify Empress favor drops at month-end without sibling imports!
+  const initialEmpressFavor = a.state.harem.consorts.c_custom_empress.favor;
+  const punished = await registeredMode.advance({
+    state: a.state,
+    input: createPlayerIntent('EXECUTE_OPS', {
+      ops: [{ type: 'PUNISH_MINISTER', ministerId: 'm_custom_kin', severity: 'imprisoned' }],
+    }),
+  });
+  const settled = await registeredMode.advance({
+    state: punished.state,
+    input: createPlayerIntent('END_MONTH'),
+  });
+  assert.ok(
+    settled.state.harem.consorts.c_custom_empress.favor < initialEmpressFavor,
+    'Custom dynasty Empress must react to her outer-court clan kin imprisonment via FactEvent bus'
+  );
+});
+
+test('Foundation E2E 3: Headless UI renders Setup, all 10 Song-Ming Workspaces, and DSH Stage Lease cleanly', async () => {
+  const React = createHeadlessReact();
+  const ui = createTianmingUi({ React });
+
+  let registeredMode = null;
+  applyDshPlugin({
+    tavern: {
+      capabilities: { gameMode: 1 },
+      gameMode(spec) {
+        registeredMode = spec;
+      },
+      handle() {},
+    },
+  });
+
+  const { state } = await registeredMode.create({ input: { mode: 'historical', seed: 20261225 } });
+  const perceived = registeredMode.project({ state });
+
+  // Render root surface across default state
+  const vnode = ui.ChronicleMainSurface({
+    gameId: 'test-ui',
+    data: perceived,
+    busy: false,
+    advance: async () => true,
+  });
+  assert.equal(vnode.type, 'main');
+
+  // Render every single one of the 10 modular workspaces to guarantee zero undefined-field crashes
+  const { createChroniclePrimitives } = await import('../src/ui/components/primitives.mjs');
+  const { createInkMapCanvas } = await import('../src/ui/components/ink-map-canvas.mjs');
+  const { createWorkspaceScreens } = await import('../src/ui/screens/workspace-screens.mjs');
+  const primitives = createChroniclePrimitives({ React });
+  const InkEmpireMap = createInkMapCanvas({ React, primitives });
+  const workspaces = createWorkspaceScreens({ React, primitives, InkEmpireMap });
+
+  for (const [screenId, ScreenComp] of Object.entries(workspaces)) {
+    const rendered = ScreenComp({
+      data: perceived,
+      busy: false,
+      onIntent: async () => true,
+      onNavigate: () => {},
+      onPreviewFreeform: async () => ({ ops: [], receipts: [] }),
+    });
+    assert.ok(rendered, `Workspace ${screenId} must render a valid element tree`);
+  }
+
+  const stageOverlayScene = ui.stage.scene({
+    gameId: 'test-ui',
+    data: perceived,
+    advance: async () => true,
+  });
+  assert.equal(stageOverlayScene.overlay, true);
+  assert.ok(Array.isArray(stageOverlayScene.lines));
+});
+
+test('Foundation E2E 4: .dshcard builder packages valid archive and client.js executes in DSH ModuleLoader', async () => {
+  const clientCode = await compileDshClientBundle();
+  let loadedModule = null;
+  const mockWindow = {
+    __ModuleLoader__: {
+      load(def) {
+        loadedModule = def;
+      },
+    },
+  };
+  new Function('window', clientCode)(mockWindow);
+  assert.equal(loadedModule.id, 'dsh-card-tianming');
+
+  // Verify stage-capable host registration
+  const registeredViews = [];
+  const pluginClient = loadedModule.factory(modName => {
+    if (modName === 'react') return createHeadlessReact();
+    if (modName === 'react-dom') return { createPortal: child => child };
+    throw new Error(`Unexpected require: ${modName}`);
+  });
+  pluginClient.apply({
+    tavernUi: {
+      callHost: async () => ({ ops: [], receipts: [] }),
+      registerGameModeView(view) {
+        // Touch view.stage getter like a stage-capable DSH host
+        void view.stage;
+        registeredViews.push(view);
+        return () => {};
+      },
+    },
+  });
+  assert.equal(registeredViews.length, 1);
+  assert.equal(registeredViews[0].presentation, 'stage');
+  assert.equal(registeredViews[0].name, 'imperial-chronicle');
+
+  // Build actual .dshcard file and inspect ZIP contents
+  const outFile = resolve(here, '../dist/tianming-shanhe.dshcard');
+  const buildInfo = await buildDshCard({ outputPath: outFile });
+  assert.ok(buildInfo.byteLength > 50000 && buildInfo.byteLength < 8 * 1024 * 1024);
+
+  const zipBytes = await readFile(outFile);
+  const entries = readZipEntries(zipBytes);
+  const cardJson = JSON.parse(entries.get('card.json').toString('utf8'));
+  const dshJson = JSON.parse(entries.get('dsh.json').toString('utf8'));
+  assert.equal(cardJson.spec, 'chara_card_v3');
+  assert.equal(cardJson.data.extensions.dsh_tavern.gameMode, 'dsh-card-tianming:imperial-chronicle');
+  assert.equal(dshJson.format, 'dshcard');
+  assert.equal(dshJson.formatVersion, 1);
+  assert.equal(dshJson.requires.tavernApi, 8);
+  assert.ok(entries.has('assets/icon/images/main.jpg'));
+  assert.ok(entries.has('plugins/dsh-card-tianming/index.mjs'));
+  assert.ok(entries.has('plugins/dsh-card-tianming/client.js'));
+});
+
+test('Foundation E2E 5: Standalone local dev-server serves UI, state projection, preview, advance, and undo/redo', async () => {
+  const srv = await startDevServer({ port: 0 });
+  try {
+    const htmlRes = await fetch(`${srv.url}/`);
+    assert.equal(htmlRes.status, 200);
+    const html = await htmlRes.text();
+    assert.ok(html.includes('天命·山河'));
+
+    const stateRes = await fetch(`${srv.url}/api/state`);
+    const initJson = await stateRes.json();
+    assert.equal(initJson.ok, true);
+    assert.equal(initJson.data.meta.turnPhase, 'setup');
+
+    // Inaugurate historical scenario
+    const startRes = await fetch(`${srv.url}/api/advance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        intent: createPlayerIntent('SELECT_SCENARIO', { mode: 'historical', seed: 20261225 }),
+      }),
+    });
+    const started = await startRes.json();
+    assert.equal(started.ok, true);
+    assert.equal(started.data.meta.turnPhase, 'court');
+
+    // Preview freeform edict
+    const prevRes = await fetch(`${srv.url}/api/preview`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ text: '发内帑二十万两' }),
+    });
+    const prevJson = await prevRes.json();
+    assert.equal(prevJson.ok, true);
+    assert.equal(prevJson.receipts[0].status, 'feasible');
+
+    // Advance monthly turn -> creates undo checkpoint
+    const endRes = await fetch(`${srv.url}/api/advance`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ intent: createPlayerIntent('END_MONTH') }),
+    });
+    const ended = await endRes.json();
+    assert.equal(ended.turnEnd, true);
+    assert.equal(ended.canUndo, true);
+    assert.equal(ended.data.calendar.month, 12);
+
+    // Undo back to month 11
+    const undoRes = await fetch(`${srv.url}/api/undo`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    const undone = await undoRes.json();
+    assert.equal(undone.data.calendar.month, 11);
+  } finally {
+    await new Promise(r => srv.server.close(r));
+  }
+});

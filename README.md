@@ -81,8 +81,14 @@ Layer 0: Pure Data & Schema (src/data/)                 ── 纯 JSON 数值�
 环境要求：**Node.js >= 22.0.0**（零第三方运行时依赖）。
 
 ```bash
-# 运行全部自动化测试（架构边界静态门禁 + 确定性内核流水线测试）
+# 运行全部自动化测试（架构边界静态门禁 + 确定性内核 + 全栈E2E与打包自检）
 npm test
+
+# 启动本地零依赖独立浏览器水墨史书预览壳 (http://127.0.0.1:4399)
+npm run dev
+
+# 一键编译并打包可导入 DSH Tavern 的卡包 (dist/tianming-shanhe.dshcard)
+npm run build
 
 # 仅运行零耦合架构边界检查
 npm run test:arch

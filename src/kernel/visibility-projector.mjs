@@ -1,5 +1,6 @@
+import { MING_FRAMEWORK, MING_MACRO_MAP } from '../data/index.mjs';
 import { SeededRng } from './rng.mjs';
-import { clamp01 } from './invariants.mjs';
+import { clamp01, clamp100 } from './invariants.mjs';
 import { VISIBILITY_LEVELS } from './contracts.mjs';
 
 /**
@@ -27,6 +28,59 @@ export function projectRumorRange(trueValue, { seed, turn, key, corruptionIndex,
   });
 }
 
+function projectMacroMapRegions(state, psiEstimateCenter) {
+  const garrisons = state.military.garrisons || {};
+  const seaOpen = state.diplomacy.seaBanPolicy === 'licensed_trade';
+  return MING_MACRO_MAP.regions.map(region => {
+    const linkedGarrison = region.garrisonId ? garrisons[region.garrisonId] || null : null;
+    let alertLevel = 'calm';
+    let statusNote = '四境安堵，钱粮按期起运';
+
+    if (linkedGarrison) {
+      if (linkedGarrison.arrearsMonths >= 3 || linkedGarrison.supplyDays < 20) {
+        alertLevel = 'critical';
+        statusNote = `军饷积欠 ${linkedGarrison.arrearsMonths} 月 · 存粮 ${linkedGarrison.supplyDays} 日`;
+      } else {
+        alertLevel = 'watch';
+        statusNote = `驻军 ${(linkedGarrison.troops / 10000).toFixed(1)} 万 · 士气 ${linkedGarrison.morale}`;
+      }
+    } else if (region.kind === 'maritime') {
+      statusNote = seaOpen ? '月港开海通商，番银源源入库' : '寸板不许下海，私商暗流涌动';
+      alertLevel = seaOpen ? 'prosperous' : 'calm';
+    } else if (psiEstimateCenter >= 65 && region.kind === 'heartland') {
+      alertLevel = 'watch';
+      statusNote = '流民渐增，催科日紧';
+    } else if (region.kind === 'wealth_hub') {
+      statusNote = '东南财赋重地，士绅优免盘根';
+    }
+
+    const stabilityScore = clamp100(
+      Math.round(
+        linkedGarrison
+          ? linkedGarrison.morale - linkedGarrison.arrearsMonths * 6
+          : 100 - psiEstimateCenter * 0.65 + (region.kind === 'wealth_hub' ? 10 : 0)
+      )
+    );
+
+    return {
+      ...region,
+      stabilityScore,
+      alertLevel,
+      statusNote,
+      garrisonSummary: linkedGarrison
+        ? {
+            id: linkedGarrison.id,
+            name: linkedGarrison.name,
+            troops: linkedGarrison.troops,
+            morale: linkedGarrison.morale,
+            arrearsMonths: linkedGarrison.arrearsMonths,
+            supplyDays: linkedGarrison.supplyDays,
+          }
+        : null,
+    };
+  });
+}
+
 export function projectPlayerView(state, balanceConfig) {
   const fiscalCfg = balanceConfig.fiscal;
   const seed = state.meta.seed;
@@ -39,6 +93,9 @@ export function projectPlayerView(state, balanceConfig) {
   const treasuryReported = Math.round(state.fiscal.treasuryTrue * (1 + lieRatio));
   const auditRevealed = auditCoverage >= 0.5;
 
+  const officeTitleMap = Object.fromEntries(MING_FRAMEWORK.offices.map(o => [o.id, o.title]));
+  const factionNameMap = Object.fromEntries(MING_FRAMEWORK.factions.map(f => [f.id, f.name]));
+
   // Sanitize ministers: hide true loyalty/ambition unless espionage has investigated them
   const hooks = state.espionage.hooks || {};
   const visibleMinisters = {};
@@ -48,8 +105,13 @@ export function projectPlayerView(state, balanceConfig) {
       id: m.id,
       name: m.name,
       officeId: m.officeId || null,
+      officeTitle: m.officeId ? officeTitleMap[m.officeId] || m.officeId : '闲住勋戚',
       factionId: m.factionId,
+      factionName: factionNameMap[m.factionId] || m.factionId,
+      clanId: m.clanId || null,
       governance: m.governance,
+      prestige: m.prestige,
+      bio: m.bio || '',
       integrityPerceived: investigated
         ? m.integrity
         : projectRumorRange(m.integrity, {
@@ -65,15 +127,36 @@ export function projectPlayerView(state, balanceConfig) {
     };
   }
 
+  const psiEstimate = projectRumorRange(state.strata.psi, {
+    seed,
+    turn,
+    key: 'strata_psi',
+    corruptionIndex: corruption,
+    intelCoverage: auditCoverage,
+    config: fiscalCfg,
+  });
+  const psiCenter = Math.round((psiEstimate.low + psiEstimate.high) / 2);
+
   // Filter chronicle facts to only those visible to the Emperor (exclude 'hidden' unexposed plots)
   const visibleFacts = (state.chronicle.turnFacts || []).filter(
     f => f.visibility !== VISIBILITY_LEVELS.HIDDEN
   );
 
+  const audienceLines = structuredClone(state.chronicle.audienceLines || []);
+  const activeMinisters = Object.values(visibleMinisters).filter(m => m.officeId);
+
   return Object.freeze({
     meta: { ...state.meta },
     calendar: { ...state.calendar },
     emperor: { ...state.emperor },
+    frameworkMeta: MING_FRAMEWORK,
+    mapView: {
+      viewBox: MING_MACRO_MAP.viewBox,
+      rivers: MING_MACRO_MAP.rivers,
+      mountainRanges: MING_MACRO_MAP.mountainRanges,
+      canalIntegrity: state.military.canalIntegrity,
+      regions: projectMacroMapRegions(state, psiCenter),
+    },
     fiscalView: {
       treasuryReported,
       treasuryAuditedEstimate: auditRevealed
@@ -87,32 +170,38 @@ export function projectPlayerView(state, balanceConfig) {
             config: fiscalCfg,
           }),
       innerTreasury: state.fiscal.innerTreasury,
+      arrearsReported: state.fiscal.arrearsSilver,
       granaryReported: Math.round(state.fiscal.granaryTrue * (1 + lieRatio * 0.5)),
+      corruptionPerceived: projectRumorRange(corruption, {
+        seed,
+        turn,
+        key: 'corruption_idx',
+        corruptionIndex: corruption,
+        intelCoverage: auditCoverage,
+        config: fiscalCfg,
+      }),
       levers: { ...state.fiscal.levers },
       reforms: structuredClone(state.fiscal.reforms),
+      reformLaunchCost: fiscalCfg.reformLaunchSilverCost,
     },
     courtView: {
       cabinetVsEunuchBalance: state.court.cabinetVsEunuchBalance,
       offices: { ...state.court.offices },
+      factions: structuredClone(state.court.factions),
       ministers: visibleMinisters,
       pendingMemorials: structuredClone(state.court.pendingMemorials),
       queuedEdicts: structuredClone(state.court.queuedEdicts),
     },
     strataView: {
-      psiEstimate: projectRumorRange(state.strata.psi, {
-        seed,
-        turn,
-        key: 'strata_psi',
-        corruptionIndex: corruption,
-        intelCoverage: auditCoverage,
-        config: fiscalCfg,
-      }),
+      psiEstimate,
       groups: structuredClone(state.strata.groups),
+      clout: structuredClone(state.strata.clout || {}),
     },
     espionageView: {
       agentsTotal: state.espionage.agentsTotal,
       agentsActive: state.espionage.agentsActive,
       auditCoverage,
+      missions: structuredClone(state.espionage.missions),
       hooks: structuredClone(hooks),
     },
     militaryView: structuredClone(state.military),
@@ -121,6 +210,11 @@ export function projectPlayerView(state, balanceConfig) {
     chronicleView: {
       entries: structuredClone(state.chronicle.entries),
       visibleFacts: structuredClone(visibleFacts),
+      audienceLines,
+    },
+    stageView: {
+      castNames: activeMinisters.slice(0, 6).map(m => m.name),
+      lines: audienceLines,
     },
   });
 }
