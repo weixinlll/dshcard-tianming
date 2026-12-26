@@ -14,6 +14,15 @@ export const WAR_SCREEN_STYLE = `
 .tm09-root.panning {
   cursor: grabbing;
 }
+.tm09-map-caption {
+  position:absolute;
+  color:#735531;
+  opacity:.6;
+  font:600 clamp(16px,1.65vw,25px) var(--tm-display);
+  letter-spacing:.27em;
+  pointer-events:none;
+}
+.tm09-map-caption:last-of-type { color:#235558; }
 .tm09-viewport {
   position: absolute;
   inset: 0;

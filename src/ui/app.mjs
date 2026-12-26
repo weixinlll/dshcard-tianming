@@ -325,7 +325,7 @@ export function createTianmingUi({
     } = props;
 
     const inLinan = data?.meta?.scenarioId === 'song_1140';
-    const palaceLabel = inLinan ? '回临安行在' : '回紫禁城';
+    const palaceLabel = inLinan ? '回临安行在' : data?.meta?.scenarioId === 'ming_1542_jiajing' ? '回西苑' : '回紫禁城';
     const courtLabel = inLinan ? '径赴垂拱殿早朝' : '径赴奉天殿早朝';
     const courtOpen = data?.emperorView?.courtOpen !== false;
     const [activeScreen, setActiveScreen] = React.useState(() =>

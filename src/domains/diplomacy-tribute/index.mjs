@@ -616,7 +616,8 @@ export const DiplomacyTributeModule = Object.freeze({
           }
           const meta = MISSION_META[exp.missionKind] || MISSION_META.explore;
           const aid = state.meta.scenarioId === 'song_1140' ? '高丽牵制金军，京西' :
-            state.meta.scenarioId === 'ming_1582' ? '朝鲜盟援，蓟镇' : '朝鲜协防，辽东';
+            state.meta.scenarioId === 'ming_1582' ? '朝鲜盟援，蓟镇' :
+            state.meta.scenarioId === 'ming_1542_jiajing' ? '朝鲜海哨传警，浙江海防' : '朝鲜协防，辽东';
           const outcome = {
             explore: '舆图已补，邻邦传闻可查',
             trade: '商路开通',

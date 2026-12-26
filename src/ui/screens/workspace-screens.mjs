@@ -157,7 +157,7 @@ export function createWorkspaceScreens({
 
   function renderReturnSeal({ label = '返回舆图', variant = 'plaque', onClick }) {
     if (variant === 'square') {
-      const chars = Array.from(String(label || '返回舆图'));
+      const chars = Array.from(label === '回西苑' ? '返回西苑' : String(label || '返回舆图'));
       const line1 = chars.slice(0, 2).join('');
       const line2 = chars.slice(2, 4).join('');
       return h(

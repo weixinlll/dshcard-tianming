@@ -7,9 +7,12 @@ const earlyMing = {
   崇祯: '万历', 皇太极: '建州首领', 魏忠贤: '内监', 嘉定伯: '外戚', 周奎: '王伟',
 };
 const jiajing = {
-  紫禁城: '西苑', 紫禁: '西苑', 文华殿: '无逸殿', 奉天殿: '无逸殿', 北京: '北京', 京师: '京师',
-  内阁首辅: '内阁首辅', 司礼监掌印: '司礼监秉笔', 九边: '北边诸镇', 辽东: '蓟镇',
-  海禁: '海禁', 月港: '泉州港', 倭寇: '倭寇海商', 红夷大炮: '佛郎机炮', 大明: '大明', 皇爷: '陛下',
+  紫禁皇城: '西苑', 紫禁城: '西苑', 紫禁: '西苑', 文华殿: '无逸殿', 奉天殿: '无逸殿',
+  司礼监掌印: '司礼监秉笔', 九边: '各路军镇', 辽东宁锦镇: '浙江海防', 辽东: '浙江', 关宁: '浙闽',
+  宁锦: '台州、宁波', 宁远: '台州', 宣大: '福建', 后金: '沿海倭寇', 建州后金: '倭寇', 皇太极: '海盗首领',
+  月港: '泉州港', 长崎: '博多', 红夷大炮: '佛郎机炮', 红夷火炮: '佛郎机炮', 红夷: '佛郎机', 皇爷: '陛下',
+  王承恩: '黄锦', 周皇后: '方皇后', 毕自严: '高耀', 袁崇焕: '戚继光', 韩爌: '严嵩', 骆养性: '陆炳',
+  崇祯: '嘉靖', 东林清流: '清议言官', 东林: '言官', 魏忠贤: '内侍', 嘉定伯: '勋戚', 周奎: '勋戚',
 };
 const southernSong = {
   两京: '行在内外', 六科给事中: '给事中', 六科: '台谏', 黄册: '户籍', 宗人府: '大宗正司',
@@ -96,7 +99,12 @@ const songPorts = {
 
 export function reignPort(id, node) {
   if (!node || node.layer !== 'world') return node;
-  if (id === 'ming_1582' && node.id === 'taiwan') return { ...node, name: '东番', shortTitle: '东番',
+  if (id === 'ming_1542_jiajing' && node.id === 'joseon') return { ...node, name: '朝鲜', shortTitle: '朝鲜',
+    poeticNote: '朝鲜海哨可报倭船数目和去向。急援下月起传警三个月，盟约两个月后生效半年。' };
+  if (id === 'ming_1542_jiajing' && node.id === 'japan') return { ...node, name: '日本博多', shortTitle: '博多',
+    polity: '室町幕府', poeticNote: '博多商人请验勘合，以银换丝；水寨须辨别商舶与倭船。' };
+  if (id === 'ming_1582' && node.id === 'japan') return { ...node, polity: '日本诸侯' };
+  if ((id === 'ming_1582' || id === 'ming_1542_jiajing') && node.id === 'taiwan') return { ...node, name: '东番', shortTitle: '东番',
     polity: '东番诸社', poeticNote: '沿岸诸社以鹿皮与海商互易。' };
   if (id !== 'song_1140') return node;
   const row = songPorts[node.id];

@@ -29,7 +29,8 @@ export function createFrontierWarScreen({
     const garrisons = Object.values(mil.garrisons || {});
     const { towns, pins, mode } = warLayout(data.meta.scenarioId, garrisons);
     const song = mode === 'song_1140';
-    const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : data.meta.scenarioId === 'ming_1542_jiajing' ? '东南海防 · 三路自由调度' : '九边军略 · 三大战区自由调度';
+    const jiajing = mode === 'ming_1542_jiajing';
+    const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : jiajing ? '蓟镇与东南海防 · 军路示意' : '九边军略 · 三大战区自由调度';
     const polities = Object.values(dip.polities || {});
 
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
@@ -400,6 +401,11 @@ export function createFrontierWarScreen({
           }),
           h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
             style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
+            jiajing && h('path', {
+              d: 'M 100 22 L 93 26 L 89 25 L 87 28 L 78 29 L 73 27 L 70 29 L 74 32 L 80 34 L 83 38 L 82 43 L 78 47 L 77 52 L 73 57 L 70 57 L 67 61 L 62 63 L 59 68 L 53 70 L 49 75 L 45 75 L 36 81 L 30 90 L 100 100 Z',
+              fill: '#46777a', fillOpacity: .2, stroke: '#326967', strokeOpacity: .48,
+              strokeWidth: 1.4, vectorEffect: 'non-scaling-stroke',
+            }),
             garrisons.map(g => {
               const points = towns.filter(t => t.id === g.id).sort((a, b) => a.top - b.top);
               const active = selected?.id === g.id;
@@ -407,6 +413,9 @@ export function createFrontierWarScreen({
                 fill: 'none', stroke: active ? '#912a20' : '#5f4d36', strokeOpacity: active ? .8 : .52,
                 strokeWidth: active ? 2.5 : 2, strokeDasharray: active ? undefined : '6 5', vectorEffect: 'non-scaling-stroke' });
             })),
+          jiajing && [['蓟镇边墙', 32, 27], ['浙江海防', 60, 42], ['福建水寨', 40, 50], ['东海', 84, 63]].map(([label, x, y]) =>
+            h('span', { key: label, 'aria-hidden': true, className: 'tm09-map-caption',
+              style: { left: x + '%', top: y + '%' } }, label)),
           towns.map(town => {
             const g = mil.garrisons[town.id];
             if (!g) return null;
@@ -425,7 +434,7 @@ export function createFrontierWarScreen({
               },
             }, h(WoodChessSvg, { active }),
             h('span', { className: 'tm09-pin-label' }, town.post + (ordered ? ' · ' + g.orders.label : '')),
-            h('span', { className: 'tm09-pin-state' }, g.front.truce ? '休兵' : g.enemyPressure >= 75 ? '敌骑将至' : '敌压 ' + g.enemyPressure));
+            h('span', { className: 'tm09-pin-state' }, g.front.truce ? '休兵' : g.enemyPressure >= 75 ? (jiajing && g.id !== 'shaanxi_three_borders' ? '海警告急' : '敌骑将至') : '敌压 ' + g.enemyPressure));
           })
         )
       ),
@@ -515,7 +524,7 @@ export function createFrontierWarScreen({
               );
             },
           },
-          seaOpen ? (song ? '泉州通舶（点改严禁）' : '月港开海纳银（点改严禁）') : '海禁严守（点准开海）'
+          seaOpen ? (song || jiajing ? '泉州通舶（点改严禁）' : '月港开海纳银（点改严禁）') : '海禁严守（点准开海）'
         )
       ),
 

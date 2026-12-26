@@ -36,7 +36,12 @@ function commandBrief(view, id) {
 
 function localEnvoyOffer(id, node, options, question, target) {
   const song = target === '京西';
+  const coast = target === '浙江海防';
   const urgent = options.find(item => item.mission === 'urgent_aid');
+  if (coast && urgent && /急援|告急|最快|尽快|来不及|等不及|下月/.test(question)) return {
+    answer: '请拨五万两备船。来月起，敝国海哨见到倭船，便把船数和去向报给浙江水寨，连报三个月。',
+    suggestion: { ...urgent, draft: '明廷拨五万两备船。请朝鲜海哨自下月起向浙江通报倭踪三个月。' },
+  };
   if (urgent && /急援|告急|最快|尽快|来不及|等不及|下月/.test(question)) return {
     answer: song ? '请拨五万两备船。下月起敝国愿传递东路军情，牵制金军三个月。' : '若等不及大队，可先派哨骑。贵朝出五万两，来月到防，能守三个月。要守足半年，仍须另议盟书。',
     suggestion: { ...urgent, draft: song ? '拨银五万两，请高丽下月起牵制金军东路三个月。' : '请发哨骑，来月起协防' + target + '三个月。明廷拨银五万两为资。' },
@@ -46,6 +51,10 @@ function localEnvoyOffer(id, node, options, question, target) {
   const option = options.find(item => item.mission === (alliance ? 'ally' : 'trade'));
   if (!option) return null;
   if (alliance) {
+    if (id === 'joseon' && coast) return {
+      answer: '国书一到，两地海哨便可相通。半年内倭船往来，敝国都以快船先报浙江。护粮仍要靠贵朝水寨。',
+      suggestion: { ...option, draft: '请朝鲜海哨通报倭船去向，协防浙江半年，明军自守粮道。' },
+    };
     if (id === 'joseon') return {
       answer: song ? '愿在东路牵制金军半年。隔海传报需时，粮运仍要官家亲自照管。' : '请先保住' + target + '粮道。国书一到，敝国愿出哨守江，半年内遇敌便报烽火。',
       suggestion: { ...option, draft: song ? '请通报东路军情，牵制金兵半年，宋军自守粮道。' : '请贵国出哨协防' + target + '，为期半年。两岸举烽互报，粮道由明军自守。' },
@@ -55,6 +64,10 @@ function localEnvoyOffer(id, node, options, question, target) {
       suggestion: { ...option, draft: '两国约束军士，罢兵通市，各护往来商旅。' },
     };
   }
+  if (id === 'japan' && coast) return {
+    answer: '博多商人愿递船籍，以银换丝。请准官船往来，私船交两边查验。',
+    suggestion: { ...option, draft: '限博多一港，官船凭引通商，以生丝易银。' },
+  };
   if (id === 'japan' && !song) return {
     answer: '长崎可先开一港。商船入港须先报船籍和货单，只谈生丝与白银。',
     suggestion: { ...option, draft: '暂开长崎一港，以生丝易白银。入港前先交船籍和货单。' },
