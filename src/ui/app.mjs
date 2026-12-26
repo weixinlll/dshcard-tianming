@@ -1035,6 +1035,7 @@ export function createTianmingUi({
         initialScene: selection === 'palace' ? 'selection' : selection ||
           ({ [V4_SCREENS.COURT_DEBATE]: 'court', [V4_SCREENS.STAGE_AUDIENCE]: 'audience',
             [V4_SCREENS.HAREM_JADE]: 'palace', [V4_SCREENS.AI_THEATER]: 'theater',
+            [V4_SCREENS.FRONTIER_WAR]: 'frontier', [V4_SCREENS.INK_MAP]: 'envoy',
             [V4_SCREENS.COURT_SCROLL]: 'exam' })[activeScreen] || 'theater',
       })
     );

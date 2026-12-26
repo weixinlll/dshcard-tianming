@@ -84,7 +84,7 @@ function normalizeAiConfig(raw) {
     narrativeStyle: style,
     proseLength: length,
     writingChoices: Object.fromEntries(Object.entries(src.writingChoices || {}).filter(([scene, mode]) =>
-      ['court', 'audience', 'theater', 'palace', 'exam', 'selection', 'dream'].includes(scene) &&
+      ['court', 'audience', 'theater', 'palace', 'exam', 'selection', 'dream', 'frontier', 'envoy'].includes(scene) &&
       ['direct', 'character', 'ensemble', 'actor'].includes(mode))),
     writingMode: ['direct', 'character', 'ensemble', 'actor'].includes(src.writingMode) ? src.writingMode : 'auto',
     writingScores: src.writingScores && typeof src.writingScores === 'object' ? src.writingScores : {},

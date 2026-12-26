@@ -3,7 +3,7 @@ import { WRITING_CASES, FOLLOW_UP_CASES, PALACE_RESCRIPT_CASE, DEFAULT_SCENE_STR
 import { WRITING_SAMPLES } from './writing-samples.mjs';
 
 const MODE_LABELS = { direct: '酒馆直写', character: '角色扮演', ensemble: '场记协作', actor: '人物决策' };
-const SCENE_LABELS = { court: '朝议', audience: '暖阁', theater: '私晤', palace: '后宫', exam: '殿试', selection: '选秀', dream: '梦兆' };
+const SCENE_LABELS = { court: '朝议', audience: '暖阁', theater: '私晤', palace: '后宫', exam: '殿试', selection: '选秀', dream: '梦兆', frontier: '军议', envoy: '邦交' };
 
 const LAB_STYLE = `
 .tm-trial {display:grid; gap:12px; line-height:1.65}

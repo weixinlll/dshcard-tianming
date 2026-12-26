@@ -4,6 +4,8 @@ import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from '.
 export const STRATEGIES = ['direct', 'character', 'ensemble', 'actor'];
 
 const DIRECTION = {
+  frontier: '以带兵者口吻说清守哪处或为何不战。先核实军报与谣言，只献一项当前能办的军令和一项明白的代价，不把建议说成军令已下。',
+  envoy: '以使臣身份交代本国愿让什么、要换什么。先辨清上次国书、船期和已兑现的结果。只担保本国有权决定的事，若问内政可婉拒。',
   court: '先点名要选谁、先给哪边或具体取舍，再陈利害。一人报实数，一人质疑前提。后一位点出前一位具体哪句话欠妥。立场由分管事务决定。问策时不可宣称奉旨办妥。',
   audience: '第一句就回答天子问的那件事。若旧诺尚无凭据，明说卡在哪里。交代自己愿担的差事和一个不肯承诺的条件。',
   theater: '接住对方最后一个动作或称呼。人物有自己的打算，可以反问、迟疑或拒绝。让话里一个具体细节改变两人的关系，停在对方可以插话之处。',
