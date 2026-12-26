@@ -1,3 +1,5 @@
+import { STRATUM_LABELS, LEVER_LABELS } from '../kernel/order-terms.mjs';
+
 // Only public changes belong here. Keep unverified treasury totals and private traits out of the journal.
 export function publicChanges(before, after, monthly) {
   const changes = [];
@@ -19,6 +21,16 @@ export function publicChanges(before, after, monthly) {
     delta(label, before.emperor.talents?.[key], after.emperor.talents?.[key]);
   }
   if (!monthly) {
+    for (const [key, label] of Object.entries(LEVER_LABELS)) {
+      delta(label + '档位', before.fiscal.levers[key], after.fiscal.levers[key]);
+    }
+    for (const [key, label] of Object.entries(STRATUM_LABELS)) {
+      const from = before.strata.groups[key];
+      const to = after.strata.groups[key];
+      delta(label + '满意', from?.satisfaction, to?.satisfaction);
+      delta(label + '家底', from?.wealth, to?.wealth);
+    }
+    delta('在外缇骑', before.espionage.agentsActive, after.espionage.agentsActive);
     for (const [id, consort] of Object.entries(after.harem.consorts)) {
       const old = before.harem.consorts[id];
       if (!old) continue;
@@ -74,7 +86,7 @@ export function recordReignAction(before, result, kind, payload) {
   const replies = scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
   const subjectId = (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
-    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || memorial?.ministerId || recruited?.ministerId || recruited?.consortId ||
+    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || memorial?.authorId || memorial?.ministerId || recruited?.ministerId || recruited?.consortId ||
     (memorial?.id.startsWith('first_') ? memorial.id.slice(6) : null);
   const asked = (court && court.mode !== 'decree' && !approval) ||
     ['AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'INTERVIEW_CANDIDATE', 'CONVENE_COURT_DEBATE'].includes(kind);

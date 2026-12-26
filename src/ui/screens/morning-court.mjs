@@ -1,3 +1,4 @@
+import { edictPreviewText } from '../../kernel/order-terms.mjs';
 import { createCourtFloor } from '../components/court-floor.mjs';
 import {
   V4_SCREENS,
@@ -25,7 +26,6 @@ export function createCourtDebateScreen({
   SpriteAura,
   assetUrl,
   sound,
-  useMemorialDraft,
   retireToPalace,
  }) {
   const CourtFloor = createCourtFloor(React);
@@ -62,8 +62,7 @@ export function createCourtDebateScreen({
       const timer = setTimeout(async () => {
         try {
           const preview = await onPreviewFreeform(customEdict.trim());
-          const first = preview?.receipts?.[0];
-          if (active) setPreviewNote(first?.summary || first?.reason || '');
+          if (active) setPreviewNote(edictPreviewText(data, preview));
         } catch {
           if (active) setPreviewNote('预核暂不可用');
         }
@@ -73,10 +72,6 @@ export function createCourtDebateScreen({
         clearTimeout(timer);
       };
     }, [customEdict]);
-    const [inlineMemIdx, setInlineMemIdx] = React.useState(() =>
-      Math.max(0, pendingMemorials.findIndex(m => m.id === props.navContext?.memorialId))
-    );
-
     const hallBgUrl =
       assetUrl('bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
       assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
@@ -249,19 +244,6 @@ export function createCourtDebateScreen({
     const activeDispatch = quickDispatches.find(d => d.id === selectedDispatchId) || null;
 
     const handler = chosenScroll?.minister || pillarCabinet;
-    const estExecPct = Math.max(
-      45,
-      Math.min(
-        96,
-        Math.round(
-          68 +
-            ((handler?.governance ?? 75) - 70) * 0.4 +
-            ((data?.emperor?.dread ?? 38) - 35) * 0.25 +
-            (data?.fiscalView?.reforms?.kaocheng?.unlocked ? 10 : 0)
-        )
-      )
-    );
-
     const conveneDebate = async topicPrompt => {
       if (busy || !String(topicPrompt || '').trim()) return;
       await onIntent(createPlayerIntent('CONVENE_COURT_DEBATE', { topic: String(topicPrompt).trim() }), {
@@ -316,12 +298,8 @@ export function createCourtDebateScreen({
       return clean || '廷议要政';
     };
 
-    const safeInlineMemIdx = pendingMemorials.length > 0 ? Math.min(inlineMemIdx, pendingMemorials.length - 1) : 0;
-    const inlineMem = pendingMemorials[safeInlineMemIdx] || null;
-    const [inlineHandwrite, setInlineHandwrite] = useMemorialDraft(props, inlineMem);
-    function visitOffice(screen) {
-      const returnCourt = { courtTab, memorialId: inlineMem?.id };
-      onNavigate?.(screen, { returnCourt, memorialId: inlineMem?.id });
+    function visitOffice(screen, memorialId) {
+      onNavigate?.(screen, { returnCourt: { courtTab }, memorialId });
     }
 
     function renderFlankMinister(minister, side, isSpeaking) {
@@ -544,152 +522,21 @@ export function createCourtDebateScreen({
               )
             )
           )
-        : // ==================== MODE 2: 📜 当廷批奏 ====================
-          courtTab === 'memorials'
-            ? h(
-                'div',
-                { className: 'tm04-panel-wrap' },
-                pendingMemorials.length === 0
-                  ? h(
-                      'div',
-                      { className: 'tm04-lacquer-card', style: { maxWidth: '680px', margin: '18px auto' } },
-                      h('h3', { className: 'tm04-lacquer-card-title' }, '今日朝堂已无积压奏折'),
-                      h(
-                        'p',
-                        { style: { margin: 0, fontSize: '14px', lineHeight: 1.75, color: '#E8DAC0' } },
-                        '百官呈递的本章俱已批结！陛下可返回「临轩听政」御前训谕百官，或在「六部司务」颁行新政，亦可前往御案自由手写圣旨。'
-                      ),
-                      h(
-                        'div',
-                        { style: { display: 'flex', gap: '10px', flexWrap: 'wrap' } },
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn primary',
-                            style: { flex: 1 },
-                            onClick: () => visitOffice(V4_SCREENS.MEMORIAL_DESK),
-                          },
-                          h('strong', null, '前往乾清宫御案 · 自由手写圣旨 →')
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            style: { flex: 1 },
-                            onClick: () => setCourtTab('throne'),
-                          },
-                          h('strong', null, '返回奉天殿 · 临轩听政')
-                        )
-                      )
-                    )
-                  : h(
-                      'div',
-                      { className: 'tm04-cards-grid two-col' },
-                      h(
-                        'div',
-                        { className: 'tm04-lacquer-card' },
-                        h(
-                          'div',
-                          { className: 'tm04-lacquer-card-head' },
-                          h('h3', { className: 'tm04-lacquer-card-title' }, `待批奏折列表（共 ${pendingMemorials.length} 折）`),
-                          h(
-                            'button',
-                            {
-                              type: 'button',
-                              className: 'tm04-mini-gold-btn',
-                              onClick: () => visitOffice(V4_SCREENS.MEMORIAL_DESK),
-                            },
-                            '移驾御案全屏细阅 →'
-                          )
-                        ),
-                        pendingMemorials.map((m, idx) =>
-                          h(
-                            'button',
-                            {
-                              key: m.id,
-                              type: 'button',
-                              className: 'tm04-order-btn' + (idx === safeInlineMemIdx ? ' active' : ''),
-                              onClick: () => {
-                                setInlineMemIdx(idx);
-                              },
-                            },
-                            h('strong', null, `${m.urgency === 'urgent' ? '🔥 ' : ''}${m.title}`),
-                            h('small', null, `${m.authorName || '廷臣'} · ${String(m.excerpt || '').slice(0, 46)}…`)
-                          )
-                        )
-                      ),
-                      inlineMem
-                        ? h(
-                            'div',
-                            { className: 'tm04-lacquer-card' },
-                            h(
-                              'div',
-                              { className: 'tm04-lacquer-card-head' },
-                              h('h3', { className: 'tm04-lacquer-card-title' }, inlineMem.title),
-                              h('span', { className: 'tm04-lacquer-meta' }, inlineMem.authorName || '廷臣')
-                            ),
-                            h('div', { style: { fontSize: '13.5px', lineHeight: 1.78, color: '#F4EAD6' } }, inlineMem.excerpt),
-                            h(
-                              'div',
-                              { className: 'tm04-dark-note' },
-                              h('strong', { style: { color: '#FCE09B' } }, '内阁票拟：'),
-                              h('span', null, String(inlineMem.cabinetDraft || '').replace(/^内阁票拟[:：]\s*/, ''))
-                            ),
-                            h('textarea', {
-                              className: 'tm04-dark-textarea',
-                              value: inlineHandwrite,
-                              disabled: busy,
-                              placeholder: '✍ 或直接御笔手写朱批（AI 实时裁决并批结此折）…',
-                              onChange: e => setInlineHandwrite(e.target.value),
-                            }),
-                            inlineHandwrite.trim()
-                              ? h(
-                                  'button',
-                                  {
-                                    type: 'button',
-                                    className: 'tm04-order-btn primary',
-                                    disabled: busy,
-                                    onClick: async () => {
-                                      const ok = await onIntent(
-                                        createPlayerIntent('FREEFORM_EDICT', {
-                                          text: inlineHandwrite.trim(),
-                                          memorialId: inlineMem.id,
-                                        }),
-                                        { sfx: 'seal', sealText: '御笔亲批' }
-                                      );
-                                      if (ok !== false) setInlineHandwrite('');
-                                    },
-                                  },
-                                  h('strong', null, '🔴 钤印颁行 · AI 推演手写朱批')
-                                )
-                              : null,
-                            (inlineMem.options || []).map((opt, oIdx) =>
-                              h(
-                                'button',
-                                {
-                                  key: opt.id,
-                                  type: 'button',
-                                  className: 'tm04-order-btn',
-                                  disabled: busy,
-                                  onClick: () =>
-                                    onIntent(
-                                      createPlayerIntent('RESOLVE_MEMORIAL_OPTION', {
-                                        memorialId: inlineMem.id,
-                                        optionId: opt.id,
-                                      }),
-                                      { sfx: 'seal', sealText: '御览准奏' }
-                                    ),
-                                },
-                                h('strong', null, `快捷采纳方案 ${oIdx + 1}：${String(opt.label || '').replace(/^朱批[:：]\s*/, '')}`),
-                                opt.rescriptText ? h('small', null, `拟旨：「${opt.rescriptText}」`) : null
-                              )
-                            )
-                          )
-                        : null
-                    )
-              )
+        : courtTab === 'memorials'
+            ? h('div', { className: 'tm04-panel-wrap' },
+                h('div', { className: 'tm04-lacquer-card', style: { maxWidth: '780px', margin: '6px auto' } },
+                  h('div', { className: 'tm04-lacquer-card-head' },
+                    h('h3', { className: 'tm04-lacquer-card-title' }, pendingMemorials.length
+                      ? '待批 ' + pendingMemorials.length + ' 折' : '奏折已尽数批结'),
+                    h('span', { className: 'tm04-lacquer-meta' }, '阅折后可召问，批红后生效')),
+                  pendingMemorials.map(m => h('button', {
+                    key: m.id, type: 'button', className: 'tm04-order-btn', disabled: busy,
+                    onClick: () => visitOffice(V4_SCREENS.MEMORIAL_DESK, m.id),
+                  },
+                    h('strong', null, (m.urgency === 'urgent' ? '急奏　' : '') + m.title + ' ›'),
+                    h('small', null, (m.authorName || '廷臣') + ' · ' + String(m.excerpt || '').slice(0, 48)))),
+                  !pendingMemorials.length && h('button', { type: 'button', className: 'tm04-order-btn',
+                    onClick: () => visitOffice(V4_SCREENS.MEMORIAL_DESK) }, '去御案亲拟圣旨')))
             : // ==================== MODE 3: ⚖️ 六部司务 (Dark-Lacquer Glass) ====================
               courtTab === 'ministries'
                 ? h(
@@ -1313,8 +1160,8 @@ export function createCourtDebateScreen({
                                 'div',
                                 { className: 'tm04-preview-line' },
                                 previewNote
-                                  ? `预核回执：${previewNote} · 执行度 ${estExecPct}%`
-                                  : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(treasuryReported)} · 执行度 ${estExecPct}%`
+                                  ? `预核回执：${previewNote}`
+                                  : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(treasuryReported)}`
                               )
                             ),
 

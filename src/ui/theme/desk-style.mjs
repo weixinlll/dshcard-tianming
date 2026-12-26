@@ -53,48 +53,15 @@ export const DESK_SCREEN_STYLE = `
   letter-spacing: 0.1em;
   border: 1px solid rgba(235, 198, 130, 0.5);
 }
-@keyframes tm02-retire-glow {
-  0%, 100% { box-shadow: 0 0 8px rgba(214, 172, 92, 0.32), inset 0 1px 0 rgba(255, 240, 200, 0.3); }
-  50% { box-shadow: 0 0 18px rgba(235, 186, 94, 0.72), inset 0 1px 0 rgba(255, 246, 218, 0.55); }
-}
-.tm02-retire-btn {
-  margin-left: 4px;
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.12em;
-  padding: 4px 12px;
-  background: linear-gradient(180deg, #355650 0%, #203734 100%);
-  color: #F3EAD6;
-  border: 1px solid #C8A55C;
-  border-radius: 3px;
-  box-shadow: inset 0 1px 0 rgba(255, 242, 206, 0.28), 0 3px 10px rgba(0, 0, 0, 0.45);
-  cursor: pointer;
-  white-space: nowrap;
-  transition: transform 0.14s ease, filter 0.14s ease;
-}
-.tm02-retire-btn.weary {
-  background: linear-gradient(180deg, #6B4D25 0%, #3F2C14 100%);
-  border-color: #EBC878;
-  color: #FFF4DC;
-  animation: tm02-retire-glow 2.4s ease-in-out infinite;
-}
-.tm02-retire-btn:hover:enabled {
-  transform: translateY(-1px);
-  filter: brightness(1.14);
-}
-.tm02-retire-btn:active:enabled {
-  transform: translateY(1px) scale(0.98);
-}
-
-/* ========== 02 乾清宫 · 御案批红（清爽横排奏折 + AI 自由手写朱批） ========== */
 .tm02-book-frame {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   width: min(1160px, calc(100% - 48px));
   top: 66px;
-  bottom: 76px;
+  bottom: 36px;
+  max-height: 680px;
+  margin: auto 0;
   z-index: 12;
   display: grid;
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
@@ -102,9 +69,10 @@ export const DESK_SCREEN_STYLE = `
 }
 .tm02-page {
   position: relative;
-  height: 100%;
+  box-sizing: border-box;
+  min-width: 0;
   min-height: 0;
-  padding: 18px 20px;
+  padding: clamp(16px, 2vw, 28px);
   overflow-y: auto;
   display: flex;
   flex-direction: column;
@@ -144,27 +112,22 @@ export const DESK_SCREEN_STYLE = `
   color: #5A4630;
 }
 .tm02-mem-body {
-  flex: 1;
-  min-height: 0;
-  font-size: 14.5px;
+  font: 17px/1.9 var(--tm-kaiti, serif);
+  text-indent: 2em;
+  padding: 3px 2px;
   line-height: 1.85;
   color: #211912;
   white-space: pre-line;
 }
-.tm02-note-stack {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  margin-top: auto;
-}
+
 .tm02-cabinet-card {
   padding: 10px 12px;
   background: rgba(255, 250, 238, 0.78);
   border: 1px solid rgba(138, 110, 68, 0.45);
   border-left: 3.5px solid #96723B;
   border-radius: 4px;
-  font-size: 13px;
-  line-height: 1.6;
+  font-size: 14.5px;
+  line-height: 1.75;
   color: #2C2218;
 }
 .tm02-whisper-card {
@@ -220,15 +183,11 @@ export const DESK_SCREEN_STYLE = `
   color: #8B7358;
   font-weight: 400;
 }
-.tm02-chip-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
+
 .tm02-chip {
   font-family: inherit;
-  font-size: 11.5px;
-  padding: 3px 9px;
+  font-size: 14px;
+  padding: 5px 12px;
   border-radius: 12px;
   background: rgba(158, 34, 27, 0.08);
   border: 1px solid rgba(158, 34, 27, 0.32);
@@ -267,7 +226,7 @@ export const DESK_SCREEN_STYLE = `
   border: 1.5px solid #9E221B;
 }
 .tm02-opt-card-title {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 700;
   color: #2A1D13;
 }
@@ -275,9 +234,61 @@ export const DESK_SCREEN_STYLE = `
   color: #8E1A13;
 }
 .tm02-opt-card-sub {
-  font-size: 12px;
-  color: #6B563E;
+  font-size: 13.5px;
+  color: #614629;
   line-height: 1.45;
 }
 
+.tm02-page > * { flex-shrink: 0; }
+.tm02-topbar-meta select {
+  background: #241c16;
+  border: 0;
+  max-width: min(48vw, 420px);
+  font: inherit;
+  color: #ffe8b2;
+  cursor: pointer;
+}
+.tm02-nav-arrow { white-space: nowrap; padding: 5px 10px; }
+.tm02-mem-title, .tm02-ledger strong { font-family: var(--tm-kaiti, serif); }
+.tm02-mem-title { font-size: 21px; }
+.tm02-cabinet-card strong, .tm02-opt-card strong { color: #86271c; }
+.tm02-ledger {
+  margin-top: auto;
+  border-block: 1px solid #966e3d66;
+  padding: 12px 0;
+  color: #583c24;
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+  font-size: 13.5px;
+}
+.tm02-ledger strong { font-size: 16px; color: #722016; }
+.tm02-last { font-size: 14px; color: #28524d; line-height: 1.6; }
+.tm02-rescript {
+  border-block: 1px solid #ab776466;
+  padding: 10px 6px;
+  color: #86271c;
+  font: 17px/1.65 var(--tm-kaiti, serif);
+}
+.tm02-rescript .tm02-ai-head { margin-top: 10px; }
+.tm02-rescript small { font: 14px/1.6 var(--tm-ui-font, sans-serif); color: #6e4d2e; }
+.tm02-write-toggle {
+  background: transparent;
+  color: #722016;
+  padding: 6px;
+  border: none;
+  border-bottom: 1px solid #94613370;
+  cursor: pointer;
+  font: inherit;
+}
+.tm02-hand .tm02-ai-box { margin-top: 10px; }
+@media (max-width: 760px) {
+  .tm02-topbar-meta { left: 10px; padding: 4px 6px; gap: 4px; }
+  .tm02-topbar-meta select { max-width: 36vw; }
+  .tm02-book-frame { display: block; overflow-y: auto; width: calc(100% - 20px); top: 62px; }
+  .tm02-page { padding: 14px; overflow-y: visible; }
+  .tm02-mem-title { font-size: 18px; }
+  .tm02-mem-body { font-size: 16px; }
+}
 `;

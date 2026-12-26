@@ -324,12 +324,6 @@ export const DEBATE_SCREEN_STYLE = `
 }
 
 @media (max-width: 1020px) {
-  .tm02-book-frame {
-    left: 4%;
-    right: 4%;
-    top: 14%;
-    bottom: 22%;
-  }
   .tm03-body,
   .tm04-body {
     grid-template-columns: 1fr;

@@ -1,3 +1,5 @@
+import { orderTerms } from '../../kernel/order-terms.mjs';
+
 // Viewing a dossier and asking a question are reversible. Reserve this prompt for commitments.
 export function orderConfirmation({ kind, payload = {} }, data) {
   const { emperorView: emperor, militaryView: military, diplomacyView: foreign } = data;
@@ -56,20 +58,8 @@ export function orderConfirmation({ kind, payload = {} }, data) {
       if (plan) return [op.post + ' · ' + plan.label, plan.cost + '。下令后本月本战区不能改令或出击。', '确认军令'];
     }
     if (offered) {
-      const effects = ops.map(order => {
-        if (order.type === 'TRANSFER_INNER_TREASURY') {
-          const paid = Math.min(order.amount, data.fiscalView.arrearsReported);
-          return '内帑支出 ' + order.amount + ' 两，偿欠 ' + paid + ' 两，余款入太仓';
-        }
-        if (order.type === 'ALLOCATE_EMERGENCY_SUPPLY') return data.courtView.plans['grain_' + order.garrisonId]?.effect;
-        if (order.type === 'TIGHTEN_AUDIT_SWEEP') return data.courtView.plans.audit.effect;
-        if (order.type === 'TUTOR_IMPERIAL_HEIR') return '安排东宫经筵，提升皇嗣器识。';
-        if (order.type === 'START_REFORM') return '动用太仓经费，启动考成法。';
-        if (order.type === 'SET_SEA_BAN_POLICY') return '转为持照通商，改变商路条件。';
-        if (order.type === 'DREDGE_GRAND_CANAL') return '提高漕运通畅度，影响送至边镇的军粮。';
-        return order.reason;
-      }).filter(Boolean);
-      return [offered.label, effects.join('。') || offered.cost || line.text, '确认施行'];
+      const { effect, blocked } = orderTerms(data, ops);
+      return [offered.label, blocked || effect || offered.cost || line.text, '确认施行'];
     }
   }
   return null;
