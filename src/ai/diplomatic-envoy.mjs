@@ -15,6 +15,7 @@ function commandBrief(view, id) {
     g.name + '兵' + g.troops + '人，存粮' + g.supplyDays + '日，军心' + g.morale + '，敌压' + g.enemyPressure,
     '积欠' + g.arrearsMonths + '月，' + (convoy || '尚无粮队在途'),
     front.block || '本月可出兵',
+    front.truce && '休兵中，不得出战',
     front.disposition && g.orders.post + '已奉令' + g.orders.label,
     g.scoutBonus && '探哨回报已到，本月出战战力加' + g.scoutBonus,
     front.allyMonths && '盟援尚余' + front.allyMonths + '月',
@@ -28,7 +29,7 @@ function commandBrief(view, id) {
   return {
     options, suggestion, scene: 'frontier',
     id: 'front.' + id, personaId: front.personaId, name: front.name, title: front.title,
-    role: front.voice + '全镇各堡共用兵粮，月耗粮五日；敌压达75且未休兵，月末不守城有折兵风险。你只管' + g.name + '，不得替别镇许诺。问到旧战，先核实战损。军令尚待天子亲自颁下。',
+    role: front.voice + '全镇各堡共用兵粮，月耗粮五日；敌压达75且未休兵，月末不守城有折兵风险。你只管' + g.name + '，不得替别镇许诺。问到旧战，先核实战损。军令尚待天子亲自颁下。只许引用可选军令列明的代价和时限，不可编造商路、伤亡、调兵或额外支出。若正休兵，说明当月优先什么。',
     status, fallback: '臣' + front.name + '奏，' + status + '。' + advice,
   };
 }
@@ -75,18 +76,23 @@ function envoyBrief(view, id, expedition, question = '') {
   if (!node || !profile) throw new Error('此处没有可召见的外使');
   const trip = expedition || view.diplomacyView.expeditions.find(e => e.regionId === id);
   const letter = trip?.note || node.lastLetter;
-  const terms = trip ? MISSION_META[trip.missionKind].label + '使团已出发，尚余' + trip.monthsRemaining + '月' : '暂无使团在途';
+  const terms = trip
+    ? MISSION_META[trip.missionKind].label + '使团已出发，已付' + trip.silverCost + '两，尚余' + trip.monthsRemaining + '个月抵达'
+    : '暂无使团在途';
   const status = [
-    terms, node.pactMonths && '协防' + target + '余' + node.pactMonths + '月', letter && '上一封国书「' + letter + '」',
+    terms, id === 'joseon' && '协防只牵制' + target + '之敌，生效期间每月敌压减5，不补兵粮',
+    trip?.missionKind === 'urgent_aid' && '到防后协防三个月',
+    id === 'joseon' && trip?.missionKind === 'ally' && '抵达后协防半年',
+    node.pactMonths && '协防' + target + '余' + node.pactMonths + '月', letter && '上一封国书「' + letter + '」',
     node.lastReturn?.summary, node.warState === 'at_war' && '双方尚在交兵',
     node.tradeActive ? '已有商路' : '未开商路',
     node.contactLevel === 'ally' ? '已有盟约' : '两国尚未缔盟',
   ].filter(Boolean).join('。');
-  const options = envoyOptions(node, trip, id);
+  const options = envoyOptions(node, trip, id, target);
   const offer = localEnvoyOffer(id, node, options, question, target);
   const prospects = !trip && options.length ? [
     '常规行程' + destination.distanceMonths + '个月',
-    id === 'joseon' && '结盟使团两个月后抵达，协防半年。急援只派哨骑，一个月后抵达，守三个月。两约时长不叠加',
+    id === 'joseon' && '结盟两个月后协防半年，急援一个月后协防三个月。两约时长不叠加。',
     node.warState === 'at_war' && '交战中须先议和才能通商',
   ].filter(Boolean).join('。') : '';
   const pact = node.pactMonths ? '沿江烽哨还守' + node.pactMonths + '个月。' : '';
@@ -179,7 +185,7 @@ export async function adjudicateWorldDiplomacy(
     regionId, missionKind, source: answer.source, lines: record(person, question, answer),
     outcome: {
       kind: 'diplomacy', decreeText: prompt || label, outcomeTier: '使团启程',
-      headline: label + ' · ' + WORLD_POLITY_PROFILES[regionId].name,
+      headline: label + ' · ' + person.name.replace(/使臣$/, ''),
       narrative: '使团仍在途中，' + exp.monthsRemaining + '个月后回报。以抵达后的文书为准。',
       effectsSummary: '太仓支使费 ' + exp.silverCost + ' 两 · 预计回银 ' + exp.projectedSilverProfit + ' 两',
       courtReaction: { speaker: person.name, title: '临行答话', line: answer.reply },

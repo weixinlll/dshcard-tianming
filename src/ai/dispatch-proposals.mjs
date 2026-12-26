@@ -11,7 +11,7 @@ export function commandOptions(g, turn) {
     }));
 }
 
-export function envoyOptions(node, trip, regionId) {
+export function envoyOptions(node, trip, regionId, target) {
   if (trip || node.fogLevel !== 'known') return [];
   const options = ['explore'];
   if (node.warState !== 'at_war') options.push('trade');
@@ -19,14 +19,14 @@ export function envoyOptions(node, trip, regionId) {
   if (regionId === 'joseon' && node.warState !== 'at_war' && !node.pactMonths) options.push('urgent_aid');
   return options.map(kind => ({
     mission: kind, label: MISSION_META[kind].label,
-    cost: '使费' + MISSION_META[kind].defaultCost + '两' + (kind === 'urgent_aid' ? '，一月后派哨骑守三个月'
+    cost: '使费' + MISSION_META[kind].defaultCost + '两' + (kind === 'urgent_aid' ? '，一个月后协防' + (target || '辽东') + '三个月'
       : kind === 'ally' && regionId === 'joseon' ? '，两月后协防半年' : ''),
   }));
 }
 
 export function proposalInstruction(options) {
   if (!options.length) return '';
-  const draft = options[0].mission ? '，并以明廷口吻拟一句可供皇帝修改的国书条件，例如【拟议1｜请贵方择日遣使，互呈勘合。】。草稿须写在括号内' : '，格式【拟议1】';
+  const draft = options[0].mission ? '，并站在来问的天子一方，按本朝国号拟一句供他修改的国书条件，例如【拟议1｜请贵方择日遣使，互呈勘合。】。草稿须写在括号内' : '，格式【拟议1】';
   const menu = options.map((option, i) => (i + 1) + '.' + option.label + '，' + option.cost);
   return '若本次明确建议以下某项，正文中说出地点和办法，末行另标编号' + draft +
     '。不合适则不附标记。只可提议，不得执行。可选：' + menu.join('；');

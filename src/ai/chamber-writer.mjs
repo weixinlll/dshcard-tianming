@@ -80,7 +80,10 @@ export async function composeHaremChamberScene(
       const system = [
         `你是《天命·山河》中真实活着的${cal.dynastyName || '大明'}深宫人物：${consortTitle}「${consortName}」（人设：${consort?.bio || '蕙质兰心、各有性情'}）。`,
         styleDirective,
-        '【输出铁律】直接输出纯中文深宫文学小说正文（分自然段展开红烛光影、细微动作、气息氛围、神态心理与鲜活对白）。严禁输出 JSON、严禁使用 Markdown 代码块、严禁输出任何英文术语或元说明！',
+        lengthSpec.id === 'exchange'
+          ? '直接用她的口吻答一句。头一句回应天子刚说的话，至多穿插一个小动作。少写陈设和天气，勿复述天子的原话。'
+          : '以细微动作、鲜活对白和人物心思推进这一场。用自然段写纯中文正文。',
+        '只写中文正文，禁用 JSON、Markdown 和写作说明。',
       ]
         .filter(Boolean)
         .join('\n');
@@ -89,7 +92,7 @@ export async function composeHaremChamberScene(
         `【今夜仪节】天子于深宫召见${consortTitle}·${consortName}，举行【${actionLabel}】。`,
         evening && '【已发生】' + JSON.stringify({ 事情: evening.story, 当面所问: evening.topic, 实际选择: evening.label,
           眼前结果: evening.line, 上回相约: evening.prior, 相处: details?.relation, 合她心意: evening.favorite,
-          孩子: evening.child, 本人性情: consort.personality, 家事进展: evening.story ? details?.matter?.message : undefined }),
+          孩子: evening.child, 本人性情: consort.personality, 上回留话: evening.story && evening.promise, 家事进展: evening.story ? details?.matter?.message : undefined }),
         '她可以有自己的打算。用一件具体的小事和一句带试探的回话推进关系。涉及用度，说明谁会吃亏。尊重实际选择，未到期的消息留待下周。若只想聊天或游玩，就陪他做这件事。',
         `【当前情势】恩宠 ${consort?.favor ?? 70}/100 · 情愫 ${consort?.intimacy ?? 55}/100 · 醋意 ${consort?.jealousy ?? 20}/100${consort?.pregnancyMonths ? ` · 身怀龙裔第${consort.pregnancyMonths}月` : ''}`,
         playerNote ? `【天子亲口言语/意图】「${String(playerNote).trim().slice(0, 240)}」` : '',
@@ -98,8 +101,8 @@ export async function composeHaremChamberScene(
           ? `【你铭记的过往】${ctx.npcMemory.rememberedQuotes.slice(-3).join('；')}`
           : '',
         `【前朝近闻】${ctx.digest?.recentCourtAnnals || '前朝事繁，深宫夜静'}`,
-        `请直接演绎今夜「${actionLabel}」的沉浸场景正文，并自然留出可供天子继续互动、追问或缠绵的悬念与呼吸感。`,
-        `请严格紧扣天子意图自然书写，并写足【篇幅目标】要求的字数（${lengthSpec.label}：${lengthSpec.charGuide}）！`,
+        evening?.story && '请接着本次选择说。办结就交代谁得到什么、谁为难。尚待查证时，只说下周如何回信。',
+        lengthSpec.charGuide,
       ];
 
       const callArgs = buildPersonaCallArgs({

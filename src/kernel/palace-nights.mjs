@@ -130,7 +130,7 @@ export function palaceNightPlan(state, c, op) {
     if ((c.inColdPalace ?? c.confined) || op.action !== matter?.stage || op.caseKey !== matter.key ||
         !Number.isInteger(op.choice) || !matter.actions[op.choice]) return null;
     const plan = matter.actions[op.choice];
-    return { ...plan, story: matter.title, topic: matter.message, id: matter.id, clue: matter.clue,
+    return { ...plan, story: matter.title, topic: matter.message, promise: matter.promise, id: matter.id, clue: matter.clue,
       line: plan.line || '她把纸笺折起，收进袖内。「' + plan.label + '，我记下了。下周有消息，亲自回你。」' };
   }
   if (op.action === 'free' && !String(op.note || '').trim()) return null;
@@ -203,6 +203,6 @@ export function recordPalaceNight(state, harem, c, op, plan, roll) {
   if (reply) c.nightLetter = { week, text: reply };
   if (['answer', 'petition', 'cold_palace'].includes(op.action)) delete c.nightLetter;
   return { label: plan.label, line: line || '', note, prior, favorite: Boolean(plan.favorite),
-    ...(result && { result }), ...(plan.story && { story: plan.story, topic: plan.topic, clue: plan.clue }),
+    ...(result && { result }), ...(plan.story && { story: plan.story, topic: plan.topic, promise: plan.promise, clue: plan.clue }),
     ...(plan.heir && child && { child: child.name }) };
 }
