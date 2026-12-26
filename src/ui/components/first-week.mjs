@@ -43,7 +43,7 @@ export function createFirstWeek(React, Modal) {
 
 export function createProgressPanel(React) {
   const h = React.createElement;
-  return function ProgressPanel({ busy, GameControls, revision, pendingKind, onExit }) {
+  return function ProgressPanel({ busy, GameControls, revision, pendingKind, onExit, onSetup }) {
     const [open, setOpen] = React.useState(false);
     const [seconds, setSeconds] = React.useState(0);
     React.useEffect(() => {
@@ -65,6 +65,7 @@ export function createProgressPanel(React) {
         h('strong', null, busy ? (actions[pendingKind] || '正在处理') + ' · ' + seconds + ' 秒' : '游戏进度'),
         !busy && h('p', null, '返回页面保留决定。回退会还原上一步的时间、政令与对话。'),
         typeof GameControls === 'function' ? h(GameControls) : h('p', null, '请使用酒馆的停止与回退控件。'),
+        !busy && onSetup && h('button', { type: 'button', onClick: onSetup }, '回到开局页'),
         onExit && h('button', { type: 'button', onClick: onExit }, '返回酒馆'),
         !busy && h('button', { type: 'button', onClick: () => setOpen(false) }, '关闭')));
   };

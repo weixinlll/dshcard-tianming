@@ -388,27 +388,14 @@ export const HaremClanModule = Object.freeze({
 
     TUTOR_IMPERIAL_HEIR: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
-      validate() {
+      validate(state) {
+        if (!state.harem.heirs?.length) return { ok: false, code: 'NO_HEIR', reason: '尚无皇嗣可供教习' };
         return { ok: true, summary: '选翰林大儒开文华殿经筵教习东宫皇嗣' };
       },
       apply(state, _op, { balanceConfig }) {
         const harem = structuredClone(state.harem);
-        if (!Array.isArray(harem.heirs)) harem.heirs = [];
         const gain = balanceConfig.harem.tutorHeirTalentGain || 5;
-
-        if (harem.heirs.length === 0) {
-          const empress = Object.values(harem.consorts)[0];
-          harem.heirs.push({
-            id: `h_heir_t${state.meta.turn}`,
-            name: '皇长子·承乾',
-            age: 3,
-            motherId: empress?.id || null,
-            talent: 72,
-          });
-        } else {
-          harem.heirs[0].talent = clamp100((harem.heirs[0].talent || 70) + gain);
-        }
-
+        harem.heirs[0].talent = clamp100((harem.heirs[0].talent ?? 70) + gain);
         return {
           slicePatches: { harem },
           summary: `东宫讲学日进，${harem.heirs[0].name} 圣学器识升至 ${harem.heirs[0].talent}`,
@@ -535,6 +522,9 @@ export const HaremClanModule = Object.freeze({
             code: 'INVALID_CHAMBER_ACTION',
             reason: '后宫仪注仅支持 bathe / bedchamber / wine / gift / promote / pillow_talk / cold_palace',
           };
+        }
+        if (op.action === 'cold_palace' && (consort.inColdPalace ?? consort.confined)) {
+          return { ok: false, code: 'ALREADY_CONFINED', reason: '已经禁足，毋须再次下令' };
         }
         if (op.action === 'promote' && (consort.rankId === 'empress' || consort.rankId === 'imperial_noble_consort')) {
           return { ok: false, code: 'ALREADY_HIGHEST_RANK', reason: '该妃位分已极尊荣，毋庸再行晋封' };

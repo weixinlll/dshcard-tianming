@@ -13,14 +13,14 @@ const SCREEN_GUIDES = {
   [V4_SCREENS.VERITABLE_RECORD]: ['本纪史册', '翻阅前卷，追查本月得失', '每月结算后查看政令、民情和战事记录。右页可对照各项国势。', '点「史官拟谥」查看史官对当前治绩的评议。'],
   [V4_SCREENS.INK_MAP]: ['山河舆图', '拖动缩放，点地名查看当地情况', '切换舆图与图层，选择军镇或海外地域。海外可派人探路，再议通商或册封。', '要调粮练兵，可从紫禁城进入兵部。'],
   [V4_SCREENS.AFTER_COURT]: ['紫禁城', '从左侧要务进入待办事项', '紫禁理政处理朝事，后宫与内廷安排私晤，出宫巡游探索京师与海外。密召聊天可以直接点名。', '安寝推进一周并恢复精力。每月四周，第四周安寝后结算。跳过余下周数会直接出月报。'],
-  [V4_SCREENS.AI_THEATER]: ['私晤对话', '选语气，写下你要说的话', '点建议回应可填入输入框，修改后再宣谕。也可以自由追问上次的承诺。', '续写可接着读，重写可切换另一版答复。起驾回宫结束本次会面。'],
+  [V4_SCREENS.AI_THEATER]: ['私晤对话', '选语气，写下你要说的话', '点建议回应可填入输入框，修改后再宣谕。也可以自由追问上次的承诺。', '答话下方列出实际变化。涉及钱粮时，点「核对用度」后可决定是否办理。续写、重写和润色只改答话，起驾回宫结束会面。'],
 };
 
 export function createPlayGuide(React, ImperialScrollModal, audio) {
   const h = React.createElement;
   const FirstWeek = createFirstWeek(React, ImperialScrollModal);
   const ProgressPanel = createProgressPanel(React);
-  return function PlayGuide({ pendingKind, GameControls, revision, onExit, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
+  return function PlayGuide({ pendingKind, GameControls, revision, onExit, onSetup, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
     const [open, setOpen] = React.useState(false);
     const [learning, setLearning] = React.useState(false);
     const guide = SCREEN_GUIDES[screen];
@@ -69,7 +69,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         selection && h('button', { type: 'button', disabled: busy, onClick: () => onOpenSelection(selection) },
           selection === 'exam' ? '亲阅试卷' : '御苑面选'),
         h('button', { type: 'button', onClick: () => setLearning(true) }, '新手入门'),
-        h(ProgressPanel, { busy, pendingKind, GameControls, revision, onExit }),
+        h(ProgressPanel, { busy, pendingKind, GameControls, revision, onExit, onSetup }),
         h('button', { type: 'button', onClick: () => setOpen(true), title: '玩法、AI 与音量' }, '指引')
       ),
       learning && h(FirstWeek, { data, screen, onNavigate, onClose: () => setLearning(false) }),

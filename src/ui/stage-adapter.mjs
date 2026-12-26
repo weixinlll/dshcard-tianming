@@ -72,6 +72,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
 
   const clientStageModeByGame = new Map();
   const audienceTargetByGame = new Map();
+  const readingAudience = new Set();
 
   function getClientMode(gameId, data) {
     if (data?.meta?.turnPhase === 'setup') return 'overlay_chronicle';
@@ -110,7 +111,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
       menu: [
         {
           id: 'open-ink-map',
-          label: '返回千里山河舆图',
+          label: '结束召对',
           onSelect() {
             clientStageModeByGame.set(gameId, 'overlay_chronicle');
             invalidate?.();
@@ -124,13 +125,10 @@ export function createStageBridge({ React, renderFullChronicle }) {
             submitLabel: '宣谕垂询',
             async onSubmit(text) {
               if (!String(text || '').trim()) return false;
-              return await advance(
-                createPlayerIntent('AUDIENCE_SPEAK', {
-                  subjectKind: 'minister',
-                  subjectId: targetMinister.id,
-                  text,
-                })
-              );
+              return advance({
+                ...createPlayerIntent('AUDIENCE_SPEAK', { subjectKind: 'minister', subjectId: targetMinister.id, text }),
+                checkpoint: true,
+              });
             },
           }
         : undefined,
@@ -138,11 +136,13 @@ export function createStageBridge({ React, renderFullChronicle }) {
   }
 
   function StageHud(props) {
-    const { gameId, data, busy, advance, invalidate, GameControls } = props;
+    const { gameId, data, busy, invalidate, GameControls } = props;
     if (!data) return null;
     const mode = getClientMode(gameId, data);
     const ministers = Object.values(data.courtView?.ministers || {});
-    const targetId = audienceTargetByGame.get(gameId) || ministers[0]?.id || '';
+    const target = data.courtView?.ministers?.[audienceTargetByGame.get(gameId)] || ministers[0];
+    const targetId = target?.id || '';
+    const answer = target && audienceForSubject(data.stageView?.lines || [], target).at(-1);
 
     if (mode === 'overlay_chronicle') {
       return h(
@@ -155,7 +155,9 @@ export function createStageBridge({ React, renderFullChronicle }) {
           renderFullChronicle({
             ...props,
             page: true,
+            initialAudienceTarget: readingAudience.has(gameId) ? targetId : null,
             onEnterNativeStage(focus) {
+              readingAudience.delete(gameId);
               if (focus?.subjectId && focus.subjectKind === 'minister') {
                 audienceTargetByGame.set(gameId, focus.subjectId);
               }
@@ -213,9 +215,13 @@ export function createStageBridge({ React, renderFullChronicle }) {
           {
             type: 'button',
             disabled: busy,
-            onClick: () => advance(createPlayerIntent('END_MONTH')),
+            onClick: () => {
+              readingAudience.add(gameId);
+              clientStageModeByGame.set(gameId, 'overlay_chronicle');
+              invalidate?.();
+            },
           },
-          '下月颁朔'
+          answer?.suggestion && !answer.adopted ? '核对提议与用度' : '查阅暖阁答复'
         ),
         typeof GameControls === 'function' ? h(GameControls) : null
       )

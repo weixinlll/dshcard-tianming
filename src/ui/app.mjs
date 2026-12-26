@@ -66,7 +66,7 @@ function tianmingFormatDisplayError(raw) {
   const msg = String(raw || '').trim();
   if (!msg) return '';
   if (/failed to fetch|networkerror|fetch failed|load failed|abort/i.test(msg)) {
-    return '与酒馆宿主连接中断或模型响应超时，请确认服务在线，或点「灵枢」切换精炼篇幅/快速模型后重试。';
+    return '与酒馆宿主连接中断或模型响应超时，请确认服务在线，或在「对话设置」里缩短篇幅后重试。';
   }
   return msg;
 }
@@ -316,17 +316,20 @@ export function createTianmingUi({
     const courtOpen = data?.emperorView?.courtOpen !== false;
     const [activeScreen, setActiveScreen] = React.useState(() =>
       data?.emperorView?.activeScene ? V4_SCREENS.AI_THEATER :
+      props.initialAudienceTarget ? V4_SCREENS.STAGE_AUDIENCE :
       data?.emperorView?.courtOpen !== false && (data?.courtView?.governanceMode || 'personal') === 'personal' && WORKSPACES[V4_SCREENS.COURT_DEBATE]
         ? V4_SCREENS.COURT_DEBATE
         : WORKSPACES[V4_SCREENS.AFTER_COURT]
           ? V4_SCREENS.AFTER_COURT
           : V4_SCREENS.INK_MAP
     );
-    const [navFocus, setNavFocus] = React.useState(null);
+    const [navFocus, setNavFocus] = React.useState(() => props.initialAudienceTarget
+      ? { subjectKind: 'minister', subjectId: props.initialAudienceTarget } : null);
     const [memorialDrafts, setMemorialDrafts] = React.useState({});
     const inFlight = React.useRef(false);
     const lastFailedIntent = React.useRef(null);
     const [selection, setSelection] = React.useState(null);
+    const [sessionKey, setSessionKey] = React.useState(0);
     const [showSetupModal, setShowSetupModal] = React.useState(false);
     const [localError, setLocalError] = React.useState('');
     const [dismissedHostError, setDismissedHostError] = React.useState('');
@@ -605,6 +608,7 @@ export function createTianmingUi({
         lastFailedIntent.current = null;
         if (sealLabel) triggerSeal(sealLabel);
         if (finalIntent.kind === 'SELECT_SCENARIO') {
+          setSessionKey(key => key + 1);
           setMemorialDrafts({});
           setNavFocus(null);
         }
@@ -695,8 +699,11 @@ export function createTianmingUi({
             },
             '司礼监正展卷奉呈千里山河舆图…'
           )
-        : isSetupPhase
-          ? h(SetupLobbyScreen, {
+        : data.meta?.turnPhase === 'setup' ? null
+        : h('div', { key: 'play_' + sessionKey, style: { display: showSetupModal ? 'none' : 'contents' } },
+            isMapScreen ? h(InkEmpireMap, sharedScreenProps) : h(ActiveWorkspaceComponent, sharedScreenProps)),
+
+      data && isSetupPhase && h(SetupLobbyScreen, {
               busy,
               canCancel: data.meta?.turnPhase !== 'setup' && showSetupModal,
               onCancel: () => setShowSetupModal(false),
@@ -717,10 +724,7 @@ export function createTianmingUi({
                   );
                 }
               },
-            })
-          : isMapScreen
-            ? h(InkEmpireMap, sharedScreenProps)
-            : h(ActiveWorkspaceComponent, sharedScreenProps),
+            }),
 
       // 5-Phase Imperial Day-Time Atmospheric Veil
       !isSetupPhase && data && DayPhaseTintOverlay
@@ -729,7 +733,7 @@ export function createTianmingUi({
 
       !isSetupPhase && data
         ? h(PlayGuide, {
-            key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
+            key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,
           })
         : null,

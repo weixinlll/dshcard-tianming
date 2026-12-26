@@ -67,7 +67,7 @@ export function createDispatchCouncil(React) {
         last && h('section', { className: 'tm-dispatch-answer', 'aria-live': 'polite' },
           h('small', null, (last.eraLabel || '') + ' · ' + lines.at(-2)?.text),
           h('p', null, last.speaker + '「' + last.text + '」'),
-          h('small', null, last.source === 'llm' ? '实时答话' : '本地演绎'),
+          h('small', null, last.adopted || engaged ? '本月军令已定' : trip ? '使团已启程，抵达后回报' : front ? '仅问策 · 尚未下令' : '仅交涉 · 尚未派遣'),
           proposal?.ops && h('button', { type: 'button', disabled: busy, onClick: adopt },
             '依议下令 · ' + proposal.label, h('small', null, proposal.cost)),
           proposal?.draft && onDraft && h('button', { type: 'button', disabled: busy, onClick: () => onDraft(proposal) },

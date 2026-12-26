@@ -111,7 +111,7 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
               : null,
             canCancel
               ? h(ReturnToMapSeal, {
-                  label: '回紫禁城',
+                  label: '继续本局',
                   playSfx,
                   onClick: onCancel,
                 })
