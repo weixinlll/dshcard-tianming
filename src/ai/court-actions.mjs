@@ -1,4 +1,4 @@
-import { courtReliefAmount } from './fiscal-dialogue.mjs';
+import { courtReliefAmount } from '../kernel/court-plans.mjs';
 
 export function morningAttendance(state) {
   return state.emperor?.dayPhase === 'dawn_wake'
@@ -7,7 +7,19 @@ export function morningAttendance(state) {
 }
 
 export function resolveMorningCourtAction(engine, state, payload) {
-  const action = String(payload.action || 'crackdown');
+  const action = String(payload.action || '');
+  const debate = state.chronicle.activeDebate;
+  const latest = debate?.history?.at(-1);
+  const plans = engine.project(state, { latestOnly: true }).courtView.plans;
+  if (!Object.hasOwn(plans, action)) throw new Error('请先选定一项朝议。');
+  const plan = plans[action];
+  if (plan.blocked) throw new Error(plan.blocked);
+  if (payload.debateId && (!latest || latest.id !== payload.debateId || latest.adopted ||
+      latest.dayNumber !== state.emperor.dayNumber || latest.turn !== state.meta.turn ||
+      !latest.options?.includes(action))) {
+    throw new Error('这份奏议已办理或已经过时，请重新问策。');
+  }
+  if (payload.terms && payload.terms !== plan.effect) throw new Error('钱粮已有变动，请重新核对用度。');
   const ops = morningAttendance(state);
   if (action === 'crackdown') {
     ops.push({ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 50000, corruptionDelta: -5, reason: '奉天殿当廷考成追赃肃贪' });
@@ -31,7 +43,7 @@ export function resolveMorningCourtAction(engine, state, payload) {
       },
     });
   } else if (action === 'tax_relief') {
-    ops.push({ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -40000, reason: '奉天殿当廷降旨蠲免灾区钱粮' });
+    ops.push({ type: 'APPLY_FISCAL_OUTCOME', requireFunds: true, treasuryDelta: -40000, reason: '奉天殿当廷降旨蠲免灾区钱粮' });
     ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 7 });
     ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'vagrant', satisfactionDelta: 6 });
     ops.push({
@@ -53,7 +65,7 @@ export function resolveMorningCourtAction(engine, state, payload) {
       },
     });
   } else if (action === 'military_aid') {
-    ops.push({ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -60000, reason: '当廷急拨犒军赏银驰援边关' });
+    ops.push({ type: 'APPLY_FISCAL_OUTCOME', requireFunds: true, treasuryDelta: -60000, reason: '当廷急拨犒军赏银驰援边关' });
     ops.push({ type: 'BOOST_GARRISON_MORALE', bonus: 10 });
     ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'military_household', satisfactionDelta: 6 });
     ops.push({
@@ -83,6 +95,14 @@ export function resolveMorningCourtAction(engine, state, payload) {
         courtReaction: { speaker: '户部尚书', line: '陛下不惜私帑以济天下，臣等唯有竭诚理财以报圣恩！' },
       },
     });
+  } else if (action === 'audit' || plan.garrisonId) {
+    ops.push(action === 'audit' ? { type: 'TIGHTEN_AUDIT_SWEEP' } :
+      { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: plan.garrisonId });
+    ops.push({
+      type: 'RECORD_DECREE_OUTCOME',
+      outcome: { headline: plan.label, decreeText: plan.label, outcomeTier: plan.garrisonId ? '已启运' : '已核账',
+        effectsSummary: plan.effect, narrative: plan.garrisonId ? '押粮官持令出京。可在九边查看在途粮队。' : '六科奉旨清查，可在户部核对库银。' },
+    });
   } else {
     throw new Error('未识别的早朝政令');
   }
@@ -91,8 +111,16 @@ export function resolveMorningCourtAction(engine, state, payload) {
   if (!res.committed) {
     throw new Error(res.receipts.find(r => r.reason)?.reason || '早朝政令未能施行');
   }
+  const chronicle = { ...res.state.chronicle };
+  if (action === 'crackdown') chronicle.lastRecoveryDay = state.emperor.dayNumber;
+  if (payload.debateId) {
+    const effectsSummary = [chronicle.latestDecreeOutcome.effectsSummary];
+    const adopted = { ...latest, adopted: action, effectsSummary, outcomeSummary: '已准行 · ' + plan.label };
+    chronicle.activeDebate = { ...debate, effectsSummary, outcomeSummary: adopted.outcomeSummary,
+      history: [...debate.history.slice(0, -1), adopted] };
+  }
   return {
-    state: res.state,
+    state: { ...res.state, chronicle },
     events: res.events,
     receipts: res.receipts,
     turnEnd: false,

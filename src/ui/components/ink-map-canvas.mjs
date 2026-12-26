@@ -717,12 +717,6 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
         return;
       }
       sfx('lantern');
-      if (dayPhaseId === 'morning_court' && typeof emitIntent === 'function') {
-        emitIntent(createPlayerIntent('SET_DAY_PHASE', { phase: 'after_court' }), {
-          sfx: '',
-          sealText: '',
-        });
-      }
       navigate(V4_SCREENS.AFTER_COURT);
     };
 
@@ -962,6 +956,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
                 {
                   type: 'button',
                   className: 'tm-woodblock-btn',
+                  disabled: selectedLandmark.defaultScreen === V4_SCREENS.COURT_DEBATE && !empView.courtOpen,
                   style: { flex: 1, padding: '6px 10px', fontSize: '12.5px' },
                   onClick: () => {
                     sfx('scroll');
@@ -972,7 +967,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
                     );
                   },
                 },
-                selectedLandmark.screenLabel
+                selectedLandmark.defaultScreen === V4_SCREENS.COURT_DEBATE && !empView.courtOpen ? '已退朝 · 下周再议' : selectedLandmark.screenLabel
               )
             )
           )

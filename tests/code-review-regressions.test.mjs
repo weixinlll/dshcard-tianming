@@ -584,6 +584,24 @@ test('早朝问策不执行政令，犒军与发帑按实入账', async () => {
   assert.deepEqual(ask.state.military, state.military);
   assert.equal(ask.state.chronicle.activeDebate.emperorLine, '如何筹饷整军？');
 
+  const council = await dispatchPlayerIntent({
+    engine, state: ask.state,
+    intent: { kind: 'SPEAK_IN_MORNING_COURT', payload: { mode: 'council', text: '户部、兵部，欠饷先发内帑还是核账？' } },
+  });
+  const latest = council.state.chronicle.activeDebate.history.at(-1);
+  assert.equal(latest.speeches.length, 2);
+  assert.deepEqual(latest.options, ['inner_fund', 'audit']);
+  const adopt = current => dispatchPlayerIntent({ engine, state: current,
+    intent: { kind: 'MORNING_COURT_ACTION', payload: { action: 'inner_fund', debateId: latest.id } },
+  });
+  const approved = await adopt(council.state);
+  assert.equal(approved.state.fiscal.arrearsSilver, state.fiscal.arrearsSilver - 200000);
+  await assert.rejects(adopt(approved.state), /已办理/);
+  const retired = await dispatchPlayerIntent({ engine, state: approved.state,
+    intent: { kind: 'SET_DAY_PHASE', payload: { phase: 'after_court', retire: true } },
+  });
+  await assert.rejects(adopt(retired.state), /退朝/);
+
   const order = action => dispatchPlayerIntent({
     engine, state, intent: { kind: 'MORNING_COURT_ACTION', payload: { action } },
   });

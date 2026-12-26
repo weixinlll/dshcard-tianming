@@ -24,6 +24,7 @@ export async function debateAtCourt({ engine, workingState, payload, gameId, age
     ...debate.speeches.map(sp => ({
       type: 'RECORD_AUDIENCE_LINE',
       speaker: `${sp.speaker}（${sp.stance || sp.officeTitle}）`,
+      subjectId: sp.speakerId, source: debate.source,
       text: sp.text,
       emotion: sp.emotion || '激昂',
     })),
@@ -61,8 +62,9 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
   let nextState = workingState;
   const allEvents = [];
   const allReceipts = [];
-  if (audience.safeOps?.length) {
-    const effects = engine.executeOperations(nextState, audience.safeOps);
+  if (!consultOnly && audience.safeOps?.length) {
+    const effects = engine.executeOperations(nextState, audience.safeOps, { atomic: true });
+    if (!effects.committed) throw new Error(effects.receipts.find(r => r.reason)?.reason || '旨意未能施行');
     nextState = effects.state;
     allEvents.push(...effects.events);
     allReceipts.push(...effects.receipts);
@@ -75,13 +77,16 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
   const turnEntry = {
     id: `mc_${workingState.meta.turn}_${(workingState.chronicle.nextLineSeq || prevHistory.length) + 1}`,
     kind: 'morning_court',
+    dayNumber: workingState.emperor.dayNumber, turn: workingState.meta.turn,
+    mode: council ? 'council' : consultOnly ? 'consult' : 'decree',
+    options: consultOnly ? audience.options : [],
     topicSummary: audience.topicSummary || text.slice(0, 22),
     emperorLine: text,
     emperorSpeech: text,
     speeches: Array.isArray(audience.speeches) ? audience.speeches : [],
     outcomeSummary: consultOnly
       ? '群臣已陈利弊，候陛下裁决。'
-      : allReceipts.length ? audience.outcomeSummary || '' : '朝议已记，尚待明确施行之法。',
+      : allReceipts.length ? '已按旨办理' : '朝议已记，尚待明确施行之法。',
     effectsSummary: combinedEffects,
     source: audience.source || 'offline_court',
     aiError: audience.aiError || null,
@@ -107,11 +112,12 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
     },
     {
       type: 'RECORD_AUDIENCE_LINE',
-      speaker: `圣谕临轩（${perceived.emperor?.name || '天子'}）`,
+      speaker: `${consultOnly ? '临轩垂询' : '圣谕临轩'}（${perceived.emperor?.name || '天子'}）`,
       text: turnEntry.emperorLine,
       emotion: '威严',
     },
     ...turnEntry.speeches.slice(0, 3).map(sp => ({
+      subjectId: sp.speakerId, source: turnEntry.source,
       type: 'RECORD_AUDIENCE_LINE',
       speaker: `${sp.speaker}（${sp.stance || sp.officeTitle || '廷臣'}）`,
       text: sp.text,

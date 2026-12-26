@@ -1,3 +1,4 @@
+import { createCourtFloor } from '../components/court-floor.mjs';
 import {
   V4_SCREENS,
   createPlayerIntent,
@@ -8,10 +9,7 @@ import {
   computeArmyMorale,
  } from '../contracts.mjs';
 import {
-  DESK_COURT_THRONE_PROMPTS,
   deskCourtFormatSimpleMonth,
-  deskCourtClassifyStance,
-  deskCourtClassifyEffectTone,
   deskCourtNormalizeMorningLog,
  } from './desk-and-court-data.mjs';
 
@@ -30,6 +28,7 @@ export function createCourtDebateScreen({
   useMemorialDraft,
   retireToPalace,
  }) {
+  const CourtFloor = createCourtFloor(React);
   return function CourtDebateScreen(props) {
     const { data, busy, onIntent, onNavigate, onPreviewFreeform } = props;
     const topics = data?.debateTopics || [];
@@ -77,7 +76,6 @@ export function createCourtDebateScreen({
     const [inlineMemIdx, setInlineMemIdx] = React.useState(() =>
       Math.max(0, pendingMemorials.findIndex(m => m.id === props.navContext?.memorialId))
     );
-    const feedEndRef = React.useRef(null);
 
     const hallBgUrl =
       assetUrl('bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
@@ -87,10 +85,6 @@ export function createCourtDebateScreen({
     const pillarRevenue = ministersMap[officesMap.ministry_revenue] || pillarCabinet;
     const pillarWar = ministersMap[officesMap.ministry_war] || allMinisters[1] || pillarCabinet;
     const pillarEunuch = ministersMap[officesMap.ceremonial_eunuch] || allMinisters[2] || pillarWar;
-    const pillarCensor =
-      ministersMap[officesMap.ministry_justice] ||
-      allMinisters.find(m => m.factionId === 'qingliu' && m.id !== pillarCabinet?.id) ||
-      pillarCabinet;
 
     const cal = data?.calendar || {};
     const eraName = cal.eraName || '崇祯';
@@ -105,7 +99,6 @@ export function createCourtDebateScreen({
 
     const treasuryReported = Number(data?.fiscalView?.treasuryReported);
     const granaryReported = Number(data?.fiscalView?.granaryReported);
-    const arrearsReported = Number(data?.fiscalView?.arrearsReported || 0);
     const innerTreasury = Number(data?.fiscalView?.innerTreasury || 0);
     const popularMorale =
       typeof computePopularMorale === 'function'
@@ -122,22 +115,13 @@ export function createCourtDebateScreen({
           : '天子亲政';
 
     // Normalize live morning court speeches from backend
-    const liveMorningTurns = deskCourtNormalizeMorningLog(data);
+    const liveMorningTurns = deskCourtNormalizeMorningLog(data).filter(turn =>
+      turn.dayNumber === undefined || (turn.dayNumber === data.emperorView.dayNumber && turn.turn === data.meta.turn));
     const lastTurn = liveMorningTurns.length > 0 ? liveMorningTurns[liveMorningTurns.length - 1] : null;
     const lastResp =
       lastTurn && lastTurn.responses.length > 0 ? lastTurn.responses[lastTurn.responses.length - 1] : null;
     const lastSpeakerName = lastResp?.speaker || '';
     const lastSpeakerOffice = lastResp?.officeTitle || '';
-
-    React.useEffect(() => {
-      try {
-        if (courtTab === 'throne' && feedEndRef.current && typeof feedEndRef.current.scrollIntoView === 'function') {
-          feedEndRef.current.scrollIntoView({ behavior: 'smooth', block: 'end' });
-        }
-      } catch {
-        // Headless safe
-      }
-    }, [courtTab, liveMorningTurns.length, busy]);
 
     // Determine Left & Right Standing Stage Ministers + Spotlight on last speaker
     const RIGHT_OFFICES = new Set(['ministry_war', 'ceremonial_eunuch', 'ministry_justice', 'jinyiwei_commander']);
@@ -168,64 +152,14 @@ export function createCourtDebateScreen({
       }
     }
 
-    // Synthesize 3 real-state initial Morning Court Reports & Remonstrances when no live speech yet
-    const garrisonsList = Object.values(data?.militaryView?.garrisons || {});
-    const worstGarrison =
-      garrisonsList
-        .slice()
-        .sort(
-          (a, b) =>
-            (Number(b?.arrearsMonths || 0) - Number(a?.arrearsMonths || 0)) ||
-            (Number(a?.supplyDays ?? 45) - Number(b?.supplyDays ?? 45)) ||
-            (Number(a?.morale ?? 60) - Number(b?.morale ?? 60))
-        )[0] || null;
-    const absentStreak = Number(data?.emperorView?.absentCourtStreak ?? data?.emperor?.absentCourtStreak ?? 0);
-    const haremStreak = Number(data?.emperorView?.haremDaysStreak ?? data?.emperor?.haremDaysStreak ?? 0);
-    const cabBal = Number(data?.courtView?.cabinetVsEunuchBalance ?? 50);
-
-    const initialMorningBriefings = [
-      {
-        id: 'init_revenue',
-        speaker: pillarRevenue?.name || '毕自严',
-        officeTitle: pillarRevenue?.officeTitle || '户部尚书',
-        stance: arrearsReported > 0 || treasuryReported < 600000 ? '叩首苦谏' : '出班奏报',
-        text:
-          arrearsReported > 0 || treasuryReported < 600000
-            ? `启奏陛下！太仓实存库银仅余 ${formatSilverWan(treasuryReported)}，九边积欠军饷已达 ${formatSilverWan(arrearsReported)}，京师仓粮尚存 ${formatGrainWan(granaryReported)}。若不早定筹饷、核账或发帑之策，恐生度支断绝之虞！`
-            : `启奏陛下！太仓现存银 ${formatSilverWan(treasuryReported)}、存粮 ${formatGrainWan(granaryReported)}，御用内帑 ${formatSilverWan(innerTreasury)}，本月钱粮尚足支应，伏请圣裁兴利新政。`,
-      },
-      {
-        id: 'init_war',
-        speaker: pillarWar?.name || '袁崇焕',
-        officeTitle: pillarWar?.officeTitle || '兵部尚书',
-        stance:
-          worstGarrison && (Number(worstGarrison.arrearsMonths || 0) >= 3 || Number(worstGarrison.supplyDays ?? 45) < 25)
-            ? '急奏边情'
-            : '出班奏报',
-        text: worstGarrison
-          ? Number(worstGarrison.arrearsMonths || 0) >= 3 || Number(worstGarrison.supplyDays ?? 45) < 25
-            ? `臣急奏边警！${worstGarrison.name}现驻军 ${((Number(worstGarrison.troops) || 30000) / 10000).toFixed(1)} 万，军饷积欠 ${worstGarrison.arrearsMonths} 月、存粮仅余 ${worstGarrison.supplyDays} 日，军心已跌至 ${worstGarrison.morale}，乞陛下速发粮饷以防哗变！`
-            : `臣禀报防务：九边各镇平均军心 ${armyMorale}，${worstGarrison.name}驻军 ${((Number(worstGarrison.troops) || 30000) / 10000).toFixed(1)} 万、存粮 ${worstGarrison.supplyDays} 日。若陛下有意整军北伐，臣请旨加紧操练军械！`
-          : `臣禀报军情：天下各镇军心 ${armyMorale}，边关哨骑日夜巡防，静候陛下圣训。`,
-      },
-      {
-        id: 'init_remonstrate',
-        speaker: pillarCensor?.name || pillarCabinet?.name || '刘宗周',
-        officeTitle: pillarCensor?.officeTitle || '都察院御史',
-        stance: '叩首苦谏',
-        text:
-          absentStreak >= 2 || haremStreak >= 2
-            ? `臣冒死直谏！陛下近日久留深宫、连日疏于临轩，外朝清流颇多非议。今四海民心仅 ${popularMorale}，案头尚有 ${pendingMemorials.length} 折候旨，伏望陛下节制后宫、勤政亲贤！`
-            : popularMorale < 50
-              ? `臣叩首苦谏！如今四境民心仅余 ${popularMorale}，州县催科甚急，流民日众；兼之朝中内阁与内廷权衡（${cabBal}:${100 - cabBal}）暗流未息。恳请陛下轻徭安民、严饬党争！`
-              : `臣谨劝圣躬：今日奉天殿尚有 ${pendingMemorials.length} 道急奏待决，四海民心 ${popularMorale}。陛下可直接当廷宣谕垂询，臣等必披沥肝胆、据实回奏！`,
-      },
-    ];
-
-    async function handleSpeakInCourt(overrideText = null) {
-      const clean = String(overrideText !== null ? overrideText : throneSpeech).trim();
+    async function handleSpeakInCourt(overrideText = null, mode = courtMode) {
+      const clean = String(overrideText ?? throneSpeech).trim();
       if (!clean || busy) return;
-      const mode = overrideText !== null && courtMode === 'decree' ? 'consult' : courtMode;
+      if (mode === 'decree') {
+        setCustomEdict(clean);
+        setCourtTab('debate');
+        return;
+      }
       const ok = await onIntent(createPlayerIntent('SPEAK_IN_MORNING_COURT', { text: clean, mode }), {
         sfx: 'bell',
         sealText: '',
@@ -531,23 +465,7 @@ export function createCourtDebateScreen({
                 h(
                   'div',
                   { className: 'tm04-scroll-subbar-left' },
-                  h('span', null, '⚜ 奉天殿御前奏对'),
-                  lastTurn?.source === 'llm'
-                    ? h('span', { className: 'tm04-effect-pill jade' }, '✨ 实时 AI 朝议')
-                    : lastTurn
-                      ? h(
-                          'span',
-                          {
-                            className: 'tm04-effect-pill gold',
-                            title: lastTurn.aiError || '当前由本地朝议引擎响应',
-                          },
-                          lastTurn.aiError ? '模型未响应 · 本地朝议' : '本地朝议'
-                        )
-                      : h(
-                          'span',
-                          { style: { fontSize: '11.5px', color: '#CBB998', fontWeight: 500 } },
-                          '先问策听取利弊，切到下旨执行'
-                        )
+                  h('strong', null, '奉天殿 · ' + (lastTurn ? '御前奏对' : '今日三议'))
                 ),
                 h(
                   'div',
@@ -578,97 +496,12 @@ export function createCourtDebateScreen({
                         setCourtTab('debate');
                       },
                     },
-                    '🔥 激辩国题'
+                    '廷议与拟旨'
                   )
                 )
               ),
 
-              // Morning Court Briefing & Live Ministers' Remonstrance Log
-              h(
-                'div',
-                { className: 'tm04-court-feed' },
-                liveMorningTurns.length === 0
-                  ? initialMorningBriefings.map(item =>
-                      h(
-                        'article',
-                        { key: item.id, className: 'tm04-minister-reply' },
-                        h(
-                          'div',
-                          { className: 'tm04-minister-reply-head' },
-                          h('span', { className: 'tm04-minister-who' }, `${item.officeTitle} · ${item.speaker}`),
-                          h(
-                            'span',
-                            { className: `tm04-stance-pill ${deskCourtClassifyStance(item.stance)}` },
-                            item.stance
-                          )
-                        ),
-                        h('div', { className: 'tm04-minister-text' }, item.text)
-                      )
-                    )
-                  : liveMorningTurns.map((turn, tIdx) =>
-                      h(
-                        'div',
-                        { key: turn.id || tIdx, style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
-                        turn.emperorSpeech
-                          ? h(
-                              'div',
-                              { className: 'tm04-emperor-decree' },
-                              h('strong', null, '👑 圣谕宣示：'),
-                              h('span', null, `「${turn.emperorSpeech}」`)
-                            )
-                          : null,
-                        turn.responses.map((resp, rIdx) =>
-                          h(
-                            'article',
-                            { key: resp.id || `${tIdx}_${rIdx}`, className: 'tm04-minister-reply' },
-                            h(
-                              'div',
-                              { className: 'tm04-minister-reply-head' },
-                              h('span', { className: 'tm04-minister-who' }, resp.officeTitle + ' · ' + resp.speaker),
-                              ministersMap[resp.ministerId] && h('button', {
-                                type: 'button', className: 'tm04-stance-pill', disabled: busy,
-                                style: { cursor: 'pointer', color: '#ffe1a2', background: '#593522' },
-                                onClick: () => onNavigate(V4_SCREENS.STAGE_AUDIENCE, {
-                                  subjectKind: 'minister', subjectId: resp.ministerId,
-                                  courtQuote: resp.text.slice(0, 120), returnCourt: { courtTab: 'throne' },
-                                }),
-                              }, '召入暖阁'),
-                              h(
-                                'span',
-                                { className: `tm04-stance-pill ${deskCourtClassifyStance(resp.stance)}` },
-                                resp.stance
-                              )
-                            ),
-                            h('div', { className: 'tm04-minister-text' }, resp.text)
-                          )
-                        ),
-                        turn.summaryNote
-                          ? h('div', { className: 'tm04-dark-note' }, turn.summaryNote)
-                          : null,
-                        turn.effectsSummary.length > 0
-                          ? h(
-                              'div',
-                              { className: 'tm04-effect-echo' },
-                              h('span', { className: 'tm04-effect-echo-label' }, '「朝议实效回响」'),
-                              turn.effectsSummary.map((eff, eIdx) =>
-                                h(
-                                  'span',
-                                  {
-                                    key: eIdx,
-                                    className: `tm04-effect-pill ${deskCourtClassifyEffectTone(eff)}`,
-                                  },
-                                  eff
-                                )
-                              )
-                            )
-                          : null
-                      )
-                    ),
-                busy
-                  ? h('div', { className: 'tm04-busy-pulse' }, '✦ 文武百官俯伏听宣，正拟奏对…')
-                  : null,
-                h('div', { ref: feedEndRef })
-              ),
+              h(CourtFloor, { data, turns: liveMorningTurns, busy, ask: handleSpeakInCourt, onIntent, onNavigate }),
 
               // Direct Throne Speech Input Bar
               h(
@@ -680,45 +513,21 @@ export function createCourtDebateScreen({
                     handleSpeakInCourt();
                   },
                 },
-                h(
-                  'div',
-                  { className: 'tm04-prompt-chips' },
-                  (courtMode === 'council' ? [
-                    { id: 'garrison', label: '两镇先救谁', speech: '户部、兵部，只够先救一镇，给哪一镇，另一镇靠什么撑？' },
-                    { id: 'ledger', label: '当面核账', speech: '太仓奏报有多少能立即动用？请一人主张，一人指出最可疑的一笔。' },
-                    { id: 'burden', label: '谁来出钱', speech: '不加田赋，如何补饷？各说一条要得罪人的办法。' },
-                  ] : DESK_COURT_THRONE_PROMPTS).map(p =>
-                    h(
-                      'button',
-                      {
-                        key: p.id,
-                        type: 'button',
-                        className: 'tm04-prompt-chip',
-                        disabled: busy,
-                        title: `问策「${p.speech}」`,
-                        onClick: () => handleSpeakInCourt(p.speech),
-                      },
-                      `✦ ${p.label}`
-                    )
-                  )
-                ),
+                h('div', { className: 'tm04-prompt-chips', 'aria-label': '早朝发言方式' },
+                  [['consult', '问一位'], ['council', '听两臣辩议'], ['decree', '亲拟旨意']].map(([id, label]) =>
+                    h('button', { key: id, type: 'button', className: 'tm04-prompt-chip' + (courtMode === id ? ' selected' : ''),
+                      'aria-pressed': courtMode === id, disabled: busy, onClick: () => setCourtMode(id) }, label)),
+                  h('span', null, courtMode === 'decree' ? '下一步核对旨意，再用印。' : '问策不花钱，点核准后才办理。')),
                 h(
                   'div',
                   { className: 'tm04-compose-row' },
-                  h('select', {
-                    value: courtMode,
-                    'aria-label': '早朝发言方式',
-                    disabled: busy,
-                    style: { background: '#40241B', color: '#FFE1A2', border: '1px solid #B8954F', borderRadius: '4px', padding: '8px' },
-                    onChange: e => setCourtMode(e.target.value),
-                  }, h('option', { value: 'consult' }, '问策'), h('option', { value: 'council' }, '联席问策'), h('option', { value: 'decree' }, '下旨')),
                   h('input', {
                     type: 'text',
                     className: 'tm04-throne-input',
                     value: throneSpeech,
                     disabled: busy,
                     maxLength: 260,
-                    placeholder: courtMode === 'council' ? '点名两位大臣，或由六部推举。两人先后奏对，仅问策…' : courtMode === 'consult' ? '向百官问策，听取利弊，暂不执行…' : '写下旨意，群臣将奉旨执行并回奏…',
+                    placeholder: courtMode === 'council' ? '点名两位大臣，或由六部推举。两人先后奏对，仅问策…' : courtMode === 'consult' ? '向百官问策，听取利弊，暂不执行…' : '先写旨意，下一步核对…',
                     'aria-label': '奉天殿御前宣谕输入框',
                     onChange: e => setThroneSpeech(e.target.value),
                   }),
@@ -729,7 +538,7 @@ export function createCourtDebateScreen({
                       className: 'tm04-proclaim-btn',
                       disabled: busy || !throneSpeech.trim(),
                     },
-                    busy ? '百官奏对中…' : courtMode === 'council' ? '听两臣辩议' : courtMode === 'consult' ? '听取奏对' : '宣谕百官'
+                    busy ? '百官奏对中…' : courtMode === 'council' ? '传两臣' : courtMode === 'consult' ? '听取奏对' : '核对旨意'
                   )
                 )
               )
@@ -1487,7 +1296,7 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               null,
-                              h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令（AI 自由手写圣旨）'),
+                              h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令'),
                               h('input', {
                                 type: 'text',
                                 className: 'tm04-edict-input',

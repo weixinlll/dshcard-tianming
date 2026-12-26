@@ -13,28 +13,6 @@ export const DESK_COURT_MONTH_NAMES = Object.freeze([
   '腊月',
 ]);
 
-export const DESK_COURT_THRONE_PROMPTS = Object.freeze([
-  Object.freeze({
-    id: 'prompt_silver',
-    label: '问计太仓筹饷',
-    speech: '众卿以为，如今太仓钱粮紧张、边饷待支，当如何开源节流而不伤民本？',
-  }),
-  Object.freeze({
-    id: 'prompt_faction',
-    label: '严斥百官党争',
-    speech: '朕观近日朝堂党同伐异、弹章纷飞，诸卿不思报国安民，反行门户之私，该当何罪？',
-  }),
-  Object.freeze({
-    id: 'prompt_military',
-    label: '议北伐强军之策',
-    speech: '辽东与九边烽烟未息，兵部与群臣速议整军练兵、筹措粮械、图谋克敌之方略！',
-  }),
-  Object.freeze({
-    id: 'prompt_relief',
-    label: '问计轻徭赈灾',
-    speech: '天下黎民久苦苛捐灾荒，朕意轻徭薄赋、开仓赈济，户部与内阁可有异议？',
-  }),
-]);
 
 export function deskCourtFormatSimpleMonth(monthNum) {
   const idx = Number(monthNum) - 1;
@@ -120,6 +98,7 @@ export function deskCourtNormalizeMorningLog(data) {
         currentFlatTurn = null;
         turns.push({
           id: item.id || `mc_turn_${i}`,
+          mode: item.mode, options: item.options, adopted: item.adopted, dayNumber: item.dayNumber, turn: item.turn,
           topicSummary: String(item.topicSummary || '').trim(),
           emperorSpeech: String(
             item.emperorLine || item.emperorSpeech || item.playerSpeech || item.playerText || item.decreeText || ''

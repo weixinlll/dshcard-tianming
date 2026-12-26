@@ -1613,7 +1613,7 @@ export const CHRONICLE_CSS = `
 .tm-modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 60;
+  z-index: 1800;
   background: rgba(10, 8, 6, 0.72);
   backdrop-filter: blur(4px);
   display: grid;

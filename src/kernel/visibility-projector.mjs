@@ -1,3 +1,4 @@
+import { courtPlans } from './court-plans.mjs';
 import { courtIsOpen } from './court-session.mjs';
 import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
 import { MISSION_META } from '../data/mission-terms.mjs';
@@ -815,6 +816,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       reformLaunchCost: fiscalCfg.reformLaunchSilverCost,
     },
     courtView: {
+      plans: courtPlans(state, balanceConfig),
       governanceMode: state.court.governanceMode || 'personal',
       delegatedMonths: Number(state.court.delegatedMonths || 0),
       cabinetVsEunuchBalance: state.court.cabinetVsEunuchBalance,

@@ -231,7 +231,7 @@ export const THRONE_SCREEN_STYLE = `
   position: relative;
   z-index: 16;
   width: min(920px, calc(100% - 36px));
-  height: clamp(292px, 54%, 438px);
+  height: clamp(360px, 66%, 535px);
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -365,8 +365,24 @@ export const THRONE_SCREEN_STYLE = `
   border: 1px solid rgba(212, 174, 98, 0.56);
   color: #F6E6C4;
 }
+.tm04-choice, .tm04-floor-nav {
+  display:flex; align-items:center; flex-wrap:wrap; gap:8px;
+  color:#f8eddb; font-size:15px; line-height:1.6;
+}
+.tm04-floor-nav { justify-content:space-between; }
+.tm04-choice {
+  padding:11px 14px; border-left:3px solid #c49c55;
+  background:linear-gradient(100deg,#60482b80,#3123198c);
+}
+.tm04-choice span {flex:1 1 250px;}
+.tm04-choice strong, .tm04-floor-nav strong {color:#ffdd98;}
+.tm04-testimony {display:grid; gap:8px; flex:none;}
+.tm04-court-feed > * {flex-shrink:0;}
+.tm04-past summary {cursor:pointer; padding:6px 0; color:#f5d692;}
+.tm04-prompt-chips .tm04-prompt-chip.selected {background:#e1bf7f;color:#291405;}
+.tm04-prompt-chips span {align-self:center; color:#e8d5ac; font-size:13px;}
 .tm04-minister-text {
-  font-size: 13.5px;
+  font-size: 15px;
   line-height: 1.68;
   color: #F3E9D6;
   white-space: pre-line;

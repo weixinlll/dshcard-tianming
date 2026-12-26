@@ -1,3 +1,5 @@
+import { courtReliefAmount } from '../kernel/court-plans.mjs';
+
 // Use only the figures the player can see, including the uncertainty of a ministry report.
 export function asksForContribution(words) {
   const text = String(words || '');
@@ -14,10 +16,6 @@ export function fiscalTopic(text) {
 
 function wan(value) {
   return (value / 10000).toFixed(1);
-}
-
-export function courtReliefAmount(reserve) {
-  return reserve < 50000 ? 0 : Math.min(200000, reserve);
 }
 
 export function supplyTarget(view, text) {

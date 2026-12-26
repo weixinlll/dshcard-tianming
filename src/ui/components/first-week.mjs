@@ -1,7 +1,7 @@
 import { V4_SCREENS } from '../contracts.mjs';
 
 const LESSONS = [
-  ['临朝问策', '先听臣子说，再决定做不做', '试问「哪一镇最缺粮？」。问策只听建议，联席可听两位大臣辩议。切到下旨才会改变朝局。退朝后本周不能再上朝。', V4_SCREENS.COURT_DEBATE, '去问边粮'],
+  ['临朝问策', '先听臣子说，再决定做不做', '试问「哪一镇最缺粮？」。问策只听建议，联席可听两位大臣辩议。点核准可看花费，确认用印后才办理。退朝后本周不能再上朝。', V4_SCREENS.COURT_DEBATE, '去问边粮'],
   ['批一份折子', '核对银子从哪里出', '先选一份票拟，对照花费和受益人。有疑问就召见上奏者，回原折还会保留选择。按批红才会执行。', V4_SCREENS.MEMORIAL_DESK, '去看原折'],
   ['看九边', '看敌压、余粮，再问主将', '点宁远，召将问策。每个战区本月只能选一项驻防或出击。守城防袭，屯田增粮，探哨为下月出战做准备。', V4_SCREENS.FRONTIER_WAR, '去看九边'],
   ['见故人', '人物记得你说过什么', '退朝后可面选秀女、殿试选才。录用后留意初任请示。回宫点「故人记忆」可再见本人，点「生平纪年」可翻查原话。', V4_SCREENS.HAREM_JADE, '去看玉牒'],
@@ -19,8 +19,10 @@ export function createFirstWeek(React, Modal) {
       onClose();
       if (index === 0 && !ended) {
         onNavigate(destination, { question: '如今哪一镇最缺粮？若要救急，先往哪里送？', courtTab: 'throne' });
+      } else if (index === 0) {
+        onNavigate(V4_SCREENS.STAGE_AUDIENCE, { question: '哪一镇最缺粮，救急该如何办？' });
       } else {
-        onNavigate(index === 0 ? V4_SCREENS.STAGE_AUDIENCE : destination, atCourt ? { returnCourt: {} } : null);
+        onNavigate(destination, atCourt ? { returnCourt: {} } : null);
       }
     };
     return h(Modal, {

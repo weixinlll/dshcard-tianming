@@ -209,6 +209,11 @@ export function buildPersonaCallArgs({
   useConversation = false,
   aiConfig = null,
 } = {}) {
+  system = [
+    system,
+    '用今天读得懂的短句说人话，保留身份和称谓。先回应眼前的问题。若提建议，讲明要谁去办、代价和时机。未见办结凭据时，只说打算，不冒称办妥。',
+    aiConfig?.customAuthorNote ? '作者附言：' + String(aiConfig.customAuthorNote).slice(0, 600) : '',
+  ].filter(Boolean).join('\n');
   const safePersonId =
     String(personId || 'anon')
       .trim()

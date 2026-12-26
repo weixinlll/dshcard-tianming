@@ -336,6 +336,8 @@ export function createStageAudienceScreen({
             )
           ),
           h('div', { className: 'tm07-speech-line' },
+            latestLine && h('div', { style: { color: '#f4d189', fontSize: '14px' } },
+              latestLine.adopted ? '此议已办 · 可查纪事' : latestCounsel ? '臣下建议 · 确认施行后才生效' : '召对记入起居注 · 尚未颁旨'),
             question && h('div', { style: { color: '#dec393', fontSize: '13px' } }, '朕问 · ' + question),
             latestLine ? latestLine.text : openingLine),
           h(

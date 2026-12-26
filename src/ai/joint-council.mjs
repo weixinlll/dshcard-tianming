@@ -1,3 +1,4 @@
+import { fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
 import { buildPersonaCallArgs, cleanPureProseText, invokeAgentWithTimeout } from './agent-runtime.mjs';
 
 const PORTFOLIOS = {
@@ -8,9 +9,38 @@ const PORTFOLIOS = {
   censorate: '你须查奏报是否失实。追问原件在谁手里，谁不愿让人看见。',
 };
 
+function courtOptions(question, view, previous) {
+  if (/^(?:.{2,4}，)?(?:再问|方才|你说|此事|若不|代价|哪一步|接着)/.test(question) && previous?.options?.length) {
+    return previous.adopted ? [] : previous.options;
+  }
+  const topic = fiscalTopic(question);
+  if (topic === 'grain' || /缺粮|断粮|救哪|救谁|先救/.test(question)) {
+    const town = supplyTarget(view, question);
+    return town ? ['grain_' + town.id, 'military_aid'] : [];
+  }
+  if (topic === 'arrears' || /补饷/.test(question)) return ['inner_fund', 'audit'];
+  if (/肃贪|追赃|亏空|查账|核账/.test(question)) return ['audit', 'crackdown'];
+  if (/灾|流民|安民|免税|减税|赈|百姓/.test(question)) return ['tax_relief', 'audit'];
+  if (topic === 'silver') return ['audit', 'inner_fund'];
+  if (/犒军|军心|练兵|整军/.test(question)) return ['military_aid', 'inner_fund'];
+  return [];
+}
+
+function preparedReply(index, choices, view, previous) {
+  const option = choices[index] || choices[0];
+  const town = view.militaryView.garrisons[option?.garrisonId];
+  const reason = town ? town.name + '只报存粮 ' + town.supplyDays + ' 日，要算上路程。' :
+    option?.label === '开内帑补饷' ? '户部还欠饷 ' + view.fiscalView.arrearsReported + ' 两。' : '';
+  if (!option) return previous?.adopted ? '上回已准行。' + previous.effectsSummary.join('。') :
+    '此事尚待核实。请指明要查哪笔银、哪一镇的军粮，或带原折到暖阁详问。';
+  if (option.blocked) return option.blocked + '，臣请暂缓。';
+  return reason + (index ? '臣另有一策，' : '臣请') + option.label + '。' + option.effect + '。';
+}
+
 // Public sessions are isolated from private audiences, including in DSH conversation history.
-export async function conveneCouncil({ agent, acceptAgent, useConversation, config, speakers, hostStoryPrefix, question, view, history }) {
-  if (!agent || speakers.length < 2) throw new Error('联席问策需连接酒馆模型，并有两位在任臣子。也可切回「问策」。');
+export async function conveneCouncil({ agent, acceptAgent, useConversation, config, speakers, hostStoryPrefix, question, view, history, count = 2 }) {
+  const options = courtOptions(question, view, history.at(-1)).filter(key => view.courtView.plans[key]);
+  const choices = options.map(key => view.courtView.plans[key]);
   const replies = [];
   const responses = [];
   const { treasuryReported, arrearsReported, granaryReported } = view.fiscalView;
@@ -21,21 +51,23 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
     答: turn.speeches.map(line => [line.speaker, line.text.slice(-160)]),
     成议: turn.effectsSummary,
   }));
-  for (const minister of speakers.slice(0, 2)) {
+  for (const minister of speakers.slice(0, count)) {
     const args = buildPersonaCallArgs({
       personId: 'public.' + (minister.personaId || minister.id),
       hostStoryPrefix,
       personName: minister.name,
       roleTitle: minister.officeTitle,
-      chapter: view.calendar.eraName + view.calendar.eraYear + '年 · 联席问策',
+      chapter: view.calendar.eraName + view.calendar.eraYear + '年 · 奉天殿',
       useConversation,
       aiConfig: config,
-      system: '你是' + minister.name + '，正当廷奏对。只说你本人的话，约120字。奏报数字未经实点。' +
+      system: '你是' + minister.name + '，正当廷奏对。用两三句明白的口语奏对，约80字，首句直接回答，次句说明谁受益、代价和若拖延会怎样。奏报数字未经实点。' +
         '只可提议，不能宣称奉旨或事情已办。直答问题，提出谁来做、谁担风险。不得透露私下独对。',
       prompt: JSON.stringify({
         官职: minister.officeTitle, 派系: minister.factionName,
         本职所虑: PORTFOLIOS[minister.officeId] || '只就自己分管的事，指出一个无人愿担的代价。',
         公开奏报: { 太仓报银两: treasuryReported, 欠饷两: arrearsReported, 京仓石: granaryReported, 边镇: frontier },
+        可当殿办理的备选方案: choices,
+        分寸: '先答天子本意，相关时指出赞成或反对哪一案，钱粮、到达时间必须与该案一致。另提的主意须说明还要去哪一步办。拨内帑先清全国总欠账，不能指定某镇。不可把犒赏当成还饷或运粮。',
         前议: publicRecord, 天子问: question,
         同僚方才所言: replies[0]?.text, 同僚: replies[0]?.speaker,
         本轮任务: replies.length
@@ -44,15 +76,26 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
         设定: useConversation ? undefined : hostStoryPrefix, 文风: useConversation ? undefined : config.writerPreset, 作者附言: config.customAuthorNote,
       }),
     });
-    const response = await invokeAgentWithTimeout(agent, args, 45000);
-    const text = cleanPureProseText(response?.text, 900);
-    if (text.length < 8 || /^[{[]/.test(text)) throw new Error(minister.name + '未能奏对，请重试联席或改用问策。');
-    responses.push(response);
+    let text = '';
+    if (agent) {
+      try {
+        const response = await invokeAgentWithTimeout(agent, args, count === 2 ? 14000 : 18000);
+        const answer = cleanPureProseText(response?.text, 480);
+        if (answer.length >= 8 && !/^[{[]/.test(answer)) {
+          text = answer;
+          responses.push(response);
+        }
+      } catch (error) {
+        if (error?.name === 'AbortError' || agent.__abortSignal?.aborted) throw error;
+      }
+    }
+    const prepared = !text;
+    if (prepared) text = preparedReply(replies.length, choices, view, history.at(-1));
     replies.push({
       speakerId: minister.id, speaker: minister.name, officeTitle: minister.officeTitle,
-      stance: replies.length ? '覆议' : '首倡', text,
+      stance: prepared ? '据奏册' : replies.length ? '覆议' : '奏对', text,
     });
   }
   for (const response of responses) acceptAgent?.(response);
-  return { speeches: replies, safeOps: [], source: 'llm', topicSummary: question.slice(0, 22) };
+  return { speeches: replies, safeOps: [], options, source: responses.length ? 'llm' : 'offline_court', topicSummary: question.slice(0, 22) };
 }

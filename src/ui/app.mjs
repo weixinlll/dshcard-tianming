@@ -1,3 +1,4 @@
+import { orderConfirmation, createOrderReview } from './components/confirm-order.mjs';
 import {
   V4_SCREENS,
   V4_SCREEN_AUDIO_MOOD,
@@ -284,6 +285,7 @@ export function createTianmingUi({
 
   const { ChronicleSvgDefs, CinnabarSeal, ImperialScrollModal } = primitives;
   const SelectionCeremony = createSelectionCeremony(React);
+  const OrderReview = createOrderReview(React, ImperialScrollModal);
   const AiSettings = createAiSettings(React, ImperialScrollModal);
   const PlayGuide = createPlayGuide(React, ImperialScrollModal, audioEngine);
   const { AtmosphereFxStyles, JadeSealStampFx } = atmosphereFx;
@@ -331,6 +333,7 @@ export function createTianmingUi({
     const [audioMuted, setAudioMuted] = React.useState(() => Boolean(audioEngine?.isMuted?.()));
     const [sealFx, setSealFx] = React.useState({ key: 0, text: '御览之宝' });
 
+    const [review, setReview] = React.useState(null);
     const [activeOutcomeModal, setActiveOutcomeModal] = React.useState(null);
     const [activeGazetteModal, setActiveGazetteModal] = React.useState(null);
     const [activeDreamModal, setActiveDreamModal] = React.useState(null);
@@ -486,6 +489,10 @@ export function createTianmingUi({
           : nextScreen === '12_ai_drama_theater'
             ? V4_SCREENS.AI_THEATER
             : nextScreen || V4_SCREENS.INK_MAP;
+      if (courtOpen && resolvedScreen !== V4_SCREENS.COURT_DEBATE && resolvedScreen !== V4_SCREENS.AFTER_COURT &&
+          (activeScreen === V4_SCREENS.COURT_DEBATE || navFocus?.returnCourt)) {
+        focus = { returnCourt: navFocus?.returnCourt || { courtTab: 'throne' }, ...focus };
+      }
       if (resolvedScreen === V4_SCREENS.STAGE_AUDIENCE && (focus?.returnDesk || focus?.courtQuote || focus?.question)) {
         setNavFocus(focus);
         setActiveScreen(resolvedScreen);
@@ -529,7 +536,15 @@ export function createTianmingUi({
 
     const sendIntent = async (intent, opts = {}) => {
       if (busy || inFlight.current) return false;
+      const details = orderConfirmation(intent, data);
       inFlight.current = true;
+      if (details) {
+        const confirmed = await new Promise(resolve => setReview({ details, resolve }));
+        if (!confirmed) {
+          inFlight.current = false;
+          return false;
+        }
+      }
       setPendingKind(intent.kind);
       const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER'].includes(intent.kind) ||
         (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
@@ -599,9 +614,7 @@ export function createTianmingUi({
         }
         if (!expectOutcomeRef.current && !expectGazetteRef.current) {
           const echoLabel = finalIntent.payload?.retire ? '已退朝，安寝至下周再议。' : TIANMING_APP_ECHO_LABELS[finalIntent?.kind];
-          if (echoLabel === undefined) {
-            flashEcho('钦此下发施行。');
-          } else if (echoLabel) {
+          if (echoLabel) {
             flashEcho(echoLabel);
           }
         }
@@ -766,6 +779,11 @@ export function createTianmingUi({
               h('span', null, actionEcho)
             )
           : null,
+
+      review && h(OrderReview, { request: review, onFinish: approved => {
+        setReview(null);
+        review.resolve(approved);
+      } }),
 
       // Emergent AI Decree / Encounter / Chamber Outcome Scroll Modal
       h(
