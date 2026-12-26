@@ -503,6 +503,10 @@ export function createTianmingUi({
     const returnGazette = navFocus?.returnGazette === data?.meta?.turn && Boolean(data?.latestGazette);
     const handleReturnMap = () => {
       playSfx('scroll');
+      if (navFocus?.returnWar) {
+        handleNavigate(V4_SCREENS.FRONTIER_WAR, navFocus.returnWar);
+        return;
+      }
       if (navFocus?.returnDesk) {
         handleNavigate(V4_SCREENS.MEMORIAL_DESK, navFocus.returnDesk);
         return;
@@ -633,7 +637,7 @@ export function createTianmingUi({
       navContext: navFocus,
       screenFocus: navFocus,
       onReturnMap: handleReturnMap,
-      returnLabel: navFocus?.returnDesk ? '回阅原折' : returnCourt ? '回奉天殿' : returnGazette ? '回阅月报' : '回紫禁城',
+      returnLabel: navFocus?.returnWar ? '回九边军图' : navFocus?.returnDesk ? '回阅原折' : returnCourt ? '回奉天殿' : returnGazette ? '回阅月报' : '回紫禁城',
       memorialDrafts,
       setMemorialDrafts,
       onPreviewFreeform: previewFn,

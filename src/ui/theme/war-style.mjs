@@ -407,6 +407,10 @@ export const WAR_SCREEN_STYLE = `
   white-space: nowrap;
   text-shadow: 0 1px 1px rgba(255, 250, 238, 0.9);
 }
+.tm09-pin-state {
+  background:#302116e8;color:#f6ddb0;font-size:12px;line-height:1.5;padding:0 6px;white-space:nowrap;border-radius:3px;
+}
+.tm09-pin-label {background:#f5e7c9; font-size:clamp(13px,1.1vw,18px);padding:2px 9px}
 .tm09-garrison-pin.selected .tm09-pin-label {
   background: rgba(148, 32, 24, 0.94);
   color: #FFF4E2;
@@ -449,8 +453,8 @@ export const WAR_SCREEN_STYLE = `
 }
 .tm09-canal-badge {
   position: absolute;
-  left: 52.8%;
-  top: 72%;
+  left: 71%;
+  top: 71%;
   transform: translate(-50%, -50%);
   z-index: 18;
   writing-mode: vertical-rl;
@@ -531,7 +535,7 @@ export const WAR_SCREEN_STYLE = `
   color: #E2CCA0;
   font-size: 11.5px;
   letter-spacing: 0.03em;
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 /* Bottom 3-Group Military Command Bar (强军扩兵 · 粮草后勤 · 战和决断) */

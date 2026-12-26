@@ -9,6 +9,22 @@ export const HAREM_V4_RANK_TABS = Object.freeze([
 
 export const WAR_V4_FRONTIER_PROJ = WMP_createProjection('frontier', 100, 100);
 
+// Historical towns and their command posts. Label offsets keep nearby northern forts legible.
+export const WAR_TOWNS = [
+  ['甘肃', 'shaanxi_three_borders', '甘肃', 100.45, 38.93, 36, 29],
+  ['宁夏', 'shaanxi_three_borders', '宁夏', 106.28, 38.47, 46, 38],
+  ['固原', 'shaanxi_three_borders', '固原', 106.29, 36.01, 48, 75],
+  ['延绥', 'shaanxi_three_borders', '延绥', 109.74, 38.29, 56, 63],
+  ['山西', 'xuanda', '山西', 112.73, 39.07, 64, 57],
+  ['大同', 'xuanda', '大同', 113.3, 40.08, 61, 25],
+  ['宣府', 'xuanda', '宣府', 115.04, 40.61, 70, 31],
+  ['蓟州', 'liaodong', '山海关', 117.4, 40.05, 76, 57],
+  ['辽东', 'liaodong', '宁远', 120.72, 40.62, 81, 26],
+].map(([name, id, post, lon, lat, left, top]) => {
+  const [x, y] = WAR_V4_FRONTIER_PROJ.project(lon, lat);
+  return { name, id, post, x, y, left, top };
+});
+
 export const WAR_V4_GARRISON_PINS = Object.freeze({
   shaanxi_three_borders: {
     x: WAR_V4_FRONTIER_PROJ.project(110.2, 36.8)[0],

@@ -120,10 +120,10 @@ export function WMP_createProjection(mode, width, height) {
   }
 
   if (mode === 'frontier') {
-    const lonMin = 104.5;
+    const lonMin = 84;
     const lonMax = 129.0;
-    const latMin = 34.4;
-    const latMax = 45.2;
+    const latMin = 31.5;
+    const latMax = 46;
     return {
       mode: 'frontier',
       width,
@@ -1540,7 +1540,8 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
       { name: '山海关', lon: 119.75, lat: 40.0, kind: 'pass', dx: 12, dy: -13 },
       { name: '居庸关', lon: 116.05, lat: 40.35, kind: 'pass', dx: -16, dy: -13 },
       { name: '蓟镇', lon: 117.95, lat: 40.2, kind: 'pass', dx: 0, dy: -14 },
-      { name: '大同', lon: 113.3, lat: 40.1, kind: 'pass', dx: -16, dy: 15 },
+      { name: '嘉峪关', lon: 98.2, lat: 39.8, kind: 'pass', dx: -15, dy: -14 },
+      { name: '河西走廊', lon: 101.8, lat: 38.2, kind: 'pass', dx: -12, dy: 18 },
       { name: '榆林', lon: 109.7, lat: 38.3, kind: 'pass', dx: 0, dy: -13 },
       { name: '天津卫', lon: 117.2, lat: 39.1, kind: 'port', dx: 22, dy: -8 },
       { name: '登州水师', lon: 120.75, lat: 37.8, kind: 'port', dx: 4, dy: 16 },
@@ -1639,7 +1640,7 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
   } else if (proj.mode === 'china') {
     WMP_drawNotchedCartouche(ctx, proj.width * 0.77, proj.height * 0.80, 96, 28, '大 明 山 河 舆 图', '九州一统 · 锦绣皇舆');
   } else if (proj.mode === 'frontier') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, '兵 部 战 事 舆 图', '天下军情 · 调兵运粮');
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, '大 明 九 边 全 图', '西起嘉峪 · 东抵辽海');
   }
 
   // Delicate outer parchment hairline halo frame + vintage copperplate latitude/longitude degree ticks!

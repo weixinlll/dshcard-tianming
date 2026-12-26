@@ -16,7 +16,7 @@ export const SECTORS = {
   shaanxi_three_borders: {
     polityId: 'mongol_chahar', name: '秦守义', title: '三边总制', voice: '看重军屯和脚夫，反对饥年强征。',
     sprite: 'sprite_general_shan.webp',
-    posts: ['延绥', '宁夏', '甘肃'],
+    posts: ['延绥', '宁夏', '甘肃', '固原'],
   },
 };
 
@@ -46,7 +46,8 @@ export function resolvePosition(g, front, post, kind) {
   const farm = kind === 'farm';
   const threatened = !front.truce && g.enemyPressure >= 75;
   const loss = threatened && !guard ? Math.min(Math.max(0, g.troops - 10000), Math.round(g.troops * 0.01)) : 0;
-  const supplyChange = farm ? (position === 1 ? 18 : 15) : kind ? -3 : 0;
+  const extraCost = post === '固原' ? 1 : 3;
+  const supplyChange = farm ? (position === 1 ? 18 : 15) : kind ? -extraCost : 0;
   const pressureChange = guard ? -12 : farm ? 6 : 0;
   return {
     enemyPressure: clamp100(g.enemyPressure + front.pressureDrift + pressureChange),

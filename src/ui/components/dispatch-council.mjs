@@ -20,13 +20,13 @@ const DISPATCH_STYLE = `
 
 export function createDispatchCouncil(React) {
   const h = React.createElement;
-  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait, onDraft }) {
+  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait, onDraft, initialPost }) {
     const front = garrison?.front;
     const id = front ? 'front.' + garrison.id : 'envoy.' + region.id;
     const lines = data.chronicleView.audienceLines.filter(line => line.subjectId === id);
     const last = lines.at(-1);
     const [text, setText] = React.useState('');
-    const [post, setPost] = React.useState(front?.posts[0]);
+    const [post, setPost] = React.useState(initialPost || front?.posts[0]);
     const suggestion = front
       ? garrison.lastReport ? '上回军令结果如何，损了多少人？下一步呢？' : '守城还是出击？要多少粮，最怕什么？'
       : last ? '上回谈的条件还算数吗？使团到了没有？' : '若只许先开一处商埠，你方要什么条件？';
@@ -80,10 +80,10 @@ export function createDispatchCouncil(React) {
         h('small', null, busy ? '可先返回，答复会记入故人记忆。' : '留空按提示问。下令或遣使后才生效。'),
         front && h('section', null,
           h('nav', null, h('strong', null, '本月驻防'), front.posts.map((place, index) => h('button', { key: place,
-            type: 'button', disabled: busy || !!engaged, onClick: () => setPost(place), 'aria-pressed': place === post }, place + [' · 宜守', ' · 宜屯', ' · 宜探'][index]))),
+            type: 'button', disabled: busy || !!engaged, onClick: () => setPost(place), 'aria-pressed': place === post }, place + [' · 宜守', ' · 宜屯', ' · 宜探', ' · 省粮'][index]))),
           engaged ? h('p', null, front.disposition ? garrison.orders.post + ' · 已令' + garrison.orders.label + '，月底回报。' : '本月已出击，下月可再调兵。')
           : h(React.Fragment, null,
-              h('p', null, '每镇每月择一令，或回军图出击。预估已计入例耗、在途到粮和协防。'),
+              h('p', null, '本战区共用兵粮，每月驻防或出击一次。预估含例耗、到粮与协防。'),
               h('div', { className: 'tm-plans' }, front.plans.filter(plan => plan.post === post)
                 .map(({ kind, label, cost, available }) => h('button', { key: kind, type: 'button',
                 disabled: busy || !available, onClick: () => issue(kind) },

@@ -4,6 +4,7 @@ import { WMP_getProceduralMapCanvas } from '../map-engine/parchment-renderer.mjs
 import {
   WAR_V4_FRONTIER_PROJ,
   WAR_V4_GARRISON_PINS,
+  WAR_TOWNS,
   WAR_V4_computeGarrisonCombat,
   WAR_V4_extractOverseasRegions,
  } from './palace-war-chronicle-data.mjs';
@@ -24,6 +25,7 @@ export function createFrontierWarScreen({
   return function FrontierWarScreen(props) {
     const { data, busy, onIntent } = props;
     const focus = props.navContext || props.screenFocus || null;
+    const [chosenPost, setChosenPost] = React.useState(null);
     const [councilOpen, setCouncilOpen] = React.useState(Boolean(focus?.openCouncil));
     const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
@@ -78,7 +80,7 @@ export function createFrontierWarScreen({
 
     const applyWarZoomAt = (nextZoomRaw, clientX, clientY, smooth = false) => {
       const prevZoom = warZoomRef.current;
-      const nextZoom = Math.max(0.85, Math.min(3.5, Number(nextZoomRaw.toFixed(3))));
+      const nextZoom = Math.max(1, Math.min(3.5, Number(nextZoomRaw.toFixed(3))));
       const rect = warViewportRef.current?.getBoundingClientRect?.();
       const cx = rect ? rect.left + rect.width / 2 : 0;
       const cy = rect ? rect.top + rect.height / 2 : 0;
@@ -109,6 +111,7 @@ export function createFrontierWarScreen({
     };
 
     const focusGarrisonCamera = garrisonId => {
+      setChosenPost(null);
       setSelectedGarrisonId(garrisonId);
       const pin = WAR_V4_GARRISON_PINS[garrisonId];
       if (!pin) return;
@@ -392,7 +395,7 @@ export function createFrontierWarScreen({
       {
         ref: warViewportRef,
         className: 'tm09-root tm-scene-stage' + (isPanning ? ' panning' : ''),
-        'aria-label': '兵部战事 · 天下军情沙盘',
+        'aria-label': '兵部战事 · 九边全图',
         onPointerDown: handleWarPointerDown,
         onPointerMove: handleWarPointerMove,
         onPointerUp: finishWarDrag,
@@ -402,7 +405,7 @@ export function createFrontierWarScreen({
       },
       h('style', null, PALACE_WAR_CSS),
       councilOpen && selected && h(DispatchCouncil, {
-        key: selected.id, data, busy, garrison: selected, onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
+        key: selected.id, data, busy, garrison: selected, initialPost: chosenPost, onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
       }),
 
       // Full-bleed Smooth Pan & Zoom Transformed Layer (canvas + auras + arrows + canal badge + chess pieces in 100% pixel-perfect sync!)
@@ -514,44 +517,30 @@ export function createFrontierWarScreen({
             );
           })(),
 
-          // Clickable Garrison Chess Pieces + Live Beacon Fire Markers inside Transformed Layer
-          garrisons.map(g => {
-            const pin = WAR_V4_GARRISON_PINS[g.id] || { x: 55, y: 45, short: g.name };
-            const isSel = selected && selected.id === g.id;
-            const isAlert = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
-            return h(
-              React.Fragment,
-              { key: g.id },
-              BeaconFx && isAlert
-                ? h(BeaconFx, {
-                    x: pin.x + 3.2,
-                    y: pin.y - 4.5,
-                    active: true,
-                    severity: g.arrearsMonths >= 3 ? 'critical' : 'normal',
-                    size: 30,
-                  })
-                : null,
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm09-garrison-pin' + (isSel ? ' selected' : ''),
-                  style: {
-                    left: `${pin.x}%`,
-                    top: `${pin.y}%`,
-                    transform: `translate(-50%, -50%) scale(${pinInvScale.toFixed(3)})`,
-                  },
-                  onClick: e => {
-                    e.stopPropagation();
-                    if (warDragRef.current.moved >= 6) return;
-                    sound('click', props.playSfx);
-                    setSelectedGarrisonId(g.id);
-                  },
-                },
-                h(WoodChessSvg, { active: isSel }),
-                h('span', { className: 'tm09-pin-label' }, pin.short)
-              )
-            );
+          h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
+            style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
+            WAR_TOWNS.map(t => h('g', { key: t.name, stroke: '#71351e' },
+              h('line', { x1: t.x, y1: t.y, x2: t.left, y2: t.top, strokeWidth: 0.13 }),
+              h('circle', { cx: t.x, cy: t.y, r: 0.38, strokeWidth: 0.12, fill: '#fae6ab' })))),
+          WAR_TOWNS.map(town => {
+            const g = mil.garrisons[town.id];
+            if (!g) return null;
+            const active = selected?.id === g.id && town.post === (chosenPost || g.front.posts[0]);
+            const ordered = g.front.disposition && (g.orders.post === town.post || (town.name === '辽东' && g.orders.post === '锦州'));
+            return h('button', {
+              key: town.name, type: 'button', 'data-war-no-drag': 'true',
+              className: 'tm09-garrison-pin' + (active ? ' selected' : ''),
+              title: g.name + ' · ' + town.post + ' · 点此召将',
+              style: { left: town.left + '%', top: town.top + '%', transform: 'translate(-50%,-50%) scale(' + pinInvScale + ')' },
+              onClick: () => {
+                sound('click', props.playSfx);
+                setSelectedGarrisonId(g.id);
+                setChosenPost(town.post);
+                setCouncilOpen(true);
+              },
+            }, h(WoodChessSvg, { active }),
+            h('span', { className: 'tm09-pin-label' }, town.name + (ordered ? ' · ' + g.orders.label : '')),
+            h('span', { className: 'tm09-pin-state' }, g.front.truce ? '休兵' : g.enemyPressure >= 75 ? '敌骑将至' : '敌压 ' + g.enemyPressure));
           })
         )
       ),
@@ -565,7 +554,7 @@ export function createFrontierWarScreen({
         ? h(
             'div',
             { className: 'tm09-header-plaque', 'data-war-no-drag': 'true' },
-            h('div', { className: 'tm09-header-title' }, '兵部战事 · 天下军情沙盘'),
+            h('div', { className: 'tm09-header-title' }, '九边全图 · 三大战区共辖九镇'),
             h(
               'div',
               { className: 'tm09-header-sub' },
@@ -978,7 +967,11 @@ export function createFrontierWarScreen({
             '复位'
           )
         ),
-        h('span', { className: 'tm09-zoom-hint' }, '滚轮缩放 · 拖动查看战区')
+        ['china', 'world'].map(mode => h('button', { key: mode, type: 'button', className: 'tm09-zoom-hint',
+          style: { cursor: 'pointer' }, onClick: () => props.onNavigate(V4_SCREENS.INK_MAP, {
+            mapMode: mode, returnWar: { garrisonId: selected.id },
+          }),
+        }, mode === 'china' ? '大明全境' : '万国舆图'))
       ),
 
       // Bottom 3-Group Crystal-Clear Military Command Bar (强军扩兵 · 粮草后勤 · 战和决断)
