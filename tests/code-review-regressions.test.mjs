@@ -908,3 +908,15 @@ test('半额取舍跟随面询本人，批复才从对应银库扣款', async ()
     assert.equal(state.emperor.npcMemories[id].trust, trust + 2);
   }
 });
+
+test('DSHT 开局投影和暖阁节点均可无损 JSON 存储', async () => {
+  const { gameModeSpec: game } = createGameModeController();
+  const { state } = await game.create({ input: { mode: 'historical' } });
+  const view = game.project({ state });
+  assert.deepEqual(JSON.parse(JSON.stringify(view)), view);
+  const next = await game.advance({
+    gameId: 'review', state,
+    input: { kind: 'AUDIENCE_SPEAK', payload: { subjectKind: 'minister', subjectId: 'm_bi_ziyan', text: '欠饷多少？' } },
+  });
+  assert.deepEqual(JSON.parse(JSON.stringify(next)), next);
+});

@@ -455,8 +455,8 @@ export const CalendarChronicleModule = Object.freeze({
           factIndex: state.chronicle.turnFacts.length,
           ...(op.subjectId ? {
             subjectId: op.subjectId,
-            dialogueRole: op.dialogueRole,
-            source: op.source,
+            dialogueRole: op.dialogueRole || 'reply',
+            source: op.source || (op.dialogueRole === 'question' ? 'player' : 'offline'),
           } : {}),
           text: String(op.text).trim(),
           emotion: op.emotion || '',

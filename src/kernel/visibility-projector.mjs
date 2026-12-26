@@ -575,7 +575,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       blackmailed: Boolean(m.blackmailed),
       disgraced: Boolean(m.disgraced),
       bio: m.bio || '',
-      spriteKey: m.spriteKey,
+      spriteKey: m.spriteKey || null,
       integrityPerceived: investigated
         ? m.integrity
         : projectRumorRange(m.integrity, {
