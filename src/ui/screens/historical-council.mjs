@@ -144,7 +144,7 @@ export function createHistoricalCouncil(React) {
         h('nav', { className: 'hc-tabs', 'aria-label': '听取奏报' },
           chapter.actors.map(item => h('button', { key: item.id, type: 'button', disabled: busy,
             'aria-pressed': item.id === person.id, onClick: () => setSpeaker(item.id) }, item.name)),
-          h('small', null, '点名听奏')),
+          h('small', null, '余 ' + data.emperorView.energy + ' 精力 · 问话、用印各 1 点')),
         h('div', { className: 'hc-reply', key: person.id + chapter.exchanges.length, 'aria-live': 'polite' },
           exchange && h('small', null, '朕问 · ' + exchange.question),
           h('p', null, exchange?.reply || person.line)),

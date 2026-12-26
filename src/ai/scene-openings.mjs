@@ -317,7 +317,7 @@ export function buildOpeningOfflineDrama(venueId, partner, snap, perceivedView) 
           stanceTag: '温补',
           tone: '温言抚慰',
           label: `接过药盏饮尽：「有劳院判费心，朕确实觉察眉间郁结，今番且依方静养」`,
-          previewHint: '大增龙体安康、大幅减压并复振精力',
+          previewHint: '调养龙体、舒缓劳心',
         },
         {
           id: 'ic_elixir_warn',

@@ -695,6 +695,9 @@ test('安寝四周和直接过月的日期相同，月末事件只计一次，�
 test('同人召对接续前文、隔离旁人，长回复完整入档，私晤问账不会触发捐款', async () => {
   const engine = createTianmingEngine();
   let state = engine.createScenarioGame({ mode: 'historical' });
+  // Three audiences, one banquet and three turns of dialogue in the same week.
+  state.emperor.maxEnergy = 7;
+  state.emperor.energy = 7;
   const prompts = [];
   const longReply = '臣已点收各镇粮册，明日呈上。'.repeat(125);
   const agent = async args => {
@@ -740,6 +743,12 @@ test('同人召对接续前文、隔离旁人，长回复完整入档，私晤�
     }) }),
   });
   assert.deepEqual(more.state.fiscal, reply.state.fiscal);
+  assert.equal(more.state.emperor.energy, 0);
+  await assert.rejects(dispatchPlayerIntent({ engine, state: more.state,
+    intent: { kind: 'SCENE_INTERACT', payload: { speech: '再奏' } } }), /精力已用尽/);
+  const closed = await dispatchPlayerIntent({ engine, state: more.state, intent: { kind: 'CONCLUDE_SCENE' } });
+  const slept = await dispatchPlayerIntent({ engine, state: closed.state, intent: { kind: 'SLEEP_END_DAY' } });
+  assert.equal(slept.state.emperor.energy, slept.state.emperor.maxEnergy);
   assert.match(more.state.emperor.npcMemories.m_bi_ziyan.lastReply, /军粮何日启运/);
 });
 

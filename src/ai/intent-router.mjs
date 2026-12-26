@@ -1,3 +1,4 @@
+import { actionEnergyCost, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
 import { handleCampaign } from './historical-audience.mjs';
 import { recordReignAction } from './reign-journal.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
@@ -119,11 +120,24 @@ export async function dispatchPlayerIntent({
     };
   }
 
+  const cost = actionEnergyCost(intent);
+  const energy = availableEnergy(state.emperor);
+  if (energy < cost) throw new Error(EXHAUSTED_HINT);
+
+  // Apply the price to a successful step only. Venues already spend their point internally.
+  // Incidental AI effects cannot refund the cost or bill the same step twice.
+  function finish(result) {
+    if (cost && result.state.emperor.energy !== energy - cost) {
+      result.state = { ...result.state, emperor: { ...result.state.emperor, energy: energy - cost } };
+    }
+    return recordReignAction(state, result, kind, payload);
+  }
+
   let workingState = state;
   if (kind === INTENT_KINDS.CONSULT_CAMPAIGN || kind === INTENT_KINDS.SEAL_CAMPAIGN_ORDER) {
     if (!workingState.campaign) throw new Error('本朝暂无此奏');
     const result = await handleCampaign({ workingState, kind, payload, agent, acceptAgent, useConversation, safeHostPrefix, signal });
-    return recordReignAction(workingState, result, kind, payload);
+    return finish(result);
   }
   if (workingState.meta.turnPhase === 'setup') {
     workingState = structuredClone(workingState);
@@ -143,5 +157,5 @@ export async function dispatchPlayerIntent({
   const handler = HANDLERS[kind];
   if (!Object.hasOwn(HANDLERS, kind)) throw new Error(`未知的行动意图类型: ${String(kind)}`);
   const result = await handler({ engine, workingState, kind, payload, gameId, signal, agent, acceptAgent, useConversation, safeHostPrefix });
-  return recordReignAction(workingState, result, kind, payload);
+  return finish(result);
 }

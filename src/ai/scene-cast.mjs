@@ -44,7 +44,7 @@ export const THEATER_VENUE_SPECS = Object.freeze({
     partnerKindDefault: 'eunuch',
     maxTurns: 3,
     activityDelta: {
-      energyCost: 0,
+      energyCost: 1,
       healthDelta: 2,
       stressDelta: -8,
       prestigeDelta: 0,
@@ -64,7 +64,7 @@ export const THEATER_VENUE_SPECS = Object.freeze({
     partnerKindDefault: 'minister_scholar',
     maxTurns: 3,
     activityDelta: {
-      energyCost: 0,
+      energyCost: 1,
       healthDelta: 4,
       stressDelta: -10,
       prestigeDelta: 1,
@@ -224,8 +224,7 @@ export const THEATER_VENUE_SPECS = Object.freeze({
     partnerKindDefault: 'physician',
     maxTurns: 3,
     activityDelta: {
-      energyCost: 0,
-      energyRecover: 1,
+      energyCost: 1,
       healthDelta: 10,
       stressDelta: -16,
       prestigeDelta: 0,

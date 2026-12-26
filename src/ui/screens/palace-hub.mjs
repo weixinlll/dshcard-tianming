@@ -164,7 +164,8 @@ export function createAfterCourtPalaceScreen({
       setLocalNotice('');
       const cost = Number(venue.energyCost ?? 1);
       if (ev.energy < cost && cost > 0) {
-        setLocalNotice('本周精力已略显不足，您仍可随心移驾，或点击右下角「安寝 · 推进一周」恢复精力。');
+        setLocalNotice('本周精力已用尽。安寝至下周可恢复精力。');
+        return;
       }
 
       const payload = { venueId: venue.id };

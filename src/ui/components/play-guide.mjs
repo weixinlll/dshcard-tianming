@@ -66,6 +66,11 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     return h(React.Fragment, null,
       h('nav', { className: 'tm-guide-bar', 'aria-label': '本页指引' },
         h('strong', null, title),
+        h('b', { style: { color: data.emperorView.energy <= 1 ? '#ffb29b' : '#f3d59d', whiteSpace: 'nowrap' },
+          title: '问策、批折、出行、宣召、追问等每次花 1 点。安寝恢复精力。' },
+          '精力 ' + data.emperorView.energy + '/' + data.emperorView.maxEnergy + ' · 每事 1 点'),
+        data.emperorView.energy === 0 && screen !== AFTER_COURT && !data.emperorView.activeScene &&
+          h('button', { type: 'button', onClick: () => onNavigate(AFTER_COURT) }, '回宫安寝'),
         h('span', null, data.chapter?.due && screen === COURT_DEBATE ? data.chapter.topic : hints[screen] || lead),
         data.chapter && !data.emperorView.activeScene && h('button', {
           type: 'button', disabled: busy, onClick: onCouncil, title: data.chapter.topic,

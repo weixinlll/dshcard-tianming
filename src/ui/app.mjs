@@ -1,3 +1,4 @@
+import { actionEnergyCost, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
 import { personalMemorial } from '../kernel/order-terms.mjs';
 import { createReignBook } from './components/emperor-life-timeline.mjs';
 import { orderConfirmation, createOrderReview } from './components/confirm-order.mjs';
@@ -556,6 +557,10 @@ export function createTianmingUi({
 
     const sendIntent = async (intent, opts = {}) => {
       if (busy || inFlight.current) return false;
+      if (actionEnergyCost(intent) > availableEnergy(data?.emperorView)) {
+        setLocalError(EXHAUSTED_HINT);
+        return false;
+      }
       const details = orderConfirmation(intent, data);
       inFlight.current = true;
       if (details) {
