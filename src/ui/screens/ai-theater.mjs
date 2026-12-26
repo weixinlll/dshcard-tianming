@@ -130,8 +130,8 @@ export function createAiDramaTheaterScreen({
 
     const partnerId = scene.partner?.id || scene.partnerId || null;
     const partnerObj =
-      scene.partner ||
       (partnerId && (data?.courtView?.ministers?.[partnerId] || data?.haremView?.consorts?.[partnerId])) ||
+      scene.partner ||
       null;
     const partnerName = scene.partner?.name || scene.partnerName || partnerObj?.name || '宫廷侍从';
     const partnerTitle =
@@ -147,7 +147,7 @@ export function createAiDramaTheaterScreen({
       ...(scene.partner || {}),
       id: partnerId || partnerObj?.id || '',
       name: partnerName,
-      spriteKey: scene.spriteKey || scene.partner?.spriteKey || partnerObj?.spriteKey || undefined,
+      spriteKey: partnerObj?.spriteKey || scene.spriteKey || scene.partner?.spriteKey || undefined,
     };
     const partnerSpriteUrl = resolveSpriteArt(partnerSpriteInput, props.resolveAssetUrl);
 

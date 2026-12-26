@@ -1,16 +1,18 @@
 // 嘉靖二十一年开局。所有裁决都会落到钱粮、海防、内廷和朝臣权力上，保留自由治国主流程。
 export const JIAJING = {
   id: 'ming_1542_jiajing', title: '西苑听政', dynastyName: '大明', eraName: '嘉靖', eraYear: 21, year: 1542,
-  ruler: '朱厚熜', portrait: 'wanli', seat: '北京 · 西苑无逸殿',
+  ruler: '朱厚熜', portrait: 'jiajing', seat: '北京 · 西苑无逸殿',
   goal: '大礼议余波未平。你可以把权柄交给严嵩、夏言或徐阶，也可以亲自以海防、河工和斋醮开出另一条路。',
   people: {
     yansong: { name: '严嵩', title: '内阁首辅', voice: '善揣圣意，主张以财用和礼制维系朝局，愿替陛下挡下言官。' },
-    xia_yan: { name: '夏言', title: '内阁首辅', voice: '刚直敢言，熟悉边饷与河套军务，认为首辅应当对天下公议负责。' },
-    xujie: { name: '徐阶', title: '礼部尚书', voice: '外柔内坚，先问制度能否长久，再谈谁在今日得势。' },
+    xia_yan: { name: '夏言', title: '兵部尚书', voice: '刚直敢言，熟悉边饷与河套军务，认为首辅应当对天下公议负责。' },
+    xujie: { name: '徐阶', title: '吏部侍郎', voice: '外柔内坚，先问制度能否长久，再谈谁在今日得势。' },
     qijiguang: { name: '戚继光', title: '浙江参将', voice: '初掌东南军务，主张练兵、造船、清海盗三件事一并做。' },
     yudayou: { name: '俞大猷', title: '福建参将', voice: '熟悉海岛潮汐与水寨，认为海防不能只靠追剿，必须给渔民一条活路。' },
+    huzongxian: { name: '胡宗宪', title: '总督浙直军务', voice: '受内阁提携，又须养活沿海军民。先算粮船能到几艘，敢替下属担责，也防地方借军需侵田。' },
+    yansongjunior: { name: '严世蕃', title: '工部侍郎', voice: '熟知织造与商路，替父亲筹银。爱算售丝所得，被追问才承认垫款与田契的风险。' },
     hai_rui: { name: '海瑞', title: '淳安知县', voice: '直言民间税粮已到极限，愿以一县账目换陛下准许实查。' },
-    taoist: { name: '陶仲文', title: '少保·道教真人', voice: '以斋醮、祥瑞和内廷仪式迎合圣心，所需金帛却要从国库另开一门。' },
+    taozhongwen: { name: '陶仲文', title: '少保·道教真人', voice: '以斋醮、祥瑞和内廷仪式迎合圣心，所需金帛却要从国库另开一门。' },
   },
   measures: { funds: '太仓', reform: '朝局', hearts: '民力', defense: '海防' },
   units: { funds: '万两' },
@@ -31,8 +33,8 @@ export const JIAJING = {
       { id: 'sea_first', label: '先补海防，漕运缓修', delta: { funds: -12, defense: 12, hearts: -6 }, result: '沿海水寨添了火器，徐州米价开始上涨。' },
       { id: 'relief', by: 'hai_rui', label: '灾田复核，雇工修堤', delta: { funds: -9, hearts: 14, reform: 5 }, result: '灾户拿到新册，熟工护住险段，但今年太仓少收一季。' },
     ] },
-    { month: 7, date: '七月', title: '斋醮耗银，内帑要不要开？', brief: '西苑法坛请增金帛。你可以把仪式变成政治资源，也可以把内帑投向军民。', voices: { taoist: '祥瑞既至，礼不可废。臣只请一笔有数的供奉，不扰常赋。', yansong: '若停斋醮，外廷会以为陛下失去天意。若要办，臣可另找盐课补足。', xujie: '礼是为民而设。内帑若有余，先救灾、后修坛，才不损圣德。' }, choices: [
-      { id: 'ritual', by: 'taoist', label: '照办大醮，内帑供奉', delta: { funds: -12, reform: 6, hearts: -8 }, result: '西苑鼓乐不绝，陶仲文声势大盛，边军又少领一笔冬饷。' },
+    { month: 7, date: '七月', title: '斋醮耗银，内帑要不要开？', brief: '西苑法坛请增金帛。你可以把仪式变成政治资源，也可以把内帑投向军民。', voices: { taozhongwen: '祥瑞既至，礼不可废。臣只请一笔有数的供奉，不扰常赋。', yansong: '若停斋醮，外廷会以为陛下失去天意。若要办，臣可另找盐课补足。', xujie: '礼是为民而设。内帑若有余，先救灾、后修坛，才不损圣德。' }, choices: [
+      { id: 'ritual', by: 'taozhongwen', label: '照办大醮，内帑供奉', delta: { funds: -12, reform: 6, hearts: -8 }, result: '西苑鼓乐不绝，陶仲文声势大盛，边军又少领一笔冬饷。' },
       { id: 'measured_ritual', label: '小醮定额，余银入军民', delta: { funds: -4, defense: 5, hearts: 6, reform: 3 }, result: '礼制保留而开支有数，内阁获得一套可核销的供奉簿。' },
       { id: 'stop_ritual', label: '停醮三月，内帑赈海', delta: { funds: -8, defense: 4, hearts: 12, reform: -4 }, result: '沿海灾户先得粮银，西苑道士与近幸开始疏远你。' },
     ] },

@@ -1,3 +1,4 @@
+import { courtPortrait } from './portraits.mjs';
 import { clamp100 } from './invariants.mjs';
 
 // Each of the three commands covers three historical defence sectors.
@@ -26,7 +27,8 @@ export function frontStatus(state, id) {
   const sector = commander?.imprisoned || commander?.disgraced
     ? { ...assignment, personaId: state.meta.scenarioId + '.acting.' + id, name: '署理副将',
       title: '暂领军务', voice: '接掌军务，先核兵册粮道。', sprite: 'sprite_war_general.webp' }
-    : assignment || SECTORS[id];
+    : assignment ? { ...assignment, sprite: courtPortrait(assignment.personaId, commander?.spriteKey || assignment.sprite),
+      polityId: assignment.polityId === 'japanese_pirates' ? 'later_jin' : assignment.polityId } : SECTORS[id];
   const g = state.military.garrisons[id];
   const opponent = state.diplomacy?.polities?.[sector?.polityId];
   const allyMonths = id === 'liaodong' ? state.diplomacy?.worldNodes?.joseon?.pactMonths || 0 : 0;

@@ -92,7 +92,7 @@ export const SEASONAL_COUNCILS = {
       { id: 'raid', label: '先发军饷，封锁海口', delta: { funds: -9, defense: 12, hearts: -5 }, result: '水寨提前出哨，海口暂时安静。' },
       { id: 'amnesty', label: '先赈灾户，准限期归籍', delta: { funds: -8, hearts: 12, defense: -4 }, result: '沿海百姓得到粮银，部分海盗交船归籍。' },
     ] },
-    { title: '岁末斋醮，内帑账要不要封存？', brief: '道门请续明年大醮，六部要求把供奉和军费分账。', voices: { taoist: '礼不可骤废，愿以小醮代大醮。', xujie: '账目若不公开，明年仍会争同一笔银。' }, choices: [
+    { title: '岁末斋醮，内帑账要不要封存？', brief: '道门请续明年大醮，六部要求把供奉和军费分账。', voices: { taozhongwen: '礼不可骤废，愿以小醮代大醮。', xujie: '账目若不公开，明年仍会争同一笔银。' }, choices: [
       { id: 'measured_ritual', label: '小醮定额，三重核销', delta: { funds: -4, reform: 8, hearts: 3 }, result: '斋醮保留，供奉账开始由三司互核。' },
       { id: 'stop_ritual', label: '停醮一年，内帑赈海', delta: { funds: -7, hearts: 10, defense: 3, reform: -3 }, result: '沿海赈银增加，西苑近幸暂时失势。' },
     ] },

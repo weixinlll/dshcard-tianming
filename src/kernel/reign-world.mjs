@@ -3,6 +3,7 @@ import { SHAOXING } from '../data/scenarios/shaoxing.mjs';
 import { WANLI } from '../data/scenarios/wanli.mjs';
 import { JIAJING } from '../data/scenarios/jiajing.mjs';
 import { computeCliodynamicsPsi } from './population-pressure.mjs';
+import { courtPortrait } from './portraits.mjs';
 import { clamp100 } from './invariants.mjs';
 
 export const REIGN_BOOKS = { [SHAOXING.id]: SHAOXING, [WANLI.id]: WANLI, [JIAJING.id]: JIAJING };
@@ -74,7 +75,7 @@ export function buildReignPack(base, id) {
       id: ministerId, name, officeId, originalOffice: officeId, postTitle: title, reserveTitle: title,
       factionId: role.factionId, clanId: 'family_' + key, governance, loyalty, integrity,
       ambition: role.ambition, prestige: role.prestige, bio: actor?.voice || title + '，奉诏入对。',
-      spriteKey: 'sprite_' + (actor ? key : role === original[1] ? 'court_eunuch' : i === 8 ? 'guard_chief' :
+      spriteKey: courtPortrait(ministerId) || 'sprite_' + (actor ? key : role === original[1] ? 'court_eunuch' : i === 8 ? 'guard_chief' :
         i === 9 ? 'nobleman' : i >= 11 ? 'war_general' : 'civil_minister') + '.webp',
     };
     if (officeId) court.offices[officeId] = ministerId;

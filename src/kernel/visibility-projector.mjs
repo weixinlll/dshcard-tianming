@@ -589,7 +589,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       disgraced: Boolean(m.disgraced),
       imprisoned: Boolean(m.imprisoned),
       bio: m.bio || '',
-      spriteKey: m.spriteKey || courtPortrait(id),
+      spriteKey: courtPortrait(id, m.spriteKey),
       integrityPerceived: investigated
         ? m.integrity
         : projectRumorRange(m.integrity, {

@@ -266,11 +266,11 @@ export async function buildDshCard({
     data: {
       name: '天命·山河',
       description:
-        '从赵构、朱翊钧、朱由检或自定王朝开始自由治国。每周临朝，逐月经营军政、外交和宫廷。绍兴与万历的史事随日历呈奏，过年后仍可继续施政。',
+        '从赵构、朱厚熜、朱翊钧、朱由检或自定王朝开始自由治国。每周临朝，逐月经营军政、外交和宫廷。绍兴、嘉靖与万历的史事随日历呈奏，过年后仍可继续施政。',
       personality: '随所选时代呈递军报、奏疏与起居注的宋明君臣群像。',
       scenario: '临安行在的军报，北京文华殿的病疏，崇祯初年的边饷。由你亲断进退。',
       first_mes:
-        '奉天承运，天子登极。请开启《天命·山河》专属全屏史书界面，从绍兴、万历、崇祯或自定王朝中择一临朝，钤盖传国御宝以临万机。',
+        '奉天承运，天子登极。请开启《天命·山河》专属全屏史书界面，从绍兴、嘉靖、万历、崇祯或自定王朝中择一临朝，钤盖传国御宝以临万机。',
       mes_example: '',
       creator: 'weixinlll',
       character_version: rootPkg.version,
@@ -318,7 +318,7 @@ export async function buildDshCard({
     ],
   };
 
-  const coverPath = resolve(here, 'docs/concept-art-v4/01_主界面_千里泼墨山河舆图.jpg');
+  const coverPath = resolve(here, 'assets/cover.jpg');
   const coverBytes = await readFile(coverPath);
 
   const serverLayers = ['data', 'kernel', 'domains', 'ai', 'host'];
@@ -347,8 +347,8 @@ export async function buildDshCard({
   ];
 
   const zipBuffer = writeZipEntries(entries);
-  if (zipBuffer.byteLength >= 50 * 1024 * 1024) {
-    throw new Error(`.dshcard 体积 ${(zipBuffer.byteLength / (1024 * 1024)).toFixed(2)} MB 超过 50 MB 上限`);
+  if (zipBuffer.byteLength > 20_000_000) {
+    throw new Error(`.dshcard 体积 ${zipBuffer.byteLength} 字节，超过 20 MB 上限`);
   }
 
   // Round-trip integrity verification

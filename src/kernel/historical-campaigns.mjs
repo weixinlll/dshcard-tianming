@@ -2,6 +2,7 @@ import { SHAOXING } from '../data/scenarios/shaoxing.mjs';
 import { WANLI } from '../data/scenarios/wanli.mjs';
 import { JIAJING } from '../data/scenarios/jiajing.mjs';
 
+import { courtPortrait } from './portraits.mjs';
 import { REIGN_BOOKS, applyReignStats, reignStats } from './reign-world.mjs';
 import { enactReignOrder, orderConsequence, reignIssue } from './reign-calendar.mjs';
 
@@ -105,6 +106,7 @@ export function campaignView(state, reportedSilver = 0) {
     return key === 'litaihou' || key === 'wushi' || (official && !official.imprisoned && !official.disgraced);
   }).map(([id, line]) => ({
     id, name: book.people[id].name, title: book.people[id].title, line,
+    spriteKey: courtPortrait(book.id + '.' + id, state.court.ministers[book.id + '.' + id]?.spriteKey) || 'sprite_' + id + '.webp',
   }));
   const choices = (session?.choices || []).filter(item => !item.requires || chosen.has(item.requires))
     .filter(item => !item.by || actors.some(actor => actor.id === item.by))

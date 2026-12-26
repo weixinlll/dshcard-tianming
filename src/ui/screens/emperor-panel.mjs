@@ -1,4 +1,4 @@
-import { V4_SCREENS, formatSilverWan } from '../contracts.mjs';
+import { emperorSprite, V4_SCREENS, formatSilverWan } from '../contracts.mjs';
 import { EMPEROR_LIFE_TALENT_META } from './emperor-life-theater-data.mjs';
 import { councilDestination, createEmperorLifeTimeline } from '../components/emperor-life-timeline.mjs';
 
@@ -52,7 +52,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
             };
           });
 
-    const emperorSpriteUrl = resolveSpriteArt(props.data?.chapter ? 'sprite_' + props.data.chapter.portrait + '.webp' : 'emperor', props.resolveAssetUrl);
+    const emperorSpriteUrl = resolveSpriteArt(emperorSprite(data), props.resolveAssetUrl);
     const emperorPortraitUrl = emperorSpriteUrl || resolveArt('portrait_emperor_young.jpg', props.resolveAssetUrl);
     return h(
       'aside',

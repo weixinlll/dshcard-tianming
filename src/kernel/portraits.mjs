@@ -29,7 +29,9 @@ export function palacePortraits(state) {
   for (const [id, person] of Object.entries(state.harem?.consorts || {})) {
     if (!person) continue;
     const file = person.spriteKey;
-    if (file && !LEGACY.test(file)) faces[id] = file;
+    if (id === 'ming_1542_jiajing.fanghuanghou' && (!file || file === lady(24))) faces[id] = sprite('fanghuanghou');
+    else if (id === 'ming_1542_jiajing.shufei' && (!file || file === lady(6))) faces[id] = sprite('shufei');
+    else if (file && !LEGACY.test(file)) faces[id] = file;
     else if (ORIGINAL_CAST[id]) faces[id] = ORIGINAL_CAST[id];
     else missing.push(id);
   }
@@ -70,19 +72,29 @@ export function selectionPortraits(state, exam) {
 
 const COURT = {
   m_han_kuang: 'senior_minister',
-  m_wang_chengen: 'court_eunuch',
+  m_wang_chengen: 'wang_chengen',
   m_wang_yongguang: 'civil_minister',
-  m_bi_ziyan: 'revenue_scholar',
-  m_xu_guangqi: 'scientist',
-  m_yuan_chonghuan: 'war_general',
+  m_bi_ziyan: 'bi_ziyan',
+  m_xu_guangqi: 'xu_guangqi',
+  m_yuan_chonghuan: 'yuan_chonghuan',
+  'song_1140.zhangjun': 'zhangjun',
+  'ming_1582.zhangsiwei': 'zhangsiwei',
+  'ming_1582.lishengliang': 'lishengliang',
+  'ming_1542_jiajing.luobang': 'lubing',
+  'ming_1542_jiajing.yansongjunior': 'yanshifan',
+  'ming_1542_jiajing.taozhongwen': 'taozhongwen',
+  'ming_1542_jiajing.panjixun': 'panjixun',
   m_qiao_yunshang: 'elder_cabinet',
   m_liu_zongzhou: 'censor_qingliu',
   m_luo_yangxing: 'guard_chief',
   m_zhou_kui: 'nobleman',
 };
 
-export function courtPortrait(id) {
-  return COURT[id] ? sprite(COURT[id]) : null;
+const GENERIC_OFFICIAL = /^sprite_(?:court_eunuch|revenue_scholar|scientist|war_general|civil_minister|guard_chief|nobleman)\.webp$/;
+
+export function courtPortrait(id, saved) {
+  if (saved && !GENERIC_OFFICIAL.test(saved)) return saved;
+  return Object.hasOwn(COURT, id) ? sprite(COURT[id]) : saved || null;
 }
 
 const ENVOYS = {

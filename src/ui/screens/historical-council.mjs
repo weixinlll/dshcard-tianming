@@ -79,7 +79,7 @@ export function createHistoricalCouncil(React) {
     const last = chapter.decisions.at(-1);
     const exchange = chapter.exchanges.findLast(item => item.turn === turn && item.person === person?.id);
     const archive = reading || !chapter.due;
-    const figure = archive || !person ? chapter.portrait : person.id;
+    const figure = archive || !person ? 'sprite_' + chapter.portrait + '.webp' : person.spriteKey;
     const art = name => resolveAssetUrl(name);
     const seat = meta.scenarioId === 'song_1140' ? 'bg_03_court_palace.jpg' : 'bg_20_wenhua_study.jpg';
 
@@ -187,7 +187,7 @@ export function createHistoricalCouncil(React) {
             h('span', { key: stat.name }, stat.name, h('b', null, stat.value), stat.unit)))),
         h('div', { className: 'hc-layout' },
           h('aside', { className: 'hc-person' },
-            h('img', { src: art('sprite_' + figure + '.webp'), alt: archive || !person ? emperorView.name : person.name }),
+            h('img', { src: art(figure), alt: archive || !person ? emperorView.name : person.name }),
             h('h2', null, archive || !person ? emperorView.name : person.name),
             h('small', null, archive || !person ? '御前纪事' : person.title)),
           h('article', { className: 'hc-paper', style: {

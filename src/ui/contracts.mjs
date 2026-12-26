@@ -276,7 +276,13 @@ export function computeArmyMorale(militaryView) {
   return Math.max(0, Math.min(100, Math.round(sum / list.length)));
 }
 
+export function emperorSprite(data) {
+  const portrait = data?.chapter?.portrait || (data?.meta?.scenarioId === 'ming_1627_chongzhen' ? 'chongzhen' : 'emperor_young');
+  return 'sprite_' + portrait + '.webp';
+}
+
 export function resolvePortraitFile(personOrRole) {
+  if (personOrRole?.spriteKey) return resolveSpriteFile(personOrRole);
   const P = V4_ART_ASSETS.portraits;
   if (!personOrRole) return P.elderCabinet;
   if (typeof personOrRole === 'string') {

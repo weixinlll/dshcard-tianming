@@ -10,6 +10,7 @@ import {
   formatEraYearLabel,
   computePopularMorale,
   computeArmyMorale,
+  emperorSprite,
 } from '../contracts.mjs';
 import { createWorldMapStage } from './world-map-stage.mjs';
 import { WMP_createProjection, WMP_projectNode } from '../map-engine/parchment-renderer.mjs';
@@ -576,7 +577,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     const assetFn = propResolveAssetUrl || resolveAssetUrl || (() => '');
     const mapBgUrl = assetFn(V4_ART_ASSETS.backgrounds.map);
     const worldBgUrl = assetFn(V4_ART_ASSETS.backgrounds.kunyuWorldMap);
-    const emperorAvatarUrl = assetFn(V4_ART_ASSETS.portraits.emperorYoung);
+    const emperorAvatarUrl = assetFn(emperorSprite(data));
 
     const requestedMapMode = navContext?.mapMode || screenFocus?.mapMode || null;
     const [bgFailed, setBgFailed] = React.useState(false);

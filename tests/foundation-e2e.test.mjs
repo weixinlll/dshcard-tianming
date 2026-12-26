@@ -304,10 +304,10 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
   assert.equal(registeredViews[0].presentation, 'stage');
   assert.equal(registeredViews[0].name, 'imperial-chronicle');
 
-  // Build actual .dshcard file and inspect ZIP contents including all 37 Song-Ming art & RGBA stage sprite plates
+  // Exercise the distributable archive, including portraits chosen by the scenario data.
   const outFile = resolve(here, '../dist/tianming-shanhe.dshcard');
   const buildInfo = await buildDshCard({ outputPath: outFile });
-  assert.ok(buildInfo.byteLength > 1500000 && buildInfo.byteLength < 18 * 1024 * 1024);
+  assert.ok(buildInfo.byteLength > 1500000 && buildInfo.byteLength <= 20_000_000);
   assert.ok(buildInfo.artCount >= 37, `Expected at least 37 art plates (incl. 10 RGBA sprites), got ${buildInfo.artCount}`);
 
   const zipBytes = await readFile(outFile);
@@ -326,6 +326,11 @@ test('Foundation E2E 4: .dshcard builder packages valid archive and client.js ex
     ...Object.values(V4_ART_ASSETS.backgrounds),
     ...Object.values(V4_ART_ASSETS.portraits),
     ...Object.values(V4_ART_ASSETS.sprites || {}),
+    ...[
+      'hai_rui', 'yansong', 'xia_yan', 'xujie', 'yudayou', 'jiajing', 'taozhongwen',
+      'fanghuanghou', 'shufei', 'chongzhen', 'yuan_chonghuan', 'xu_guangqi', 'wang_chengen',
+      'lubing', 'yanshifan', 'lishengliang', 'zhangjun', 'zhangsiwei', 'bi_ziyan', 'huzongxian',
+    ].map(key => 'sprite_' + key + '.webp'),
   ];
   assert.ok(allArtFiles.length >= 37, `Expected V4_ART_ASSETS to register >= 37 art files, got ${allArtFiles.length}`);
   for (const artFile of allArtFiles) {
