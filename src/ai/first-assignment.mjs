@@ -104,6 +104,9 @@ export function assignmentReply(assignment, question = '') {
       return title + '当初' + assignment.originalStatus + '，' + payment + '。' + evidence +
         '后来陛下批的是「' + assignment.finalRescript + '」' + extra;
     }
+    if (assignment.proposal && /不.{0,5}(加|拨|添|花钱|出银)|补议|另.{0,3}法|代价|自己担/.test(question)) {
+      return assignment.proposal.pledge;
+    }
     const followUp = /选|建议|倾向|取舍|主意|利弊|舍弃|哪条|哪一条/.test(question);
     return assignment.originalStatus + '，' + payment + '。' + evidence + (followUp ? ruling : problem);
   }

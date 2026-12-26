@@ -1,3 +1,4 @@
+import { requestAlternative } from './assignment-returns.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { generateAudienceResponse, generateCourtDebate, generateMorningCourtAudience } from './ports.mjs';
 import { morningAttendance } from './court-actions.mjs';
@@ -150,7 +151,9 @@ export async function summonPerson({ engine, workingState, kind, payload, gameId
   const subject = payload.subjectId ? people[payload.subjectId] : Object.values(people)[0];
   if (!subject?.id) throw new Error('传召之人已不在此处，请另择一人');
   if (text.length > 1600) throw new Error('召对问话请控制在 1600 字内');
+  const alternative = requestAlternative(workingState, subject.id, text, payload.petition);
   const reply = await generateAudienceResponse({
+    alternative,
     subjectKind,
     subjectId: subject.id,
     playerText: text,
@@ -192,8 +195,17 @@ export async function summonPerson({ engine, workingState, kind, payload, gameId
       lastTopic: text,
       rememberedQuote: text,
       lastReply: reply.reply,
+      ...(alternative && {
+        assignment: {
+          ...workingState.emperor.npcMemories[subject.id].assignment,
+          proposal: { label: alternative.option.label, pledge: alternative.pledge },
+        },
+      }),
     },
   ];
+  if (alternative) {
+    lineOps.push({ type: 'SUPPLEMENT_ASSIGNMENT_RETURN', memorialId: alternative.memorialId, option: alternative.option });
+  }
   const res = engine.executeOperations(workingState, lineOps, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
   if (!res.committed) throw new Error(res.receipts.find(r => r.reason)?.reason || '召对未能记入起居注');
   return {

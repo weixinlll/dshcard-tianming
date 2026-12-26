@@ -1,4 +1,4 @@
-// A return settles the original assignment once. Only the second option can spend new silver.
+// A return hearing settles the original assignment once. Only the second option can spend new silver.
 function fiscalChange(changes, reason) {
   return { type: 'APPLY_FISCAL_OUTCOME', ...changes, reason };
 }
@@ -85,6 +85,37 @@ function returnCase(state, id, track, half) {
       };
     }
   }
+}
+
+// The courtier can trade time, health or political support for a way to finish without new funds.
+export function requestAlternative(state, personId, question, focus) {
+  const task = state.emperor.npcMemories?.[personId]?.assignment;
+  if (task?.status !== '待验收') return null;
+  const memorialId = 'return_' + personId;
+  const related = focus?.id === memorialId || question.includes(task.title) || /复命|差事|另一个办法/.test(question);
+  if (!related || !/不.{0,5}(拨|加|添|出银|动银|花钱)|另.{0,4}(法|路)|省银|第三条|自己担|折中/.test(question)) return null;
+  const item = state.court.pendingMemorials.find(m => m.id === memorialId);
+  if (!item || item.options.some(opt => opt.id === 'personal')) return null;
+
+  const palace = changes => ({ type: 'APPLY_HAREM_TWIST', consortId: personId, ...changes });
+  const proposals = {
+    military: ['换班引水', '请两班军户轮流管水，免征民夫。田能浇上，只是守卒换防后又得下田。',
+      '准军户轮值引水，不得克扣换防口粮。', goodwill('yeoman', 5), goodwill('military_household', -4)],
+    fiscal: ['船户互保', '让三家船户合具保单，先放船再核号。一家报假，另两家也要停运受查。',
+      '准船户联名具保，按船号查账，缺单再停运。', fiscalChange({ corruptionDelta: -2 }, '船户互保'), goodwill('merchant', -3)],
+    integrity: ['乡老见证', '由乡老轮流见证，告状人隔帘对票。能避开衙役，里正却要失些脸面。',
+      '准乡老见证，隔帘对票，不准泄露姓名。', goodwill('yeoman', 5), goodwill('gentry', -3),
+      fiscalChange({ corruptionDelta: -1 }, '乡老见证')],
+    grace: ['亲自领乐', '宴上只用一支小乐班，由我领奏。乐工能轮休，排演的辛苦我来受。',
+      '准你亲自领奏小宴，原班乐工轮休。', palace({ healthDelta: -3, favorDelta: 4 }), goodwill('royal_clan', 2)],
+    wit: ['亲授补课', '误了课的几个人，我在点灯前亲自补教一刻。用我编的短札，只呈字帖。少歇一刻的是我。',
+      '准你亲授补课，只验字帖，不收家书。', palace({ healthDelta: -3, favorDelta: 6,
+        ...(state.harem.heirs?.length ? { heirTalentDelta: 2 } : {}) })],
+    clan: ['先查自家', '从我外家头一张单子查起。我愿当面叫他们退领，亲戚情面只好舍了。',
+      '准先查你家礼单，重领者照价退回。', goodwill('royal_clan', -3), fiscalChange({ corruptionDelta: -3 }, '外家退领')],
+  };
+  const [label, pledge, rescriptText, ...ops] = proposals[task.track];
+  return { memorialId, pledge, option: { id: 'personal', label, rescriptText, ops } };
 }
 
 export function assignmentReturnOps(state) {

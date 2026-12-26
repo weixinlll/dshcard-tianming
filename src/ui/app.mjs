@@ -607,7 +607,7 @@ export function createTianmingUi({
           return false;
         }
         lastFailedIntent.current = null;
-        if (sealLabel) triggerSeal(sealLabel);
+        if (sealLabel && !['END_MONTH', 'SLEEP_END_DAY'].includes(finalIntent.kind)) triggerSeal(sealLabel);
         if (finalIntent.kind === 'SELECT_SCENARIO') {
           setSessionKey(key => key + 1);
           setMemorialDrafts({});

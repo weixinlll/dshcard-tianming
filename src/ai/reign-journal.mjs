@@ -92,11 +92,14 @@ export function recordReignAction(before, result, kind, payload) {
     memorial?.ministerId || recruited?.ministerId || recruited?.consortId || null;
   const asked = (court && court.mode !== 'decree' && !approval) ||
     ['AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'INTERVIEW_CANDIDATE', 'CONVENE_COURT_DEBATE'].includes(kind);
+  const supplement = result.receipts?.find(receipt => receipt.op?.type === 'SUPPLEMENT_ASSIGNMENT_RETURN');
   const changes = publicChanges(before, after, monthEnd);
   let title = JOURNAL_TITLES[kind];
   let text = scene?.venueTitle || outcome?.headline || memorial?.title || counsel?.suggestion?.label || question || town?.name;
   let status = scene ? '已记入起居注' : asked ? '已听取 · 当时尚未下旨' : outcome?.outcomeTier || '已办理';
-  if (payload.retire) {
+  if (supplement) {
+    status = '已听取 · 原折添议「' + supplement.op.option.label + '」，仍待批红';
+  } else if (payload.retire) {
     title = '退朝';
     text = '本周朝会已散，奏折仍可在御案续批。';
   } else if (op?.type === 'SET_FRONTIER_ORDERS') {

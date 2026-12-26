@@ -162,7 +162,10 @@ export const AUDIENCE_SCREEN_STYLE = `
   gap: 8px;
   min-width: 0;
 }
+.tm07-speech-meta > div { flex-wrap: wrap; }
 .tm07-speech-meta {
+  flex-wrap: wrap;
+  gap: 6px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -185,6 +188,7 @@ export const AUDIENCE_SCREEN_STYLE = `
   align-items: center;
 }
 .tm07-ask-input {
+  min-width: 0;
   flex: 1;
   background: rgba(244, 234, 214, 0.14);
   border: 1px solid rgba(198, 162, 92, 0.65);

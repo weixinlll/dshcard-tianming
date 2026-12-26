@@ -86,6 +86,7 @@ export async function generateAudienceResponse({
   subjectId,
   playerText,
   petitionFocus,
+  alternative,
   perceivedView,
   gameId = 'local',
   agent,
@@ -116,12 +117,13 @@ export async function generateAudienceResponse({
 
   const petition = petitionContext(perceivedView, subject.id, petitionFocus);
   const assignment = perceivedView.emperorView?.npcMemories?.[subject.id]?.assignment;
-  const askingAssignment = assignment && (
+  const askingAssignment = assignment && (alternative ||
     petition?.title.includes(assignment.title) || playerText.includes(assignment.title) ||
-    /初任|首任|第一件差事|上次的请示|那道朱批|复命|验收|上次的差事|当初怎么批|如今办得如何/.test(playerText)
+    /初任|首任|第一件差事|上次的请示|那道朱批|复命|验收|那件差事|上次的差事|当初怎么批|如今办得如何|补议/.test(playerText)
   );
   const assignmentFacts = askingAssignment && assignment.report ? assignmentReply(assignment, playerText) : '';
-  const statement = assignmentFacts || (!askingAssignment && !petition && !isConsort && debtStatement(perceivedView, playerText));
+  const statement = alternative ? assignment.report.payment + '。' + (/凭据|作证|证据|验明/.test(playerText) ? assignment.report.evidence : '')
+    : assignmentFacts || (!askingAssignment && !petition && !isConsort && debtStatement(perceivedView, playerText));
   const suggestion = askingAssignment || petition ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
 
   if (typeof agent === 'function') {
@@ -147,7 +149,8 @@ export async function generateAudienceResponse({
         '先回答眼下的问话。若在追问前议，接续你本人的答话与承诺，说明缘由和可行的下一步，勿替皇帝作决定。',
         styleDirective,
         petition && '御案尚未批红。针对勾选的批法回答；未勾选则比较两条路。用日常能听懂的话讲清谁得益、谁担代价、怎样验明。不得代批、调钱或宣称已办。',
-        assignmentFacts && '下方核实的复命将由程序先原样呈上，你只补一句本人的打算或顾虑，回应追问。请勿重复人名、数字与案情。已经结案的事，照着最后的批示说后续，不得重新请款。',
+        alternative && '只提本人补议，说明具体做法和谁承担代价，别复述前案。原拨款已由账房说明。用两三句话，不报数，不得假装皇帝已经应允。',
+        assignmentFacts && !alternative && '下方核实的复命将由程序先原样呈上，你只补一句本人的打算或顾虑，回应追问。请勿重复人名、数字与案情。已经结案的事，照着最后的批示说后续，不得重新请款。',
         statement && !assignmentFacts && '户部已按真实账簿向天子报数，只补充你本人的意见，用短句说明接下来向谁核实、可能出什么差错。不复述数字，不再扣减。',
         '请直接以角色第一/第三人称古风奏对正文作答（不要输出 JSON 或 Markdown 代码块，严禁出现英文术语）。',
       ]
@@ -165,6 +168,7 @@ export async function generateAudienceResponse({
         prompt: JSON.stringify({
           scene: '暖阁独召',
           currentConcern: memoryHint || undefined,
+          本人补议: alternative?.pledge,
           已核实复命: assignmentFacts || undefined,
           report: !askingAssignment && !isConsort && fiscalTopic(playerText) ? fiscalAnswer(perceivedView, playerText) : undefined,
           digest,
@@ -177,7 +181,13 @@ export async function generateAudienceResponse({
         useConversation,
         aiConfig: cfg,
       });
-      const response = await writeScene(agent, callArgs, { scene: isConsort ? 'palace' : 'audience', config: cfg, timeout: Math.min(lengthSpec.timeoutMs, 24000) });
+      const scene = isConsort ? 'palace' : 'audience';
+      // The assignment already supplies the character's evidence, motive and constrained offer.
+      const auto = (!cfg.writingMode || cfg.writingMode === 'auto') && !cfg.writingChoices?.[scene] && !cfg.writingScores?.[scene];
+      const response = await writeScene(agent, callArgs, {
+        scene, config: cfg, strategy: assignmentFacts && auto ? 'character' : undefined,
+        timeout: Math.min(lengthSpec.timeoutMs, 24000),
+      });
       const legacy = tryExtractLegacyJson(response?.text);
       if (typeof legacy?.reply === 'string' && legacy.reply.trim()) {
         acceptAgent?.(response);
@@ -205,6 +215,9 @@ export async function generateAudienceResponse({
     }
   }
 
+  if (alternative) {
+    return { speaker: subject.name, reply: statement + alternative.pledge, emotion: '请命', suggestion: null };
+  }
   if (askingAssignment) {
     return { speaker: subject.name, reply: assignmentReply(assignment, playerText), emotion: '郑重', suggestion };
   }

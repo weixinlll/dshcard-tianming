@@ -516,6 +516,26 @@ export const CourtBureaucracyModule = Object.freeze({
       },
     },
 
+    SUPPLEMENT_ASSIGNMENT_RETURN: {
+      allowedRoles: [ACTOR_ROLES.SYSTEM],
+      validate(state, op) {
+        const item = state.court.pendingMemorials.find(m => m.id === op.memorialId);
+        if (item?.category !== 'assignment_return' || item.options.some(o => o.id === 'personal')) {
+          return { ok: false, reason: '复命折已批或已有补议' };
+        }
+        if (op.option?.id !== 'personal' || !op.option.ops?.every(o => SAFE_EMERGENT_OPTION_OPS.has(o.type))) {
+          return { ok: false, reason: '补议条款无效' };
+        }
+        return { ok: true };
+      },
+      apply(state, op) {
+        const court = structuredClone(state.court);
+        const item = court.pendingMemorials.find(m => m.id === op.memorialId);
+        item.options.push(structuredClone(op.option));
+        return { slicePatches: { court }, summary: '御案添议 · ' + op.option.label, events: [] };
+      },
+    },
+
     INJECT_EMERGENT_MEMORIAL: {
       allowedRoles: [ACTOR_ROLES.SYSTEM, ACTOR_ROLES.SCENARIO],
       validate(state, op) {

@@ -1,4 +1,4 @@
-import { audienceForSubject, createPlayerIntent } from '../contracts.mjs';
+import { audienceForSubject, createPlayerIntent, V4_SCREENS } from '../contracts.mjs';
 
 export function createStageAudienceScreen({
   PALACE_WAR_CSS,
@@ -52,6 +52,9 @@ export function createStageAudienceScreen({
     const latestLine = lines.at(-1)?.dialogueRole === 'question' ? null : lines.at(-1);
     const question = lines.at(-2)?.dialogueRole === 'question' ? lines.at(-2).text : '';
     const assignment = data.emperorView?.npcMemories?.[activeSubject?.id]?.assignment;
+    const reviewing = focus?.returnDesk && activeSubject?.id === focus.subjectId;
+    const returnItem = assignment?.status === '待验收' && data.courtView.pendingMemorials.find(m => m.id === 'return_' + activeSubject.id);
+    const additional = returnItem && returnItem.options.find(item => item.id === 'personal');
     const taskQuestion = {
       待裁: '还在候旨。若银子不够，先办哪一项？',
       待验收: '复命时，你带了什么凭据？两条路你更倾向哪一条？',
@@ -62,7 +65,7 @@ export function createStageAudienceScreen({
       : subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
       : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
       : '此事若交给你，几时可有回音？谁会从中阻挠？';
-    const latestCounsel = latestLine?.suggestion && Array.isArray(latestLine.suggestion.ops) ? latestLine.suggestion : null;
+    const latestCounsel = !reviewing && latestLine?.suggestion && Array.isArray(latestLine.suggestion.ops) ? latestLine.suggestion : null;
 
     const cal = data?.calendar || { eraName: '崇祯', eraYear: 1, season: '冬' };
     const roleLabel = activeSubject?.officeTitle || activeSubject?.title || '廷臣';
@@ -313,18 +316,14 @@ export function createStageAudienceScreen({
                     '亮出厂卫密揭'
                   )
                 : null,
-              typeof props.onOpenAiDispatch === 'function'
-                ? h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm07-drawer-tab',
-                      style: { padding: '2px 9px' },
-                      onClick: () => props.onOpenAiDispatch(),
-                    },
-                    'AI设置'
-                  )
-                : null,
+              returnItem && !additional && h('button', {
+                type: 'button', className: 'tm07-drawer-tab', disabled: busy,
+                onClick: () => askQuestion(assignment.title + '还有别的办法吗？若朕不再拨银，谁来担这份代价？'),
+              }, '追问 · 不加银'),
+              returnItem && !reviewing && h('button', {
+                type: 'button', className: 'tm07-drawer-tab active', disabled: busy,
+                onClick: () => props.onNavigate(V4_SCREENS.MEMORIAL_DESK, { memorialId: returnItem.id, optionId: additional?.id }),
+              }, '阅复命折'),
               h(
                 'button',
                 {
@@ -342,7 +341,10 @@ export function createStageAudienceScreen({
           ),
           h('div', { className: 'tm07-speech-line' },
             latestLine && h('div', { style: { color: '#f4d189', fontSize: '14px' } },
-              latestLine.adopted ? '此议已办 · 可查纪事' : latestCounsel ? '臣下建议 · 确认施行后才生效' : '召对记入起居注 · 尚未颁旨'),
+              additional ? '原折已添「' + additional.label + '」 · 批红才生效'
+                : reviewing ? '听取本人意见 · 回阅原折后批红'
+                : latestLine.adopted ? '此议已办 · 可查纪事'
+                : latestCounsel ? '臣下建议 · 确认施行后才生效' : '本次只问话，已记入起居注'),
             question && h('div', { style: { color: '#dec393', fontSize: '13px' } }, '朕问 · ' + question),
             latestLine ? latestLine.text : openingLine),
           h(

@@ -141,7 +141,7 @@ export function createMemorialDeskScreen({
           options.length > 0 && h(React.Fragment, null,
             h('div', { className: 'tm02-ai-head' },
               h('h2', { className: 'tm02-mem-title' }, first ? '初任请示' : personal ? '复命验收' : '择一批复'),
-              h('small', null, '先看利弊，批红后生效')),
+              h('small', null, personal && !first && options.length === 2 ? '可问本人，另寻省银的办法' : '先看利弊，批红后生效')),
             h('div', { className: 'tm02-opt-list' }, options.map((opt, i) =>
               h('button', { key: opt.id, type: 'button', 'aria-pressed': selected?.id === opt.id,
                 className: 'tm02-opt-card' + (selected?.id === opt.id ? ' active' : ''), disabled: busy,
@@ -149,7 +149,8 @@ export function createMemorialDeskScreen({
                   sound('brush', props.playSfx);
                   setFocus({ memorialId: current.id, optionId: opt.id });
                 } },
-                h('span', { className: 'tm02-opt-card-title' }, '方案' + '一二三四'[i] + '　' + opt.label),
+                h('span', { className: 'tm02-opt-card-title' },
+                  opt.id === 'personal' && personal ? (subject?.name || '本人') + '补议　' + opt.label : '方案' + '一二三四'[i] + '　' + opt.label),
                 h('span', { className: 'tm02-opt-card-sub' }, opt.effect),
                 opt.blocked && h('strong', null, opt.blocked)))),
             selected && h('div', { className: 'tm02-rescript', 'aria-live': 'polite' },

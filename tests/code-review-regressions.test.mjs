@@ -949,7 +949,16 @@ test('半额取舍跟随面询本人，批复才从对应银库扣款', async ()
     const memorialId = 'return_' + id;
     const report = state.court.pendingMemorials.find(item => item.id === memorialId);
     assert.ok(report.excerpt.includes(task.report.evidence));
-    const optionId = selection === 'exam' ? 'close' : 'extend';
+    if (selection === 'exam') {
+      const ask = { subjectKind: 'minister', subjectId: id, text: task.title + '若不再拨银，你还有什么办法？' };
+      await step('AUDIENCE_SPEAK', ask);
+      assert.match(state.chronicle.journal.at(-1).status, /原折添议/);
+      await step('AUDIENCE_SPEAK', ask);
+      const options = state.court.pendingMemorials.find(item => item.id === memorialId).options;
+      assert.deepEqual(options.map(item => item.id), ['close', 'extend', 'personal']);
+      assert.equal(state.fiscal[fund], before);
+    }
+    const optionId = selection === 'exam' ? 'personal' : 'extend';
     await step('RESOLVE_MEMORIAL_OPTION', { memorialId, optionId });
     const extra = selection === 'exam' ? 0 : 5000;
     assert.equal(state.fiscal[fund], before - extra);
