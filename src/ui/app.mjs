@@ -865,7 +865,7 @@ export function createTianmingUi({
           : null,
 
       journalIndex !== null && h(ReignBook, {
-        data, initialIndex: journalIndex, onClose: () => setJournalIndex(null), onNavigate: handleNavigate,
+        data, selection: journalIndex, select: setJournalIndex, onClose: () => setJournalIndex(null), onNavigate: handleNavigate,
       }),
 
       review && h(OrderReview, { request: review, onFinish: approved => {

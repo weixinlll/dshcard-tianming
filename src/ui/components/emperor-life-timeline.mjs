@@ -181,10 +181,9 @@ export function createReignBook(React, Modal) {
         Array.from({ length: count }, (_, i) => h('p', { key: i },
           '第 ' + (i + 1) + ' 笔　' + (item.changes?.join(' · ') || item.status || item.title)))));
   }
-  return function ReignBook({ data, initialIndex, onClose, onNavigate }) {
+  return function ReignBook({ data, selection, select, onClose, onNavigate }) {
     const weeks = React.useMemo(() => reignWeeks(data), [data]);
-    const [selection, select] = React.useState(weeks[initialIndex]?.key);
-    const page = weeks.find(week => week.key === selection) || weeks[0];
+    const page = weeks.find(week => week.key === selection) || weeks[selection] || weeks[0];
     const visit = item => {
       onClose();
       onNavigate(item.screen || V4_SCREENS.STAGE_AUDIENCE, item.focus);
