@@ -70,7 +70,7 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
       type: 'RECORD_DECREE_OUTCOME',
       outcome: {
         kind: 'memorial',
-        decreeText: option?.label || mem.title,
+        decreeText: decision ? option.label.split(' · ')[0] : option.label || mem.title,
         outcomeTier: mem.urgency === 'urgent' ? '雷霆乾断' : '御笔朱批',
         headline: `已批红${mem.title}`,
         narrative: payload.rescriptText || option?.rescriptText || '知道了，着依议办理，钦此。',
@@ -79,14 +79,14 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
           speaker: decision.name,
           title: decision.assignment.report ? '复命结案' : '初任回奏',
           line: decision.assignment.report
-            ? '领旨。' + decision.assignment.finalRescript
+            ? decision.assignment.acknowledgement
             : assignmentReply(decision.assignment) + (decision.assignment.returnDue ? '下月我带凭据来复命。' : ''),
         } : {
           speaker: mem.authorName || '通政司',
           title: '呈奏堂官',
           line: '臣奉朱批星夜遵办，敢不竭力图报圣恩！',
         },
-        source: mem.source || 'emergent',
+        source: decision ? 'assignment' : mem.source || 'emergent',
       },
       appendToLog: false,
     };

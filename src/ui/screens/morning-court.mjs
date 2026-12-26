@@ -599,7 +599,7 @@ export function createCourtDebateScreen({
                             },
                           },
                           h('strong', null, '展开户部算珠账册与红梅国策树 →'),
-                          h('small', null, '细调田赋盐税、查看暗账，并在梅花枝头点亮/AI续枝国策')
+                          h('small', null, '调度收支、查账，推行或自拟国策')
                         )
                       ),
 
@@ -924,7 +924,7 @@ export function createCourtDebateScreen({
                                 },
                               },
                               h('strong', null, '🏮 今日免朝 · 径入后宫寻欢'),
-                              h('small', null, '直奔坤宁宫翻牌侍寝与 AI 互动，大幅舒压')
+                              h('small', null, '翻牌、问安或夜话，听听各宫的心事')
                             ),
                             h(
                               'button',

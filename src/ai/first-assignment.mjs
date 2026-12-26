@@ -1,3 +1,4 @@
+import { returnAcknowledgement } from './assignment-returns.mjs';
 import { personalMemorial, memorialSubjectId } from '../kernel/order-terms.mjs';
 
 const ASSIGNMENTS = {
@@ -142,7 +143,7 @@ export function assignmentDecision(state, memorial, choice, rescript) {
     const verdict = option?.label || '另批';
     const assignment = {
       ...previous, status: '已结案', verdict, finalRescript: rescript.slice(0, 160),
-      extraSpent: spent, closedTurn: state.meta.turn,
+      extraSpent: spent, closedTurn: state.meta.turn, acknowledgement: returnAcknowledgement(previous, choice),
     };
     return {
       type: 'UPDATE_NPC_MEMORY', personId, assignment, name: person.name, trustDelta: choice === 'extend' ? 3 : 1,

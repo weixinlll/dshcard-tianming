@@ -1,4 +1,4 @@
-// A return hearing settles the original assignment once. Only the second option can spend new silver.
+// Only the explicit extension can spend new silver. Other costs belong to the selected order.
 function fiscalChange(changes, reason) {
   return { type: 'APPLY_FISCAL_OUTCOME', ...changes, reason };
 }
@@ -85,6 +85,22 @@ function returnCase(state, id, track, half) {
       };
     }
   }
+}
+
+// What the witness says on receipt of the final ruling, kept for the next audience.
+export function returnAcknowledgement(task, choice) {
+  if (choice === 'personal') return task.proposal.pledge;
+  if (choice === 'custom') return '我记下这道手谕，照陛下亲批的意思办。';
+  const extending = choice === 'extend';
+  const lines = {
+    military: extending ? '我去画一条绕开营门的水线，工钱按点名册给。' : '界桩就钉在渠口。换防的人今日能回家了。',
+    fiscal: extending ? '我从领脚钱的押记查起。查明前，请先把船夫和仓吏的供词分开。' : '船走，单留。我在两份副单的骑缝处盖印，谁也改不得。',
+    integrity: extending ? '票根由我亲手送去邻县，交接只记户号。' : '告状人的姓名我已遮好。明早还票，叫他们分开来取。',
+    grace: extending ? '这一回，我让两班领舞当面交牌，代役钱也当面结。' : '我这就去撤曲单，叫今晚当值的早些回去。',
+    wit: extending ? '我把日课排在交班以后。第一堂就请她们写自己的名字。' : '那我就只把字帖留下。她们再也不用怕旁人读到家里的事了。',
+    clan: extending ? '第一张就查我外家的领条，我亲自陪着查。' : '东西交回去时，我要他们当着库吏的面，在收条上画押。',
+  };
+  return lines[task.track];
 }
 
 // The courtier can trade time, health or political support for a way to finish without new funds.

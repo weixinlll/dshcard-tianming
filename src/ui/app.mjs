@@ -732,7 +732,7 @@ export function createTianmingUi({
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      !isSetupPhase && data
+      !isSetupPhase && data && !activeGazetteModal && !activeOutcomeModal
         ? h(PlayGuide, {
             key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,
@@ -835,13 +835,13 @@ export function createTianmingUi({
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '14px', lineHeight: 1.8 } },
               activeOutcomeModal.narrative ? h('p', { style: { margin: 0, whiteSpace: 'pre-line' } }, activeOutcomeModal.narrative) : null,
-              activeOutcomeModal.effectsSummary
+              activeOutcomeModal.effectsSummary && activeOutcomeModal.source !== 'assignment'
                 ? h('div', { className: 'tm-rescript-quote', style: { margin: 0 } }, activeOutcomeModal.effectsSummary)
                 : null,
               activeOutcomeModal.changes?.length > 0
-            ? h('div', { style: { color: '#174e40', fontWeight: 700 } }, '实记变动　' + activeOutcomeModal.changes.join(' · '))
-            : null,
-          activeOutcomeModal.courtReaction
+                ? h('div', { style: { color: '#174e40', fontWeight: 700 } }, '实记变动　' + activeOutcomeModal.changes.join(' · '))
+                : null,
+              activeOutcomeModal.courtReaction
                 ? h(
                     'div',
                     { className: 'tm-whisper-slip', style: { margin: 0 } },

@@ -11,6 +11,7 @@ export function publicChanges(before, after, monthly) {
     delta('太仓', before.fiscal.treasuryTrue, after.fiscal.treasuryTrue, ' 两');
     delta('京仓', before.fiscal.granaryTrue, after.fiscal.granaryTrue, ' 石');
     delta('积欠', before.fiscal.arrearsSilver, after.fiscal.arrearsSilver, ' 两');
+    delta('贪腐', before.fiscal.corruptionIndex, after.fiscal.corruptionIndex);
   }
   delta('内帑', before.fiscal.innerTreasury, after.fiscal.innerTreasury, ' 两');
   delta('核账覆盖', Math.round(before.espionage.auditCoverage * 100), Math.round(after.espionage.auditCoverage * 100), ' 个百分点');
