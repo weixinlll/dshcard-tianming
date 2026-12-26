@@ -1,6 +1,9 @@
+import { computeCliodynamicsPsi } from '../../kernel/population-pressure.mjs';
 import { budgetInputs, farmMigration } from '../../kernel/monthly-budget.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
+
+export { computeCliodynamicsPsi };
 
 const STRATUM_ZH_MAP = Object.freeze({
   gentry: '士绅',
@@ -29,26 +32,6 @@ export function computeStrataClout(groups, alpha) {
     normalized[id] = total > 0 ? Number((w / total).toFixed(4)) : 0;
   }
   return normalized;
-}
-
-export function computeCliodynamicsPsi(state, clioCfg) {
-  const groups = state.strata.groups;
-  const totalPop = Object.values(groups).reduce((s, g) => s + g.population, 0) || 1;
-  const vagrantRatio = (groups.vagrant?.population ?? 0) / totalPop;
-
-  const annualRevenueApprox = Math.max(1, (groups.yeoman?.population ?? 1) * 280);
-  const eliteSqueezeRatio = (state.harem.annualClanStipendLoad || 0) / annualRevenueApprox;
-  const fiscalDistressRatio = (state.fiscal.arrearsSilver || 0) / annualRevenueApprox;
-  const stateCapacity = (100 - state.fiscal.corruptionIndex + state.emperor.prestige) / 2;
-
-  const w = clioCfg.psiWeights;
-  const rawPsi =
-    w.vagrantMassImmiseration * vagrantRatio +
-    w.eliteAndClanSqueeze * eliteSqueezeRatio +
-    w.fiscalDistress * fiscalDistressRatio -
-    w.stateCapacityRelief * stateCapacity;
-
-  return clamp100(Math.round(rawPsi));
 }
 
 export const StrataCliodynamicsModule = Object.freeze({

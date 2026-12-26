@@ -3,6 +3,7 @@ import { buildReignPack, REIGN_BOOKS, applyReignStats, retireOfficial } from './
 import { enactReignOrder } from './reign-calendar.mjs';
 import { REIGN_PROFILES } from '../data/scenarios/reign-profiles.mjs';
 import { SCENARIO_CHONGZHEN_1627, CUSTOM_DYNASTY_LEXICON, MING_FRAMEWORK } from '../data/index.mjs';
+import { computeCliodynamicsPsi } from './population-pressure.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
 import { SeededRng } from './rng.mjs';
 
@@ -661,6 +662,7 @@ export function buildScenarioWorldState(input = null) {
     world.chronicle.entries[0].highlights[0].payload.summary = profile.opening;
     world.chronicle.audienceLines[0].text = profile.opening;
     world.campaign = { index: 0, reform: REIGN_BOOKS[pack.id].initial.reform ?? 0, decisions: [], exchanges: [] };
+    world.strata.psi = computeCliodynamicsPsi(world);
     return world;
   }
   return createHistoricalScenarioState(SCENARIO_CHONGZHEN_1627, {

@@ -1,6 +1,7 @@
 import { REIGN_PROFILES } from '../data/scenarios/reign-profiles.mjs';
 import { SHAOXING } from '../data/scenarios/shaoxing.mjs';
 import { WANLI } from '../data/scenarios/wanli.mjs';
+import { computeCliodynamicsPsi } from './population-pressure.mjs';
 import { clamp100 } from './invariants.mjs';
 
 export const REIGN_BOOKS = { [SHAOXING.id]: SHAOXING, [WANLI.id]: WANLI };
@@ -115,6 +116,7 @@ export function applyReignStats(state, next) {
   const main = state.military.garrisons.liaodong;
   state.fiscal.treasuryTrue += (next.funds - reignStats(state).funds) * 10000;
   state.strata.groups.yeoman.satisfaction = next.hearts;
+  state.strata.psi = computeCliodynamicsPsi(state);
   main.morale = next.force ?? next.defense;
   if (next.grain != null) main.supplyDays = next.grain;
   if (next.reform != null) state.campaign.reform = next.reform;

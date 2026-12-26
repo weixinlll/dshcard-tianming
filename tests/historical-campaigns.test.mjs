@@ -38,6 +38,7 @@ test('绍兴可先调军再听奏，军粮与兵部共用，退朝后批旨不�
   for (let i = 0; i < 2; i++) state = await play(state, 'SLEEP_END_DAY');
   state = await seal(state, 'hold');
   state = await play(state, 'END_MONTH');
+  assert.ok(state.strata.psi > 25, '前军运粮顺利也不能抹去其余民户的困境');
   const petition = project(state).courtView.pendingMemorials.find(item => item.templateId === 'return_relay');
   assert.equal(petition.authorId, 'song_1140.liuqi');
   const balance = state.fiscal.treasuryTrue;
