@@ -95,6 +95,10 @@ export function createStageBridge({ React, renderFullChronicle }) {
       text: l.text,
       emotion: l.emotion || undefined,
     }));
+    if (mode === 'native_stage_audience' && props.progress?.kind === 'reply') {
+      const live = props.progress.lines.find(line => line.speaker === targetMinister?.name && line.text);
+      if (live) lines.push({ id: 'live-' + targetMinister.id, speaker: live.speaker, text: live.text });
+    }
     if (mode === 'overlay_chronicle') {
       return {
         hudNames: data.stageView?.castNames || [],
@@ -185,7 +189,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
           null,
           `${cal.dynastyName || '大明'} · ${cal.eraName || '崇祯'}${formatEraYearLabel(cal.eraYear)}·${formatLunarMonth(cal.month)}（${dayPhaseShort}）`
         ),
-        h('span', null, `${formatSilverWan(data.fiscalView?.treasuryReported)} · 民心 ${morale}`),
+        h('span', null, `${formatSilverWan(data.fiscalView?.treasuryReported)} · 民心 ${morale} · 精力 ${data.emperorView.energy} · 每问 1 点`),
         h(
           'select',
           {

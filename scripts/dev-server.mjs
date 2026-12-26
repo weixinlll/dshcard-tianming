@@ -825,7 +825,7 @@ export async function startDevServer({
         return;
       }
 
-      if (req.method === 'GET' && ['/src/data/writing-cases.mjs', '/src/kernel/order-terms.mjs', '/src/kernel/monthly-budget.mjs'].includes(url.pathname)) {
+      if (req.method === 'GET' && ['/src/data/writing-cases.mjs', '/src/kernel/order-terms.mjs', '/src/kernel/action-cost.mjs', '/src/kernel/monthly-budget.mjs'].includes(url.pathname)) {
         const code = await readFile(resolve(projectRoot, url.pathname.slice(1)), 'utf8');
         res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
         res.end(code);

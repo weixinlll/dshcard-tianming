@@ -1,3 +1,4 @@
+import { replyProgress } from './reply-progress.mjs';
 import { createTianmingEngine } from './create-engine.mjs';
 import { dispatchPlayerIntent, INTENT_KINDS } from '../ai/intent-router.mjs';
 import { interpretFreeformEdictOffline, normalizeDshAgentId } from '../ai/ports.mjs';
@@ -232,7 +233,8 @@ export function createGameModeController({
       return formatForegroundSummary(data);
     },
 
-    async advance({ gameId, state, input, signal, agent, acceptAgent, modelText }) {
+    async advance({ gameId, state, input, signal, agent, acceptAgent, modelText, publishProgress }) {
+      const progressFor = replyProgress(publishProgress, signal);
       if (signal?.aborted) {
         throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
       }
@@ -309,7 +311,7 @@ export function createGameModeController({
             );
             const system = String(callArgs?.system || '');
             const prompt = String(callArgs?.prompt || '');
-            const onText = typeof callArgs?.onText === 'function' ? callArgs.onText : undefined;
+            const onText = progressFor(callArgs);
 
             const explicitSel = normalizeHostSelection(callArgs?.selection);
             const convSel = normalizeHostSelection(callArgs?.conversation?.selection);
@@ -382,6 +384,7 @@ export function createGameModeController({
                     system,
                     prompt,
                     signal,
+                    ...(onText ? { onText } : {}),
                     ...(Number.isFinite(callArgs?.temperature)
                       ? { temperature: callArgs.temperature }
                       : {}),

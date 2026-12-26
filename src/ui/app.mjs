@@ -1,3 +1,4 @@
+import { createReplyTray, replyDestination, useReplyDesk } from './components/reply-tray.mjs';
 import { actionEnergyCost, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
 import { personalMemorial } from '../kernel/order-terms.mjs';
 import { createReignBook } from './components/emperor-life-timeline.mjs';
@@ -293,6 +294,7 @@ export function createTianmingUi({
   const OrderReview = createOrderReview(React, ImperialScrollModal);
   const AiSettings = createAiSettings(React, ImperialScrollModal);
   const HistoricalCouncil = createHistoricalCouncil(React);
+  const ReplyTray = createReplyTray(React);
   const PlayGuide = createPlayGuide(React, ImperialScrollModal, audioEngine);
   const { AtmosphereFxStyles, JadeSealStampFx } = atmosphereFx;
   const DayPhaseTintOverlay = atmosphereFx?.DayPhaseTintOverlay || null;
@@ -301,7 +303,7 @@ export function createTianmingUi({
     const {
       gameId = 'local',
       data,
-      busy = false,
+      busy: hostBusy = false,
       paused = false,
       error = null,
       resume,
@@ -344,6 +346,12 @@ export function createTianmingUi({
     const [localError, setLocalError] = React.useState('');
     const [dismissedHostError, setDismissedHostError] = React.useState('');
     const [pendingKind, setPendingKind] = React.useState('');
+    const desk = useReplyDesk(React, {
+      gameId, revision: props.revision, busy: hostBusy, data, paused, error, reportError: setLocalError,
+      submit: (intent, opts) => sendIntent(intent, opts, true),
+    });
+    const waiting = Boolean(pendingKind && desk.request.current);
+    const busy = (hostBusy || Boolean(pendingKind)) && !desk.away;
     const [actionEcho, setActionEcho] = React.useState('');
     const [audioMuted, setAudioMuted] = React.useState(() => Boolean(audioEngine?.isMuted?.()));
     const [sealFx, setSealFx] = React.useState({ key: 0, text: '御览之宝' });
@@ -425,6 +433,7 @@ export function createTianmingUi({
 
       if (currentId && currentId !== prevId) {
         lastActiveSceneIdRef.current = currentId;
+        if (desk.request.current?.away || desk.unread) return;
         if (WORKSPACES[V4_SCREENS.AI_THEATER]) {
           setActiveScreen(V4_SCREENS.AI_THEATER);
         }
@@ -442,7 +451,7 @@ export function createTianmingUi({
       const oid = outcome.id || `${data.meta?.turn || 0}:${outcome.headline || ''}:${outcome.narrative || ''}`;
       if (oid && oid !== lastOutcomeIdRef.current) {
         lastOutcomeIdRef.current = oid;
-        if (expectOutcomeRef.current) {
+        if (expectOutcomeRef.current && !desk.request.current?.away) {
           expectOutcomeRef.current = false;
           const entry = data.chronicleView?.journal?.at(-1);
           setActiveOutcomeModal({ ...outcome, changes: entry?.changes });
@@ -496,6 +505,7 @@ export function createTianmingUi({
     }, [courtOpen, activeScreen, data?.emperorView?.activeScene]);
 
     const handleNavigate = (nextScreen, focus = null) => {
+      if (desk.request.current) desk.leave();
       if (nextScreen === V4_SCREENS.COURT_DEBATE && !courtOpen) {
         flashEcho('本周已退朝，安寝至下周再议。');
         return;
@@ -515,7 +525,7 @@ export function createTianmingUi({
         setActiveScreen(resolvedScreen);
         return;
       }
-      if (resolvedScreen === V4_SCREENS.STAGE_AUDIENCE && focus?.subjectKind !== 'consort' && typeof onEnterNativeStage === 'function') {
+      if (resolvedScreen === V4_SCREENS.STAGE_AUDIENCE && focus?.subjectKind !== 'consort' && !waiting && !desk.unread && typeof onEnterNativeStage === 'function') {
         onEnterNativeStage(focus);
         return;
       }
@@ -555,13 +565,37 @@ export function createTianmingUi({
       palace: [V4_SCREENS.HAREM_JADE, '阅玉牒'],
     };
 
-    const sendIntent = async (intent, opts = {}) => {
+    const readReply = () => {
+      const route = desk.unread;
+      if (!route) return;
+      desk.markUnread(null);
+      setSelection(route.selection || null);
+      setShowCouncil(route.council);
+      if (route.kind === 'HAREM_CHAMBER_INTIMATE' && !data.emperorView.activeScene) {
+        setActiveOutcomeModal(data.latestDecreeOutcome);
+      }
+      const theater = ['START_AFTER_COURT_SCENE', 'SCENE_INTERACT', 'HAREM_CHAMBER_INTIMATE'].includes(route.kind);
+      handleNavigate(theater && data.emperorView.activeScene ? V4_SCREENS.AI_THEATER : route.screen,
+        { ...route.focus, replyRevision: route.revision });
+    };
+
+    const sendIntent = async (intent, opts = {}, alreadyConfirmed = false) => {
+      if (desk.request.current?.away) {
+        desk.queue(intent, opts, setReview);
+        return false;
+      }
       if (busy || inFlight.current) return false;
+      if (data?.emperorView?.activeScene && ['HAREM_CHAMBER_INTIMATE', 'START_AFTER_COURT_SCENE', 'SKIP_COURT_INDULGE', 'END_MONTH', 'SLEEP_END_DAY'].includes(intent.kind)) {
+        setLocalError('请先回到正在进行的对话，点「起驾回宫」收尾。');
+        desk.markUnread(null);
+        handleNavigate(V4_SCREENS.AI_THEATER);
+        return false;
+      }
       if (actionEnergyCost(intent) > availableEnergy(data?.emperorView)) {
         setLocalError(EXHAUSTED_HINT);
         return false;
       }
-      const details = orderConfirmation(intent, data);
+      const details = !alreadyConfirmed && orderConfirmation(intent, data);
       inFlight.current = true;
       if (details) {
         const confirmed = await new Promise(resolve => setReview({ details, resolve }));
@@ -570,6 +604,8 @@ export function createTianmingUi({
           return false;
         }
       }
+      const route = replyDestination(intent, activeScreen, navFocus, selection);
+      if (route) desk.begin({ ...route, gameId, revision: props.revision, turn: data.meta.turn });
       setPendingKind(intent.kind);
       const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'CONSULT_CAMPAIGN'].includes(intent.kind) ||
         (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
@@ -619,11 +655,13 @@ export function createTianmingUi({
 
       try {
         const res = await advance({ ...finalIntent, checkpoint: true });
+        const away = desk.finish(res !== false);
         if (res === false) {
           expectGazetteRef.current = expectOutcomeRef.current = expectDreamRef.current = false;
           return false;
         }
         lastFailedIntent.current = null;
+        if (away) return false;
         if (sealLabel && !['END_MONTH', 'SLEEP_END_DAY'].includes(finalIntent.kind)) triggerSeal(sealLabel);
         if (finalIntent.kind === 'SELECT_SCENARIO') {
           setSessionKey(key => key + 1);
@@ -646,6 +684,7 @@ export function createTianmingUi({
         }
         return res;
       } catch (err) {
+        desk.finish(false);
         expectGazetteRef.current = false;
         expectOutcomeRef.current = false;
         expectDreamRef.current = false;
@@ -666,6 +705,7 @@ export function createTianmingUi({
     const currentDayPhase = data?.emperorView?.dayPhase || 'morning_court';
 
     const sharedScreenProps = {
+      key: navFocus?.replyRevision,
       data,
       busy,
       onOpenSelection: setSelection,
@@ -765,6 +805,16 @@ export function createTianmingUi({
 
       selection && data?.shortlists && h(SelectionCeremony, {
         ...sharedScreenProps, selection, error: displayError, onClose: () => setSelection(null),
+      }),
+
+      !review && !isSetupPhase && h(ReplyTray, {
+        desk, progress: props.progress, pending: waiting, onRead: readReply,
+        onLeave: () => {
+          expectOutcomeRef.current = false;
+          setSelection(null);
+          setShowCouncil(false);
+          handleNavigate(V4_SCREENS.AFTER_COURT);
+        },
       }),
 
       // Heavy Jade Seal Stamp FX Overlay

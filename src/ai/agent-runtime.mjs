@@ -224,6 +224,7 @@ export function buildPersonaCallArgs({
   const args = {
     id: normalizeDshAgentId(`persona.${safePersonId}`, 'persona'),
     track: 'writer',
+    speaker: personName,
     system,
     prompt,
   };

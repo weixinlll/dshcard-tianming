@@ -23,6 +23,7 @@ export const UI_BUNDLE_ORDER = [
   'src/kernel/monthly-budget.mjs',
   'src/kernel/order-terms.mjs',
   'src/ui/components/confirm-order.mjs',
+  'src/ui/components/reply-tray.mjs',
   'src/ui/components/first-week.mjs',
   'src/ui/components/play-guide.mjs',
   'src/ui/components/ai-settings.mjs',

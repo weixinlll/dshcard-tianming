@@ -1,7 +1,7 @@
 import { V4_SCREENS } from '../contracts.mjs';
 
 const LESSONS = [
-  ['先做选择', '这是一局长期经营，不需要一次学会全部功能', '你现在在第 1 周。先问一位大臣，弄清一件事，再决定是否用印。下面的按钮会带你去正确的页面。任何花钱、调兵、发国书的动作都会先显示代价，确认后才执行。', V4_SCREENS.COURT_DEBATE, '开始第一问'],
+  ['先做选择', '这是一局长期经营，不需要一次学会全部功能', '每周精力有限。问一次、批一折、下一令或赴一处，各花 1 点。看资料、退朝和结束对话都免费。等回话时点「先办别的」，可继续查阅或安排一道政令。', V4_SCREENS.COURT_DEBATE, '开始第一问'],
   ['听完再决定', '问话只会得到建议，不会自动扣钱', '在早朝点「问一位」，输入「如今哪一处最缺粮？若要救急，先往哪里送？」。听完看回答下方的可办事项，只有点「用印」并确认，政令才会落地。', V4_SCREENS.COURT_DEBATE, '去问大臣'],
   ['批折看回执', '真正改变国库的是批红', '回到理政后点「御案批折」。先看原奏、票拟、花费和受益人。点「批红」会出现确认框，确认后才能扣款。点「返回」只换页面，不会倒退时间。', V4_SCREENS.MEMORIAL_DESK, '去看第一道折子'],
   ['退朝与安寝', '退朝结束本周朝会，安寝推进到下一周', '点「退朝回宫」后，本周不能再次上朝。回宫仍能批折、查账、召见、调兵和外交。点「安寝」推进一周，每月四周，第四周安寝后出现月报。', V4_SCREENS.AFTER_COURT, '去看本周要务'],
@@ -59,14 +59,14 @@ export function createProgressPanel(React) {
   return function ProgressPanel({ busy, GameControls, revision, pendingKind, onExit, onSetup }) {
     const [open, setOpen] = React.useState(false);
     const [seconds, setSeconds] = React.useState(0);
+    React.useEffect(() => setOpen(false), [revision]);
     React.useEffect(() => {
-      setOpen(false);
       setSeconds(0);
-      if (!busy) return;
+      if (!busy || !open) return;
       const start = Date.now();
       const timer = setInterval(() => setSeconds(Math.floor((Date.now() - start) / 1000)), 1000);
       return () => clearInterval(timer);
-    }, [busy, revision]);
+    }, [busy, open]);
     const actions = {
       CONSULT_CAMPAIGN: '等候奏报', CONSULT_FRONTIER: '等候回话', SPEAK_IN_MORNING_COURT: '百官正在奏对',
       AUDIENCE_SPEAK: '等候回话', END_MONTH: '核算本月收支与军情', SLEEP_END_DAY: '推进时日',
@@ -74,7 +74,7 @@ export function createProgressPanel(React) {
     };
     return h(React.Fragment, null,
       h('button', { type: 'button', 'aria-expanded': open, onClick: () => setOpen(!open) }, '进度与回退'),
-      (open || (busy && seconds >= 1)) && h('aside', { className: 'tm-session-tools', 'aria-label': '游戏进度' },
+      open && h('aside', { className: 'tm-session-tools', 'aria-label': '游戏进度' },
         h('strong', null, busy ? (actions[pendingKind] || '正在处理') + ' · ' + seconds + ' 秒' : '游戏进度'),
         !busy && h('p', null, '返回页面保留决定。回退会还原上一步的时间、政令与对话。'),
         typeof GameControls === 'function' ? h(GameControls) : h('p', null, '请使用酒馆的停止与回退控件。'),

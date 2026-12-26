@@ -224,7 +224,7 @@ export function apply(ctx) {
 
   const runHostTask =
     typeof tavern.runTask === 'function'
-      ? ({ gameId, selection, system, prompt, signal, temperature } = {}) => {
+      ? ({ gameId, selection, system, prompt, signal, temperature, onText } = {}) => {
           const safeGameId = cleanId(gameId);
           if (!safeGameId) return Promise.resolve(null);
           return tavern.runTask({
@@ -233,6 +233,7 @@ export function apply(ctx) {
             system,
             prompt,
             signal,
+            ...(onText ? { onText } : {}),
             ...(Number.isFinite(temperature) ? { temperature } : {}),
           });
         }
