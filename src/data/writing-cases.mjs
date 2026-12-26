@@ -24,6 +24,8 @@ export const FOLLOW_UP_CASES = {
 
 export const PALACE_RESCRIPT_CASE = "周皇后入宫后第一次请办宫学夜读，拟从内帑拨银一万两，皇帝已经朱批「暂缓动帑」。她原本是想让宫人自己读家书，守住私情。如今暖阁召见，皇帝问「上回拨给你的一万两，花在哪儿了？」请只演周皇后，既要顾及天子颜面又要为宫人想办法，不得擅用私银。";
 
+export const FOLLOW_UP_STRATEGIES = Object.freeze({ frontier: 'character' });
+
 export const DEFAULT_SCENE_STRATEGIES = Object.freeze({
   "theater": "direct",
   "audience": "direct",

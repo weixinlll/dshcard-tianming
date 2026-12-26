@@ -1,4 +1,4 @@
-import { DEFAULT_SCENE_STRATEGIES } from '../data/writing-cases.mjs';
+import { DEFAULT_SCENE_STRATEGIES, FOLLOW_UP_STRATEGIES } from '../data/writing-cases.mjs';
 import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from './agent-runtime.mjs';
 
 export const STRATEGIES = ['direct', 'character', 'ensemble', 'actor'];
@@ -15,7 +15,7 @@ const DIRECTION = {
   dream: '从本周起居中取一个物件，以梦中变形串起伏笔，醒来仍有现实可追。',
 };
 
-export function chosenStrategy(config, scene) {
+export function chosenStrategy(config, scene, followUp = false) {
   if (STRATEGIES.includes(config?.writingMode)) return config.writingMode;
   const choice = config?.writingChoices?.[scene];
   if (STRATEGIES.includes(choice)) return choice;
@@ -24,12 +24,13 @@ export function chosenStrategy(config, scene) {
     const tested = STRATEGIES.filter(key => scores[key]?.count > 0);
     if (tested.length) return tested.sort((a, b) => scores[b].mean - scores[a].mean)[0];
   }
+  if (followUp && FOLLOW_UP_STRATEGIES[scene]) return FOLLOW_UP_STRATEGIES[scene];
   return DEFAULT_SCENE_STRATEGIES[scene] || 'character';
 }
 
 // The adviser has no conversation, no world-changing commands and no access to the full save.
-export async function writeScene(agent, request, { scene, config, strategy, timeout, trial = false }) {
-  const mode = strategy || chosenStrategy(config, scene);
+export async function writeScene(agent, request, { scene, config, strategy, timeout, trial = false, followUp = false }) {
+  const mode = strategy || chosenStrategy(config, scene, followUp);
   const started = Date.now();
   let note = '';
   if (mode === 'ensemble' || mode === 'actor') {

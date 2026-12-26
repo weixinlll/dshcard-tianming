@@ -74,7 +74,10 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
       }),
     });
     try {
-      const response = await writeScene(agent, args, { scene: person.scene, config: cfg, timeout: 35000 });
+      const response = await writeScene(agent, args, {
+        scene: person.scene, config: cfg, timeout: 35000,
+        followUp: Boolean(history.length || memory?.lastReply),
+      });
       const { reply, suggestion } = parseProposal(cleanPureProseText(response?.text, 500), person.options);
       if (reply.length >= 8 && !/^[{[]/.test(reply)) {
         acceptAgent?.(response);

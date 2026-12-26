@@ -1,5 +1,5 @@
 import { createPlayerIntent } from '../contracts.mjs';
-import { WRITING_CASES, FOLLOW_UP_CASES, PALACE_RESCRIPT_CASE, DEFAULT_SCENE_STRATEGIES } from '../../data/writing-cases.mjs';
+import { WRITING_CASES, FOLLOW_UP_CASES, PALACE_RESCRIPT_CASE, DEFAULT_SCENE_STRATEGIES, FOLLOW_UP_STRATEGIES } from '../../data/writing-cases.mjs';
 import { WRITING_SAMPLES } from './writing-samples.mjs';
 
 const MODE_LABELS = { direct: '酒馆直写', character: '角色扮演', ensemble: '场记协作', actor: '人物决策' };
@@ -61,7 +61,8 @@ export function createWritingLab(React) {
     }, [key, live, round]);
     const selected = draft.writingChoices[scene];
     const ranked = Object.keys(MODE_LABELS).filter(k => scores?.[k]?.count && Number.isFinite(scores[k].mean));
-    const best = ranked.sort((a, b) => scores[b].mean - scores[a].mean)[0] || DEFAULT_SCENE_STRATEGIES[scene];
+    const defaultMode = round === 'follow' && FOLLOW_UP_STRATEGIES[scene] || DEFAULT_SCENE_STRATEGIES[scene];
+    const best = ranked.sort((a, b) => scores[b].mean - scores[a].mean)[0] || defaultMode;
     const choose = mode => {
       setShown(key);
       setDraft(prev => ({
