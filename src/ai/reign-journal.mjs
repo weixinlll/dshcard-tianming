@@ -52,6 +52,7 @@ export function publicChanges(before, after, monthly) {
 }
 
 const JOURNAL_TITLES = {
+  CONSULT_CAMPAIGN: '御前奏对', SEAL_CAMPAIGN_ORDER: '御前用印',
   AUDIENCE_SPEAK: '暖阁召对', CONSULT_FRONTIER: '召见问策', INTERVIEW_CANDIDATE: '御前面询',
   CONVENE_COURT_DEBATE: '百官廷议', SPEAK_IN_MORNING_COURT: '早朝问策', MORNING_COURT_ACTION: '当廷裁决',
   RESOLVE_MEMORIAL_OPTION: '御笔朱批', SLEEP_END_DAY: '安寝', END_MONTH: '月终结算',
@@ -84,9 +85,11 @@ export function recordReignAction(before, result, kind, payload) {
   const option = memorial?.options?.find(item => item.id === payload.optionId);
   const scene = ['START_AFTER_COURT_SCENE', 'SCENE_INTERACT'].includes(kind) && after.emperor.activeScene;
   if (scene && kind === 'SCENE_INTERACT' && scene.turnCount === before.emperor.activeScene?.turnCount) return result;
-  const question = scene?.lastPlayerInput || payload.customTopic || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
+  const decree = kind === 'SEAL_CAMPAIGN_ORDER' && after.campaign.decisions.at(-1);
+  const exchange = kind === 'CONSULT_CAMPAIGN' && after.campaign.exchanges.at(-1);
+  const question = exchange?.question || decree?.rescript || scene?.lastPlayerInput || payload.customTopic || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
     payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
-  const replies = scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
+  const replies = exchange ? [{ speaker: exchange.name, text: exchange.reply }] : scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
   const officialId = op?.targetMinisterId || op?.ministerId;
   const subjectId = (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
@@ -99,7 +102,14 @@ export function recordReignAction(before, result, kind, payload) {
   let title = JOURNAL_TITLES[kind];
   let text = scene?.venueTitle || outcome?.headline || memorial?.title || counsel?.suggestion?.label || question || town?.name;
   let status = scene ? '已记入起居注' : asked ? '已听取 · 当时尚未下旨' : outcome?.outcomeTier || '已办理';
-  if (officialId && before.court.ministers[officialId]) {
+  if (decree) {
+    title = decree.label;
+    text = decree.result;
+    changes.unshift(decree.effect);
+  } else if (exchange) {
+    text = exchange.name + ' · ' + exchange.reply;
+    status = '已听取 · 尚未用印';
+  } else if (officialId && before.court.ministers[officialId]) {
     const labels = {
       DISPATCH_JINYIWEI_INVESTIGATION: '缇骑暗查', CONFISCATE_ILLICIT_ESTATE: '抄没私庄',
       APPOINT_OFFICE: '授官', BLACKMAIL_MINISTER: '留中示警', PUNISH_MINISTER: '问责',

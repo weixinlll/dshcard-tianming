@@ -74,12 +74,12 @@ export function createHistoricalCouncil(React) {
     const [selection, setSelection] = React.useState('');
     const [reading, setReading] = React.useState(false);
     const person = chapter.actors.find(item => item.id === speaker) || chapter.actors[0];
-    const turn = meta.turn;
+    const turn = chapter.serial;
     const selected = chapter.choices.find(item => item.id === selection && !item.blocked);
     const last = chapter.decisions.at(-1);
     const exchange = chapter.exchanges.findLast(item => item.turn === turn && item.person === person?.id);
-    const archive = reading || !!chapter.ending;
-    const figure = archive ? chapter.portrait : person.id;
+    const archive = reading || !chapter.due;
+    const figure = archive || !person ? chapter.portrait : person.id;
     const art = name => resolveAssetUrl(name);
     const seat = meta.scenarioId === 'song_1140' ? 'bg_03_court_palace.jpg' : 'bg_20_wenhua_study.jpg';
 
@@ -110,10 +110,13 @@ export function createHistoricalCouncil(React) {
 
     function log() {
       const entries = chapter.decisions.slice().reverse();
-      if (!chapter.ending) entries.unshift({ turn, title: chapter.topic, date: chapter.date });
+      if (chapter.due) entries.unshift({ turn, title: chapter.topic, date: chapter.date });
       return h('section', { className: 'hc-log' },
-        h('h1', null, chapter.ending?.[0] || '御录 · ' + chapter.title),
-        chapter.ending && h('p', null, chapter.ending[1]),
+        h('h1', null, '御录 · ' + chapter.title),
+        !chapter.due && h('p', { className: 'hc-prior' }, '下次呈奏 · ' + chapter.topic),
+        chapter.policy && h('p', null, '本季施行 · ' + chapter.policy),
+        chapter.lastReport && h('p', null, '月末复命 · ' + chapter.lastReport),
+        chapter.appraisal && h('p', null, '史官初评 · ' + chapter.appraisal.join('　')),
         entries.map((entry, index) => {
           const rows = chapter.exchanges.filter(item => item.turn === entry.turn);
           return h('details', { key: entry.turn, open: index === 0 },
@@ -126,16 +129,17 @@ export function createHistoricalCouncil(React) {
             entry.result && h('p', { className: 'hc-prior' }, entry.result),
             entry.effect && h('small', null, [entry.effect, entry.note].filter(Boolean).join(' · ')));
         }),
-        h('button', { type: 'button', className: 'hc-seal', onClick: chapter.ending ? onOpenSetup : () => setReading(false) },
-          chapter.ending ? '再择朝局' : '回到御前'));
+        h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: chapter.due ? () => setReading(false) : props.onCloseCouncil },
+          chapter.due ? '回到御前' : '继续理政'));
     }
 
     function deliberation() {
       return h(React.Fragment, null,
-        h('small', null, chapter.date + ' · 第 ' + turn + ' 议 / 共 ' + chapter.total + ' 议'),
+        h('small', null, chapter.date + ' · ' + chapter.closes + ' 月底前可批，逾期留中'),
         h('h1', null, chapter.topic),
         last && h('p', { className: 'hc-prior' }, '前旨回报 · ' + last.result),
         h('p', null, chapter.brief),
+        person && h(React.Fragment, null,
         h('nav', { className: 'hc-tabs', 'aria-label': '听取奏报' },
           chapter.actors.map(item => h('button', { key: item.id, type: 'button', disabled: busy,
             'aria-pressed': item.id === person.id, onClick: () => setSpeaker(item.id) }, item.name)),
@@ -147,7 +151,7 @@ export function createHistoricalCouncil(React) {
           h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy,
             'aria-label': '御问', placeholder: '依你看，朕该如何定夺？谁要为此付代价？',
             onChange: e => setQuestions({ ...questions, [person.id]: e.target.value }) }),
-          h('button', { type: 'submit', disabled: busy }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name)),
+          h('button', { type: 'submit', disabled: busy }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
         h('h3', null, '御前裁决'),
         h('div', { className: 'hc-options' }, chapter.choices.map(item => {
           return h('button', { type: 'button', key: item.id, disabled: busy || (!!item.blocked && !item.askPerson),
@@ -179,16 +183,17 @@ export function createHistoricalCouncil(React) {
             h('span', { key: stat.name }, stat.name, h('b', null, stat.value), stat.unit)))),
         h('div', { className: 'hc-layout' },
           h('aside', { className: 'hc-person' },
-            h('img', { src: art('sprite_' + figure + '.webp'), alt: archive ? emperorView.name : person.name }),
-            h('h2', null, archive ? emperorView.name : person.name),
-            h('small', null, archive ? '御前纪事' : person.title)),
+            h('img', { src: art('sprite_' + figure + '.webp'), alt: archive || !person ? emperorView.name : person.name }),
+            h('h2', null, archive || !person ? emperorView.name : person.name),
+            h('small', null, archive || !person ? '御前纪事' : person.title)),
           h('article', { className: 'hc-paper', style: {
             backgroundImage: 'linear-gradient(#f7ecd0cc,#ebd9b8d9),url("' + art('bg_24_chronicle_xuan_folio.jpg') + '")',
           } }, archive ? log() : deliberation())))),
-      h('nav', { className: 'tm-guide-bar', 'aria-label': '御前篇操作' },
+      h('nav', { className: 'tm-guide-bar', 'aria-label': '御前急奏操作' },
         h('strong', null, chapter.title),
-        h('span', null, chapter.ending ? '本篇已完，可展开各条御录查阅。' : '点名问策，选一条批法，用印后进入下一议。'),
-        !chapter.ending && h('button', { type: 'button', onClick: () => setReading(!reading) }, reading ? '回到御前' : '查御录'),
+        h('span', null, chapter.due ? '用印后仍是本周，可先查账、调粮再来。' : '御旨已存档，安寝或月结后查看新奏。'),
+        h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: props.onCloseCouncil }, '返回理政'),
+        chapter.due && h('button', { type: 'button', onClick: () => setReading(!reading) }, reading ? '回到御前' : '查御录'),
         h('button', { type: 'button', onClick: onOpenAiDispatch }, '对话设置'),
         h('button', { type: 'button', onClick: props.onToggleAudio }, props.audioMuted ? '开声音' : '静音'),
         h(Progress, { busy, GameControls: props.GameControls, revision: props.revision, pendingKind: props.pendingKind,

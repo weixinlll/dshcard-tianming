@@ -2,9 +2,7 @@ import { createDispatchCouncil } from '../components/dispatch-council.mjs';
 import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
 import { WMP_getProceduralMapCanvas } from '../map-engine/parchment-renderer.mjs';
 import {
-  WAR_V4_FRONTIER_PROJ,
-  WAR_V4_GARRISON_PINS,
-  WAR_TOWNS,
+  warLayout,
   WAR_V4_computeGarrisonCombat,
   WAR_V4_extractOverseasRegions,
  } from './palace-war-chronicle-data.mjs';
@@ -30,6 +28,9 @@ export function createFrontierWarScreen({
     const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
     const garrisons = Object.values(mil.garrisons || {});
+    const { towns, pins, mode, projection } = warLayout(data.meta.scenarioId, garrisons);
+    const song = mode === 'song_1140';
+    const mapTitle = song ? '江淮防务 · 京西与两淮' : mode === 'ming_1582' ? '北疆军图 · 蓟镇、宣大与辽东' : '九边全图 · 三大战区共辖九镇';
     const polities = Object.values(dip.polities || {});
 
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
@@ -113,7 +114,7 @@ export function createFrontierWarScreen({
     const focusGarrisonCamera = garrisonId => {
       setChosenPost(null);
       setSelectedGarrisonId(garrisonId);
-      const pin = WAR_V4_GARRISON_PINS[garrisonId];
+      const pin = pins[garrisonId];
       if (!pin) return;
       const rect = warViewportRef.current?.getBoundingClientRect?.();
       const w = rect?.width || 1280;
@@ -204,7 +205,7 @@ export function createFrontierWarScreen({
     React.useEffect(() => {
       const el = frontierCanvasRef.current;
       if (!el || typeof document === 'undefined') return;
-      const atlas = WMP_getProceduralMapCanvas('frontier', 1600, 900);
+      const atlas = WMP_getProceduralMapCanvas(mode, 1600, 900);
       if (el.width !== 1600 || el.height !== 900) {
         el.width = 1600;
         el.height = 900;
@@ -214,7 +215,7 @@ export function createFrontierWarScreen({
         ctx.clearRect(0, 0, 1600, 900);
         ctx.drawImage(atlas.canvas, 0, 0, 1600, 900);
       }
-    }, []);
+    }, [mode]);
 
     const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
     const seaOpen = dip.seaBanPolicy === 'licensed_trade';
@@ -389,7 +390,7 @@ export function createFrontierWarScreen({
       {
         ref: warViewportRef,
         className: 'tm09-root tm-scene-stage' + (isPanning ? ' panning' : ''),
-        'aria-label': '兵部战事 · 九边全图',
+        'aria-label': mapTitle,
         onPointerDown: handleWarPointerDown,
         onPointerMove: handleWarPointerMove,
         onPointerUp: finishWarDrag,
@@ -446,7 +447,7 @@ export function createFrontierWarScreen({
               h('radialGradient', { id: 'tm09-aura-jade' }, h('stop', { offset: '0%', stopColor: '#2A7260', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#2A7260', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#2A7260', stopOpacity: '0' }))
             ),
             garrisons.map(g => {
-              const pin = WAR_V4_GARRISON_PINS[g.id];
+              const pin = pins[g.id];
               if (!pin) return null;
               const critical = g.arrearsMonths >= 3 || g.morale < 50;
               const low = !critical && g.supplyDays < 35;
@@ -466,10 +467,9 @@ export function createFrontierWarScreen({
               );
             }),
             (() => {
-              const c0 = WAR_V4_FRONTIER_PROJ.project(116.4, 34.8);
-              const c1 = WAR_V4_FRONTIER_PROJ.project(116.6, 37.5);
-              const c2 = WAR_V4_FRONTIER_PROJ.project(117.2, 39.1);
-              const c3 = WAR_V4_FRONTIER_PROJ.project(116.4, 39.92);
+              const route = song ? [[120.16, 30.25], [119.4, 32.2], [115.82, 32.9], [113.99, 33.59]]
+                : [[116.4, 34.8], [116.6, 37.5], [117.2, 39.1], [116.4, 39.92]];
+              const [c0, c1, c2, c3] = route.map(point => projection.project(...point));
               const canalPath = `M ${c0[0].toFixed(2)} ${c0[1].toFixed(2)} L ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} L ${c3[0].toFixed(2)} ${c3[1].toFixed(2)}`;
               return h(
                 'g',
@@ -489,9 +489,9 @@ export function createFrontierWarScreen({
               activeGarrison &&
               activeGarrison.morale < 65;
             if (!showLiaodongIncursion) return null;
-            const pFrom = WAR_V4_FRONTIER_PROJ.project(125.6, 42.9);
-            const pCtrl = WAR_V4_FRONTIER_PROJ.project(123.6, 43.3);
-            const pTo = WAR_V4_FRONTIER_PROJ.project(121.8, 41.5);
+            const pFrom = song ? projection.project(114.3, 34.8) : projection.project(125.6, 42.9);
+            const pCtrl = song ? projection.project(113.8, 34.6) : projection.project(123.6, 43.3);
+            const pTo = song ? projection.project(114, 33.6) : projection.project(121.8, 41.5);
             return h(
               'svg',
               {
@@ -513,10 +513,10 @@ export function createFrontierWarScreen({
 
           h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
             style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
-            WAR_TOWNS.map(t => h('g', { key: t.name, stroke: '#71351e' },
+            towns.map(t => h('g', { key: t.name, stroke: '#71351e' },
               h('line', { x1: t.x, y1: t.y, x2: t.left, y2: t.top, strokeWidth: 0.13 }),
               h('circle', { cx: t.x, cy: t.y, r: 0.38, strokeWidth: 0.12, fill: '#fae6ab' })))),
-          WAR_TOWNS.map(town => {
+          towns.map(town => {
             const g = mil.garrisons[town.id];
             if (!g) return null;
             const active = selected?.id === g.id && town.post === (chosenPost || g.front.posts[0]);
@@ -548,7 +548,7 @@ export function createFrontierWarScreen({
         ? h(
             'div',
             { className: 'tm09-header-plaque', 'data-war-no-drag': 'true' },
-            h('div', { className: 'tm09-header-title' }, '九边全图 · 三大战区共辖九镇'),
+            h('div', { className: 'tm09-header-title' }, mapTitle),
             h(
               'div',
               { className: 'tm09-header-sub' },
@@ -566,7 +566,7 @@ export function createFrontierWarScreen({
             { className: 'tm09-zone-bar', role: 'tablist', 'aria-label': '战区快速切换', 'data-war-no-drag': 'true' },
             h('span', { className: 'tm09-zone-prefix' }, '战区'),
             garrisons.map(g => {
-              const pin = WAR_V4_GARRISON_PINS[g.id];
+              const pin = pins[g.id];
               const isSel = selected && selected.id === g.id;
               const isCritical = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
               return h(
@@ -652,7 +652,7 @@ export function createFrontierWarScreen({
                 'div',
                 { className: 'tm09-intel-portrait' },
                 generalPortraitUrl
-                  ? h('img', { src: generalPortraitUrl, alt: WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵' })
+                  ? h('img', { src: generalPortraitUrl, alt: pins[selected.id]?.commanderTitle || '边镇总兵' })
                   : null
               ),
               h(

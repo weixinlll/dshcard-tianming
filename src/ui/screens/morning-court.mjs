@@ -170,7 +170,7 @@ export function createCourtDebateScreen({
         minister: pillarCabinet,
         officeTitle: pillarCabinet?.officeTitle || '内阁首辅',
         stance: '主和缓征',
-        text: '减免三饷 · 严核勋田，先安民心以固国本。',
+        text: data.chapter ? '缓征灾田，给流民留一条归乡的路。' : '减免三饷 · 严核勋田，先安民心以固国本。',
         ruling: {
           id: 'default_r0',
           label: '轻徭宽农 · 重申考成整饬百司',
@@ -182,10 +182,10 @@ export function createCourtDebateScreen({
         minister: pillarWar,
         officeTitle: pillarWar?.officeTitle || '兵部尚书',
         stance: '主战加饷',
-        text: '急拨军饷 · 稳固边关战事，切莫坐失宁锦战机。',
+        text: '前线尚有粮 ' + data.militaryView.garrisons.liaodong.supplyDays + ' 日，请早定接济之策。',
         ruling: {
           id: 'default_r1',
-          label: '星夜拨粮驰援辽东宁锦镇',
+          label: '星夜拨粮驰援' + data.militaryView.garrisons.liaodong.name,
           ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }],
         },
       },
@@ -448,6 +448,10 @@ export function createCourtDebateScreen({
                 h(
                   'div',
                   { className: 'tm04-scroll-subbar-right' },
+                  data.chapter?.due && h('button', {
+                    type: 'button', className: 'tm04-mini-gold-btn alert', disabled: busy,
+                    title: data.chapter.topic, onClick: props.onOpenCouncil,
+                  }, '御前急奏 · ' + data.chapter.title),
                   pendingMemorials.length > 0
                     ? h(
                         'button',
@@ -639,7 +643,7 @@ export function createCourtDebateScreen({
                             disabled: busy,
                             onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }] }), { sfx: 'drum', sealText: '星夜援辽' }),
                           },
-                          h('strong', null, '星夜调粮驰援辽东前线'),
+                          h('strong', null, '星夜调粮驰援' + data.militaryView.garrisons.liaodong.name),
                           h('small', null, '拨粮 25 万石，下月抵镇后增加军粮和士气')
                         ),
                         h(

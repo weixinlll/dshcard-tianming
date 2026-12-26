@@ -21,7 +21,7 @@ export const SECTORS = {
 };
 
 export function frontStatus(state, id) {
-  const sector = SECTORS[id];
+  const sector = state.military.garrisons[id]?.sector || SECTORS[id];
   const g = state.military.garrisons[id];
   const opponent = state.diplomacy?.polities?.[sector?.polityId];
   const allyMonths = id === 'liaodong' ? state.diplomacy?.worldNodes?.joseon?.pactMonths || 0 : 0;

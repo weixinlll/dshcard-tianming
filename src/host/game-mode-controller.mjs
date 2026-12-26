@@ -68,18 +68,10 @@ export function formatForegroundSummary(data) {
   if (data.meta?.turnPhase === 'setup') {
     return [
       '【天命宝典 · 奉天承运】',
-      '请选择绍兴、万历两部御前篇，或从崇祯朝与自定王朝开始一生。',
+      '选绍兴、万历、崇祯或自定王朝，临朝听政，逐月治国。',
     ].join('\n\n');
   }
 
-  if (data.chapter) {
-    const { chapter, emperorView, calendar } = data;
-    const last = chapter.decisions.at(-1);
-    return [calendar.dynastyName + ' · ' + calendar.eraName + calendar.eraYear + '年' + chapter.date + ' · ' + emperorView.name,
-      chapter.topic, chapter.brief, chapter.ending?.join(' · '),
-      last && '前旨「' + last.label + '」' + last.result,
-      chapter.stats.map(s => s.name + s.value + s.unit).join(' ｜ ')].filter(Boolean).join('\n');
-  }
   const cal = data.calendar || {};
   const empView = data.emperorView || null;
   const emp = empView || data.emperor || {};
@@ -102,6 +94,13 @@ export function formatForegroundSummary(data) {
       (empView?.dailyBrief?.weather ? `${empView.dailyBrief.weather}，` : '') +
       (empView?.dailyBrief?.servantWhisper || '紫禁檐角宫灯微晃，龙涎香袅袅萦绕梁间，朝野暗流与深宫心绪皆在今朝一念。')
   );
+
+  if (data.chapter) {
+    const { chapter } = data;
+    parts.push((chapter.due ? '御前急奏 · ' : '下次呈奏 · ') + chapter.topic);
+    const last = chapter.decisions.at(-1);
+    if (last) parts.push('前旨「' + last.label + '」' + last.result);
+  }
 
   // 2. Active AI Drama Theater or Latest Decree / Chamber Echo (Tavern-grade prose!)
   const activeScene = empView?.activeScene || null;
@@ -497,7 +496,7 @@ export function createGameModeController({
    * and by projected snapshot in DSH RPC handler).
    */
   function previewFreeformOnState(state, text) {
-    if (state.campaign) return { ops: [], receipts: [] };
+    if (state.campaign && !state.court) return { ops: [], receipts: [] };
     const perceived = engine.project(state);
     const ops = interpretFreeformEdictOffline(text, perceived);
     const { receipts } = engine.previewOperations(state, ops);

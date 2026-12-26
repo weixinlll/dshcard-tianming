@@ -27,7 +27,7 @@ function commandBrief(view, id) {
     : '本月已调兵，须等军报再作打算。';
   return {
     options, suggestion, scene: 'frontier',
-    id: 'front.' + id, name: front.name, title: front.title,
+    id: 'front.' + id, personaId: front.personaId, name: front.name, title: front.title,
     role: front.voice + '全镇各堡共用兵粮，月耗粮五日；敌压达75且未休兵，月末不守城有折兵风险。你只管' + g.name + '，不得替别镇许诺。问到旧战，先核实战损。军令尚待天子亲自颁下。',
     status, fallback: '臣' + front.name + '奏，' + status + '。' + advice,
   };
@@ -104,7 +104,7 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
   if (agent) {
     const memory = view.emperorView.npcMemories?.[person.id];
     const args = buildPersonaCallArgs({
-      personId: person.id, personName: person.name, roleTitle: person.title, chapter: person.title + ' · 御前问答',
+      personId: person.personaId || person.id, personName: person.name, roleTitle: person.title, chapter: person.title + ' · 御前问答',
       aiConfig: cfg, useConversation, hostStoryPrefix,
       system: person.role + '只以本人身份用中文直答七十至一百二十字。用今天读得懂的短句，先回应原问，再说该做什么、会损失什么。以当前回报为准，勿编造已执行的命令。' + proposalInstruction(person.options),
       prompt: JSON.stringify({

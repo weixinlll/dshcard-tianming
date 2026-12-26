@@ -46,6 +46,33 @@ export const WAR_V4_GARRISON_PINS = Object.freeze({
   },
 });
 
+const REIGN_POSTS = {
+  song_1140: {
+    郾城: [113.99, 33.59, 43, 32], 颍昌: [113.85, 34.03, 53, 22], 襄阳: [112.14, 32.04, 39, 68],
+    楚州: [119.14, 33.5, 79, 30], 扬州: [119.42, 32.39, 83, 55], 镇江: [119.45, 32.2, 76, 72],
+    顺昌: [115.82, 32.9, 54, 52], 庐州: [117.28, 31.86, 60, 73], 濠州: [117.55, 32.88, 68, 41],
+  },
+  ming_1582: {
+    蓟州: [117.4, 40.05, 57, 68], 山海关: [119.75, 40, 68, 67], 喜峰口: [118.3, 40.4, 60, 35],
+    宣府: [115.04, 40.61, 50, 29], 大同: [113.3, 40.08, 40, 40], 山西: [112.73, 39.07, 42, 67],
+    辽阳: [123.17, 41.27, 83, 51], 广宁: [121.8, 41.6, 71, 29], 开原: [124, 42.55, 83, 22],
+  },
+};
+
+export function warLayout(scenario, garrisons) {
+  const coordinates = REIGN_POSTS[scenario];
+  if (!coordinates) return { towns: WAR_TOWNS, pins: WAR_V4_GARRISON_PINS, mode: 'frontier', projection: WAR_V4_FRONTIER_PROJ };
+  const projection = WMP_createProjection(scenario, 100, 100);
+  const pins = {};
+  const towns = garrisons.flatMap(g => g.front.posts.map((post, index) => {
+    const [lon, lat, left, top] = coordinates[post];
+    const [x, y] = projection.project(lon, lat);
+    if (index === 0) pins[g.id] = { x, y, short: g.name, commanderTitle: g.front.title };
+    return { name: post, id: g.id, post, x, y, left, top };
+  }));
+  return { towns, pins, mode: scenario, projection };
+}
+
 export const CHRONICLE_V4_STRATA_PEAKS = Object.freeze([
   { id: 'gentry', label: '士绅', baseX: 26 },
   { id: 'yeoman', label: '自耕农', baseX: 66 },

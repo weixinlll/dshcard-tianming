@@ -1,3 +1,4 @@
+import { resumeReign } from './state-factory.mjs';
 import { campaignView } from './historical-campaigns.mjs';
 import { budgetInputs } from './monthly-budget.mjs';
 import { reformPrices } from './reform-catalog.mjs';
@@ -547,7 +548,7 @@ function projectHaremView(state) {
 }
 
 export function projectPlayerView(state, balanceConfig, { latestOnly = false } = {}) {
-  if (state.campaign) return campaignView(state);
+  state = resumeReign(state);
   const fiscalCfg = balanceConfig.fiscal;
   const whisperThreshold = balanceConfig.court?.secretWhisperAuditThreshold ?? 0.38;
   const seed = state.meta.seed;
@@ -573,9 +574,9 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       personaId: m.personaId || m.id || id,
       name: m.name,
       officeId: m.officeId || null,
-      officeTitle: m.officeId ? officeTitleMap[m.officeId] || m.officeId : (m.reserveTitle || '闲住勋戚'),
+      officeTitle: m.postTitle && m.officeId === m.originalOffice ? m.postTitle : m.officeId ? officeTitleMap[m.officeId] || m.officeId : (m.reserveTitle || '闲住勋戚'),
       factionId: m.factionId,
-      factionName: factionNameMap[m.factionId] || m.factionId,
+      factionName: state.court.factions[m.factionId]?.name || factionNameMap[m.factionId] || m.factionId,
       clanId: m.clanId || null,
       governance: m.governance,
       prestige: m.prestige,
@@ -792,6 +793,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
 
   return Object.freeze({
     meta: { ...state.meta },
+    ...(state.campaign && { chapter: campaignView(state) }),
     calendar: { ...state.calendar },
     emperor: structuredClone(state.emperor),
     emperorView: projectEmperorView(state),

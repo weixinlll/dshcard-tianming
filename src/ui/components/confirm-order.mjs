@@ -7,7 +7,7 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   if (kind === 'SEAL_CAMPAIGN_ORDER' && data.chapter) {
     const item = data.chapter.choices.find(option => option.id === payload.choice);
     if (item) return [item.label, [item.effect, item.note, payload.rescript && '朱批「' + payload.rescript + '」',
-      '用印后结束本议。'].filter(Boolean).join('。'), '确认颁诏'];
+      '用印后本议生效，仍可继续本周理政。'].filter(Boolean).join('。'), '确认颁诏'];
   }
   if (kind === 'SELECT_SCENARIO' && data.meta.turnPhase !== 'setup') {
     return ['另开新局', '当前朝代的进度将被新朝代替。要保留本局，请先返回并在酒馆中存档。', '确认开新局'];
@@ -15,7 +15,7 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   if ((kind === 'SET_DAY_PHASE' && emperor.courtOpen && ['after_court', 'midday_rest', 'palace_night'].includes(payload.phase)) ||
       (kind === 'ADVANCE_SHICHEN' && emperor.dayPhase === 'morning_court')) {
     const pending = data.courtView.pendingMemorials.length;
-    return ['今日退朝', '本周不能再入奉天殿。' + (pending ? '尚有 ' + pending + ' 份奏折，可回宫在御案续批。' : '') +
+    return ['今日退朝', '本周朝会就此结束。' + (pending ? '尚有 ' + pending + ' 份奏折，可回宫在御案续批。' : '') +
       '仍可在暖阁召见大臣。安寝到下周再上朝。', '确认退朝'];
   }
   if (kind === 'START_AFTER_COURT_SCENE' && emperor.courtOpen && payload.venueId !== 'morning_toilette') {
@@ -36,8 +36,13 @@ export function orderConfirmation({ kind, payload = {} }, data) {
     return ['委托' + official + '代批', (payload.handlePendingNow === false ? '' : '即刻代批 ' + count + ' 折。初任和复命折由你亲批。') +
       (payload.permanent === false ? '仅代行此次。' : '此后每月自动代政，直至收回。'), '确认委政'];
   }
+  const pending = data.chapter?.due && data.chapter.closes === data.calendar.month
+    ? '「' + data.chapter.topic + '」会留中，本月余下的急奏一并错过。' : '';
+  if (kind === 'SLEEP_END_DAY' && emperor.weekOfMonth === 4 && pending) {
+    return ['安寝至下月', pending, '确认安寝'];
+  }
   if (kind === 'END_MONTH') return ['直接结算本月', '当前第 ' + emperor.weekOfMonth +
-    ' 周。将跳过本月余下的朝会和宫中活动，结算钱粮、边防和使团进度。', '结算并进入下月'];
+    ' 周。将跳过本月余下的朝会和宫中活动，结算钱粮、边防和使团进度。' + pending, '结算并进入下月'];
   if (kind === 'SLEEP_END_DAY' && emperor.courtOpen) return ['结束本周', '将一并结束本周朝会，安寝后进入下一周。', '确认安寝'];
   if (kind === 'MORNING_COURT_ACTION') {
     const plan = data.courtView.plans[payload.action];

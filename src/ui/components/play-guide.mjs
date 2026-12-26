@@ -21,7 +21,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
   const h = React.createElement;
   const FirstWeek = createFirstWeek(React, ImperialScrollModal);
   const ProgressPanel = createProgressPanel(React);
-  return function PlayGuide({ pendingKind, GameControls, revision, onExit, onSetup, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
+  return function PlayGuide({ onCouncil, pendingKind, GameControls, revision, onExit, onSetup, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
     const [open, setOpen] = React.useState(false);
     const [learning, setLearning] = React.useState(false);
     const guide = SCREEN_GUIDES[screen];
@@ -62,7 +62,11 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     return h(React.Fragment, null,
       h('nav', { className: 'tm-guide-bar', 'aria-label': '本页指引' },
         h('strong', null, title),
-        h('span', null, hints[screen] || lead),
+        h('span', null, data.chapter?.due && screen === COURT_DEBATE ? data.chapter.topic : hints[screen] || lead),
+        data.chapter && !data.emperorView.activeScene && h('button', {
+          type: 'button', disabled: busy, onClick: onCouncil, title: data.chapter.topic,
+          style: data.chapter.due ? { background: '#852f21', color: '#fff4ce' } : undefined,
+        }, data.chapter.due ? '御前急奏' : '御录与时令'),
         action && h('button', {
           type: 'button', disabled: busy, onClick: () => onNavigate(action[1],
             action[1] === MEMORIAL_DESK && initial ? { memorialId: initial.id } : screen === COURT_DEBATE ? { returnCourt: {} } : null),

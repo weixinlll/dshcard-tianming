@@ -333,6 +333,8 @@ export function createTianmingUi({
     const lastFailedIntent = React.useRef(null);
     const [selection, setSelection] = React.useState(null);
     const [sessionKey, setSessionKey] = React.useState(0);
+    const [showCouncil, setShowCouncil] = React.useState(false);
+    const inCouncil = showCouncil && data?.chapter;
     const [showSetupModal, setShowSetupModal] = React.useState(false);
     const [localError, setLocalError] = React.useState('');
     const [dismissedHostError, setDismissedHostError] = React.useState('');
@@ -675,6 +677,8 @@ export function createTianmingUi({
       triggerSealFx: triggerSeal,
       onTriggerSeal: triggerSeal,
       onEndMonth: () => sendIntent(createPlayerIntent('END_MONTH')),
+      onOpenCouncil: () => setShowCouncil(true),
+      onCloseCouncil: () => setShowCouncil(false),
       onOpenSetup: () => setShowSetupModal(true),
       onOpenAiDispatch: openAiDispatchDrawer,
       onTriggerEncounter: () => sendIntent(createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', {})),
@@ -708,7 +712,7 @@ export function createTianmingUi({
           )
         : data.meta?.turnPhase === 'setup' ? null
         : h('div', { key: 'play_' + sessionKey, inert: activeGazetteModal || activeOutcomeModal || activeDreamModal || selection ? true : undefined, style: { display: showSetupModal ? 'none' : 'contents' } },
-            data.chapter ? h(HistoricalCouncil, { ...sharedScreenProps, pendingKind, revision: props.revision, key: data.meta.scenarioId + data.meta.turn })
+            inCouncil ? h(HistoricalCouncil, { ...sharedScreenProps, pendingKind, revision: props.revision, key: data.meta.scenarioId + data.chapter.serial })
               : isMapScreen ? h(InkEmpireMap, sharedScreenProps) : h(ActiveWorkspaceComponent, sharedScreenProps)),
 
       data && isSetupPhase && h(SetupLobbyScreen, {
@@ -722,6 +726,7 @@ export function createTianmingUi({
               onInaugurate: async intent => {
                 const ok = await sendIntent(intent);
                 if (ok !== false) {
+                  setShowCouncil(false);
                   setShowSetupModal(false);
                   setActiveScreen(
                     WORKSPACES[V4_SCREENS.COURT_DEBATE]
@@ -735,13 +740,13 @@ export function createTianmingUi({
             }),
 
       // 5-Phase Imperial Day-Time Atmospheric Veil
-      !isSetupPhase && data && !data.chapter && DayPhaseTintOverlay
+      !isSetupPhase && data && !inCouncil && DayPhaseTintOverlay
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      !isSetupPhase && data && !data.chapter && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
+      !isSetupPhase && data && !inCouncil && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
         ? h(PlayGuide, {
-            key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
+            key: activeScreen, screen: activeScreen, data, onCouncil: sharedScreenProps.onOpenCouncil, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,
           })
         : null,

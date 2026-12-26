@@ -1,3 +1,4 @@
+import { reignIssue } from '../kernel/reign-calendar.mjs';
 import { consultBrief, sealCampaignOrder } from '../kernel/historical-campaigns.mjs';
 import { buildPersonaCallArgs, cleanPureProseText } from './agent-runtime.mjs';
 import { writeScene } from './writing-strategies.mjs';
@@ -53,20 +54,21 @@ async function answerQuestion(context, person, text) {
   }
   const prior = chapter.decisions.at(-1);
   const recall = prior && /上回|先前|从前|上次|此前|记得|前旨|前次/.test(text) ? prior.result : '';
-  const intro = history.at(-1)?.turn === state.meta.turn ? '方才说的利害，归根到底要看这笔账。' : person.line;
+  const intro = history.at(-1)?.turn === chapter.serial ? '方才说的利害，归根到底要看这笔账。' : person.line;
   return { reply: recall + intro + (preferred ? '若行「' + preferred.label + '」，' + preferred.effect + '。' : ''),
     proposal: preferred?.id || '' };
 }
 
 export async function handleCampaign(context) {
   const { workingState: state, kind, payload } = context;
-  if (state.meta.turnPhase === 'epilogue' || payload.turn !== state.meta.turn) throw new Error('这场议事已经结束');
+  const issue = reignIssue(state);
+  if (!issue.due || payload.turn !== issue.serial) throw new Error('这场议事已经结束');
   if (kind === INTENT_KINDS.SEAL_CAMPAIGN_ORDER) return sealCampaignOrder(state, payload);
   if (kind !== INTENT_KINDS.CONSULT_CAMPAIGN) throw new Error('御前篇请从本场议事办理');
   const person = consultBrief(state, payload.person);
   const question = String(payload.text || '').trim().slice(0, 240) || '依你看，朕该如何定夺？谁要为此付代价？';
   const answer = await answerQuestion(context, person, question);
   const next = structuredClone(state);
-  next.campaign.exchanges.push({ turn: state.meta.turn, person: person.id, name: person.name, question, ...answer });
+  next.campaign.exchanges.push({ turn: issue.serial, person: person.id, name: person.name, question, ...answer });
   return { state: next, events: [], receipts: [], turnEnd: false };
 }

@@ -119,13 +119,15 @@ export function WMP_createProjection(mode, width, height) {
     };
   }
 
-  if (mode === 'frontier') {
-    const lonMin = 84;
-    const lonMax = 129.0;
-    const latMin = 31.5;
-    const latMax = 46;
+  if (mode === 'frontier' || mode === 'song_1140' || mode === 'ming_1582') {
+    const song = mode === 'song_1140';
+    const wanli = mode === 'ming_1582';
+    const lonMin = song ? 104 : wanli ? 102 : 84;
+    const lonMax = song ? 124 : 129;
+    const latMin = song ? 29 : wanli ? 35 : 31.5;
+    const latMax = song ? 37 : 46;
     return {
-      mode: 'frontier',
+      mode: 'frontier', reign: mode,
       width,
       height,
       lonMin,
@@ -1101,7 +1103,7 @@ function WMP_drawHydrography(ctx, proj) {
     rIdx += 1;
     const isMajorEast = id === 'yellow' || id === 'yangtze' || id === 'pearl' || id === 'liao' || id === 'hai';
     const isMajorWorld = isMajorEast || ['nile', 'amazon', 'mississippi', 'ganges', 'mekong', 'danube', 'volga', 'indus'].includes(id);
-    if (isFrontier && !['yellow', 'liao', 'hai', 'wei', 'huai'].includes(id)) continue;
+    if (isFrontier && proj.reign !== 'song_1140' && !['yellow', 'liao', 'hai', 'wei', 'huai'].includes(id)) continue;
     const isYellow = id === 'yellow' || id === 'wei';
     // Warm Song-Ming antique-gold riverbank shimmer on major China & Frontier rivers!
     const goldEdge = (isChina || isFrontier) && isMajorEast
@@ -1535,7 +1537,11 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
 
   // Authentic Engraved Cartographic Sub-Landmarks (Frontier Passes/Forts & Outer Ming Borderlands!)
   if (proj.mode === 'frontier') {
-    const passes = [
+    const passes = proj.reign === 'song_1140' ? [
+      { name: '临安行在', lon: 120.16, lat: 30.25, kind: 'capital', dx: 0, dy: 20 },
+      { name: '汴京', lon: 114.31, lat: 34.8, kind: 'rival', dx: 0, dy: -18 },
+      { name: '鄂州', lon: 114.31, lat: 30.55, kind: 'port', dx: -20, dy: 15 },
+    ] : [
       { name: '顺天京师', lon: 116.4, lat: 39.9, kind: 'capital', dx: 0, dy: 18 },
       { name: '山海关', lon: 119.75, lat: 40.0, kind: 'pass', dx: 12, dy: -13 },
       { name: '居庸关', lon: 116.05, lat: 40.35, kind: 'pass', dx: -16, dy: -13 },
@@ -1546,7 +1552,7 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
       { name: '天津卫', lon: 117.2, lat: 39.1, kind: 'port', dx: 22, dy: -8 },
       { name: '登州水师', lon: 120.75, lat: 37.8, kind: 'port', dx: 4, dy: 16 },
       { name: '旅顺', lon: 121.25, lat: 38.8, kind: 'port', dx: 16, dy: 6 },
-      { name: '盛京', lon: 123.4, lat: 41.8, kind: 'rival', dx: 16, dy: 4 },
+      { name: proj.reign === 'ming_1582' ? '沈阳' : '盛京', lon: 123.4, lat: 41.8, kind: 'rival', dx: 16, dy: 4 },
     ];
     ctx.save();
     ctx.textAlign = 'center';
@@ -1636,11 +1642,12 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
 
   // Ornate Notched-Corner Cartouche Plaque + Carved Vermilion `御览` Seal
   if (proj.mode === 'world') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.635, proj.height * 0.77, 108, 31, '坤 舆 万 国 全 图', '崇祯御览 · 四海同风');
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.635, proj.height * 0.77, 108, 31, '坤 舆 万 国 全 图', '御览舆图 · 四海同风');
   } else if (proj.mode === 'china') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.77, proj.height * 0.80, 96, 28, '大 明 山 河 舆 图', '九州一统 · 锦绣皇舆');
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.77, proj.height * 0.80, 96, 28, '九 州 山 河 舆 图', '九州一统 · 锦绣皇舆');
   } else if (proj.mode === 'frontier') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, '大 明 九 边 全 图', '西起嘉峪 · 东抵辽海');
+    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, proj.reign === 'song_1140' ? '江 淮 防 务 图' : '大 明 北 疆 图',
+      proj.reign === 'song_1140' ? '京西 · 淮西 · 淮东' : '西起宣大 · 东抵辽海');
   }
 
   // Delicate outer parchment hairline halo frame + vintage copperplate latitude/longitude degree ticks!
@@ -1671,7 +1678,7 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
 const WMP_CACHE = new Map();
 
 export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height = 1080) {
-  const safeMode = mode === 'china' || mode === 'frontier' ? mode : 'world';
+  const safeMode = ['china', 'frontier', 'song_1140', 'ming_1582'].includes(mode) ? mode : 'world';
   const key = `${safeMode}:${width}x${height}`;
   if (WMP_CACHE.has(key)) return WMP_CACHE.get(key);
 
@@ -1702,7 +1709,7 @@ export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height 
   WMP_drawHydrography(ctx, proj);
 
   // 7. Ming Great Wall, Grand Canal gold vein & frontier calligraphic battle arrows
-  WMP_drawImperialInfrastructure(ctx, proj);
+  if (proj.reign !== 'song_1140') WMP_drawImperialInfrastructure(ctx, proj);
 
   // 8. Crisp hand-drawn ink coastlines & faint borders
   WMP_drawCoastlinesAndBorders(ctx, proj);

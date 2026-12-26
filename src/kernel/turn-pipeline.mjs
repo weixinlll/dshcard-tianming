@@ -1,4 +1,5 @@
 import { TURN_PHASE_ORDER, assertValidDomainModule } from './contracts.mjs';
+import { closeReignMonth } from './reign-calendar.mjs';
 import { SeededRng } from './rng.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
 
@@ -50,6 +51,7 @@ export class TurnPipeline {
 
     // Carry any intra-turn facts emitted before hitting "End Turn"
     const turnEvents = [...(nextState.chronicle.turnFacts || [])];
+    if (nextState.campaign) turnEvents.push(...closeReignMonth(nextState));
     const phaseTrace = [];
 
     for (const phaseId of TURN_PHASE_ORDER) {

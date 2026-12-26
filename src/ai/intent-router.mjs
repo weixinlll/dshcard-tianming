@@ -2,7 +2,7 @@ import { handleCampaign } from './historical-audience.mjs';
 import { recordReignAction } from './reign-journal.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
 import { consultFrontier } from './diplomatic-envoy.mjs';
-import { buildScenarioWorldState } from '../kernel/state-factory.mjs';
+import { buildScenarioWorldState, resumeReign } from '../kernel/state-factory.mjs';
 import { INTENT_KINDS } from './intent-kinds.mjs';
 import { applyOrders, resolveMemorial, issueEdict } from './order-intents.mjs';
 import { visitIncognito, changePhase, advancePhase, restForWeek, closeMonth } from './calendar-intents.mjs';
@@ -114,12 +114,12 @@ export async function dispatchPlayerIntent({
     };
   }
 
-  if (state.campaign) {
-    if (kind === INTENT_KINDS.UPDATE_AI_CONFIG) return configureAi({ engine, workingState: state, payload });
-    return handleCampaign({ workingState: state, kind, payload, agent, acceptAgent, useConversation, safeHostPrefix, signal });
+  let workingState = resumeReign(state);
+  if (kind === INTENT_KINDS.CONSULT_CAMPAIGN || kind === INTENT_KINDS.SEAL_CAMPAIGN_ORDER) {
+    if (!workingState.campaign) throw new Error('本朝暂无此奏');
+    const result = await handleCampaign({ workingState, kind, payload, agent, acceptAgent, useConversation, safeHostPrefix, signal });
+    return recordReignAction(workingState, result, kind, payload);
   }
-
-  let workingState = state;
   if (workingState.meta.turnPhase === 'setup') {
     workingState = structuredClone(workingState);
     workingState.meta.turnPhase = 'court';

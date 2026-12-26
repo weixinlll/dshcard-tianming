@@ -1,20 +1,8 @@
 import { SHAOXING } from '../data/scenarios/shaoxing.mjs';
 import { WANLI } from '../data/scenarios/wanli.mjs';
 
-const chapters = new Map([SHAOXING, WANLI].map(book => [book.id, book]));
-
-export function startCampaign(id, seed) {
-  const book = chapters.get(id);
-  if (!book) throw new Error('未找到所选御前篇');
-  return {
-    meta: { schemaVersion: 1, mode: 'historical', scenarioId: id, seed, turn: 1, turnPhase: 'court' },
-    calendar: { dynastyName: book.dynastyName, eraName: book.eraName, eraYear: book.eraYear,
-      year: book.year, month: book.sessions[0].month },
-    emperor: { name: book.ruler, aiConfig: { presetMode: 'follow_game', writingMode: 'auto' } },
-    chronicle: { turnFacts: [] },
-    campaign: { stats: { ...book.initial }, decisions: [], exchanges: [] },
-  };
-}
+import { REIGN_BOOKS, applyReignStats, reignStats } from './reign-world.mjs';
+import { enactReignOrder, orderConsequence, reignIssue } from './reign-calendar.mjs';
 
 function verdict(book, stats, chosen) {
   if (book === SHAOXING) {
@@ -33,23 +21,21 @@ function verdict(book, stats, chosen) {
 
 // A single forecast drives the visible quote, the sealed order and the record.
 function forecast(book, state, option, chosen) {
-  const { stats, exchanges } = state.campaign;
+  const stats = reignStats(state);
+  const { exchanges } = state.campaign;
   const delta = { ...option.delta };
   const notes = [];
-  const turn = state.meta.turn;
+  const turn = reignIssue(state).serial;
   let blocked = '';
-  if (book === SHAOXING && turn < book.sessions.length) {
-    const upkeep = chosen.has('summon') || option.id === 'summon' ? 2 : 4;
-    delta.grain = (delta.grain || 0) - upkeep;
-    notes.push('含军中例耗 ' + upkeep + ' 日');
-    if (stats.grain + delta.grain <= 0) {
+  if (book === SHAOXING && turn <= book.sessions.length) {
+    if (stats.grain + (delta.grain || 0) <= 0) {
       delta.grain = -stats.grain;
       delta.force = (delta.force || 0) - 15;
       notes.push('粮尽，军势额外减 15');
     }
   }
   if (book === WANLI) {
-    if (chosen.has('flood') && ['joint', 'levee'].includes(option.id)) {
+    if (chosen.has('flood') && ['joint', 'levee', 'dikes'].includes(option.id)) {
       delta.funds += 8;
       notes.push('已据河图省工银 8 万两');
     }
@@ -58,12 +44,21 @@ function forecast(book, state, option, chosen) {
       notes.push('民力低于 40，银仅收半数');
     }
   }
+  if (option.id === 'spring_seed' && chosen.has('relay')) {
+    delta.grain += 4;
+    notes.push('顺昌船队接运，少耗 4 日粮');
+  }
+  if (['bridgehead', 'north'].includes(option.id) && state.diplomacy.polities.later_jin.truceMonths) {
+    blocked = '休兵期内不能越境';
+  }
+  const consequence = orderConsequence(option.id);
+  if (consequence) notes.push(consequence);
   const next = { ...stats };
   const terms = [];
   for (const [key, change] of Object.entries(delta)) {
     const value = stats[key] + change;
     if (key === 'funds' && value < 0) blocked = '还差 ' + -value + ' 万两';
-    next[key] = key === 'funds' ? value : Math.min(100, Math.max(0, value));
+    next[key] = key === 'funds' || key === 'grain' ? Math.max(0, value) : Math.min(100, Math.max(0, value));
     if (next[key] !== stats[key]) terms.push(book.measures[key] + ' ' + stats[key] + '→' + next[key] + (book.units[key] || ''));
   }
   for (const [key, threshold] of Object.entries(option.min || {})) {
@@ -78,55 +73,68 @@ function forecast(book, state, option, chosen) {
 }
 
 export function campaignView(state) {
-  const book = chapters.get(state.meta.scenarioId);
-  const { stats, decisions, exchanges } = state.campaign;
+  const book = REIGN_BOOKS[state.meta.scenarioId];
+  const { decisions, exchanges, policy, lastReport, appraisal } = state.campaign;
+  const stats = reignStats(state);
   const chosen = new Set(decisions.map(row => row.id));
-  const session = book.sessions[decisions.length];
-  const actors = Object.entries(session?.voices || {}).map(([id, line]) => ({
+  const issue = reignIssue(state);
+  const session = issue.due ? issue.session : null;
+  const actors = Object.entries(session?.voices || {}).filter(([key]) => {
+    const official = state.court.ministers[book.id + '.' + key];
+    return !official?.imprisoned && !official?.disgraced;
+  }).map(([id, line]) => ({
     id, name: book.people[id].name, title: book.people[id].title, line,
   }));
   const choices = (session?.choices || []).filter(item => !item.requires || chosen.has(item.requires))
+    .filter(item => !item.by || actors.some(actor => actor.id === item.by))
     .map(item => forecast(book, state, item, chosen));
   const variant = Object.entries(session?.variants || {}).find(([id]) => chosen.has(id));
   const brief = [variant?.[1], session?.brief].filter(Boolean).join('');
-  const chapter = {
-    title: book.title, seat: book.seat, goal: book.goal, portrait: book.portrait, total: book.sessions.length,
-    date: session?.date || decisions.at(-1).date, topic: session?.title || '御录合卷',
-    brief, actors, choices,
-    stats: Object.entries(stats).map(([key, value]) => ({ name: book.measures[key], value, unit: book.units[key] || '' })),
-    decisions, exchanges, ending: session ? null : verdict(book, stats, chosen),
-  };
+  const goal = book === SHAOXING
+    ? '军粮、军势取京西军的余粮与军心。民望看自耕农，库银从国库支取。'
+    : '边备看蓟镇军心，民力看自耕农。考成与清丈逐月巩固新法，民力低于 40 征银减半。';
   return structuredClone({
-    meta: state.meta, calendar: state.calendar, emperorView: state.emperor, chapter,
-    stageView: { lines: [], castNames: actors.map(person => person.name) },
+    title: book.title, seat: book.seat, goal, portrait: book.portrait, due: issue.due,
+    serial: issue.serial, closes: issue.closes, date: issue.date, topic: session?.title || issue.hint,
+    brief, actors, choices, appraisal, lastReport, policy: policy?.description,
+    stats: Object.entries(stats).map(([key, value]) => ({ name: book.measures[key], value, unit: book.units[key] || '' })),
+    decisions, exchanges,
   });
 }
 
 export function consultBrief(state, person) {
-  const book = chapters.get(state.meta.scenarioId);
-  const { chapter } = campaignView(state);
+  const book = REIGN_BOOKS[state.meta.scenarioId];
+  const chapter = campaignView(state);
   const actor = chapter.actors.find(item => item.id === person);
   if (!actor) throw new Error('此人当前不在议事之列，请查阅御录');
   return { ...actor, voice: book.people[person].voice, chapter };
 }
 
 export function sealCampaignOrder(state, payload) {
-  const book = chapters.get(state.meta.scenarioId);
-  const session = book.sessions[state.campaign.decisions.length];
-  const view = campaignView(state).chapter;
+  const book = REIGN_BOOKS[state.meta.scenarioId];
+  const issue = reignIssue(state);
+  const view = campaignView(state);
   const selected = view.choices.find(item => item.id === payload.choice);
-  if (!selected) throw new Error('此议已经裁决，或当前无法办理');
+  if (!selected || payload.turn !== issue.serial) throw new Error('此议已经结束，或当前无法办理');
   if (selected.blocked) throw new Error(selected.blocked);
   const next = structuredClone(state);
-  const result = session.choices.find(item => item.id === selected.id).result;
+  const result = issue.session.choices.find(item => item.id === selected.id).result;
   const record = {
-    turn: state.meta.turn, date: session.date, title: session.title, id: selected.id, label: selected.label,
+    turn: issue.serial, date: issue.date, title: issue.session.title, id: selected.id, label: selected.label,
     effect: selected.effect, note: selected.note, result, rescript: String(payload.rescript || '').trim().slice(0, 160),
   };
-  next.campaign.stats = selected.next;
-  next.campaign.decisions.push(record);
-  next.meta.turn++;
-  next.calendar.month = book.sessions[next.campaign.decisions.length]?.month || session.month;
-  if (next.campaign.decisions.length === book.sessions.length) next.meta.turnPhase = 'epilogue';
-  return { state: next, events: [{ type: 'IMPERIAL_ORDER_SEALED', payload: record }], receipts: [], turnEnd: true };
+  applyReignStats(next, selected.next);
+  enactReignOrder(next, selected.id);
+  const campaign = next.campaign;
+  campaign.decisions.push(record);
+  if (campaign.index < book.sessions.length) {
+    campaign.index++;
+    if (campaign.index === book.sessions.length) {
+      campaign.appraisal = verdict(book, selected.next, new Set(campaign.decisions.map(row => row.id)));
+    }
+  }
+  const event = { id: 'edict_' + issue.serial, turn: state.meta.turn, type: 'IMPERIAL_ORDER_SEALED',
+    payload: { ...record, summary: record.label + ' · ' + result } };
+  next.chronicle.turnFacts.push(event);
+  return { state: next, events: [event], receipts: [], turnEnd: false };
 }

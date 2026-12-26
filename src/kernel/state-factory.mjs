@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
-import { startCampaign } from './historical-campaigns.mjs';
+import { buildReignPack, REIGN_BOOKS, applyReignStats, retireOfficial } from './reign-world.mjs';
+import { enactReignOrder } from './reign-calendar.mjs';
+import { REIGN_PROFILES } from '../data/scenarios/reign-profiles.mjs';
 import { SCENARIO_CHONGZHEN_1627, CUSTOM_DYNASTY_LEXICON, MING_FRAMEWORK } from '../data/index.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
 import { SeededRng } from './rng.mjs';
@@ -653,10 +655,40 @@ export function buildScenarioWorldState(input = null) {
     return createCustomDynastyState(input, { turnPhase: 'court' });
   }
   if (input.scenarioId && input.scenarioId !== SCENARIO_CHONGZHEN_1627.id) {
-    return startCampaign(input.scenarioId, Number(input.seed) || 20261225);
+    const pack = buildReignPack(SCENARIO_CHONGZHEN_1627, input.scenarioId);
+    const world = createHistoricalScenarioState(pack, { seed: input.seed });
+    const profile = REIGN_PROFILES[pack.id];
+    world.chronicle.entries[0].highlights[0].payload.summary = profile.opening;
+    world.chronicle.audienceLines[0].text = profile.opening;
+    world.campaign = { index: 0, reform: REIGN_BOOKS[pack.id].initial.reform ?? 0, decisions: [], exchanges: [] };
+    return world;
   }
   return createHistoricalScenarioState(SCENARIO_CHONGZHEN_1627, {
     seed: Number(input.seed) || 20261225,
     turnPhase: 'court',
   });
+}
+
+// v0.3.0 saved only the audience. Restore its choices into a playable realm on first read.
+export function resumeReign(state) {
+  if (!state.campaign || state.court) return state;
+  const id = state.meta.scenarioId;
+  const book = REIGN_BOOKS[id];
+  const world = buildScenarioWorldState(state.meta);
+  const old = state.campaign;
+  const current = book.sessions[old.decisions.length];
+  world.campaign.decisions = structuredClone(old.decisions);
+  world.campaign.exchanges = structuredClone(old.exchanges);
+  world.campaign.index = old.decisions.length;
+  world.calendar.month = current?.month ?? book.sessions.at(-1).month;
+  world.calendar.season = ['春', '夏', '秋', '冬'][Math.floor((world.calendar.month - 1) / 3)];
+  world.meta.turn = world.calendar.month - book.sessions[0].month + 1;
+  world.emperor.weekOfMonth = REIGN_PROFILES[id].watches[old.decisions.length] || 4;
+  world.emperor.dayNumber = (world.meta.turn - 1) * 28 + (world.emperor.weekOfMonth - 1) * 7 + 1;
+  Object.assign(world.emperor.aiConfig, state.emperor.aiConfig);
+  const funds = Math.floor(world.fiscal.treasuryTrue / 10000) + old.stats.funds - book.initial.funds;
+  applyReignStats(world, { ...old.stats, funds });
+  if (id === 'ming_1582' && world.calendar.month >= 6) retireOfficial(world, 'zhangjuzheng', 'zhangsiwei');
+  for (const decision of old.decisions) enactReignOrder(world, decision.id);
+  return world;
 }

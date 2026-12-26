@@ -291,6 +291,9 @@ export function buildMonthlyGazette(
   const dispatches = [];
   for (const { type, payload } of turnEvents) {
     if (!payload?.summary) continue;
+    if (type === 'REIGN_MONTHLY_REPORT' || type === 'IMPERIAL_ORDER_SEALED') {
+      fiscalItems.unshift(payload.summary);
+    }
     if (type === 'WORLD_TRADE_PROFIT' && payload.regionId === 'ming_empire') {
       fiscalItems.push(payload.summary);
     } else if (type === 'WORLD_TRADE_PROFIT' && payload.expeditionId) {

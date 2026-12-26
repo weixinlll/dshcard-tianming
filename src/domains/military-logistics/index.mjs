@@ -120,7 +120,7 @@ export const MilitaryLogisticsModule = Object.freeze({
       allowedRoles: [ACTOR_ROLES.PLAYER],
       validate(state, op) {
         const g = state.military.garrisons[op.garrisonId];
-        const sector = SECTORS[op.garrisonId];
+        const sector = g?.sector || SECTORS[op.garrisonId];
         if (!g || !sector?.posts.includes(op.post)) return { ok: false, reason: '请选择本镇驻防地点' };
         if (!['guard', 'farm', 'scout'].includes(op.kind)) return { ok: false, reason: '请指定守城、屯田或探哨' };
         if (g.orders?.turn === state.meta.turn || g.lastBattle?.turn === state.meta.turn) {
