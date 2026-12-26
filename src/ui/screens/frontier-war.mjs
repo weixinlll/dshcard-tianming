@@ -22,9 +22,9 @@ export function createFrontierWarScreen({
  }) {
   const DispatchCouncil = createDispatchCouncil(React);
   return function FrontierWarScreen(props) {
-    const [councilOpen, setCouncilOpen] = React.useState(false);
     const { data, busy, onIntent } = props;
     const focus = props.navContext || props.screenFocus || null;
+    const [councilOpen, setCouncilOpen] = React.useState(Boolean(focus?.openCouncil));
     const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
     const garrisons = Object.values(mil.garrisons || {});

@@ -937,6 +937,19 @@ export function createTianmingUi({
                         h(
                           'ul',
                           null,
+                          sec.id === 'military' && activeGazetteModal.dispatches?.map(report => {
+                            const { garrisonId, regionId } = report;
+                            const destination = garrisonId ? V4_SCREENS.FRONTIER_WAR : V4_SCREENS.INK_MAP;
+                            const target = garrisonId ? { garrisonId } : { mapMode: 'world', regionId };
+                            return h('li', { key: garrisonId || regionId }, report.summary,
+                              h('button', {
+                                type: 'button', className: 'tm-gazette-link',
+                                onClick: () => {
+                                  setActiveGazetteModal(null);
+                                  handleNavigate(destination, { ...target, openCouncil: true, returnGazette: data.meta.turn });
+                                },
+                              }, garrisonId ? '追问主将 ›' : '追问使臣 ›'));
+                          }),
                           (sec.items || []).map((item, i) => h('li', { key: i }, item))
                         )
                       )

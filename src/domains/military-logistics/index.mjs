@@ -474,7 +474,7 @@ export const MilitaryLogisticsModule = Object.freeze({
             (front.allyMonths ? '，朝鲜协防减敌压5' : '') +
             (kind === 'scout' ? '，下月出战战力加' + g.scoutPower : '') + '。';
           events.push({ type: 'FRONTIER_DISPATCH_REPORTED', visibility: VISIBILITY_LEVELS.COURT,
-            payload: { garrisonId: g.id, garrisonName: g.name, summary: g.lastReport } });
+            payload: { garrisonId: g.id, garrisonName: g.name, summary: g.lastReport, needsReview: Boolean(kind || loss) } });
         }
         delete g.orders;
         if (hadNewArrears) {

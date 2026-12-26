@@ -287,14 +287,18 @@ export function buildMonthlyGazette(
   if (Math.abs(innerDiff) >= 1000) {
     fiscalItems.push(`皇帝内帑本月变动 ${fmtSigned(innerDiff / 10000, '万两', 1)}，现存 ${(innerNow / 10000).toFixed(1)}万两`);
   }
-  const worldTradeEvts = turnEvents.filter(e => e.type === 'WORLD_TRADE_PROFIT');
-  if (worldTradeEvts.length > 0) {
-    const sumSilver = worldTradeEvts.reduce((s, e) => s + Number(e.payload?.silver || e.payload?.treasuryDelta || 0), 0);
-    fiscalItems.push(
-      sumSilver > 0
-        ? `海外邦交与商贸航线本月汇入关税红利 ${(sumSilver / 10000).toFixed(1)}万两`
-        : `海外海贸商队按月返航结账，东南市舶活跃`
-    );
+  // Arrival confirms the outcome. Silver is collected in the next fiscal settlement.
+  const dispatches = [];
+  for (const { type, payload } of turnEvents) {
+    if (!payload?.summary) continue;
+    if (type === 'WORLD_TRADE_PROFIT' && payload.regionId === 'ming_empire') {
+      fiscalItems.push(payload.summary);
+    } else if (type === 'WORLD_TRADE_PROFIT' && payload.expeditionId) {
+      dispatches.push({ regionId: payload.regionId, summary: payload.summary });
+    }
+    if (type === 'FRONTIER_DISPATCH_REPORTED' && payload.needsReview) {
+      dispatches.push({ garrisonId: payload.garrisonId, summary: payload.garrisonName + ' · ' + payload.summary });
+    }
   }
   for (const evt of turnEvents.filter(e => e.type === 'REFORM_COMPLETED')) {
     fiscalItems.push(`【国策大成】《${evt.payload?.reformName || '新政'}》功成定鼎，永著祖制！`);
@@ -512,6 +516,7 @@ export function buildMonthlyGazette(
         }
       : null,
     sections,
+    dispatches,
     mandateStatus,
     emergentTitle: emergentMemorial?.title || null,
     source,

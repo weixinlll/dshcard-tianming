@@ -582,7 +582,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     const [bgFailed, setBgFailed] = React.useState(false);
     const [avatarFailed, setAvatarFailed] = React.useState(false);
     const [mapMode, setMapMode] = React.useState(requestedMapMode === 'world' ? 'world' : 'china'); // 'china' | 'world'
-    const [activeWorldRegionId, setActiveWorldRegionId] = React.useState(null);
+    const [activeWorldRegionId, setActiveWorldRegionId] = React.useState(navContext?.regionId || null);
     const [selectedLandmarkId, setSelectedLandmarkId] = React.useState(null);
     const [showRibbonSlip, setShowRibbonSlip] = React.useState(false);
     const [showSysMenu, setShowSysMenu] = React.useState(false);
@@ -1013,6 +1013,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             worldNodesState: diplo.worldNodes || null,
             expeditions: diplo.expeditions || [],
             activeRegionId: activeWorldRegionId,
+            openCouncil: navContext?.openCouncil,
             onSelectRegion: regionId => {
               setActiveWorldRegionId(regionId || null);
               setShowQuickEdict(false);
