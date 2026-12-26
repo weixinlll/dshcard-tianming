@@ -8,7 +8,7 @@ import { V4_ART_ASSETS, createPlayerIntent } from '../contracts.mjs';
 
 export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null, resolveAssetUrl = null, playSfx = null }) {
   const h = React.createElement;
-  const { CinnabarSeal, ReturnToMapSeal, HuiwenCorners, SilkPortraitMount } = primitives;
+  const { CinnabarSeal, ReturnToMapSeal, HuiwenCorners } = primitives;
   const LanternEmbersOverlay = atmosphereFx?.LanternEmbersOverlay || null;
 
   return function SetupLobbyScreen({
@@ -21,6 +21,7 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
     isOsFullscreen = false,
     onToggleOsFullscreen = null,
   }) {
+    const [custom, setCustom] = React.useState(false);
     const [dynastyName, setDynastyName] = React.useState('大宸');
     const [eraName, setEraName] = React.useState('永昌');
     const [emperorName, setEmperorName] = React.useState('萧景琰');
@@ -45,14 +46,13 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
           backgroundPosition: 'center',
         }
       : undefined;
-    const emperorUrl = typeof resolveAssetUrl === 'function' ? resolveAssetUrl(V4_ART_ASSETS.portraits.emperorYoung) : '';
     const customSeal = sealText || `受命于天${eraName}${dynastyName}`;
 
-    const startHistorical = () => {
+    const startHistorical = scenarioId => {
       playSfx?.('bell');
       onInaugurate(
         createPlayerIntent('SELECT_SCENARIO', {
-          mode: 'historical',
+          mode: 'historical', scenarioId,
           seed: Number(seed) || 20261225,
         })
       );
@@ -127,78 +127,32 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
           { className: 'tm-lobby-brand' },
           h('h1', { className: 'tm-lobby-title' }, '天 命 · 山 河'),
           h('div', { className: 'tm-lobby-divider', 'aria-hidden': 'true' }),
-          h('p', { className: 'tm-lobby-tagline' }, '十二时辰活态大明 · 朝堂批红与紫禁夜行')
+          h('p', { className: 'tm-lobby-tagline' }, custom ? '自定国号，开一代春秋' : '择一朝局，亲断天下事')
         ),
 
         h(
           'div',
-          { className: 'tm-lobby-scrolls' },
-          // Left Hanging Silk Scroll: One-Click Historical Ming 1627
-          h(
-            'div',
-            { className: 'tm-lobby-scroll-shell' },
-            h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' }),
-            h(
-              'article',
-              { className: 'tm-silk-scroll-card tm-lobby-card', style: scrollFolioStyle },
-              h(HuiwenCorners, { color: '#9C7B3E', size: 22, inset: 10, opacity: 0.72 }),
-              h(
-                'div',
-                null,
-                h(
-                  'div',
-                  { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px' } },
-                  h(
-                    'div',
-                    { style: { display: 'flex', alignItems: 'center', gap: '12px' } },
-                    emperorUrl
-                      ? h(SilkPortraitMount, {
-                          src: emperorUrl,
-                          alt: '崇祯天子御容',
-                          width: 66,
-                          height: 82,
-                          variant: 'framed',
-                          warmCandle: true,
-                          showCorners: false,
-                          fallbackLabel: '帝',
-                        })
-                      : null,
-                    h(
-                      'div',
-                      null,
-                      h('div', { className: 'tm-lobby-card-kicker' }, '卷壹 · 史实危局 · 即刻临朝'),
-                      h('h3', { className: 'tm-lobby-card-h3' }, '《崇祯元年 · 1627》')
-                    )
-                  ),
-                  h(CinnabarSeal, { text: '受命于天既寿永昌', size: 74 })
-                ),
-                h(
-                  'p',
-                  { style: { fontSize: '14px', lineHeight: 1.85, color: 'var(--tm-ink-sub)', margin: '14px 0 10px' } },
-                  '信王朱由检初登大宝，晨起乾清宫听政、早朝朱批边关欠饷与陕北旱荒、午后退朝燕居、夜访前门与椒房对戏。韩爌、毕自严、袁崇焕、王承恩与周皇后皆怀活人心思。'
-                ),
-                h(
-                  'div',
-                  { className: 'tm-rescript-quote', style: { fontSize: '13.5px' } },
-                  '御驾直入紫禁皇城，上朝批奏、内政钱粮、天下战事、后宫选秀与微服出宫皆由圣意自定。'
-                )
-              ),
-              h(
-                'button',
-                {
-                  type: 'button',
-                  className: 'tm-crimson-btn',
-                  style: { width: '100%', padding: '12px 18px', fontSize: '16px' },
-                  disabled: busy,
-                  onClick: startHistorical,
-                },
-                busy ? '司礼监备驾中…' : '钤盖御宝 · 即刻临朝'
-              )
-            ),
-            h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' })
-          ),
-
-          // Right Hanging Silk Scroll: Custom Fictional Dynasty Charter
+          { className: 'tm-lobby-scrolls' + (custom ? ' custom' : ' history') },
+          !custom && [
+            { id: 'song_1140', era: '南宋 · 绍兴十年', name: '赵构', image: 'zhaogou',
+              title: '郾城之后', note: '岳飞请进，秦桧主和。粮船和渡口的百姓，都在等你的诏书。', mode: '御前篇 · 六次裁决' },
+            { id: 'ming_1582', era: '明 · 万历十年', name: '朱翊钧', image: 'wanli',
+              title: '先生去后', note: '张居正病重。田亩要重丈，蓟门要发饷。先生的规矩，哪些该留？', mode: '御前篇 · 六次裁决' },
+            { id: 'ming_1627_chongzhen', era: '明 · 1627 年', name: '朱由检', image: 'emperor_young',
+              title: '崇祯危局', note: '初登大宝，九边欠饷，陕北大旱。上朝、选才、出巡，经营你的帝王一生。', mode: '自由治国 · 逐月推演' },
+          ].map(entry => h('div', { key: entry.id, className: 'tm-lobby-scroll-shell' },
+            h('div', { className: 'tm-lobby-roller-bar' }),
+            h('article', { className: 'tm-silk-scroll-card tm-lobby-card tm-history-card', style: scrollFolioStyle },
+              h(HuiwenCorners, { color: '#9C7B3E', size: 22, inset: 9, opacity: 0.7 }),
+              h('div', { className: 'tm-lobby-card-kicker' }, entry.era + ' · ' + entry.name),
+              h('img', { src: resolveAssetUrl?.('sprite_' + entry.image + '.webp'), alt: entry.name }),
+              h('h3', { className: 'tm-lobby-card-h3' }, entry.title),
+              h('p', null, entry.note),
+              h('small', null, entry.mode),
+              h('button', { type: 'button', className: 'tm-crimson-btn', disabled: busy,
+                onClick: () => startHistorical(entry.id) }, '临朝 · ' + entry.name)),
+            h('div', { className: 'tm-lobby-roller-bar' }))),
+          custom &&
           h(
             'div',
             { className: 'tm-lobby-scroll-shell' },
@@ -216,7 +170,7 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
                   h(
                     'div',
                     null,
-                    h('div', { className: 'tm-lobby-card-kicker' }, '卷贰 · 自定国统 · 万象新朝'),
+                    h('div', { className: 'tm-lobby-card-kicker' }, '自由治国 · 逐月推演'),
                     h('h3', { className: 'tm-lobby-card-h3' }, '《钦定架空王朝》')
                   ),
                   h(CinnabarSeal, { text: customSeal, size: 74 })
@@ -307,7 +261,9 @@ export function createSetupLobbyScreen({ React, primitives, atmosphereFx = null,
             ),
             h('div', { className: 'tm-lobby-roller-bar', 'aria-hidden': 'true' })
           )
-        )
+        ),
+        h('button', { type: 'button', className: 'tm-lacquer-btn', disabled: busy,
+          onClick: () => setCustom(!custom) }, custom ? '返回历史朝局' : '另立新朝 · 自定国号与年号')
       )
     );
   };

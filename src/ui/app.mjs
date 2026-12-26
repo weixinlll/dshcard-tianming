@@ -11,6 +11,7 @@ import { createImperialAudioEngine } from './audio/imperial-audio.mjs';
 import { createAtmosphereFx } from './components/atmosphere-fx.mjs';
 import { createChroniclePrimitives } from './components/primitives.mjs';
 import { createInkMapCanvas } from './components/ink-map-canvas.mjs';
+import { createHistoricalCouncil } from './screens/historical-council.mjs';
 import { createSetupLobbyScreen } from './screens/setup-lobby.mjs';
 import { createWorkspaceScreens } from './screens/workspace-screens.mjs';
 import { createSelectionCeremony } from './components/selection-ceremony.mjs';
@@ -30,7 +31,7 @@ import { createStageBridge } from './stage-adapter.mjs';
  */
 
 const TIANMING_APP_ECHO_LABELS = Object.freeze({
-  SELECT_SCENARIO: '宝玺既钤，新朝正朔已颁行天下。',
+  SELECT_SCENARIO: '御案已开，恭候圣裁。',
   RESOLVE_MEMORIAL_OPTION: '司礼监已遵旨朱批用印，发交六科奉行。',
   FREEFORM_EDICT: '黄绫圣旨已钤宝颁行。',
   CONVENE_COURT_DEBATE: '皇极门鸣鞭开议，三方重臣已呈奏争鸣。',
@@ -180,7 +181,7 @@ function tianmingAppInferFeedback(intent) {
   if (kind === 'TRAIN_EQUIP_GARRISON') return { sfx: 'drum', sealText: '整军列装' };
   if (kind === 'LAUNCH_GARRISON_OFFENSIVE') return { sfx: 'drum', sealText: '出师克敌' };
   if (kind === 'END_MONTH') return { sfx: 'bell', sealText: '颁朔新月' };
-  if (kind === 'SELECT_SCENARIO') return { sfx: 'bell', sealText: '奉天登极' };
+  if (kind === 'SELECT_SCENARIO') return { sfx: 'bell', sealText: '临朝听政' };
   if (kind === 'TRIGGER_RANDOM_ENCOUNTER') return { sfx: 'whisper', sealText: '' };
   if (kind === 'AUDIENCE_SPEAK') return { sfx: 'scroll', sealText: '' };
   if (kind === 'SET_DAY_PHASE' || kind === 'ADVANCE_SHICHEN') return { sfx: 'lantern', sealText: '' };
@@ -290,6 +291,7 @@ export function createTianmingUi({
   const ReignBook = createReignBook(React, ImperialScrollModal);
   const OrderReview = createOrderReview(React, ImperialScrollModal);
   const AiSettings = createAiSettings(React, ImperialScrollModal);
+  const HistoricalCouncil = createHistoricalCouncil(React);
   const PlayGuide = createPlayGuide(React, ImperialScrollModal, audioEngine);
   const { AtmosphereFxStyles, JadeSealStampFx } = atmosphereFx;
   const DayPhaseTintOverlay = atmosphereFx?.DayPhaseTintOverlay || null;
@@ -558,7 +560,7 @@ export function createTianmingUi({
         }
       }
       setPendingKind(intent.kind);
-      const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER'].includes(intent.kind) ||
+      const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'CONSULT_CAMPAIGN'].includes(intent.kind) ||
         (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
       lastFailedIntent.current = retryable ? intent : null;
       setLocalError('');
@@ -706,7 +708,8 @@ export function createTianmingUi({
           )
         : data.meta?.turnPhase === 'setup' ? null
         : h('div', { key: 'play_' + sessionKey, inert: activeGazetteModal || activeOutcomeModal || activeDreamModal || selection ? true : undefined, style: { display: showSetupModal ? 'none' : 'contents' } },
-            isMapScreen ? h(InkEmpireMap, sharedScreenProps) : h(ActiveWorkspaceComponent, sharedScreenProps)),
+            data.chapter ? h(HistoricalCouncil, { ...sharedScreenProps, pendingKind, revision: props.revision, key: data.meta.scenarioId + data.meta.turn })
+              : isMapScreen ? h(InkEmpireMap, sharedScreenProps) : h(ActiveWorkspaceComponent, sharedScreenProps)),
 
       data && isSetupPhase && h(SetupLobbyScreen, {
               busy,
@@ -732,11 +735,11 @@ export function createTianmingUi({
             }),
 
       // 5-Phase Imperial Day-Time Atmospheric Veil
-      !isSetupPhase && data && DayPhaseTintOverlay
+      !isSetupPhase && data && !data.chapter && DayPhaseTintOverlay
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      !isSetupPhase && data && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
+      !isSetupPhase && data && !data.chapter && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
         ? h(PlayGuide, {
             key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,

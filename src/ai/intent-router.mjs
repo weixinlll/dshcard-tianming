@@ -1,3 +1,4 @@
+import { handleCampaign } from './historical-audience.mjs';
 import { recordReignAction } from './reign-journal.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
 import { consultFrontier } from './diplomatic-envoy.mjs';
@@ -96,6 +97,7 @@ export async function dispatchPlayerIntent({
   if (kind === INTENT_KINDS.SELECT_SCENARIO) {
     const nextState = buildScenarioWorldState({
       mode: payload.mode === 'custom' ? 'custom' : 'historical',
+      scenarioId: payload.scenarioId,
       dynastyName: payload.dynastyName,
       eraName: payload.eraName,
       emperorName: payload.emperorName,
@@ -110,6 +112,11 @@ export async function dispatchPlayerIntent({
       receipts: [],
       turnEnd: false,
     };
+  }
+
+  if (state.campaign) {
+    if (kind === INTENT_KINDS.UPDATE_AI_CONFIG) return configureAi({ engine, workingState: state, payload });
+    return handleCampaign({ workingState: state, kind, payload, agent, acceptAgent, useConversation, safeHostPrefix, signal });
   }
 
   let workingState = state;

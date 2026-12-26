@@ -75,7 +75,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
   const readingAudience = new Set();
 
   function getClientMode(gameId, data) {
-    if (data?.meta?.turnPhase === 'setup') return 'overlay_chronicle';
+    if (data?.chapter || data?.meta?.turnPhase === 'setup') return 'overlay_chronicle';
     return clientStageModeByGame.get(gameId) || 'overlay_chronicle';
   }
 

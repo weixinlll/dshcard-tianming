@@ -4,6 +4,11 @@ import { orderTerms, personalMemorial } from '../../kernel/order-terms.mjs';
 // Viewing a dossier and asking a question are reversible. Reserve this prompt for commitments.
 export function orderConfirmation({ kind, payload = {} }, data) {
   const { emperorView: emperor, militaryView: military, diplomacyView: foreign } = data;
+  if (kind === 'SEAL_CAMPAIGN_ORDER' && data.chapter) {
+    const item = data.chapter.choices.find(option => option.id === payload.choice);
+    if (item) return [item.label, [item.effect, item.note, payload.rescript && '朱批「' + payload.rescript + '」',
+      '用印后结束本议。'].filter(Boolean).join('。'), '确认颁诏'];
+  }
   if (kind === 'SELECT_SCENARIO' && data.meta.turnPhase !== 'setup') {
     return ['另开新局', '当前朝代的进度将被新朝代替。要保留本局，请先返回并在酒馆中存档。', '确认开新局'];
   }

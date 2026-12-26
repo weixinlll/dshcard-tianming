@@ -961,6 +961,6 @@ export async function startDevServer({
 }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { url } = await startDevServer();
+  const { url } = await startDevServer({ initialInput: { mode: 'setup' } });
   console.log(`《天命·山河》水墨史书独立预览壳已启动: ${url}`);
 }

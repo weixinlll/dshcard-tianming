@@ -28,6 +28,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/theme/ceremony-style.mjs',
   'src/ui/components/selection-ceremony.mjs',
   'src/ui/components/ink-map-canvas.mjs',
+  'src/ui/screens/historical-council.mjs',
   'src/ui/screens/setup-lobby.mjs',
   'src/ui/theme/desk-style.mjs',
   'src/ui/theme/throne-style.mjs',
@@ -261,17 +262,17 @@ export async function buildDshCard({
     data: {
       name: '天命·山河',
       description:
-        '高上限宋明水墨史书风全屏皇帝模拟程序游戏卡。涵盖五刻十二时辰帝王人生、内阁批红与29节点分叉梅树国策科技树、户部明暗双账、锦衣卫把柄暗网、AI 长期记忆多轮对手戏剧场与伏笔梦兆系统，配实时宋明五声音阶雅乐与博物馆级水墨工笔画卷。',
-      personality: '庄重冷峻的明代国史馆起居注史官与内阁司礼群像。',
-      scenario: '乾清宫御案展卷，天下十五布政司与九边烽火尽在泼墨舆图之中。',
+        '从宋高宗、万历帝或崇祯帝的御案开始。绍兴与万历各有六场御前裁决，崇祯和自定王朝可逐月经营朝政、边防、外交和宫廷生活。',
+      personality: '随所选时代呈递军报、奏疏与起居注的宋明君臣群像。',
+      scenario: '临安行在的军报，北京文华殿的病疏，崇祯初年的边饷。由你亲断进退。',
       first_mes:
-        '奉天承运，天子登极。请开启《天命·山河》专属全屏史书界面，择定《崇祯元年·1627》或钦定新朝国号年号，钤盖传国御宝以临万机。',
+        '奉天承运，天子登极。请开启《天命·山河》专属全屏史书界面，从绍兴、万历、崇祯或自定王朝中择一临朝，钤盖传国御宝以临万机。',
       mes_example: '',
       creator: 'weixinlll',
       character_version: rootPkg.version,
-      tags: ['皇帝模拟', '水墨史书', '大明', '历史策略', '程序卡', 'DSHT'],
+      tags: ['皇帝模拟', '水墨史书', '南宋', '大明', '历史策略', '程序卡', 'DSHT'],
       creator_notes:
-        '五层零耦合确定性内核（Data / Kernel / 8 Domains / AI Bridge / Song-Ming Ink UI）。支持月内自由批红施政、AI 涌现奇遇与月末十二步流水线结算回退，暖阁召对无缝适配 DSH 舞台借用。',
+        '御前篇从议题、奏对、朱批走向不同结局。自由治国含九个领域与十二步月结。酒馆支持人物常驻会话时，御前问答可跨场延续。',
       alternate_greetings: [],
       extensions: {
         dsh_tavern: {

@@ -55,7 +55,7 @@ export function createProgressPanel(React) {
       return () => clearInterval(timer);
     }, [busy, revision]);
     const actions = {
-      CONSULT_FRONTIER: '等候回话', SPEAK_IN_MORNING_COURT: '百官正在奏对',
+      CONSULT_CAMPAIGN: '等候奏报', CONSULT_FRONTIER: '等候回话', SPEAK_IN_MORNING_COURT: '百官正在奏对',
       AUDIENCE_SPEAK: '等候回话', END_MONTH: '核算本月收支与军情', SLEEP_END_DAY: '推进时日',
       WORLD_REGION_ACTION: '拟定国书', INTERVIEW_CANDIDATE: '等候应答',
     };

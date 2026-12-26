@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { startCampaign } from './historical-campaigns.mjs';
 import { SCENARIO_CHONGZHEN_1627, CUSTOM_DYNASTY_LEXICON, MING_FRAMEWORK } from '../data/index.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
 import { SeededRng } from './rng.mjs';
@@ -650,6 +651,9 @@ export function buildScenarioWorldState(input = null) {
   }
   if (input.mode === 'custom') {
     return createCustomDynastyState(input, { turnPhase: 'court' });
+  }
+  if (input.scenarioId && input.scenarioId !== SCENARIO_CHONGZHEN_1627.id) {
+    return startCampaign(input.scenarioId, Number(input.seed) || 20261225);
   }
   return createHistoricalScenarioState(SCENARIO_CHONGZHEN_1627, {
     seed: Number(input.seed) || 20261225,

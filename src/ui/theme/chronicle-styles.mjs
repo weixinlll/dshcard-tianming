@@ -1901,6 +1901,24 @@ export const CHRONICLE_CSS = `
   gap: 26px;
   align-items: stretch;
 }
+.tm-lobby-scrolls.history { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.tm-lobby-scrolls.custom { grid-template-columns:minmax(0,490px); justify-content:center; }
+.tm-lobby-stage { justify-content:safe center; }
+.tm-lobby-stage .tm-lobby-inner { margin:24px auto; flex-shrink:0; }
+.tm-lobby-card.tm-history-card { gap:9px; text-align:center; }
+.tm-history-card img { height:clamp(145px,27vh,280px); width:100%; object-fit:contain;
+  filter:drop-shadow(0 8px 9px #42220d44); mask-image:linear-gradient(black 82%,transparent); }
+.tm-history-card .tm-lobby-card-h3 { margin:0; letter-spacing:.12em; font-size:27px; }
+.tm-history-card p { margin:0; text-align:left; flex:1; font-size:15px; line-height:1.65; }
+.tm-history-card small { color:#714324; letter-spacing:.15em; }
+.tm-history-card .tm-crimson-btn { width:100%; padding:10px; font-size:17px; }
+@media(max-width:790px) {
+  .tm-lobby-scrolls.history {grid-template-columns:1fr; max-width:465px;}
+  .tm-lobby-card.tm-history-card { display:grid; grid-template-columns:30% 1fr; gap:6px; text-align:left; }
+  .tm-history-card img { grid-column:1;grid-row:1/6; height:160px; }
+  .tm-history-card p { font-size:14px; }
+  .tm-history-card .tm-lobby-card-kicker { letter-spacing:.04em; }
+}
 .tm-lobby-scroll-shell {
   position: relative;
   display: flex;

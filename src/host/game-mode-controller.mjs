@@ -16,6 +16,7 @@ export const GAME_MODE_NAME = 'imperial-chronicle';
 export const PLUGIN_PACKAGE_NAME = 'dsh-card-tianming';
 
 const STORY_INTENTS = new Set([
+  INTENT_KINDS.CONSULT_CAMPAIGN,
   INTENT_KINDS.CONSULT_FRONTIER,
   INTENT_KINDS.WORLD_REGION_ACTION,
   INTENT_KINDS.INTERVIEW_CANDIDATE,
@@ -67,10 +68,18 @@ export function formatForegroundSummary(data) {
   if (data.meta?.turnPhase === 'setup') {
     return [
       '【天命宝典 · 奉天承运】',
-      '太液池微雪初融，乾清宫龙案上并排陈列着两轴青玉画卷：左为《崇祯元年·1627》史实危局，右为《钦定架空王朝》。请于全屏画卷中择定国统、钤盖传国宝玺，以开启一段由活人朝堂与深宫红帐交织的帝王春秋。',
+      '请选择绍兴、万历两部御前篇，或从崇祯朝与自定王朝开始一生。',
     ].join('\n\n');
   }
 
+  if (data.chapter) {
+    const { chapter, emperorView, calendar } = data;
+    const last = chapter.decisions.at(-1);
+    return [calendar.dynastyName + ' · ' + calendar.eraName + calendar.eraYear + '年' + chapter.date + ' · ' + emperorView.name,
+      chapter.topic, chapter.brief, chapter.ending?.join(' · '),
+      last && '前旨「' + last.label + '」' + last.result,
+      chapter.stats.map(s => s.name + s.value + s.unit).join(' ｜ ')].filter(Boolean).join('\n');
+  }
   const cal = data.calendar || {};
   const empView = data.emperorView || null;
   const emp = empView || data.emperor || {};
@@ -488,6 +497,7 @@ export function createGameModeController({
    * and by projected snapshot in DSH RPC handler).
    */
   function previewFreeformOnState(state, text) {
+    if (state.campaign) return { ops: [], receipts: [] };
     const perceived = engine.project(state);
     const ops = interpretFreeformEdictOffline(text, perceived);
     const { receipts } = engine.previewOperations(state, ops);
@@ -495,7 +505,7 @@ export function createGameModeController({
   }
 
   function previewFreeformFromProjection(perceivedView, text) {
-    if (!perceivedView) return { ops: [], receipts: [] };
+    if (!perceivedView || perceivedView.chapter) return { ops: [], receipts: [] };
     const ops = interpretFreeformEdictOffline(text, perceivedView);
     const receipts = ops.map(op => ({
       op,

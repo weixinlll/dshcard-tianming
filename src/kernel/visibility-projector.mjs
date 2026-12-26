@@ -1,3 +1,4 @@
+import { campaignView } from './historical-campaigns.mjs';
 import { budgetInputs } from './monthly-budget.mjs';
 import { reformPrices } from './reform-catalog.mjs';
 import { imperialBenefits } from './imperial-benefits.mjs';
@@ -546,6 +547,7 @@ function projectHaremView(state) {
 }
 
 export function projectPlayerView(state, balanceConfig, { latestOnly = false } = {}) {
+  if (state.campaign) return campaignView(state);
   const fiscalCfg = balanceConfig.fiscal;
   const whisperThreshold = balanceConfig.court?.secretWhisperAuditThreshold ?? 0.38;
   const seed = state.meta.seed;
