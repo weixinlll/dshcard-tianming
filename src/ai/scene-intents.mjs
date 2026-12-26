@@ -1,3 +1,4 @@
+import { personalEffects, sceneFeedback } from './scene-feedback.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { openAfterCourtScene, advanceAfterCourtScene } from './scene-director.mjs';
 
@@ -54,20 +55,17 @@ export async function startScene({ engine, workingState, payload, gameId, agent,
   allEvents.push(...actRes.events);
   allReceipts.push(...actRes.receipts);
 
-  // Apply any safe opening ops returned by LLM director
-  if (opened.openingSafeOps?.length) {
-    const effects = engine.executeOperations(nextState, opened.openingSafeOps);
+  const words = payload.customTopic || '';
+  const ops = personalEffects(opened, words, nextState);
+  if (ops.length) {
+    const effects = engine.executeOperations(nextState, ops, { atomic: true });
     nextState = effects.state;
     allEvents.push(...effects.events);
     allReceipts.push(...effects.receipts);
   }
 
-  // Mount active multi-turn scene onto emperor slice
-  const mountRes = engine.executeOperations(
-    nextState,
-    [{ type: 'SET_ACTIVE_AI_SCENE', scene: opened.scene }],
-    { actorRole: ACTOR_ROLES.SYSTEM }
-  );
+  const feedback = sceneFeedback({ before: workingState, after: nextState, scene: opened.scene, view: perceived, words });
+  const mountRes = engine.executeOperations(nextState, feedback, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
   if (!mountRes.committed) {
     const reason = mountRes.receipts.map(r => r.reason).filter(Boolean).join('；') || '未能开启沉浸剧场';
     throw new Error(reason);
@@ -117,14 +115,19 @@ export async function stepScene({ engine, workingState, payload, gameId, agent, 
   const allEvents = [];
   const allReceipts = [];
 
-  if (stepped.safeOps?.length) {
-    const effects = engine.executeOperations(nextState, stepped.safeOps);
+  const speaking = stepped.scene.turnCount !== activeScene.turnCount;
+  const words = stepped.scene.lastPlayerInput || '';
+  const ops = speaking ? personalEffects(stepped, words, nextState) : stepped.safeOps;
+  if (ops?.length) {
+    const effects = engine.executeOperations(nextState, ops, { atomic: true });
     nextState = effects.state;
     allEvents.push(...effects.events);
     allReceipts.push(...effects.receipts);
   }
 
-  const sysOps = [{ type: 'SET_ACTIVE_AI_SCENE', scene: stepped.scene }];
+  const sysOps = speaking
+    ? sceneFeedback({ before: workingState, after: nextState, scene: stepped.scene, view: perceived, words, memorial: stepped.followUpMemorial })
+    : [{ type: 'SET_ACTIVE_AI_SCENE', scene: stepped.scene }];
   if (stepped.followUpMemorial) {
     sysOps.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: stepped.followUpMemorial });
   }
@@ -144,8 +147,8 @@ export async function stepScene({ engine, workingState, payload, gameId, agent, 
   if (stepped.dailyLogLine) {
     sysOps.push({ type: 'RECORD_DAILY_LOG', text: stepped.dailyLogLine });
   }
-  const mountRes = engine.executeOperations(nextState, sysOps, { actorRole: ACTOR_ROLES.SYSTEM });
-  if (mountRes.receipts[0]?.status !== 'feasible') throw new Error('本轮对话未能载入');
+  const mountRes = engine.executeOperations(nextState, sysOps, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+  if (!mountRes.committed) throw new Error('本轮对话未能载入');
   nextState = mountRes.state;
   allEvents.push(...mountRes.events);
   allReceipts.push(...mountRes.receipts);

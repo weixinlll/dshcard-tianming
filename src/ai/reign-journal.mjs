@@ -1,5 +1,5 @@
 // Only public changes belong here. Keep unverified treasury totals and private traits out of the journal.
-function publicChanges(before, after, monthly) {
+export function publicChanges(before, after, monthly) {
   const changes = [];
   function delta(label, from, to, unit = '') {
     const n = to - from;
@@ -19,6 +19,12 @@ function publicChanges(before, after, monthly) {
     delta(label, before.emperor.talents?.[key], after.emperor.talents?.[key]);
   }
   if (!monthly) {
+    for (const [id, consort] of Object.entries(after.harem.consorts)) {
+      const old = before.harem.consorts[id];
+      if (!old) continue;
+      delta(consort.name + '恩宠', old.favor, consort.favor);
+      delta(consort.name + '健康', old.health, consort.health);
+    }
     for (const [id, town] of Object.entries(after.military.garrisons)) {
       const old = before.military.garrisons[id];
       if (!old) continue;
@@ -63,7 +69,7 @@ export function recordReignAction(before, result, kind, payload) {
   const option = memorial?.options?.find(item => item.id === payload.optionId);
   const scene = ['START_AFTER_COURT_SCENE', 'SCENE_INTERACT'].includes(kind) && after.emperor.activeScene;
   if (scene && kind === 'SCENE_INTERACT' && scene.turnCount === before.emperor.activeScene?.turnCount) return result;
-  const question = scene?.lastPlayerInput || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
+  const question = scene?.lastPlayerInput || payload.customTopic || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
     payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
   const replies = scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;

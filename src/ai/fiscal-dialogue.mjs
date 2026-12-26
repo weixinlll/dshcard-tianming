@@ -24,7 +24,30 @@ export function supplyTarget(view, text) {
   return named || towns.sort((a, b) => a.supplyDays - b.supplyDays)[0];
 }
 
+// Completed transfers and possible future payments must never share the same balance.
+export function debtStatement(view, text) {
+  if (!/欠饷|边饷|积欠|内帑|发帑|余欠|还欠|那笔银|这笔银/.test(text) ||
+      /若再|若发|假如|要是|倘若|如果/.test(text)) return '';
+  if (!/已准|已拨|方才|刚才|上回|上次|原先|剩|余欠|还欠|拨了|实拨|拨出|今日账|现下|不再拨|不要再拨|欠饷多少/.test(text)) return '';
+  const { lastRelief, arrearsReported } = view.fiscalView;
+  const silver = amount => amount % 10000 === 0 ? amount / 10000 + ' 万两' : amount + ' 两';
+  const balance = arrearsReported ? '如今尚欠 ' + silver(arrearsReported) + '。' : '如今欠饷已清。';
+  if (!lastRelief) return '户部账上，' + balance;
+  const { amount, debtPaid, remaining } = lastRelief;
+  const origin = '上次拨银前欠饷 ' + silver(remaining + debtPaid) + '，内帑实拨 ' + silver(amount) +
+    (debtPaid === amount ? '，全部抵欠。' : '，抵欠 ' + silver(debtPaid) + '，余款入太仓 ' + silver(amount - debtPaid) + '。');
+  return origin + (remaining === arrearsReported ? '' : '当时还欠 ' + silver(remaining) + '。') + balance;
+}
+
+export function reportWithAdvice(statement, answer) {
+  if (!statement) return answer;
+  const advice = answer.split(/(?<=[。？！])/).filter(sentence =>
+    !/[0-9万亿]|[〇零一二三四五六七八九十百千]+两|清偿完毕|已结清|全部还清/.test(sentence)).join('').trim();
+  return statement + (advice.length >= 8 ? advice : '');
+}
+
 export function fiscalCounsel(view, text) {
+  if (debtStatement(view, text) || /暂缓|不必|不要|不准|不可|不得|无须|且慢/.test(text)) return null;
   const topic = fiscalTopic(text);
   if (topic === 'grain') {
     const town = supplyTarget(view, text);
@@ -45,6 +68,8 @@ export function fiscalCounsel(view, text) {
 }
 
 export function fiscalAnswer(view, text) {
+  const statement = debtStatement(view, text);
+  if (statement) return statement;
   const fiscal = view.fiscalView || {};
   const debt = fiscal.arrearsReported ?? 0;
   const reserve = fiscal.innerTreasury ?? 0;

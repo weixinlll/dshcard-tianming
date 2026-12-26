@@ -279,6 +279,7 @@ export const FiscalReformsModule = Object.freeze({
         const debtPaid = Math.min(fiscal.arrearsSilver, amount);
         fiscal.arrearsSilver -= debtPaid;
         fiscal.treasuryTrue += amount - debtPaid;
+        fiscal.lastRelief = { turn: state.meta.turn, amount, debtPaid, remaining: fiscal.arrearsSilver };
 
         return {
           slicePatches: { fiscal },

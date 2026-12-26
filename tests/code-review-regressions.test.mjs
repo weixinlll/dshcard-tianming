@@ -597,6 +597,18 @@ test('早朝问策不执行政令，犒军与发帑按实入账', async () => {
   const approved = await adopt(council.state);
   assert.equal(approved.state.fiscal.arrearsSilver, state.fiscal.arrearsSilver - 200000);
   await assert.rejects(adopt(approved.state), /已办理/);
+  const followUp = await dispatchPlayerIntent({
+    engine, state: approved.state,
+    intent: { kind: 'AUDIENCE_SPEAK', payload: {
+      subjectId: 'm_bi_ziyan', subjectKind: 'minister', text: '上次发帑后还欠多少？不要再拨。',
+    } },
+    agent: async () => ({ text: '臣查尚欠五万两。还要核对每一镇的签收回册。' }),
+  });
+  const report = followUp.state.chronicle.audienceLines.at(-1);
+  assert.match(report.text, /欠饷 45 万两.*实拨 20 万两.*尚欠 25 万两/);
+  assert.doesNotMatch(report.text, /尚欠五万/);
+  assert.equal(report.suggestion, null);
+  assert.deepEqual(followUp.state.fiscal, approved.state.fiscal);
   const retired = await dispatchPlayerIntent({ engine, state: approved.state,
     intent: { kind: 'SET_DAY_PHASE', payload: { phase: 'after_court', retire: true } },
   });

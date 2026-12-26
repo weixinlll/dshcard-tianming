@@ -264,8 +264,6 @@ export function createStageAudienceScreen({
             h(
               'div',
               { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
-              latestLine?.source ? h('span', { style: { fontSize: '12px' } },
-                latestLine.source === 'llm' ? '实时 AI' : '本地奏对') : null,
               latestCounsel
                 ? h(
                     'button',

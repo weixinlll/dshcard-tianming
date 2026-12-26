@@ -1,3 +1,4 @@
+import { debtStatement, reportWithAdvice } from './fiscal-dialogue.mjs';
 import { inDisguise, revealsIdentity, streetEncounter, witnessBackground } from './incognito.mjs';
 import { writeScene } from './writing-strategies.mjs';
 import { clamp } from '../kernel/invariants.mjs';
@@ -103,7 +104,9 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     const isContinue = mode === 'continue';
     const isRegenerate = mode === 'regenerate';
 
+    const statement = !incognito && !isConsort && ['open', 'turn'].includes(mode) && debtStatement(perceivedView, playerInput || customTopic || '');
     const promptLines = [
+      statement && '户部已经报明：' + statement + '只补充个人意见，不重复报数和计算。',
       incognito ? witnessBackground(partner) : '',
       incognito ? streetRole : `【圣躬】${emp.name || '皇上'} · ${emp.personaTitle || '勤政新君'} · ${emp.mood || '沉稳'}`,
       `【当下场景】${venue?.title || '禁苑燕居'}（${venue?.subtitle || ''}） · ${cal.eraName || '崇祯'}${cal.eraYear || 1}年${cal.month || 1}月（${cal.season || '冬'}）`,
@@ -202,7 +205,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
 
       return {
         title: typeof legacy.title === 'string' && legacy.title.trim() ? legacy.title.trim().slice(0, 40) : null,
-        npcSpeech: legacy.npcSpeech.trim().slice(0, lengthSpec.maxChars),
+        npcSpeech: reportWithAdvice(statement, legacy.npcSpeech.trim().slice(0, lengthSpec.maxChars)),
         stageDirection: String(legacy.stageDirection || '烛影微摇，殿中茶香幽然，二人目光相交。').trim().slice(0, 220),
         partnerMood: String(legacy.partnerMood || '沉吟凝神').trim().slice(0, 12),
         innerThought: String(legacy.innerThought || '圣心莫测，今日一言一行俱关涉身家前程，不可不慎。').trim().slice(0, 240),
@@ -255,7 +258,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
 
     return {
       title: meta.title,
-      npcSpeech: pureProse,
+      npcSpeech: reportWithAdvice(statement, pureProse),
       stageDirection: meta.stageDirection,
       partnerMood: meta.partnerMood,
       innerThought: meta.innerThought,

@@ -1,6 +1,6 @@
 import { assignmentReply } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
-import { fiscalAnswer, fiscalCounsel, fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
+import { debtStatement, reportWithAdvice, fiscalAnswer, fiscalCounsel, fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
 import { buildCharacterRecall } from './context-builder.mjs';
 import {
   resolveProseLength,
@@ -15,7 +15,7 @@ import { buildScopedStateDigest } from './state-digest.mjs';
 function audienceCounsel(subject, isConsort, perceivedView, text) {
   if (/暂缓|不必|不要|不准|不可|不得|无须|且慢/.test(text)) return null;
   if (!isConsort && fiscalTopic(text)) return fiscalCounsel(perceivedView, text);
-  if (isConsort && !/宫中|皇嗣|储君|皇子|读书|教习|东宫/.test(text)) return null;
+  if (isConsort && (!perceivedView.haremView.heirs?.length || !/宫中|皇嗣|储君|皇子|读书|教习|东宫/.test(text))) return null;
   if (isConsort) {
     return {
       label: '准奏：开文华殿经筵教习东宫皇嗣',
@@ -114,6 +114,7 @@ export async function generateAudienceResponse({
 
   const assignment = perceivedView.emperorView?.npcMemories?.[subject.id]?.assignment;
   const askingAssignment = assignment && (playerText.includes(assignment.title) || /初任|首任|第一件差事|上次的请示|那道朱批/.test(playerText));
+  const statement = !isConsort && debtStatement(perceivedView, playerText);
   const suggestion = askingAssignment ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
 
   if (typeof agent === 'function') {
@@ -138,6 +139,7 @@ export async function generateAudienceResponse({
         `你是${perceivedView.calendar.dynastyName}${roleTitle}「${subject.name}」（${subject.bio || '朝廷重臣'}）。`,
         '先回答眼下的问话。若在追问前议，接续你本人的答话与承诺，说明缘由和可行的下一步，勿替皇帝作决定。',
         styleDirective,
+        statement && '户部已按真实账簿向天子报数，只补充你本人的意见，用短句说明接下来向谁核实、可能出什么差错。不复述数字，不再扣减。',
         '请直接以角色第一/第三人称古风奏对正文作答（不要输出 JSON 或 Markdown 代码块，严禁出现英文术语）。',
       ]
         .filter(Boolean)
@@ -170,7 +172,7 @@ export async function generateAudienceResponse({
         acceptAgent?.(response);
         return {
           speaker: subject.name,
-          reply: legacy.reply.trim().slice(0, lengthSpec.maxChars),
+          reply: reportWithAdvice(statement, legacy.reply.trim().slice(0, lengthSpec.maxChars)),
           emotion: String(legacy.emotion || '平静').slice(0, 24),
           suggestion,
           source: 'llm',
@@ -181,7 +183,7 @@ export async function generateAudienceResponse({
         acceptAgent?.(response);
         return {
           speaker: subject.name,
-          reply: pureProse,
+          reply: reportWithAdvice(statement, pureProse),
           emotion: inferMoodFromProse(pureProse, '温言抚慰', isConsort),
           suggestion,
           source: 'llm',

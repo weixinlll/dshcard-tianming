@@ -810,6 +810,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
           }),
       innerTreasury: state.fiscal.innerTreasury,
       arrearsReported: state.fiscal.arrearsSilver,
+      lastRelief: state.fiscal.lastRelief ? { ...state.fiscal.lastRelief } : null,
       granaryReported: Math.round(state.fiscal.granaryTrue * (1 + lieRatio * 0.5)),
       corruptionPerceived,
       levers: { ...state.fiscal.levers },

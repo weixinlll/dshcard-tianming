@@ -168,10 +168,7 @@ export function createAiDramaTheaterScreen({
       latestTurn?.text ||
       '「陛下驾临，实乃意外之喜。不知圣意此来，有何垂询？」';
 
-    const effectTags = emperorLifeExtractEffects(
-      scene.worldEffectsSummary || scene.effectsSummary || latestTurn?.effects || latestTurn?.worldEffectsSummary
-    );
-
+    const counsel = scene.counselLineId && data.chronicleView?.audienceLines.find(line => line.id === scene.counselLineId);
     const innerThought = scene.innerThought || latestTurn?.innerThought || '';
     const insightRevealed = Boolean(
       scene.insightUnlocked ||
@@ -193,17 +190,6 @@ export function createAiDramaTheaterScreen({
       0,
       Math.min(Math.max(0, sceneVersions.length - 1), Number(scene.activeVersionIndex) || 0)
     );
-    const curAiCfg = data?.emperorView?.aiConfig || {};
-    const styleShortMap = {
-      chronicle: '史传',
-      palace_romance: '旖旎',
-      palace_unbounded: '欢好',
-      political_noir: '权谋',
-      tavern_longform: '长文',
-    };
-    const lengthShortMap = { exchange: '对答', concise: '精炼', standard: '沉浸', longform: '畅写' };
-    const aiBadgeShort = `${styleShortMap[curAiCfg.narrativeStyle || scene.narrativeStyle] || '旖旎'}·${lengthShortMap[curAiCfg.proseLength || scene.proseLength] || '沉浸'}`;
-
     async function handleTavernAction(actionName, extra = {}) {
       if (busy) return;
       fireSfx(actionName === 'switch_version' ? 'click' : 'scroll', props);
@@ -325,7 +311,7 @@ export function createAiDramaTheaterScreen({
               h('span', { className: 'tm12-footplate-name' }, partnerName),
               h('span', { className: 'tm12-footplate-mood' }, partnerMood)
             ),
-            h('div', { className: 'tm12-footplate-meta' }, `${partnerTitle} · 圣眷 ${trustVal} · 戒心 ${fearVal}`)
+            h('div', { className: 'tm12-footplate-meta' }, `${partnerTitle} · 信任 ${trustVal} · 戒心 ${fearVal}`)
           )
         ),
 
@@ -345,21 +331,7 @@ export function createAiDramaTheaterScreen({
                 'div',
                 { className: 'tm12-scroll-title' },
                 h('strong', null, `${partnerName} · ${partnerTitle}`),
-                isLiveLlm
-                  ? h('span', { className: 'tm12-status-badge llm', title: '由酒馆实时大模型直写演绎' }, '✨ 实时 AI 演绎')
-                  : h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'tm12-status-badge fallback',
-                        disabled: busy || isConcluded,
-                        title: aiFallbackReason || '模型未响应，点此可重写重试',
-                        onClick: () => {
-                          if (!busy && !isConcluded) handleTavernAction('regenerate');
-                        },
-                      },
-                      scene.source === 'manual_edit' ? '已润色' : aiFallbackReason ? '本地演绎 · 重试' : '本地演绎'
-                    )
+                h('span', { className: 'tm12-status-badge llm' }, scene.memoryImpression || '初见')
               ),
               h(
                 'div',
@@ -382,7 +354,7 @@ export function createAiDramaTheaterScreen({
                         title: '设置对话风格和篇幅',
                         onClick: () => props.onOpenAiDispatch(),
                       },
-                      `AI设置 · ${aiBadgeShort}`
+                      '文风与篇幅'
                     )
                   : null,
                 h(
@@ -403,7 +375,7 @@ export function createAiDramaTheaterScreen({
               ? h(
                   'div',
                   { className: 'tm12-fallback-banner', role: 'status' },
-                  h('span', null, `⚠ 本回合已回退至本地兜底演绎：${aiFallbackReason}`),
+                  h('span', null, '暂未收到回话，先按人物近况续谈。'),
                   !isConcluded
                     ? h(
                         'button',
@@ -413,7 +385,7 @@ export function createAiDramaTheaterScreen({
                           disabled: busy,
                           onClick: () => handleTavernAction('regenerate'),
                         },
-                        '↻ 重试 AI'
+                        '重新听答'
                       )
                     : null
                 )
@@ -514,6 +486,13 @@ export function createAiDramaTheaterScreen({
                         })
                       )
                     : null,
+
+                  isLatest && counsel?.suggestion && h('div', { className: 'tm12-impact-strip' },
+                    h('button', {
+                      type: 'button', className: 'tm12-paper-link active', disabled: busy || !!counsel.adopted,
+                      onClick: () => props.onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: counsel.id })),
+                    }, (counsel.adopted ? '已办 · ' : '核对用度 · ') + counsel.suggestion.label),
+                    !counsel.adopted && h('small', null, '仅是提议，确认后办理')),
 
                   // Micro-Tools right under the latest reply
                   isLatest && !isConcluded && !editingProse
