@@ -22,13 +22,12 @@ export function createSelectionCeremony(React) {
     const decree = exam ? '钦点状元' : '册封入宫';
     const background = exam ? 'bg_04_golden_hall.jpg' : 'bg_23_taiye_garden_guqin.jpg';
     const cal = data.calendar;
-    const onAsk = async event => {
-      event.preventDefault();
-      if (busy || !question.trim()) return;
+    const ask = async text => {
+      if (busy || !text.trim()) return;
       const ok = await onIntent(createPlayerIntent('INTERVIEW_CANDIDATE', {
-        selection, candidateId: person.id, text: question.trim(),
+        selection, candidateId: person.id, text: text.trim(),
       }), { sfx: 'scroll', sealText: '' });
-      if (ok !== false) setQuestion('');
+      if (ok !== false && text === question) setQuestion('');
     };
     const choose = async () => {
       if (!confirm) return setConfirm(true);
@@ -90,17 +89,23 @@ export function createSelectionCeremony(React) {
           h('div', { className: 'tm-rite-stats' }, Object.entries(person.traits).map(([key, value]) =>
             h('span', { key }, key, h('b', null, value))
           )),
-          h('div', { className: 'tm-rite-reply', 'aria-live': 'polite' },
+          h('div', { key: current?.id || person.id, className: 'tm-rite-reply', 'aria-live': 'polite' },
             current && h('small', null, '御问 · ' + lines.at(-2)?.text),
             h('blockquote', null, '「' + (current?.text || person.answer) + '」'),
             current && h('small', null, current.source === 'llm' ? '实时奏对' : '本地演绎'),
           ),
+          !confirm && (person.halfAsked
+            ? h('small', { className: 'tm-rite-plan' }, '已议半额 · 获选后可在首任请示中批复')
+            : h('button', {
+                type: 'button', className: 'tm-rite-bargain', disabled: busy,
+                onClick: () => ask(person.halfQuestion),
+              }, '追问 · ' + person.halfQuestion)),
           confirm
             ? h('div', { className: 'tm-rite-confirm' },
                 h('strong', null, exam ? '授' + person.name + '侍读，列入吏部候补' : '将' + person.name + '录入后宫玉牒'),
-                h('p', null, '下月起，御案有空位时呈递' + person.name + '的第一件请示。'),
+                h('p', null, '下月起，御案将呈递' + person.name + '的第一件请示。' + (person.halfAsked ? '可批半额试办。' : '')),
                 h('button', { type: 'button', disabled: busy, onClick: () => setConfirm(false) }, '再作斟酌'))
-            : h('form', { onSubmit: onAsk },
+            : h('form', { onSubmit: event => { event.preventDefault(); ask(question); } },
                 h('input', { value: question, disabled: busy, maxLength: 360, onChange: e => setQuestion(e.target.value), 'aria-label': '御前问话', placeholder: '写下你的追问…' }),
                 h('button', { type: 'submit', disabled: busy || !question.trim() }, busy ? '候答…' : '面询')),
           error && h('div', { role: 'alert' }, error),

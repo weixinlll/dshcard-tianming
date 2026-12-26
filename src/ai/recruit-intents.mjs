@@ -143,7 +143,7 @@ export async function holdSelection({ engine, workingState, kind, payload, gameI
           decreeText: '钦选秀女 · 册封六宫佳人',
           outcomeTier: '椒房添芳',
           headline: `册封${cand.clanName}「${inductedName}」为${cand.rankTitle}！`,
-          narrative: `【性情】${cand.personality}。${cand.statement || cand.secretNote} 下月起留意尚宫局代呈的请示。`,
+          narrative: `【性情】${cand.personality}。${cand.statement || ''} 下月起留意尚宫局代呈的请示。`,
           effectsSummary: `位分「${cand.rankTitle}」 · 圣眷 ${cand.favor} · 凤体 ${cand.health} · 门第「${cand.clanName}」`,
           courtReaction: {
             speaker: inductedName,

@@ -41,9 +41,12 @@ export function selectionRoster(state, kind) {
     taken.add(name);
     const [skill, sprite, answer, question] = PROFILES[track];
     const id = ['trial', state.meta.turn, people.length, track].join('_');
+    const halfQuestion = exam ? '只拨一万五千两，你先办什么，缓办什么？' : '若内帑只给五千两，你先办什么，缓办什么？';
+    const halfAsked = state.chronicle.audienceLines.some(line =>
+      line.subjectId === id && line.dialogueRole === 'question' && line.text === halfQuestion);
     const candidate = { ...profile, name, spriteKey: 'sprite_' + sprite + '.webp' };
     const publicProfile = {
-      id, name, skill, question, answer, spriteKey: candidate.spriteKey,
+      id, name, skill, question, answer, halfQuestion, halfAsked, spriteKey: candidate.spriteKey,
       title: exam ? candidate.specialty : candidate.personality,
       origin: exam ? candidate.examEssay : candidate.clanName + ' · 拟封' + candidate.rankTitle,
       traits: exam ? { 治政: candidate.governance, 声望: candidate.prestige }

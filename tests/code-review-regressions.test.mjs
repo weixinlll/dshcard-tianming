@@ -873,3 +873,38 @@ test('微服按人记住身份，书生不知库底，亮佩不直接收银', as
   assert.match(revisit.npcSpeech, /陛下/);
   assert.equal(revisit.partner.knowsIdentity, true);
 });
+
+test('半额取舍跟随面询本人，批复才从对应银库扣款', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical' });
+  const step = async (kind, payload = {}) => {
+    const result = await dispatchPlayerIntent({ engine, state, intent: { kind, payload } });
+    state = result.state;
+  };
+  const cases = [
+    ['exam', 'HOLD_IMPERIAL_EXAM', 'm_exam_001', 'treasuryTrue', 15000],
+    ['palace', 'HOLD_HAREM_SELECTION', 'c_sel_001', 'innerTreasury', 5000],
+  ];
+  for (const [selection, recruit, , fund] of cases) {
+    const candidate = engine.project(state).shortlists[selection][1];
+    const before = state.fiscal[fund];
+    await step('INTERVIEW_CANDIDATE', { selection, candidateId: candidate.id, text: candidate.halfQuestion });
+    const list = engine.project(state).shortlists[selection];
+    assert.deepEqual(list.map(item => item.halfAsked), [false, true, false]);
+    assert.equal(state.fiscal[fund], before);
+    await step(recruit, { candidateId: candidate.id });
+  }
+  const original = state.chronicle.turnFacts.find(f => f.type === 'EXAM_MINISTER_RECRUITED');
+  const projected = engine.project(state).chronicleView.visibleFacts.find(f => f.id === original.id);
+  assert.equal(projected.payload.loyalty, undefined);
+  assert.equal(typeof original.payload.loyalty, 'number');
+  await step('END_MONTH');
+  for (const [, , id, fund, cost] of cases) {
+    const before = state.fiscal[fund];
+    const trust = state.emperor.npcMemories[id].trust;
+    await step('RESOLVE_MEMORIAL_OPTION', { memorialId: 'first_' + id, optionId: 'half' });
+    assert.equal(state.fiscal[fund], before - cost);
+    assert.equal(state.emperor.npcMemories[id].assignment.status, '半额试办');
+    assert.equal(state.emperor.npcMemories[id].trust, trust + 2);
+  }
+});

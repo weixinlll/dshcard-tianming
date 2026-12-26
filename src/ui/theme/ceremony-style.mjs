@@ -36,6 +36,8 @@ export const CEREMONY_STYLE = `
 .tm-rite form {display:flex; gap:8px}
 .tm-rite input {min-width:0; flex:1; background:#fffaec99;border:1px solid #966a42;cursor:text}
 .tm-rite-paper button {background:var(--lacquer); color:#fff2d7; border-color:#74452a}
+.tm-rite-paper .tm-rite-bargain,.tm-rite-plan {padding:7px 10px; background:#a2642410; text-align:left; color:#75301a; font-size:14px; line-height:1.5; border:1px solid #a2642450}
+.tm-rite-paper .tm-rite-bargain:hover {background:#a2642426; border-color:#7b371b}
 .tm-rite .tm-rite-issue {background:#902d21; padding:13px; font-weight:600; letter-spacing:.13em; box-shadow:inset 0 0 0 3px #7f2a1d,inset 0 0 0 4px #ddac68}
 .tm-rite-confirm {line-height:1.6; animation:tmRitePage .28s}
 .tm-rite-curtain,.tm-rite-gold {position:absolute; inset:0; pointer-events:none;overflow:hidden;z-index:-1}

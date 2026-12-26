@@ -10,6 +10,29 @@ const ASSIGNMENTS = {
   clan: ['内府对账', '外家送来的礼单与库房底簿抵牾。拟从内帑拨一万两另设收发簿，出入互勘。', '恩宠 +6'],
 };
 
+export const HALF_PLANS = {
+  military: '只雇民夫修好堡外一渠，暂不开新田。水若引不进来，播多少种也是白费。',
+  fiscal: '先在通州抽验三船，暂不沿河设所。发单与收据都押上船号，免得有人拿空船来抵。',
+  integrity: '先贴一乡的实征总数，暂不巡县。把具名的票根锁好，免得差役挨户报复。',
+  grace: '先替夜值的乐工雇代役，白日的排班暂且照旧。领工钱时让她们亲自画押。',
+  wit: '先借廊下的长明灯，买纸笔教十个人读家书。暂不开新屋，也不收她们的信。',
+  clan: '先核外家往来的礼单，旁的库房暂缓。若有一笔不合，我先请家里交回原物。',
+};
+
+function halfOption(track, personId, exam, title) {
+  const cost = exam ? { treasuryDelta: -15000 } : { innerTreasuryDelta: -5000 };
+  const [benefit, impact] = {
+    military: ['军心 +2', { type: 'BOOST_GARRISON_MORALE', bonus: 2 }],
+    fiscal: ['贪腐 −2', { type: 'APPLY_FISCAL_OUTCOME', corruptionDelta: -2 }],
+    integrity: ['自耕农满意 +3', { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 3 }],
+  }[track] || ['恩宠 +3', { type: 'APPLY_HAREM_TWIST', consortId: personId, favorDelta: 3, reason: title }];
+  return {
+    id: 'half', label: '半额试办 · ' + (exam ? '太仓 −1.5 万两' : '内帑 −5000 两') + ' · ' + benefit,
+    rescriptText: '依面询所议，准拨' + (exam ? '太仓一万五千两' : '内帑五千两') + '，只办所请的头一项。',
+    ops: [{ type: 'APPLY_FISCAL_OUTCOME', ...cost, requireFunds: true, reason: title + '半额试办' }, impact],
+  };
+}
+
 export function firstAssignment(candidate, personId, exam) {
   const track = assignmentTrack(exam, candidate.track, '', candidate.specialty || candidate.personality);
   const statement = candidate.statement || candidate.examEssay || candidate.personality;
@@ -18,12 +41,13 @@ export function firstAssignment(candidate, personId, exam) {
   const [title, request, benefit, impact] = ASSIGNMENTS[track];
   const cost = exam ? { treasuryDelta: -30000 } : { innerTreasuryDelta: -10000 };
   const name = candidate.name;
+  const halfPlan = candidate.halfAsked ? HALF_PLANS[track] : '';
   const proposal = {
     id: 'first_' + personId, templateId: 'first_' + personId, category: 'first_assignment',
     title: '《' + name + '请试行' + title + '疏》', authorId: exam ? personId : null,
     authorName: exam ? name : '尚宫局代呈 · ' + name, urgency: 'high',
     excerpt: name + '初承圣眷，谨陈一事。' + request + ' ' + origin + '「' + statement.slice(0, 96) + '」',
-    cabinetDraft: '可先小试，限于本次开支。若库藏吃紧，亦可留待来年。',
+    cabinetDraft: halfPlan ? '面询另议半额试办：' + halfPlan : '可先小试，限于本次开支。若库藏吃紧，亦可留待来年。',
     secretWhisper: '这是' + name + '第一次请领差事，朝野都在看陛下如何用人。',
     options: [
       {
@@ -34,6 +58,7 @@ export function firstAssignment(candidate, personId, exam) {
           impact || { type: 'APPLY_HAREM_TWIST', consortId: personId, favorDelta: 6, reason: title },
         ],
       },
+      ...(halfPlan ? [halfOption(track, personId, exam, title)] : []),
       { id: 'defer', label: '暂缓 · 留银备急', rescriptText: '所奏留中，暂缓动帑。', ops: [] },
     ],
   };
@@ -43,7 +68,7 @@ export function firstAssignment(candidate, personId, exam) {
       type: 'UPDATE_NPC_MEMORY', personId, name, kind: exam ? 'minister' : 'consort',
       lastTopic: interviewed ? candidate.question : origin,
       rememberedQuote: interviewed ? candidate.question : '',
-      assignment: { title, track, status: '待裁', statement: statement.slice(0, 160), request },
+      assignment: { title, track, status: '待裁', halfPlan, statement: statement.slice(0, 160), request },
       lastReply: interviewed ? statement : '', impression: exam ? '殿试蒙拔擢' : '初见于御前',
     },
   ];
@@ -54,7 +79,7 @@ export function assignmentTrack(exam, preferred, prompt, specialty, fallback) {
   if (allowed.includes(preferred)) return preferred;
   const rules = exam
     ? [['military', /军|边|兵|海防|辽东|城防|驿/], ['integrity', /清廉|清丈|考成|监察|吏治|廉/], ['fiscal', /财|钱|粮|账|税|漕|仓|水利/]]
-    : [['clan', /理家|持家|掌家|账|门第|外戚/], ['grace', /乐|琴|舞|香|膳|医|艺/], ['wit', /书|文|学|诗|画|识字|墨/]];
+    : [['clan', /理家|持家|掌家|账|外戚/], ['grace', /礼乐|音律|琴|舞|调香|膳|医|艺/], ['wit', /书|文|学|诗|画|识字|墨/]];
   const infer = text => rules.find(([, pattern]) => pattern.test(text || ''))?.[0];
   return infer(prompt) || (allowed.includes(fallback) && !prompt ? fallback : infer(specialty)) || (exam ? 'fiscal' : 'clan');
 }
@@ -70,6 +95,8 @@ const NEXT_STEP = {
 
 export function assignmentReply(assignment) {
   const { status, title, track } = assignment;
+  if (status === '半额试办') return '陛下批的是半额，余下的银子我不动。' + assignment.halfPlan;
+  if (status === '待裁' && assignment.halfPlan) return title + '还在候旨。若只拨一半，' + assignment.halfPlan;
   const prefix = {
     待裁: title + '还在候旨。最怕银子花了，却无人能验。',
     准行: '蒙准试办' + title + '，只是批了银子，还得有实据才能报成。',
@@ -89,11 +116,14 @@ export function assignmentDecision(state, memorial, choice, rescript) {
   const track = previous?.track || Object.keys(ASSIGNMENTS).find(key => memorial.title.includes(ASSIGNMENTS[key][0]));
   if (!track) return null;
   const [title, request] = ASSIGNMENTS[track];
-  const status = choice === 'pilot' ? '准行' : choice === 'defer' ? '暂缓' : '另批';
-  const assignment = { ...previous, title, request, track, status, rescript: rescript.slice(0, 160) };
+  const [status, trustDelta] = {
+    pilot: ['准行', 5], half: ['半额试办', 2], defer: ['暂缓', -2],
+  }[choice] || ['另批', 0];
+  const assignment = { ...previous, title, request, track, status,
+    halfPlan: previous?.halfPlan || (choice === 'half' ? HALF_PLANS[track] : ''), rescript: rescript.slice(0, 160) };
   return {
     type: 'UPDATE_NPC_MEMORY', personId, name: person.name, kind: minister ? 'minister' : 'consort',
-    assignment, trustDelta: choice === 'pilot' ? 5 : choice === 'defer' ? -2 : 0,
+    assignment, trustDelta,
     impression: title + ' · ' + status, lastTopic: title, rememberedQuote: rescript,
   };
 }

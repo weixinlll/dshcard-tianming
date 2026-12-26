@@ -1,3 +1,4 @@
+import { HALF_PLANS } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
 import { selectionRoster } from '../kernel/selection.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
@@ -13,6 +14,8 @@ export function resolveNominee(state, kind, id) {
   return {
     ...nominee.candidate,
     trialId: id,
+    halfAsked: nominee.publicProfile.halfAsked,
+    halfQuestion: nominee.publicProfile.halfQuestion,
     track: nominee.track,
     question: exchange[0]?.text || nominee.publicProfile.question,
     statement,
@@ -38,8 +41,9 @@ export async function interviewCandidate({ engine, workingState, payload, agent,
   if (!text || text.length > 360) throw new Error('请写下 1 至 360 字的御前问话');
   const exam = kind === 'exam';
   const view = engine.project(workingState, { latestOnly: true });
-  const fiscal = exam && fiscalTopic(text) ? fiscalAnswer(view, text) : '';
-  let answer = fiscal || (nominee.lines.length ? FOLLOW_UP[nominee.track] : nominee.statement);
+  const halfPlan = text === nominee.halfQuestion ? HALF_PLANS[nominee.track] : '';
+  const fiscal = exam && fiscalTopic(text) && !halfPlan ? fiscalAnswer(view, text) : '';
+  let answer = halfPlan || fiscal || FOLLOW_UP[nominee.track];
   let source = 'offline';
   if (agent) {
     const args = buildPersonaCallArgs({
@@ -50,6 +54,7 @@ export async function interviewCandidate({ engine, workingState, payload, agent,
       prompt: JSON.stringify({
         设定: useConversation ? undefined : safeHostPrefix, 所长: nominee.specialty || nominee.personality,
         出身或策论: nominee.clanName || nominee.examEssay, 户部奏报: fiscal || undefined,
+        半额预案: halfPlan ? '请用自己的话说明这项取舍，保留具体做法与范围。尚未拨款。' + halfPlan : undefined,
         前文: nominee.lines.slice(-4).map(line => [line.speaker, line.text]),
         天子问: text,
       }),
