@@ -15,6 +15,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/components/plum-policy-tree.mjs',
   'src/ui/map-engine/world-geo-data.mjs',
   'src/ui/map-engine/parchment-renderer.mjs',
+  'src/ui/components/dispatch-council.mjs',
   'src/ui/components/world-map-stage.mjs',
   'src/ui/components/primitives.mjs',
   'src/ui/components/play-guide.mjs',

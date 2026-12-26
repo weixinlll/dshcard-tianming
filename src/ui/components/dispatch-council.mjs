@@ -1,0 +1,87 @@
+import { createPlayerIntent } from '../contracts.mjs';
+
+const DISPATCH_STYLE = `
+.tm-dispatch {position:fixed;inset:0;z-index:900;display:grid;place-items:center;background:#100f0db0;backdrop-filter:blur(5px);pointer-events:auto}
+.tm-dispatch-box {width:min(740px,94vw);max-height:89vh;overflow:auto;box-sizing:border-box;background:linear-gradient(110deg,#e8cf9e,#fff1ce 45%,#f3dfb8);color:#372616;border:5px double #89572a;box-shadow:0 18px 70px #150d08cc;padding:clamp(14px,2vw,26px);text-align:left;font:15px/1.55 "KaiTi",serif}
+.tm-dispatch-box header,.tm-dispatch-box form,.tm-dispatch-box nav {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.tm-dispatch-box header {justify-content:space-between;font-size:22px;border-bottom:1px solid #987341;padding-bottom:8px}
+.tm-dispatch-box section {margin:12px 0;line-height:1.65}
+.tm-dispatch-box button,.tm-dispatch-box input {background:#fffae999;color:#572d1c;font:inherit;font-size:15px;border:1px solid #9b713d;padding:7px 12px;cursor:pointer;border-radius:3px}
+.tm-dispatch-box button:hover,.tm-dispatch-box button[aria-pressed=true],.tm-dispatch-box button[type=submit] {background:#852e24;color:#fff1cc}
+.tm-dispatch-box button:disabled {opacity:.55;cursor:default}
+.tm-dispatch-box input {flex:1;min-width:8em;cursor:text}
+.tm-dispatch-box p {margin:6px 0}
+.tm-dispatch-answer {background:#a77e4317;border-left:3px solid #9a462a;padding:10px;overflow-wrap:anywhere}
+.tm-dispatch-box .tm-plans {display:grid;grid-template-columns:repeat(auto-fit,minmax(154px,1fr));gap:9px;margin-top:9px}
+.tm-dispatch-box .tm-plans button {text-align:left}
+.tm-dispatch-box small {display:block;font-size:13px}
+.tm-dispatch-box img {float:right;height:112px;width:90px;object-fit:cover;object-position:top;mask-image:linear-gradient(black 78%,transparent)}
+`;
+
+export function createDispatchCouncil(React) {
+  const h = React.createElement;
+  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait }) {
+    const front = garrison?.front;
+    const id = front ? 'front.' + garrison.id : 'envoy.' + region.id;
+    const lines = data.chronicleView.audienceLines.filter(line => line.subjectId === id);
+    const last = lines.at(-1);
+    const [text, setText] = React.useState('');
+    const [post, setPost] = React.useState(front?.posts[0]);
+    const suggestion = front
+      ? garrison.lastReport ? '上回军令结果如何，损了多少人？下一步呢？' : '守城还是出击？要多少粮，最怕什么？'
+      : last ? '上回谈的条件还算数吗？使团到了没有？' : '若只许先开一处商埠，你方要什么条件？';
+    const ask = async e => {
+      e.preventDefault();
+      if (busy) return;
+      const ok = await onIntent(createPlayerIntent('CONSULT_FRONTIER', {
+        ...(front ? { garrisonId: garrison.id } : { regionId: region.id }), text: text.trim() || suggestion,
+      }), { sfx: 'scroll' });
+      if (ok !== false) setText('');
+    };
+    const issue = async kind => {
+      const op = { type: 'SET_FRONTIER_ORDERS', garrisonId: garrison.id, post, kind };
+      const ok = await onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [op] }), { sfx: 'drum' });
+      if (ok !== false) onClose();
+    };
+    const engaged = front && (front.disposition || garrison.lastBattle?.turn === data.meta.turn);
+    const trip = region && data.diplomacyView.expeditions.find(item => item.regionId === region.id);
+    return h('div', { className: 'tm-dispatch', 'data-war-no-drag': 'true', role: 'dialog', 'aria-modal': true,
+      onPointerDown: e => e.stopPropagation(), onWheel: e => e.stopPropagation(),
+      onKeyDown: e => { if (e.key === 'Escape' && !busy) onClose(); } },
+      h('style', null, DISPATCH_STYLE),
+      h('div', { className: 'tm-dispatch-box' },
+        h('header', null, h('strong', null, front ? front.title + ' · ' + front.name : '召见 · ' + region.name + '使臣'),
+          h('button', { type: 'button', disabled: busy, onClick: onClose }, front ? '回军图' : '回舆图拟国书')),
+        portrait && h('img', { src: portrait, alt: '' }),
+        front ? h('section', null,
+          h('b', null, garrison.name + ' · ' + front.opponent + (front.truce ? '休兵中' : '对峙中')),
+          h('p', null, '存粮 ' + garrison.supplyDays + ' 日 · 军心 ' + garrison.morale + ' · 敌压 ' + garrison.enemyPressure),
+          h('p', null, garrison.lastReport || '敌压达 75 且未休兵，月末若不守城，可能遭袭折兵。'))
+          : h('section', null, h('b', null, trip ? '使团还有 ' + trip.monthsRemaining + ' 月抵达' : '暂无使团在途'),
+              h('p', null, data.diplomacyView.worldNodes[region.id].lastActionSummary)),
+        last && h('section', { className: 'tm-dispatch-answer', 'aria-live': 'polite' },
+          h('small', null, (last.eraLabel || '') + ' · ' + lines.at(-2)?.text),
+          h('p', null, last.speaker + '「' + last.text + '」'),
+          h('small', null, last.source === 'llm' ? '实时答话' : '本地演绎')),
+        h('form', { onSubmit: ask },
+          h('input', { value: text, disabled: busy, onChange: e => setText(e.target.value), maxLength: 320,
+            placeholder: suggestion, 'aria-label': '御前问策' }),
+          h('button', { type: 'submit', disabled: busy }, busy ? '候答…' : last ? '再问' : '问策')),
+        h('small', null, '留空按提示问。问话不调兵、不发书。'),
+        front && h('section', null,
+          h('nav', null, h('strong', null, '本月驻防'), front.posts.map((place, index) => h('button', { key: place,
+            type: 'button', disabled: busy || !!engaged, onClick: () => setPost(place), 'aria-pressed': place === post }, place + [' · 宜守', ' · 宜屯', ' · 宜探'][index]))),
+          engaged ? h('p', null, front.disposition ? garrison.orders.post + ' · 已令' + garrison.orders.label + '，月底回报。' : '本月已出击，下月可再调兵。')
+          : h(React.Fragment, null,
+              h('p', null, '每镇每月择一令，或回军图出击。每月例耗五日粮，以下另计。'),
+              h('div', { className: 'tm-plans' }, [
+                ['guard', '守城', '耗粮 3 日 · 敌压 −12，免受袭' + (post === front.posts[0] ? ' · 军心 +3' : '')],
+                ['farm', '屯田', '增粮 ' + (post === front.posts[1] ? 18 : 15) + ' 日 · 敌压 +6'],
+                ['scout', '探哨', '耗粮 3 日 · 下月战力 +' + (post === front.posts[2] ? 24 : 18)],
+              ].map(([kind, label, note]) => h('button', { key: kind, type: 'button',
+                disabled: busy || (kind !== 'farm' && garrison.supplyDays < 8), onClick: () => issue(kind) },
+                h('b', null, '下令 · ' + label), h('small', null, note)))))),
+      )
+    );
+  };
+}

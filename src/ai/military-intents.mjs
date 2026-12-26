@@ -77,7 +77,7 @@ export async function launchOffensive({ engine, workingState, kind, payload }) {
         kind: 'military_offensive',
         decreeText: `敕令${evt.garrisonName}挥师主动出击`,
         outcomeTier: `边关战报 · ${evt.tier}`,
-        headline: `【${evt.tier}】${evt.garrisonName}关外会战捷报`,
+        headline: `【${evt.tier}】${evt.garrisonName}关外会战军报`,
         narrative: narrativeMap[evt.tier] || res.receipts?.[0]?.summary || '边关战报已星夜递至御前。',
         effectsSummary: effectsParts.join(' · '),
         courtReaction: {

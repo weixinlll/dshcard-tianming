@@ -1,3 +1,4 @@
+import { consultFrontier } from './diplomatic-envoy.mjs';
 import { buildScenarioWorldState } from '../kernel/state-factory.mjs';
 import { INTENT_KINDS } from './intent-kinds.mjs';
 import { applyOrders, resolveMemorial, issueEdict } from './order-intents.mjs';
@@ -27,6 +28,7 @@ const HANDLERS = Object.freeze({
   [INTENT_KINDS.CONCLUDE_SCENE]: leaveScene,
   [INTENT_KINDS.SKIP_COURT_INDULGE]: skipCourt,
   [INTENT_KINDS.HAREM_CHAMBER_INTIMATE]: visitChamber,
+  [INTENT_KINDS.CONSULT_FRONTIER]: consultFrontier,
   [INTENT_KINDS.WORLD_REGION_ACTION]: conductDiplomacy,
   [INTENT_KINDS.SPROUT_AI_REFORM]: designReform,
   [INTENT_KINDS.INTERVIEW_CANDIDATE]: interviewCandidate,

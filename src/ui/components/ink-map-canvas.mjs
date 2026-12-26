@@ -788,7 +788,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
         pressure: '耀武宣威',
         ally: '远洋结盟',
       };
-      emitIntent(createPlayerIntent('WORLD_REGION_ACTION', intentPayload), {
+      return emitIntent(createPlayerIntent('WORLD_REGION_ACTION', intentPayload), {
         sfx: ['pressure', 'invade', 'annex'].includes(actionType) ? 'drum' : actionType === 'vassalize' ? 'seal' : 'scroll',
         sealText: sealMap[actionType] || '远交国书',
       });
@@ -1009,6 +1009,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             worldBackdropUrl: '',
             regions: diplo.kunyuWorldMap || diplo.worldRegions || null,
             routes: diplo.kunyuWorldMap?.routes || diplo.worldRoutes || null,
+            data, busy, onIntent: emitIntent,
             worldNodesState: diplo.worldNodes || null,
             expeditions: diplo.expeditions || [],
             activeRegionId: activeWorldRegionId,

@@ -139,6 +139,10 @@ export function compileClassicalEventSentence(evt) {
       return `【边警】${p.garrisonName}久欠月饷，饥军哗变溃散！`;
     case 'SEA_BAN_POLICY_CHANGED':
       return p.after === 'licensed_trade' ? '弛月港海禁，设市舶司征番银' : '申严海禁，片板不许下海';
+    case 'FRONTIER_DISPATCH_REPORTED':
+      return p.garrisonName + '报：' + p.summary;
+    case 'GARRISON_OFFENSIVE_RESOLVED':
+      return p.garrisonName + '出击' + p.tier + '，折兵' + p.casualties + '人';
     case 'FRONTIER_TRUCE_SIGNED':
       return `许${p.polityName}关市议款，边鄙暂息兵戈`;
     case 'FRONTIER_RAID_SIGNALED':
@@ -186,6 +190,7 @@ export function compileClassicalEventSentence(evt) {
     case 'WORLD_REGION_UPDATED':
       return p.summary || `远邦邦交风势更易`;
     case 'WORLD_TRADE_PROFIT': {
+      if (p.summary && p.missionKind) return p.summary;
       if (typeof p.summary === 'string' && p.summary.trim()) return p.summary.trim();
       const silverAmt = Number.isFinite(p.silverProfit) ? p.silverProfit : Number(p.silver) || 0;
       return `四海市舶抵港，岁纳番银${(silverAmt / 10000).toFixed(1)}万两充入太仓`;

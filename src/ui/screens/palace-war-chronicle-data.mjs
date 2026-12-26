@@ -87,7 +87,7 @@ export function WAR_V4_computeGarrisonCombat(g) {
       training * 0.55 +
       equipLvl * 16 +
       morale * 0.45 +
-      loyalty * 0.15
+      loyalty * 0.15 + (g.scoutBonus || 0)
   );
   const enemyPower = Math.round(enemyPressure * 1.65 + 32);
   const winChance = Math.max(12, Math.min(92, Math.round(50 + (ourPower - enemyPower) * 0.65)));

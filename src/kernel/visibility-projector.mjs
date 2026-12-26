@@ -1,3 +1,5 @@
+import { MISSION_META } from '../data/mission-terms.mjs';
+import { frontStatus } from './frontier.mjs';
 import {
   MING_FRAMEWORK,
   MING_MACRO_MAP,
@@ -454,6 +456,9 @@ function projectDiplomacyView(state) {
       campaignProgress: Math.max(0, Math.min(100, Math.round(Number(saved?.campaignProgress ?? 0)))),
       fogLevel,
       tributeSilver,
+      pactMonths: saved?.pactMonths || 0,
+      lastLetter: saved?.lastLetter || '',
+      lastReturn: saved?.lastReturn || null,
       lastActionSummary: saved?.lastActionSummary || node.poeticNote || '远邦通使待定',
     };
   }
@@ -461,6 +466,7 @@ function projectDiplomacyView(state) {
   return {
     ...structuredClone(dip),
     worldNodes,
+    missionTerms: MISSION_META,
     expeditions,
     empireSphereStats: {
       vassalCount,
@@ -848,10 +854,12 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     },
     militaryView: (() => {
       const mil = structuredClone(state.military || {});
-      const defaultPressureMap = { liaodong: 76, xuanda: 62, shaanxi: 58 };
+      const defaultPressureMap = { liaodong: 76, xuanda: 62, shaanxi_three_borders: 58 };
       const garrisons = mil.garrisons && typeof mil.garrisons === 'object' ? mil.garrisons : {};
       for (const [gid, g] of Object.entries(garrisons)) {
         if (!g || typeof g !== 'object') continue;
+        g.front = frontStatus(state, gid);
+        g.scoutBonus = g.scoutedTurn === state.meta.turn ? g.scoutPower || 18 : 0;
         g.training = clamp100(Math.round(Number(g.training ?? 55)));
         g.equipmentLevel = Math.max(
           1,

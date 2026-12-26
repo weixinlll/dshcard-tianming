@@ -1,3 +1,4 @@
+import { MISSION_META } from '../../data/mission-terms.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp100 } from '../../kernel/invariants.mjs';
 import kunyuWorldMapRaw from '../../data/geography/kunyu-world-map.json' with { type: 'json' };
@@ -39,16 +40,6 @@ function defaultFogLevelForNode(node) {
   return 'fogged';
 }
 
-const MISSION_META = Object.freeze({
-  explore: Object.freeze({ label: '通使探查', defaultAttitude: 5, defaultCost: 25000 }),
-  trade: Object.freeze({ label: '开市互市', defaultAttitude: 7, defaultCost: 45000 }),
-  ally: Object.freeze({ label: '结好盟约', defaultAttitude: 12, defaultCost: 70000 }),
-  pressure: Object.freeze({ label: '耀武施压', defaultAttitude: -10, defaultCost: 50000 }),
-  subvert: Object.freeze({ label: '离间削防', defaultAttitude: -8, defaultCost: 60000 }),
-  vassalize: Object.freeze({ label: '遣使册封', defaultAttitude: 8, defaultCost: 90000 }),
-  invade: Object.freeze({ label: '兴师远征', defaultAttitude: -24, defaultCost: 140000 }),
-  annex: Object.freeze({ label: '改设都护', defaultAttitude: -12, defaultCost: 160000 }),
-});
 
 const DEFAULT_NODE_GEOPOLITICS = Object.freeze({
   joseon: { sphere: 'ming', sovereignty: 'ming_vassal', defense: 48 },
@@ -201,7 +192,7 @@ function computeExpeditionProfit(node, missionKind, seaBanPolicy) {
   if (missionKind === 'trade') return Math.round(basePotential * 0.42 * seaMult);
   if (missionKind === 'ally') return Math.round(basePotential * 0.25 * seaMult);
   if (missionKind === 'explore') return Math.round(basePotential * 0.14 * seaMult);
-  return Math.round(basePotential * 0.18 * seaMult);
+  return 0;
 }
 
 export const DiplomacyTributeModule = Object.freeze({
@@ -240,8 +231,11 @@ export const DiplomacyTributeModule = Object.freeze({
 
     SIGN_FRONTIER_TRUCE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
-      validate(state) {
+      validate(state, op) {
         const polities = Object.values(state.diplomacy.polities || {});
+        if (op.polityId && !Object.hasOwn(state.diplomacy.polities, op.polityId)) return { ok: false, reason: '查无议和对象' };
+        const target = op.polityId ? state.diplomacy.polities[op.polityId] : polities.sort((a,b) => b.hostility - a.hostility)[0];
+        if (target?.truceMonths > 0) return { ok: false, reason: target.name + '尚在休兵期内' };
         if (!polities.length) return { ok: false, code: 'NO_POLITY', reason: '周边无外邦政权' };
         return { ok: true, summary: '许塞外开马市羁縻议款，暂息兵戈半年' };
       },
@@ -277,6 +271,14 @@ export const DiplomacyTributeModule = Object.freeze({
         if (!node) {
           return { ok: false, code: 'UNKNOWN_WORLD_REGION', reason: `未载入坤舆节点：${String(op.regionId || '')}` };
         }
+        if (node.layer !== 'world') return { ok: false, reason: '境内请从九边或省政调度' };
+        if (state.diplomacy.expeditions?.some(exp => exp.regionId === node.id)) {
+          return { ok: false, reason: node.name + '已有使团在途，待回报再议' };
+        }
+        const entry = state.diplomacy.worldNodes?.[node.id];
+        if (entry?.warState === 'at_war' && op.missionKind === 'trade') {
+          return { ok: false, reason: '战时商路已断，请先结盟停战' };
+        }
         if (!VALID_MISSION_KINDS.has(op.missionKind)) {
           return { ok: false, code: 'INVALID_MISSION_KIND', reason: '使团方略无效' };
         }
@@ -299,11 +301,9 @@ export const DiplomacyTributeModule = Object.freeze({
         const node = WORLD_NODE_BY_ID[op.regionId];
         const entry = diplomacy.worldNodes[op.regionId];
         const meta = MISSION_META[op.missionKind];
-        const rawDelta = Number.isFinite(op.attitudeDelta) ? op.attitudeDelta : meta.defaultAttitude;
-        const attitudeDelta = clampRange(Math.round(rawDelta), -25, 25);
-        const immediateNudge = attitudeDelta >= 0 ? Math.ceil(attitudeDelta / 2) : Math.floor(attitudeDelta / 2);
-        const rawCost = Number.isFinite(op.silverCost) ? op.silverCost : node.layer === 'china' ? 0 : meta.defaultCost;
-        const silverCost = clampRange(Math.round(rawCost), 0, 500000);
+        const attitudeDelta = meta.defaultAttitude;
+        const immediateNudge = Math.sign(attitudeDelta) * Math.ceil(Math.abs(attitudeDelta) / 2);
+        const silverCost = meta.defaultCost;
         const totalMonths = clampRange(Math.round(Number(node.distanceMonths || 1)), 1, 6);
         const turn = Number(state.meta?.turn || 1);
         const expSeq = diplomacy.nextExpeditionSeq;
@@ -316,11 +316,12 @@ export const DiplomacyTributeModule = Object.freeze({
           entry.contactLevel = 'hostile';
         }
 
-        const noteText = typeof op.note === 'string' && op.note.trim() ? op.note.trim().slice(0, 120) : '';
+        const noteText = typeof op.note === 'string' && op.note.trim() ? op.note.trim().slice(0, 220) : '';
         const summary = noteText
           ? `已遣${meta.label}使团赴${node.name}：${noteText}`
           : `已遣${meta.label}使团赴${node.name}，在途预计 ${totalMonths} 月`;
         entry.lastActionSummary = summary;
+        entry.lastLetter = noteText;
 
         const projectedSilverProfit = computeExpeditionProfit(node, op.missionKind, diplomacy.seaBanPolicy);
         const expedition = {
@@ -331,6 +332,7 @@ export const DiplomacyTributeModule = Object.freeze({
           monthsRemaining: totalMonths,
           totalMonths,
           note: noteText,
+          arrivalOnly: true,
           attitudeDelta,
           silverCost,
           projectedSilverProfit,
@@ -485,6 +487,8 @@ export const DiplomacyTributeModule = Object.freeze({
       const dipCfg = balanceConfig.diplomacy;
       // Reset last turn's arrived expedition profit bucket before accumulating this turn's arrivals
       diplomacy.pendingExpeditionSilver = 0;
+      const joseon = diplomacy.worldNodes.joseon;
+      if (joseon?.pactMonths > 0) joseon.pactMonths -= 1;
 
       for (const p of Object.values(diplomacy.polities)) {
         if (p.truceMonths > 0) {
@@ -521,6 +525,13 @@ export const DiplomacyTributeModule = Object.freeze({
           const finishDelta = exp.attitudeDelta - (exp.attitudeDelta >= 0 ? Math.ceil(exp.attitudeDelta / 2) : Math.floor(exp.attitudeDelta / 2));
           entry.attitude = clampRange(entry.attitude + finishDelta, -100, 100);
 
+          // Older program-card expeditions already applied their campaign effects on dispatch.
+          const settledCampaign = !exp.arrivalOnly && exp.silverCost === 0 && exp.attitudeDelta === 0 &&
+            ['invade', 'vassalize', 'annex', 'subvert'].includes(exp.missionKind);
+          if (settledCampaign) {
+            entry.lastActionSummary = node.name + '旧使团归国，沿用启程时的战果。';
+            continue;
+          }
           if (exp.missionKind === 'explore') {
             entry.fogLevel = 'known';
             if (Array.isArray(node.connectedIds)) {
@@ -540,11 +551,15 @@ export const DiplomacyTributeModule = Object.freeze({
             }
             entry.attitude = clampRange(entry.attitude + 4, -100, 100);
           } else if (exp.missionKind === 'ally') {
+            if (node.id === 'joseon') entry.pactMonths = 6;
+            entry.warState = 'peace';
             entry.contactLevel = 'ally';
             entry.tradeActive = true;
             entry.attitude = clampRange(entry.attitude + 6, -100, 100);
           } else if (exp.missionKind === 'invade') {
             const gain = clampRange(Math.round(48 - (entry.defenseStrength || 45) * 0.25), 18, 45);
+            entry.tradeActive = false;
+            entry.pactMonths = 0;
             entry.campaignProgress = clampRange((entry.campaignProgress || 0) + gain, 0, 100);
             entry.defenseStrength = clampRange((entry.defenseStrength || 45) - 14, 5, 100);
             if (entry.campaignProgress >= 100) {
@@ -593,16 +608,20 @@ export const DiplomacyTributeModule = Object.freeze({
               (Number(diplomacy.pendingExpeditionSilver) || 0) + Math.round(silverProfit);
           }
           const meta = MISSION_META[exp.missionKind] || MISSION_META.explore;
-          const profitWan = (silverProfit / 10000).toFixed(1);
-          const arrivalSummary =
-            exp.missionKind === 'trade'
-              ? `${node.name}市舶开市告捷，商船携番银珍器返港（估算入银 ${profitWan} 万两）`
-              : exp.missionKind === 'ally'
-                ? `${node.name}遣使同盟定约，通商互保（携贡礼约 ${profitWan} 万两）`
-                : exp.missionKind === 'pressure'
-                  ? `耀武使团抵${node.name}宣示天威，诸商震慑纳贡（约 ${profitWan} 万两）`
-                  : `${node.name}通使勘定返报，图册与风物详载（附携土仪约 ${profitWan} 万两）`;
+          const outcome = {
+            explore: '舆图已补，邻邦传闻可查',
+            trade: '商路开通',
+            ally: node.id === 'joseon' ? '朝鲜协防六个月，辽东每月敌压减五' : '双方缔约，开市互保',
+            pressure: '已递交照会，对方戒备加深',
+            subvert: '细作归报，守备降至' + entry.defenseStrength,
+            invade: entry.warState === 'peace' ? '攻克，受降纳贡' : '战线推进至' + entry.campaignProgress + '%',
+            vassalize: entry.sovereignty === 'ming_vassal' ? '受封称臣' : '拒绝受封',
+            annex: entry.sovereignty === 'ming_protectorate' ? '都护府已设' : '未能接管',
+          }[exp.missionKind];
+          const arrivalSummary = node.name + ' · ' + outcome +
+            (silverProfit > 0 ? '，回银' + silverProfit + '两，下期入账' : '');
           entry.lastActionSummary = arrivalSummary;
+          entry.lastReturn = { summary: arrivalSummary, turn: state.meta.turn, missionKind: exp.missionKind };
 
           events.push({
             type: 'WORLD_TRADE_PROFIT',

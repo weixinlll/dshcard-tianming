@@ -1,3 +1,4 @@
+import { MISSION_META } from '../../data/mission-terms.mjs';
 import { MING_FRAMEWORK } from '../../data/index.mjs';
 import POLICY_TECH_TREE from '../../data/institutions/policy-tech-tree.json' with { type: 'json' };
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
@@ -188,9 +189,11 @@ function isCustomUnlocked(fiscal, id) {
   return Boolean(fiscal.reforms?.[id]?.unlocked);
 }
 
-function militaryCharge(reason, silver, grainCost) {
+function orderCharge(reason, cost, grainCost = () => 0) {
+  const silverCost = op => typeof cost === 'function' ? cost(op) : cost;
   return {
     validate(state, op, { balanceConfig }) {
+      const silver = silverCost(op);
       const grain = grainCost(balanceConfig);
       if (state.fiscal.treasuryTrue < silver) {
         return { ok: false, code: 'INSUFFICIENT_TREASURY', reason: `${reason}需太仓银 ${silver / 10000} 万两，现银不足` };
@@ -203,7 +206,7 @@ function militaryCharge(reason, silver, grainCost) {
     apply(state, op, { balanceConfig }) {
       return FiscalReformsModule.operations.APPLY_FISCAL_OUTCOME.apply(state, {
         reason,
-        treasuryDelta: -silver,
+        treasuryDelta: -silverCost(op),
         granaryDelta: -grainCost(balanceConfig),
       });
     },
@@ -216,9 +219,10 @@ export const FiscalReformsModule = Object.freeze({
 
   // The command bus validates the military order and its payment against the same draft.
   charges: {
-    ALLOCATE_EMERGENCY_SUPPLY: militaryCharge('紧急运粮', 0, cfg => cfg.military.emergencySupplyGrainBatch),
-    RECRUIT_GARRISON_TROOPS: militaryCharge('招兵扩军', 60000, () => 50000),
-    TRAIN_EQUIP_GARRISON: militaryCharge('练兵列装', 80000, () => 0),
+    SEND_WORLD_ENVOY: orderCharge('使团盘缠', op => MISSION_META[op.missionKind]?.defaultCost ?? 0),
+    ALLOCATE_EMERGENCY_SUPPLY: orderCharge('紧急运粮', 0, cfg => cfg.military.emergencySupplyGrainBatch),
+    RECRUIT_GARRISON_TROOPS: orderCharge('招兵扩军', 60000, () => 50000),
+    TRAIN_EQUIP_GARRISON: orderCharge('练兵列装', 80000, () => 0),
   },
 
   operations: {

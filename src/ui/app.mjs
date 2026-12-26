@@ -47,7 +47,7 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   SCENE_INTERACT: '',
   CONCLUDE_SCENE: '起驾回宫，今夕兴尽而归。',
   SPROUT_AI_REFORM: '御笔续枝已成，新梅国策萌芽于古干之上！',
-  WORLD_REGION_ACTION: '鸿书远渡重洋，坤舆四海已有回响。',
+  WORLD_REGION_ACTION: '使团已出发，可在舆图查阅行程。',
   SKIP_COURT_INDULGE: '罢朝游宴，天子自适其性。',
   HAREM_CHAMBER_INTIMATE: '红烛暖帐，起居已录内庭。',
   INTERVIEW_CANDIDATE: '',
@@ -511,7 +511,7 @@ export function createTianmingUi({
     const sendIntent = async (intent, opts = {}) => {
       if (busy || inFlight.current) return false;
       inFlight.current = true;
-      const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK'].includes(intent.kind) ||
+      const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER'].includes(intent.kind) ||
         (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
       lastFailedIntent.current = retryable ? intent : null;
       setLocalError('');

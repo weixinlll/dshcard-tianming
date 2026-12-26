@@ -1,3 +1,4 @@
+import { frontStatus, SECTORS } from '../../kernel/frontier.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
@@ -114,9 +115,32 @@ export const MilitaryLogisticsModule = Object.freeze({
       },
     },
 
+    SET_FRONTIER_ORDERS: {
+      allowedRoles: [ACTOR_ROLES.PLAYER],
+      validate(state, op) {
+        const g = state.military.garrisons[op.garrisonId];
+        const sector = SECTORS[op.garrisonId];
+        if (!g || !sector?.posts.includes(op.post)) return { ok: false, reason: '请选择本镇驻防地点' };
+        if (!['guard', 'farm', 'scout'].includes(op.kind)) return { ok: false, reason: '请指定守城、屯田或探哨' };
+        if (g.orders?.turn === state.meta.turn || g.lastBattle?.turn === state.meta.turn) {
+          return { ok: false, reason: '本镇本月已调兵，下月再议' };
+        }
+        if (op.kind !== 'farm' && g.supplyDays < 8) return { ok: false, reason: '不足八日粮，请先屯田或调粮' };
+        return { ok: true };
+      },
+      apply(state, op) {
+        const military = structuredClone(state.military);
+        const g = military.garrisons[op.garrisonId];
+        const label = { guard: '守城', farm: '屯田', scout: '探哨' }[op.kind];
+        g.orders = { turn: state.meta.turn, post: op.post, kind: op.kind, label };
+        return { slicePatches: { military }, summary: g.name + '驻' + op.post + label + '，月底回报' };
+      },
+    },
     BOOST_GARRISON_MORALE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
-      validate() {
+      validate(state, op) {
+        if (op.garrisonId && !state.military.garrisons[op.garrisonId]) return { ok: false, reason: '查无此镇' };
+        if (op.garrisonId && state.military.garrisons[op.garrisonId].morale >= 100) return { ok: false, reason: '军心已满' };
         return { ok: true, summary: '传旨宣捷犒赏九边将士，提振军心' };
       },
       apply(state, op) {
@@ -250,27 +274,8 @@ export const MilitaryLogisticsModule = Object.freeze({
       validate(state, op) {
         const garrison = state.military?.garrisons?.[op?.garrisonId];
         if (!garrison) return { ok: false, code: 'GARRISON_NOT_FOUND', reason: '九边兵册无此军镇' };
-        if (garrison.troops < 15000) {
-          return {
-            ok: false,
-            code: 'INSUFFICIENT_TROOPS',
-            reason: `${garrison.name}兵力不足一万五千，难以主动出击，请先招兵扩军`,
-          };
-        }
-        if (garrison.supplyDays < 10) {
-          return {
-            ok: false,
-            code: 'INSUFFICIENT_SUPPLY',
-            reason: `${garrison.name}存粮不足十日，无粮难以行军，请先紧急运粮`,
-          };
-        }
-        if (garrison.morale < 20) {
-          return {
-            ok: false,
-            code: 'MORALE_TOO_LOW',
-            reason: `${garrison.name}士气低迷（不足20），宜先犒赏或练兵换装再战`,
-          };
-        }
+        const { block } = frontStatus(state, garrison.id);
+        if (block) return { ok: false, code: 'OFFENSIVE_BLOCKED', reason: block };
         return { ok: true, summary: `传旨${garrison.name}全军出击，主动讨伐当面敌寇` };
       },
       apply(state, op, ctx = {}) {
@@ -286,7 +291,7 @@ export const MilitaryLogisticsModule = Object.freeze({
             training * 0.55 +
             equipLvl * 16 +
             garrison.morale * 0.45 +
-            (garrison.generalLoyalty ?? 70) * 0.15
+            (garrison.generalLoyalty ?? 70) * 0.15 + (garrison.scoutedTurn === state.meta.turn ? garrison.scoutPower || 18 : 0)
         );
         const enemyPower = Math.round(enemyPressure * 1.65 + 32);
         const winChance = clamp(Math.round(50 + (ourPower - enemyPower) * 0.65), 12, 92);
@@ -345,6 +350,8 @@ export const MilitaryLogisticsModule = Object.freeze({
         garrison.equipmentLevel = equipLvl;
         const enemyPressureAfter = clamp100(enemyPressure + pressureDelta);
         garrison.enemyPressure = enemyPressureAfter;
+        garrison.lastBattle = { turn: state.meta.turn, tier, casualties, enemyPressureAfter };
+        garrison.lastReport = garrison.name + '出击' + tier + '，折兵' + casualties + '人，耗粮十日。';
 
         const payload = {
           garrisonId: garrison.id,
@@ -362,7 +369,7 @@ export const MilitaryLogisticsModule = Object.freeze({
 
         return {
           slicePatches: { military },
-          summary: `${garrison.name}挥师出击——战果「${tier}」（预估胜率 ${winChance}%，损兵 ${casualties} 人，敌压降至 ${enemyPressureAfter}${
+          summary: `${garrison.name}挥师出击——战果「${tier}」（预估胜率 ${winChance}%，损兵 ${casualties} 人，敌压 ${enemyPressureAfter}${
             lootSilver > 0 ? `，缴获银 ${(lootSilver / 10000).toFixed(1)} 万两、粮 ${(lootGrain / 10000).toFixed(1)} 万石` : ''
           }）`,
           previewImpact: payload,
@@ -420,18 +427,6 @@ export const MilitaryLogisticsModule = Object.freeze({
         military.canalIntegrity = Number(clamp(military.canalIntegrity - 0.015, 0.35, 1.0).toFixed(3));
       }
 
-      const polities = state.diplomacy?.polities || {};
-      const hasActiveTruceFor = gId => {
-        if (gId === 'liaodong' && polities.later_jin) {
-          return Number(polities.later_jin.truceMonths || 0) > 0;
-        }
-        if (gId === 'xuanda' && polities.mongol_chahar) {
-          return Number(polities.mongol_chahar.truceMonths || 0) > 0;
-        }
-        const hostilePolities = Object.values(polities).filter(p => Number(p?.hostility || 0) >= 60);
-        return hostilePolities.length > 0 && hostilePolities.every(p => Number(p?.truceMonths || 0) > 0);
-      };
-
       for (const g of Object.values(military.garrisons)) {
         if (typeof g.training !== 'number' || !Number.isFinite(g.training)) {
           g.training = 55;
@@ -449,11 +444,39 @@ export const MilitaryLogisticsModule = Object.freeze({
           g.morale = clamp100(g.morale + (balanceConfig.military.cannonMoraleBonus || 6));
         }
 
-        if (g.enemyPressure < 40 && !hasActiveTruceFor(g.id)) {
-          g.enemyPressure = clamp100(g.enemyPressure + 2);
+        const front = frontStatus(state, g.id);
+        const previousPressure = g.enemyPressure;
+        const previousSupply = g.supplyDays;
+        const hostile = state.diplomacy?.polities?.[front.polityId]?.hostility >= 85;
+        const pressure = (front.truce ? -3 : hostile ? 4 : 2) - (front.allyMonths > 0 ? 5 : 0);
+        const kind = front.disposition;
+        const guard = kind === 'guard';
+        const postIndex = front.posts?.indexOf(g.orders?.post);
+        const farmLand = kind === 'farm' && postIndex === 1;
+        const forwardScout = kind === 'scout' && postIndex === 2;
+        const threatened = !front.truce && g.enemyPressure >= 75;
+        const extraGrain = kind === 'farm' ? (farmLand ? 18 : 15) : kind ? -3 : 0;
+        g.enemyPressure = clamp100(g.enemyPressure + pressure + (guard ? -12 : kind === 'farm' ? 6 : 0));
+        g.supplyDays = Math.max(0, g.supplyDays - 5 + extraGrain);
+        if (kind === 'scout') {
+          g.scoutedTurn = state.meta.turn + 1;
+          g.scoutPower = forwardScout ? 24 : 18;
         }
-
-        g.supplyDays = Math.max(0, g.supplyDays - 5);
+        if (guard && postIndex === 0) g.morale = clamp100(g.morale + 3);
+        const loss = threatened && !guard ? Math.min(Math.max(0, g.troops - 10000), Math.round(g.troops * 0.01)) : 0;
+        g.troops -= loss;
+        if (loss) g.morale = clamp100(g.morale - 3);
+        if (kind || threatened || front.truce || front.allyMonths) {
+          const lead = kind ? g.orders.post + g.orders.label : front.truce ? '两军休兵' : threatened ? '敌骑袭边' : '边关巡防';
+          const detail = loss ? '，折兵' + loss + '人' : guard && threatened ? '，击退敌骑，折兵0人' : '，折兵0人';
+          g.lastReport = lead + '，敌压' + previousPressure + '→' + g.enemyPressure +
+            '，存粮' + previousSupply + '→' + g.supplyDays + '日' + detail +
+            (front.allyMonths ? '，朝鲜协防减敌压5' : '') +
+            (kind === 'scout' ? '，下月出战战力加' + g.scoutPower : '') + '。';
+          events.push({ type: 'FRONTIER_DISPATCH_REPORTED', visibility: VISIBILITY_LEVELS.COURT,
+            payload: { garrisonId: g.id, garrisonName: g.name, summary: g.lastReport } });
+        }
+        delete g.orders;
         if (hadNewArrears) {
           g.arrearsMonths += 1;
           g.morale = clamp100(g.morale - 4);

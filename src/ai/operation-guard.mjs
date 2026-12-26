@@ -378,10 +378,11 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
       };
     }
 
+    case 'SIGN_FRONTIER_TRUCE':
+      return rawOp.polityId ? { type: rawOp.type, polityId: rawOp.polityId } : { type: rawOp.type };
     case 'COLLECT_MARITIME_CUSTOMS':
     case 'TIGHTEN_AUDIT_SWEEP':
     case 'DREDGE_GRAND_CANAL':
-    case 'SIGN_FRONTIER_TRUCE':
     case 'RESETTLE_VAGRANTS':
     case 'CURB_CLAN_STIPEND':
     case 'TUTOR_IMPERIAL_HEIR':

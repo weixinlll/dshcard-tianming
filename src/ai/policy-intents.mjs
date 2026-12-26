@@ -2,109 +2,27 @@ import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { designCustomReformNode, adjudicateWorldDiplomacy, polishTempleVerdictComment } from './ports.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 
-export async function conductDiplomacy({ engine, workingState, payload, gameId, agent, acceptAgent }) {
+export async function conductDiplomacy({ engine, workingState, payload, agent, acceptAgent, useConversation, safeHostPrefix }) {
   const regionId = String(payload.regionId || '').trim();
-  if (!regionId) throw new Error('请先于《坤舆万国全图》择定一处海外邦国');
-  const VALID_WORLD_MISSIONS = new Set([
-    'explore', 'trade', 'ally', 'pressure', 'invade', 'vassalize', 'annex', 'subvert',
-  ]);
-  const normalizedMissionKind = VALID_WORLD_MISSIONS.has(payload.missionKind)
-    ? payload.missionKind
-    : 'explore';
-  const perceived = engine.project(workingState, { latestOnly: true });
-  const result = await adjudicateWorldDiplomacy(
-    {
-      regionId,
-      regionName: payload.regionName || regionId,
-      missionKind: normalizedMissionKind,
-      prompt: payload.prompt || payload.text || '',
-      perceivedView: perceived,
-      gameId,
-    },
-    agent,
-    acceptAgent
-  );
+  const prompt = String(payload.prompt || payload.text || '').trim().slice(0, 220);
+  const missionKind = payload.missionKind || 'explore';
+  const sent = engine.executeOperations(workingState, [
+    { type: 'SEND_WORLD_ENVOY', regionId, missionKind, note: prompt },
+  ], { actorRole: ACTOR_ROLES.PLAYER, atomic: true });
+  if (!sent.committed) throw new Error(sent.receipts[0]?.reason || '使团未能成行');
 
-  let nextState = workingState;
-  const allEvents = [];
-  const allReceipts = [];
-
-  const envoyMissionKind = VALID_WORLD_MISSIONS.has(result.missionKind)
-    ? result.missionKind
-    : normalizedMissionKind;
-
-  const updateRes = engine.executeOperations(
-    nextState,
-    [
-      {
-        type: 'UPDATE_WORLD_REGION',
-        regionId: result.regionId,
-        attitudeDelta: result.attitudeDelta,
-        contactLevel: result.contactLevel,
-        tradeActive: result.tradeActive,
-        sphere: result.sphere,
-        sovereignty: result.sovereignty,
-        warState: result.warState,
-        campaignProgress: result.campaignProgress,
-        campaignProgressDelta: result.campaignProgressDelta,
-        defenseDelta: result.defenseDelta,
-        fogLevel: result.fogLevel || 'known',
-        summary: result.outcome.headline,
-      },
-    ],
-    { actorRole: ACTOR_ROLES.SYSTEM }
-  );
-  if (updateRes.committed) {
-    nextState = updateRes.state;
-    allEvents.push(...updateRes.events);
-    allReceipts.push(...updateRes.receipts);
-  }
-
-  // `SEND_WORLD_ENVOY` requires PLAYER role; pass attitudeDelta: 0 & silverCost: 0 because UPDATE_WORLD_REGION / APPLY_FISCAL_OUTCOME already apply immediate deltas
-  const envoyRes = engine.executeOperations(
-    nextState,
-    [
-      {
-        type: 'SEND_WORLD_ENVOY',
-        regionId: result.regionId,
-        missionKind: envoyMissionKind,
-        attitudeDelta: 0,
-        silverCost: 0,
-        note: result.outcome.decreeText,
-      },
-    ],
-    { actorRole: ACTOR_ROLES.PLAYER }
-  );
-  if (envoyRes.committed) {
-    nextState = envoyRes.state;
-    allEvents.push(...envoyRes.events);
-    allReceipts.push(...envoyRes.receipts);
-  }
-
-  const sysOps = [{ type: 'RECORD_DECREE_OUTCOME', outcome: result.outcome }];
-  if (result.silverDelta) {
-    sysOps.push({
-      type: 'APPLY_FISCAL_OUTCOME',
-      treasuryDelta: result.silverDelta,
-      reason: `坤舆远交 · ${result.regionName}`,
-    });
-  }
-  if (result.foreshadow) {
-    sysOps.push({ type: 'PLANT_FORESHADOW_THREAD', ...result.foreshadow });
-  }
-  const sr = engine.executeOperations(nextState, sysOps, { actorRole: ACTOR_ROLES.SYSTEM });
-  if (sr.committed) {
-    nextState = sr.state;
-    allEvents.push(...sr.events);
-    allReceipts.push(...sr.receipts);
-  }
-
+  const expedition = sent.state.diplomacy.expeditions.at(-1);
+  const result = await adjudicateWorldDiplomacy({
+    regionId, missionKind, prompt, expedition, useConversation, safeHostPrefix,
+    perceivedView: engine.project(sent.state, { latestOnly: true }),
+  }, agent, acceptAgent);
+  const recorded = engine.executeOperations(sent.state, [
+    ...result.lines, { type: 'RECORD_DECREE_OUTCOME', outcome: result.outcome },
+  ], { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+  if (!recorded.committed) throw new Error('国书未能入档，使团尚未启程');
   return {
-    state: nextState,
-    events: allEvents,
-    receipts: allReceipts,
-    diplomacyOutcome: result,
-    turnEnd: false,
+    state: recorded.state, events: [...sent.events, ...recorded.events],
+    receipts: [...sent.receipts, ...recorded.receipts], diplomacyOutcome: result, turnEnd: false,
   };
 }
 

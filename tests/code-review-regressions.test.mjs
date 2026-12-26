@@ -920,3 +920,44 @@ test('DSHT 开局投影和暖阁节点均可无损 JSON 存储', async () => {
   });
   assert.deepEqual(JSON.parse(JSON.stringify(next)), next);
 });
+
+test('军令互斥，休兵禁战，守城与探哨在次月回报', async () => {
+  const engine = createTianmingEngine();
+  const start = engine.createScenarioGame({ mode: 'historical' });
+  const issue = (state, op) => engine.executeOperations(state, [op], { atomic: true, actorRole: ACTOR_ROLES.PLAYER });
+  const attack = { type: 'LAUNCH_GARRISON_OFFENSIVE', garrisonId: 'liaodong' };
+  const order = { type: 'SET_FRONTIER_ORDERS', garrisonId: 'liaodong', post: '宁远', kind: 'guard' };
+  assert.equal(issue(start, { ...attack, garrisonId: 'xuanda' }).committed, false);
+  const guard = issue(start, order);
+  assert.ok(guard.committed);
+  assert.equal(issue(guard.state, attack).committed, false);
+  const next = state => dispatchPlayerIntent({ engine, state, intent: { kind: INTENT_KINDS.END_MONTH } });
+  const guarded = await next(guard.state);
+  assert.match(guarded.state.military.garrisons.liaodong.lastReport, /宁远守城.*折兵0人/);
+  const scout = issue(guarded.state, { ...order, post: '山海关', kind: 'scout' });
+  const report = await next(scout.state);
+  const g = report.state.military.garrisons.liaodong;
+  assert.equal(g.scoutedTurn, report.state.meta.turn);
+  assert.equal(g.scoutPower, 24);
+  const battle = issue(report.state, attack);
+  assert.ok(battle.committed);
+  assert.equal(issue(battle.state, order).committed, false);
+});
+
+test('国书使费只收一次，同一目的地不得重发，太仓不足不派船', () => {
+  const engine = createTianmingEngine();
+  const state = engine.createScenarioGame({ mode: 'historical' });
+  const sail = s => engine.executeOperations(s, [
+    { type: 'SEND_WORLD_ENVOY', regionId: 'japan', missionKind: 'trade', note: '一船一册' },
+  ], { atomic: true, actorRole: ACTOR_ROLES.PLAYER });
+  const out = sail(state);
+  assert.ok(out.committed);
+  assert.equal(out.state.fiscal.treasuryTrue, state.fiscal.treasuryTrue - 45000);
+  const duplicate = sail(out.state);
+  assert.equal(duplicate.committed, false);
+  assert.equal(duplicate.state.fiscal.treasuryTrue, out.state.fiscal.treasuryTrue);
+  state.fiscal.treasuryTrue = 0;
+  const poor = sail(state);
+  assert.equal(poor.committed, false);
+  assert.equal(poor.state.diplomacy.expeditions?.length || 0, 0);
+});

@@ -1,3 +1,4 @@
+import { createDispatchCouncil } from '../components/dispatch-council.mjs';
 import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
 import { WMP_getProceduralMapCanvas } from '../map-engine/parchment-renderer.mjs';
 import {
@@ -19,7 +20,9 @@ export function createFrontierWarScreen({
   sound,
   goBackMap,
  }) {
+  const DispatchCouncil = createDispatchCouncil(React);
   return function FrontierWarScreen(props) {
+    const [councilOpen, setCouncilOpen] = React.useState(false);
     const { data, busy, onIntent } = props;
     const focus = props.navContext || props.screenFocus || null;
     const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
@@ -191,7 +194,8 @@ export function createFrontierWarScreen({
     };
 
     const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
-    const generalPortraitUrl = assetUrl('portrait_war_general.jpg', props.resolveAssetUrl);
+    const front = selected?.front;
+    const generalPortraitUrl = assetUrl(selected?.front?.sprite || 'portrait_war_general.jpg', props.resolveAssetUrl);
     const frontierCanvasRef = React.useRef(null);
 
     React.useEffect(() => {
@@ -209,9 +213,6 @@ export function createFrontierWarScreen({
       }
     }, []);
 
-    const warMinisterId = data?.courtView?.offices?.ministry_war;
-    const warMinister = warMinisterId ? data?.courtView?.ministers?.[warMinisterId] : null;
-    const commanderGov = warMinister?.governance ?? 82;
     const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
     const seaOpen = dip.seaBanPolicy === 'licensed_trade';
     const combatStats = WAR_V4_computeGarrisonCombat(selected);
@@ -229,12 +230,12 @@ export function createFrontierWarScreen({
       return true;
     });
     const canLaunchOffensive = Boolean(
-      selected &&
+      selected && !front?.block &&
         selected.troops >= 15000 &&
         selected.supplyDays >= 10 &&
         selected.morale >= 20
     );
-    const offensiveDisabledReason = !selected
+    const offensiveDisabledReason = front?.block || (!selected
       ? '请先择定一处军镇'
       : selected.troops < 15000
         ? '兵力不足1.5万，请先招兵扩军'
@@ -242,7 +243,7 @@ export function createFrontierWarScreen({
           ? '存粮不足10日，请先紧急运粮'
           : selected.morale < 20
             ? '士气不足20，请先犒赏或练兵'
-            : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}）`;
+            : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}）`);
 
     const dispatchOverseasAction = (reg, missionKind) => {
       if (!reg || busy) return;
@@ -400,6 +401,9 @@ export function createFrontierWarScreen({
         onDoubleClick: handleWarDoubleClick,
       },
       h('style', null, PALACE_WAR_CSS),
+      councilOpen && selected && h(DispatchCouncil, {
+        key: selected.id, data, busy, garrison: selected, onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
+      }),
 
       // Full-bleed Smooth Pan & Zoom Transformed Layer (canvas + auras + arrows + canal badge + chess pieces in 100% pixel-perfect sync!)
       h(
@@ -645,7 +649,13 @@ export function createFrontierWarScreen({
       selected
         ? h(
             'aside',
-            { className: 'tm09-intel-card', 'data-war-no-drag': 'true', 'aria-label': `${selected.name}战区军情总览` },
+            { className: 'tm09-intel-card', key: selected.id, 'data-war-no-drag': 'true', 'aria-label': `${selected.name}战区军情总览` },
+            h('button', {
+              type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, style: { width: '100%', marginBottom: '7px' },
+              onClick: () => setCouncilOpen(true),
+            }, h('strong', null, '召将问策 · 下军令'), h('small', null, front?.disposition ? selected.orders.post + '已令' + selected.orders.label : '守城 · 屯田 · 探哨')),
+            (selected.lastReport || front?.block) && h('p', { style: { color: '#ffe0a4', lineHeight: 1.5, margin: '3px 0 8px', fontSize: 13 } },
+              [front?.block, selected.lastReport].filter(Boolean).join(' · ')),
             h(
               'div',
               { className: 'tm09-intel-head' },
@@ -662,12 +672,12 @@ export function createFrontierWarScreen({
                 h(
                   'div',
                   { className: 'tm09-intel-role' },
-                  `${WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵'}${selected.id === 'liaodong' && warMinister?.name ? ` · ${warMinister.name}` : ''}`
+                  front?.title + ' · ' + front?.name
                 ),
                 h(
                   'div',
                   { className: 'tm09-intel-cmd-meta' },
-                  h('span', null, `统率 ${commanderGov}`),
+                  h('span', null, '对峙 · ' + front?.opponent),
                   h('span', null, `忠诚 ${selected.generalLoyalty}`)
                 ),
                 h(
@@ -765,7 +775,7 @@ export function createFrontierWarScreen({
                 h('span', { className: `tm09-forecast-pct ${combatStats.winTone}` }, `${combatStats.winChance}%`)
               ),
               h('div', { className: 'tm09-forecast-power' }, `我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}`),
-              h('div', { className: 'tm09-forecast-advice' }, combatStats.advice)
+              h('div', { className: 'tm09-forecast-advice' }, front?.block || combatStats.advice)
             )
           )
         : null,
@@ -858,6 +868,8 @@ export function createFrontierWarScreen({
                               ? '🌫 风闻未勘'
                               : `⚓ 已探明 · 守备${reg.defenseStrength}`;
                     const statusCls = isWar ? ' war' : isProt || isVassal ? ' vassal' : '';
+                    const underway = dip.expeditions?.some(exp => exp.regionId === reg.id);
+                    const price = kind => underway ? ' · 在途' : ' · ' + dip.missionTerms[kind].defaultCost / 10000 + ' 万两';
                     const vassalMission = isVassal || reg.campaignProgress >= 75 ? 'annex' : 'vassalize';
                     return h(
                       'div',
@@ -885,10 +897,10 @@ export function createFrontierWarScreen({
                           {
                             type: 'button',
                             className: 'tm09-region-btn explore',
-                            disabled: busy,
+                            disabled: busy || underway,
                             onClick: () => dispatchOverseasAction(reg, 'explore'),
                           },
-                          '🧭 遣舰队探索'
+                          '🧭 遣舰队探索' + price('explore')
                         ),
                         !isProt
                           ? h(
@@ -896,10 +908,10 @@ export function createFrontierWarScreen({
                               {
                                 type: 'button',
                                 className: 'tm09-region-btn invade',
-                                disabled: busy,
+                                disabled: busy || underway,
                                 onClick: () => dispatchOverseasAction(reg, 'invade'),
                               },
-                              isWar ? '⚔ 大军推进' : '⛵ 跨海出征'
+                              (isWar ? '⚔ 大军推进' : '⛵ 跨海出征') + price('invade')
                             )
                           : null,
                         !isProt
@@ -908,10 +920,10 @@ export function createFrontierWarScreen({
                               {
                                 type: 'button',
                                 className: 'tm09-region-btn vassal',
-                                disabled: busy,
+                                disabled: busy || underway,
                                 onClick: () => dispatchOverseasAction(reg, vassalMission),
                               },
-                              vassalMission === 'annex' ? '👑 设都护府' : '📜 招抚册封'
+                              (vassalMission === 'annex' ? '👑 设都护府' : '📜 招抚册封') + price(vassalMission)
                             )
                           : null
                       )
@@ -1055,7 +1067,10 @@ export function createFrontierWarScreen({
                 onClick: () => {
                   onIntent(
                     createPlayerIntent('EXECUTE_OPS', {
-                      ops: [{ type: 'BOOST_GARRISON_MORALE', garrisonId: selected.id, bonus: 8 }],
+                      ops: [
+                        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -40000, requireFunds: true, reason: selected.name + '犒军' },
+                        { type: 'BOOST_GARRISON_MORALE', garrisonId: selected.id, bonus: 8 },
+                      ],
                     }),
                     { sfx: 'drum', sealText: '犒赏三军' }
                   );
@@ -1109,26 +1124,26 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '⚔ 挥师进攻'),
-              h('span', { className: 'tm09-cmd-sub' }, `胜率 ${combatStats.winChance}% · 讨伐敌寇`)
+              h('span', { className: 'tm09-cmd-sub' }, front?.block || `胜率 ${combatStats.winChance}% · 耗粮10日`)
             ),
             h(
               'button',
               {
                 type: 'button',
                 className: 'tm09-cmd-btn',
-                disabled: busy,
-                title: '遣使许开边关马市羁縻休兵半年',
+                disabled: busy || !front?.polityId || front.truce > 0,
+                title: '与' + front?.opponent + '议和，休兵半年',
                 onClick: () => {
                   onIntent(
                     createPlayerIntent('EXECUTE_OPS', {
-                      ops: [{ type: 'SIGN_FRONTIER_TRUCE' }],
+                      ops: [{ type: 'SIGN_FRONTIER_TRUCE', polityId: front.polityId }],
                     }),
                     { sfx: 'bell', sealText: '遣使议和' }
                   );
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🕊 遣使议和'),
-              h('span', { className: 'tm09-cmd-sub' }, '边市休兵半年')
+              h('span', { className: 'tm09-cmd-sub' }, front?.truce ? '休兵余 ' + front.truce + ' 月' : front?.opponent + ' · 半年')
             ),
             h(
               'button',
