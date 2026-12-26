@@ -25,8 +25,8 @@ export async function designCustomReformNode(
   if (typeof agent === 'function') {
     try {
       const system = [
-        `你是《天命·山河》的「内阁典章拟策师」。皇帝欲在既有国策《${parentName}》（所属枝干：${branch}）之下「御笔续枝」，亲创一枝新国策：「${cleanIdea}」。`,
-        '请以明代真实制度底色与古典雅致笔法，补全这枝新国策的官修名目、六字内简称、一句梅花题咏、实政效力、银两耗时与派系支持/反对，并附一句说明此策如何承接母国策的推演依据（全中文，严禁英文术语！）。',
+        `今为${worldSummary.era || "本朝"}，你奉旨拟订典章。皇帝欲在既有国策《${parentName}》（所属枝干：${branch}）之下「御笔续枝」，亲创一枝新国策：「${cleanIdea}」。`,
+        '请依据当朝制度、财力与官职，补全这枝新国策的官修名目、六字内简称、一句梅花题咏、实政效力、银两耗时与派系支持/反对，并附一句说明此策如何承接母国策的推演依据（全中文，严禁英文术语！）。',
         '严格返回纯 JSON（不要 Markdown 代码块）：',
         '{"name":"4~8字官修国策名","shortName":"2~4字梅花牌简称","poeticLine":"12~24字梅花古韵题句","effectSummary":"20~56字清晰实效说明","aiRationale":"20~60字承接母策与朝局的推演依据","costSilver":60000..320000,"durationMonths":1..3,"monthlySilverDelta":-20000..50000,"taxEfficiencyDelta":-0.02..0.06,"corruptionDelta":-4..2,"execRateDelta":-0.01..0.05,"militaryBoost":0..6,"factionSupport":["imperial_loyalist"],"factionOppose":["gentry"]}',
       ].join('\n');

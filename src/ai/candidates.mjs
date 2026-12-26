@@ -1,3 +1,4 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { EXAM_CANDIDATE_POOL, HAREM_CANDIDATE_POOL } from '../data/candidates.mjs';
 import { assignmentTrack } from './first-assignment.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
@@ -24,7 +25,7 @@ export async function generateImperialExamCandidate(
   if (typeof agent === 'function') {
     try {
       const system = [
-        '你是《天命·山河》的「文华殿殿试主考」。天子诏开恩科抡才，请从天下寒士中拟出 1 位极具明代历史气韵、绝不与现有重臣重名的今科状元，并附殿试对策精华与榜眼探花短评。全中文，严禁英文术语！',
+        `今为${ctx.digest.era}。你主持殿试，请拟一位与现有重臣姓名相异的今科状元。让他针对本朝眼前的难事陈策，写出第一步和代价，附榜眼探花短评。只用中文。`,
         cleanPrompt ? `【天子特别旨意】务必贴合陛下心愿生成此人：${cleanPrompt}` : '',
         '严格返回纯 JSON（不要 Markdown）：',
         '{"name":"2~3字古雅姓名","factionId":"qingliu|imperial_loyalist|military_nobles|consort_kin","governance":68..93,"loyalty":72..94,"integrity":65..95,"ambition":24..60,"prestige":64..85,"specialty":"4~10字专长","examEssay":"40~100字对策精华","otherRanksNote":"20~55字榜眼探花侧评"}',
@@ -101,7 +102,7 @@ export async function generateImperialExamCandidate(
     specialty: cleanPrompt ? cleanPrompt.slice(0, 20) : picked.specialty,
     examEssay: cleanPrompt
       ? `殿试对策紧扣圣意「${cleanPrompt.slice(0, 36)}」，条分缕析，字字切中肯綮！`
-      : picked.examEssay,
+      : eraTemplate(perceivedView.meta?.scenarioId, picked.examEssay),
     otherRanksNote: '榜眼、探花亦已赐同进士出身，入翰林院编修储才以备大用。',
     source: 'offline_exam',
   };
@@ -126,7 +127,7 @@ export async function generateHaremSelectionCandidate(
   if (typeof agent === 'function') {
     try {
       const system = [
-        '你是《天命·山河》的「司礼监选妃录」。天子钦点选秀，请遴选 1 位绝不与现有六宫重名、极富宋明古韵与性格反差的佳人入宫（纯中文，严禁英文术语）。',
+        `今为${ctx.digest.era}。你掌内廷选秀名册，请遴选一位与六宫姓名相异的佳人。门第、位分和言谈须合本朝，写出她自己的心愿。只用中文。`,
         cleanPrompt ? `【天子特别心意】请严格按陛下要求塑造此位新妃：${cleanPrompt}` : '',
         '严格返回纯 JSON（不要 Markdown）：',
         '{"name":"2~3字典雅姓名","rankTitle":"才人|选侍|贵人|嫔","clanName":"4字内娘家门第","favor":52..72,"health":76..92,"scheming":28..64,"personality":"8~14字性情标签","secretNote":"30~75字暗藏身世与前朝联动伏笔"}',

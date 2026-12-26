@@ -39,7 +39,7 @@ export async function designReform({ engine, workingState, kind, payload, gameId
     branch: payload.branch || 'fiscal',
   };
   const worldSummary = {
-    era: `${perceived.calendar.eraName}${perceived.calendar.eraYear}年`,
+    era: `${perceived.calendar.dynastyName}·${perceived.calendar.eraName}${perceived.calendar.eraYear}年`,
     treasuryReported: perceived.fiscalView.treasuryReported,
     arrearsReported: perceived.fiscalView.arrearsReported,
     personaTitle: perceived.emperorView?.personaTitle || '勤政新君',

@@ -7,7 +7,8 @@ const earlyMing = {
   崇祯: '万历', 皇太极: '建州首领', 魏忠贤: '内监', 嘉定伯: '外戚', 周奎: '王伟',
 };
 const southernSong = {
-  关宁: '襄阳', 关外: '淮北', 南直隶: '江南东路', 直隶: '两浙', 阁臣: '宰执', 藩王: '宗室',
+  两京: '行在内外', 六科给事中: '给事中', 六科: '台谏', 黄册: '户籍', 宗人府: '大宗正司',
+  满蒙语: '女真语', 建州: '金营', 贝勒: '将领', 通州仓: '临安仓', 关宁: '襄阳', 关外: '淮北', 南直隶: '江南东路', 直隶: '两浙', 阁臣: '宰执', 藩王: '宗室',
   三边: '沿淮三路', 关西: '荆襄', 府尹: '知府', 琉璃厂: '瓦子', 司天监: '太史局', 京杭: '江淮',
   王承恩: '蓝珪', 周皇后: '吴贵妃', 韩爌: '秦桧', 袁崇焕: '岳飞', 毕自严: '胡交修',
   周奎: '吴益', 骆养性: '皇城司官', 魏忠贤: '内侍', 嘉定伯: '外戚', 皇太极: '金兀术',
@@ -31,13 +32,24 @@ for (const [id, words] of Object.entries({ song_1140: southernSong, ming_1582: e
   vocabularies[id] = { words, pattern: new RegExp(Object.keys(words).sort((a, b) => b.length - a.length).join('|'), 'g') };
 }
 
-export function eraTemplate(id, template) {
+export function eraTemplate(id, template, quoted = '') {
   const vocabulary = vocabularies[id];
   if (!vocabulary || !template) return template;
-  if (typeof template === 'string') return template.replace(vocabulary.pattern, word => vocabulary.words[word]);
-  if (Array.isArray(template)) return template.map(item => eraTemplate(id, item));
+  if (typeof template === 'string') {
+    // Edicts may quote a shortened passage of the player's original order.
+    const start = quoted ? template.indexOf('「') : -1;
+    if (start >= 0) {
+      const end = template.indexOf('」', start + 1);
+      if (end > start && quoted.startsWith(template.slice(start + 1, end))) {
+        return eraTemplate(id, template.slice(0, start)) + template.slice(start, end + 1) +
+          eraTemplate(id, template.slice(end + 1));
+      }
+    }
+    return template.replace(vocabulary.pattern, word => vocabulary.words[word]);
+  }
+  if (Array.isArray(template)) return template.map(item => eraTemplate(id, item, quoted));
   if (typeof template !== 'object') return template;
-  return Object.fromEntries(Object.entries(template).map(([key, value]) => [key, eraTemplate(id, value)]));
+  return Object.fromEntries(Object.entries(template).map(([key, value]) => [key, eraTemplate(id, value, quoted)]));
 }
 
 const songSites = {

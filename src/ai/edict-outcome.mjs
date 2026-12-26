@@ -1,3 +1,4 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { clamp } from '../kernel/invariants.mjs';
 import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from './agent-runtime.mjs';
@@ -697,6 +698,8 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
     .map(o => resolveOpPlaceholders(o, ctx, perceivedView))
     .filter(Boolean);
 
+  const scenario = perceivedView.meta?.scenarioId;
+  const adapt = text => eraTemplate(scenario, text, shortDecree);
   const allEffectOps = hasCanonicalRule ? [...canonicalOps, ...sanitizedTwistOps] : sanitizedTwistOps;
   const effectsSummary = summarizeOpsInChinese(allEffectOps, perceivedView);
 
@@ -704,15 +707,15 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
     coreOps: hasCanonicalRule ? canonicalOps : [],
     twistOps: sanitizedTwistOps,
     followUpMemorial: followUpMemorial
-      ? validateAndSanitizeMemorial(followUpMemorial, perceivedView, 'edict_chain')
+      ? validateAndSanitizeMemorial(adapt(followUpMemorial), perceivedView, 'edict_chain')
       : null,
     outcome: {
       decreeText: cleanText,
       outcomeTier: tier,
-      headline,
-      narrative,
+      headline: adapt(headline),
+      narrative: adapt(narrative),
       effectsSummary: effectsSummary.length ? effectsSummary : ['诏旨已入六科销号备查'],
-      courtReaction,
+      courtReaction: adapt(courtReaction),
       source: 'offline_synthesizer',
     },
     source: 'offline_synthesizer',
@@ -739,7 +742,7 @@ export async function resolveFreeformEdictWithTwist(
   if (typeof agent === 'function') {
     try {
       const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
-      const ministers = Object.values(perceivedView.courtView?.ministers || {}).map(m => ({
+      const ministers = Object.values(perceivedView.courtView?.ministers || {}).filter(m => m.officeId).map(m => ({
         id: m.id,
         name: m.name,
         officeTitle: m.officeTitle,
@@ -761,10 +764,10 @@ export async function resolveFreeformEdictWithTwist(
       const system = [
         `你是《天命·山河》的「AI 天命剧作导演」。皇帝亲口下了一道自由圣旨：「${cleanText}」。`,
         `天命骰盘已掷出本次裁决档位：【${tier}】！`,
-        '请完全依照该天命档位与当下活生生的明代朝局，即兴演绎一幕跌宕起伏、充满历史细节与意外反差的朝野大戏（纯中文，严禁英文术语），并给出真实安全数值变动 ops 与某位真实大臣/太监/后妃的当场反应台词。',
+        `今为${digest.era}。按此档位写出旨意传到谁手里、谁受益、谁为难。只用本朝制度和所给在任人物、军镇，写一句当事人回话。已定命令以 matchedCoreOps 为准，额外变化须有 ops 对应。`,
         '若档位是「意料之外反转」，可顺势生成一道后续连锁密折 followUpMemorial（否则设为 null）。',
         '严格返回纯 JSON（不要 Markdown 代码块）：',
-        '{"headline":"8~22字吸睛裁决标题","narrative":"80~220字极具戏剧张力的明代朝野演绎","effectsSummary":["太仓实银 +8.0万两","民心 +6"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~80字当场台词"},"ops":[...],"followUpMemorial":null}',
+        '{"headline":"8~22字吸睛裁决标题","narrative":"80~220字符合本朝人事和实际处置的回报","effectsSummary":["太仓实银 +8.0万两","民心 +6"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~80字当场台词"},"ops":[...],"followUpMemorial":null}',
         'ops 仅允许使用以下安全有界指令（禁止造假不存在的ID）：',
         '- APPLY_FISCAL_OUTCOME {treasuryDelta?:-250000..250000, innerTreasuryDelta?:-180000..180000, granaryDelta?:-400000..400000, corruptionDelta?:-12..12, reason}',
         '- APPLY_STRATA_SHOCK {groupId?:"all"|"gentry"|"yeoman"|"merchant"|"military_household"|"vagrant"|"royal_clan", satisfactionDelta?:-18..18, vagrantToYeoman?:-300..300}',

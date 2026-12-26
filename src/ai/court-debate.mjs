@@ -1,3 +1,4 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from './agent-runtime.mjs';
 import { buildScopedStateDigest } from './state-digest.mjs';
 
@@ -45,8 +46,8 @@ export async function generateCourtDebate({
         bio: d.bio,
       }));
       const system = [
-        `你是《天命·山河》皇极门廷议编排器。皇帝就议题「${cleanTopic}」召三位重臣当廷辩难。`,
-        '请让三位大臣各自站在其官职与党派利害立场上针锋相对（古雅明代朝堂奏对文风，每人60~130字），并给出3个可供皇帝一键圣裁的方案。',
+        `今为${digest.era}，官职与人名依当朝名册。皇帝就议题「${cleanTopic}」召三位重臣当廷辩难。`,
+        '请让三位大臣各自站在其官职与党派利害立场上针锋相对（先说主张，再点明由谁承担代价，每人60~130字），并给出3个可供皇帝一键圣裁的方案。',
         '严格返回 JSON（不要 Markdown）：',
         '{"speeches":[{"speaker":"姓名","officeTitle":"官职","factionName":"党派","stance":"主抚/主剿/主变法等四字标签","text":"奏对正文","emotion":"激昂|忧虑|沉稳"}],"rulings":[{"id":"r1","label":"圣裁方案名","rescript":"朱批圣旨原文","ops":[{"type":"..."}]}]}',
         'ops 仅限使用合法指令：ADJUST_FISCAL_LEVER, TRANSFER_INNER_TREASURY, START_REFORM, TIGHTEN_AUDIT_SWEEP, ALLOCATE_EMERGENCY_SUPPLY, DREDGE_GRAND_CANAL, SET_SEA_BAN_POLICY, SIGN_FRONTIER_TRUCE, RESETTLE_VAGRANTS, CURB_CLAN_STIPEND, QUEUE_EDICT。',
@@ -246,7 +247,7 @@ export async function generateCourtDebate({
   return {
     topic: cleanTopic,
     source: 'offline_synthesizer',
-    speeches,
-    rulings,
+    speeches: eraTemplate(perceivedView.meta?.scenarioId, speeches),
+    rulings: eraTemplate(perceivedView.meta?.scenarioId, rulings),
   };
 }
