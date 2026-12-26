@@ -52,7 +52,7 @@ export function buildDynastyContext(perceivedView, rng) {
   const consort = consorts.length > 0 ? rng.pick(consorts) : null;
   const garrisons = Object.values(perceivedView.militaryView?.garrisons || {});
   const garrison = garrisons.length > 0 ? rng.pick(garrisons) : null;
-  const regionList = MING_MACRO_MAP.regions || [];
+  const regionList = perceivedView.mapView?.regions || MING_MACRO_MAP.regions || [];
   const region = regionList.length > 0 ? rng.pick(regionList) : { name: '南直隶·应天' };
   const factionIds = Object.keys(perceivedView.courtView?.factions || {});
   const factionId = factionIds.length > 0 ? rng.pick(factionIds) : 'qingliu';

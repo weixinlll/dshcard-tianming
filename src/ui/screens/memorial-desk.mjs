@@ -98,7 +98,7 @@ export function createMemorialDeskScreen({
       }), { sfx: 'whisper' });
     }
 
-    return h('section', { className: 'tm02-root tm-scene-stage', 'aria-label': '乾清宫御案批红' },
+    return h('section', { className: 'tm02-root tm-scene-stage', 'aria-label': '御案批红' },
       h('style', null, DESK_COURT_CSS),
       h('div', { className: 'tm-v4-bg-plate', style: bg ? { backgroundImage: 'url("' + bg + '")' } : undefined }),
       SmokeFx && h(SmokeFx, { position: 'desk', x: '65.5%', y: '0%', width: 120, height: 195 }),
@@ -106,7 +106,7 @@ export function createMemorialDeskScreen({
         current ? h('select', { 'aria-label': '待批奏折目录', value: current.id, disabled: busy,
           onChange: e => turnPage(e.target.value) },
           memorials.map((m, i) => h('option', { key: m.id, value: m.id },
-            (i + 1) + '/' + memorials.length + '  ' + (m.urgency === 'urgent' ? '急 · ' : '') + m.title))) : '乾清宫 · 御案',
+            (i + 1) + '/' + memorials.length + '  ' + (m.urgency === 'urgent' ? '急 · ' : '') + m.title))) : '御案',
         memorials.length > 1 && h('button', { type: 'button', className: 'tm02-nav-arrow', disabled: busy,
           onClick: () => turnPage(memorials[(index + 1) % memorials.length].id) }, '下折 ›')),
       renderReturnSeal({ label: props.returnLabel || '回紫禁城', variant: 'plaque', onClick: () => goBackMap(props) }),
@@ -123,7 +123,7 @@ export function createMemorialDeskScreen({
                   '问' + subject.name + '本人'))),
             h('div', { className: 'tm02-mem-body' }, current.excerpt),
             current.cabinetDraft && h('div', { className: 'tm02-cabinet-card' },
-              h('strong', null, '内阁票拟　'), current.cabinetDraft.replace(/^内阁票拟[:：]\s*/, '')),
+              h('strong', null, data.meta.scenarioId === 'song_1140' ? '宰执拟议　' : '内阁票拟　'), current.cabinetDraft.replace(/^内阁票拟[:：]\s*/, '')),
             current.secretWhisper ? h('div', { className: 'tm02-whisper-card' }, '密报　' + current.secretWhisper)
               : current.whisperLocked && !personal && h('div', { className: 'tm02-whisper-card' },
                 investigating ? '已派缇骑，等候回报。' : canInvestigate ? '若疑奏臣有隐情，可派一名缇骑查访。' : '可查阅厂卫案卷。',

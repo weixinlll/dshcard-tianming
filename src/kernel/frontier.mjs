@@ -21,7 +21,12 @@ export const SECTORS = {
 };
 
 export function frontStatus(state, id) {
-  const sector = state.military.garrisons[id]?.sector || SECTORS[id];
+  const assignment = state.military.garrisons[id]?.sector;
+  const commander = assignment && state.court.ministers[assignment.personaId];
+  const sector = commander?.imprisoned || commander?.disgraced
+    ? { ...assignment, personaId: state.meta.scenarioId + '.acting.' + id, name: '署理副将',
+      title: '暂领军务', voice: '接掌军务，先核兵册粮道。', sprite: 'sprite_war_general.webp' }
+    : assignment || SECTORS[id];
   const g = state.military.garrisons[id];
   const opponent = state.diplomacy?.polities?.[sector?.polityId];
   const allyMonths = id === 'liaodong' ? state.diplomacy?.worldNodes?.joseon?.pactMonths || 0 : 0;

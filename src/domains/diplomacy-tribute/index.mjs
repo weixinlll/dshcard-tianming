@@ -1,3 +1,4 @@
+import { reignPort } from '../../data/scenarios/reign-language.mjs';
 import { MISSION_META, computeExpeditionProfit } from '../../data/mission-terms.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp100 } from '../../kernel/invariants.mjs';
@@ -258,7 +259,7 @@ export const DiplomacyTributeModule = Object.freeze({
     SEND_WORLD_ENVOY: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
       validate(state, op) {
-        const node = WORLD_NODE_BY_ID[op.regionId];
+        const node = reignPort(state.meta.scenarioId, WORLD_NODE_BY_ID[op.regionId]);
         if (!node) {
           return { ok: false, code: 'UNKNOWN_WORLD_REGION', reason: `未载入坤舆节点：${String(op.regionId || '')}` };
         }
@@ -274,9 +275,9 @@ export const DiplomacyTributeModule = Object.freeze({
           return { ok: false, code: 'INVALID_MISSION_KIND', reason: '使团方略无效' };
         }
         const requiredRegion = MISSION_META[op.missionKind].regionId;
-        if (requiredRegion && requiredRegion !== node.id) return { ok: false, reason: '此约只供朝鲜协防辽东' };
+        if (requiredRegion && requiredRegion !== node.id) return { ok: false, reason: '此约只供东路盟国协防' };
         if (op.missionKind === 'urgent_aid' && entry?.warState === 'at_war') return { ok: false, reason: '交战中须先议和' };
-        if (op.missionKind === 'urgent_aid' && entry?.pactMonths > 0) return { ok: false, reason: '已有朝鲜军协防，期满后再议急援' };
+        if (op.missionKind === 'urgent_aid' && entry?.pactMonths > 0) return { ok: false, reason: '已有盟军协防，期满后再议急援' };
         const activeCount = Array.isArray(state.diplomacy?.expeditions) ? state.diplomacy.expeditions.length : 0;
         if (activeCount >= MAX_EXPEDITIONS) {
           return {
@@ -293,7 +294,7 @@ export const DiplomacyTributeModule = Object.freeze({
       },
       apply(state, op) {
         const diplomacy = ensureWorldState(structuredClone(state.diplomacy));
-        const node = WORLD_NODE_BY_ID[op.regionId];
+        const node = reignPort(state.meta.scenarioId, WORLD_NODE_BY_ID[op.regionId]);
         const entry = diplomacy.worldNodes[op.regionId];
         const meta = MISSION_META[op.missionKind];
         const attitudeDelta = meta.defaultAttitude;
@@ -360,8 +361,8 @@ export const DiplomacyTributeModule = Object.freeze({
 
     UPDATE_WORLD_REGION: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
-      validate(_state, op) {
-        const node = WORLD_NODE_BY_ID[op.regionId];
+      validate(state, op) {
+        const node = reignPort(state.meta.scenarioId, WORLD_NODE_BY_ID[op.regionId]);
         if (!node) {
           return { ok: false, code: 'UNKNOWN_WORLD_REGION', reason: `未载入坤舆节点：${String(op.regionId || '')}` };
         }
@@ -378,7 +379,7 @@ export const DiplomacyTributeModule = Object.freeze({
       },
       apply(state, op) {
         const diplomacy = ensureWorldState(structuredClone(state.diplomacy));
-        const node = WORLD_NODE_BY_ID[op.regionId];
+        const node = reignPort(state.meta.scenarioId, WORLD_NODE_BY_ID[op.regionId]);
         const entry = diplomacy.worldNodes[op.regionId];
         const before = { ...entry };
         const clampedDelta =
@@ -522,7 +523,7 @@ export const DiplomacyTributeModule = Object.freeze({
             continue;
           }
 
-          const node = WORLD_NODE_BY_ID[exp.regionId];
+          const node = reignPort(state.meta.scenarioId, WORLD_NODE_BY_ID[exp.regionId]);
           const entry = diplomacy.worldNodes[exp.regionId];
           if (!node || !entry) continue;
 
@@ -614,11 +615,13 @@ export const DiplomacyTributeModule = Object.freeze({
               (Number(diplomacy.pendingExpeditionSilver) || 0) + Math.round(silverProfit);
           }
           const meta = MISSION_META[exp.missionKind] || MISSION_META.explore;
+          const aid = state.meta.scenarioId === 'song_1140' ? '高丽牵制金军，京西' :
+            state.meta.scenarioId === 'ming_1582' ? '朝鲜盟援，蓟镇' : '朝鲜协防，辽东';
           const outcome = {
             explore: '舆图已补，邻邦传闻可查',
             trade: '商路开通',
-            urgent_aid: '朝鲜哨骑抵达，协防尚余' + entry.pactMonths + '个月，辽东每月敌压减五',
-            ally: node.id === 'joseon' ? '朝鲜协防六个月，辽东每月敌压减五' : '双方缔约，开市互保',
+            urgent_aid: '急援抵达，协防尚余' + entry.pactMonths + '个月，' + aid + '每月敌压减五',
+            ally: node.id === 'joseon' ? aid + '每月敌压减五，为期六个月' : '双方缔约，开市互保',
             pressure: '已递交照会，对方戒备加深',
             subvert: '细作归报，守备降至' + entry.defenseStrength,
             invade: entry.warState === 'peace' ? '攻克，受降纳贡' : '战线推进至' + entry.campaignProgress + '%',
@@ -655,7 +658,7 @@ export const DiplomacyTributeModule = Object.freeze({
       let vassalCount = 0;
       let protectorateCount = 0;
       for (const node of KUNYU_WORLD_MAP.nodes || []) {
-        if (node.layer !== 'world') continue;
+        if (node.layer !== 'world' || !reignPort(state.meta.scenarioId, node)) continue;
         const entry = diplomacy.worldNodes[node.id];
         if (!entry) continue;
         if (entry.sovereignty === 'ming_vassal') {
@@ -681,7 +684,7 @@ export const DiplomacyTributeModule = Object.freeze({
             missionKind: 'vassalize',
             missionLabel: '藩属岁贡',
             silverProfit: seasonalTribute,
-            summary: `大明海外 ${vassalCount} 藩属、${protectorateCount} 都护府纳季贡番银 ${(seasonalTribute / 10000).toFixed(1)} 万两`,
+            summary: `${state.calendar.dynastyName}海外 ${vassalCount} 藩属、${protectorateCount} 都护府纳季贡番银 ${(seasonalTribute / 10000).toFixed(1)} 万两`,
           },
         });
       }

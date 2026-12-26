@@ -1,3 +1,4 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { inDisguise, streetEncounter } from './incognito.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { fiscalAnswer, fiscalQuestions, fiscalTopic } from './fiscal-dialogue.mjs';
@@ -40,7 +41,7 @@ export async function openAfterCourtScene({
   const effLength = proseLength || cfg.proseLength || 'standard';
   const effPreset = writerPreset ?? cfg.writerPreset ?? '';
   const effNote = customAuthorNote ?? cfg.customAuthorNote ?? '';
-  const spec = THEATER_VENUE_SPECS[venueId] || THEATER_VENUE_SPECS.imperial_garden;
+  const spec = eraTemplate(perceivedView.meta.scenarioId, THEATER_VENUE_SPECS[venueId] || THEATER_VENUE_SPECS.imperial_garden);
   const seed = perceivedView?.meta?.seed ?? 20261225;
   const turn = perceivedView?.meta?.turn ?? 1;
   const doneCount = (perceivedView?.emperorView?.activitiesDoneThisMonth || []).length;
@@ -136,7 +137,7 @@ export async function openAfterCourtScene({
     aiFallbackReason = resolveAiFallbackReason(agent);
     const offline = street
       ? streetEncounter(partner, cleanTopic, 1, partner.knowsIdentity)
-      : buildOpeningOfflineDrama(spec.id, partner, snap, perceivedView);
+      : eraTemplate(perceivedView.meta.scenarioId, buildOpeningOfflineDrama(spec.id, partner, snap, perceivedView));
     title = offline.title;
     trust = memTrust !== null ? Math.round(memTrust * 0.65 + offline.trust * 0.35) : offline.trust;
     fear = memFear !== null ? Math.round(memFear * 0.65 + offline.fear * 0.35) : offline.fear;

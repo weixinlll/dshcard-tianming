@@ -42,7 +42,7 @@ export function buildReignPack(base, id) {
   pack.calendar = { dynastyName: book.dynastyName, eraName: book.eraName, eraYear: book.eraYear,
     year: book.year, month: book.sessions[0].month, season: profile.season };
   Object.assign(pack.emperor, {
-    name: book.ruler, templeTitle: profile.title, age: profile.age, personaTitle: profile.style,
+    name: book.ruler, reignId: id, templeTitle: profile.title, age: profile.age, personaTitle: profile.style,
     personaTagline: book.goal, reputationTraits: [profile.style], weekOfMonth: 1,
     dailyBrief: { weather: song ? '江雨初歇，潮声入殿' : '京城春尽，檐间燕归',
       breakfastNote: song ? '行在进粥与时蔬。' : '尚膳监进春饼与清茶。', servantWhisper: profile.whisper, moodHint: profile.opening },
@@ -54,14 +54,14 @@ export function buildReignPack(base, id) {
   court.ministers = {};
   for (const [i, row] of profile.officials.entries()) {
     const [officeId, key, name, title, governance, loyalty, integrity] = row;
-    const role = original[i] || original[5];
+    const role = key === 'zhangcheng' ? original[1] : original[i] || original[5];
     const actor = book.people[key];
     const ministerId = id + '.' + key;
     court.ministers[ministerId] = {
       id: ministerId, name, officeId, originalOffice: officeId, postTitle: title, reserveTitle: title,
       factionId: role.factionId, clanId: 'family_' + key, governance, loyalty, integrity,
       ambition: role.ambition, prestige: role.prestige, bio: actor?.voice || title + '，奉诏入对。',
-      spriteKey: 'sprite_' + (actor ? key : i === 1 ? 'court_eunuch' : i === 8 ? 'guard_chief' :
+      spriteKey: 'sprite_' + (actor ? key : role === original[1] ? 'court_eunuch' : i === 8 ? 'guard_chief' :
         i === 9 ? 'nobleman' : i >= 11 ? 'war_general' : 'civil_minister') + '.webp',
     };
     if (officeId) court.offices[officeId] = ministerId;
@@ -79,6 +79,7 @@ export function buildReignPack(base, id) {
     Object.assign(g, { name, troops, morale, supplyDays, enemyPressure, arrearsMonths: index === 0 ? 1 : 0,
       generalLoyalty: commander.loyalty, training: song ? 68 : 72,
       sector: { polityId, posts: [...posts], personaId: commander.id, name: commander.name,
+        equipment: song ? ['', '步弓营', '神臂弓营', '床弩营', '背嵬精锐'] : ['', '步兵营', '鸟铳营', '佛郎机炮营', '车营精锐'],
         title: commander.postTitle, voice: commander.bio, sprite: commander.spriteKey } });
   });
   Object.values(diplomacy.polities).forEach((polity, index) => {
@@ -96,6 +97,7 @@ export function buildReignPack(base, id) {
       spriteKey: 'sprite_' + sprite + '.webp', favor: 70, intimacy: 60, jealousy: 18, health: 83,
       scheming: 35, pregnancyMonths: 0, bedchamberMemories: [], personality: bio, bio };
   }
+  if (!song) harem.consorts['ming_1582.wanggongfei'].pregnancyMonths = 6;
   for (const child of harem.heirs) child.motherId = id + '.' + child.motherId;
   return pack;
 }
@@ -128,6 +130,11 @@ export function retireOfficial(state, key, successor) {
     const available = next && !next.officeId && !next.disgraced && !next.imprisoned;
     offices[person.officeId] = available ? next.id : null;
     if (available) next.officeId = person.officeId;
+    const regentOffice = { eunuch: 'ceremonial_eunuch', chancellor: 'grand_secretary' }[state.court.governanceMode];
+    if (person.officeId === regentOffice) {
+      state.court.governanceMode = 'personal';
+      state.court.delegatedMonths = 0;
+    }
   }
   delete ministers[person.id];
   delete state.espionage.hooks[person.id];

@@ -656,7 +656,7 @@ export function createAfterCourtPalaceScreen({
             { className: 'tm11-mode-bar' },
             h(
               'div',
-              { className: 'tm11-hub-tabs', role: 'tablist', 'aria-label': '紫禁皇城功能分区' },
+              { className: 'tm11-hub-tabs', role: 'tablist', 'aria-label': '宫中行程' },
               h(
                 'button',
                 {
@@ -669,7 +669,7 @@ export function createAfterCourtPalaceScreen({
                     setHubTab('governance');
                   },
                 },
-                '🏛 紫禁理政'
+                data.meta.scenarioId === 'song_1140' ? '🏛 行在理政' : '🏛 紫禁理政'
               ),
               h(
                 'button',
@@ -777,7 +777,7 @@ export function createAfterCourtPalaceScreen({
             hubTab === 'governance'
               ? h(
                   'div',
-                  { className: 'tm11-hall-grid', 'aria-label': '紫禁理政九殿' },
+                  { className: 'tm11-hall-grid', 'aria-label': '理政九殿' },
                   governanceHalls.map(hall => {
                     const artUrl = resolveArt(hall.art, props.resolveAssetUrl);
                     return h(

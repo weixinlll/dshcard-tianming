@@ -36,7 +36,9 @@ export function orderConfirmation({ kind, payload = {} }, data) {
     return ['委托' + official + '代批', (payload.handlePendingNow === false ? '' : '即刻代批 ' + count + ' 折。初任和复命折由你亲批。') +
       (payload.permanent === false ? '仅代行此次。' : '此后每月自动代政，直至收回。'), '确认委政'];
   }
-  const pending = data.chapter?.due && data.chapter.closes === data.calendar.month
+  const pending = data.chapter?.closes === data.calendar.month && data.chapter.serial <= 6 && !data.chapter.due
+    ? '本月尚有急奏待呈，跳过后将留中。'
+    : data.chapter?.due && data.chapter.closes === data.calendar.month
     ? '「' + data.chapter.topic + '」会留中，本月余下的急奏一并错过。' : '';
   if (kind === 'SLEEP_END_DAY' && emperor.weekOfMonth === 4 && pending) {
     return ['安寝至下月', pending, '确认安寝'];

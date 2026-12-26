@@ -1,3 +1,5 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
+import { reignPetition } from './reign-petitions.mjs';
 import { EMERGENT_TWIST_DECK } from '../data/index.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from './agent-runtime.mjs';
@@ -22,7 +24,9 @@ export function drawOfflineEmergentMemorial(perceivedView, { seenTwistIds = [] }
 
   const pendingIds = new Set((perceivedView.courtView?.pendingMemorials || []).map(m => m.templateId));
   const seenSet = new Set(seenTwistIds || []);
-  const deck = EMERGENT_TWIST_DECK.memorialTwists || [];
+  const id = perceivedView.meta?.scenarioId;
+  const deck = (EMERGENT_TWIST_DECK.memorialTwists || []).filter(card =>
+    id !== 'song_1140' || !/western_clock|steppe_marriage|liaodong_defector|joseon_secret|wokou|shanxi_merchant|astronomer/.test(card.id));
 
   let pool = deck.filter(t => !pendingIds.has(t.id) && !seenSet.has(t.id));
   if (pool.length === 0) {
@@ -62,6 +66,7 @@ export function drawOfflineEmergentMemorial(perceivedView, { seenTwistIds = [] }
     }
   }
 
+  chosen = eraTemplate(id, chosen);
   const officeHolderId = perceivedView.courtView?.offices?.[chosen.authorOffice] || null;
   const authorObj = officeHolderId ? perceivedView.courtView?.ministers?.[officeHolderId] : null;
   const authorName = authorObj
@@ -102,6 +107,8 @@ export async function generateEmergentMonthlyMemorial(
   turnEvents = [],
   { gameId = 'local', agent, acceptAgent, seenTwistIds = [], aiConfig = null } = {}
 ) {
+  const petition = reignPetition(settledPerceivedView, turnEvents);
+  if (petition) return petition;
   if (typeof agent === 'function') {
     try {
       const digest = buildScopedStateDigest(settledPerceivedView, { viewerRole: 'emperor' });
@@ -120,7 +127,7 @@ export async function generateEmergentMonthlyMemorial(
       const recentEventTypes = turnEvents.slice(-8).map(e => e.type);
 
       const system = [
-        '你是《天命·山河》月度风云剧作导演。请根据当前王朝的真实局势与人物，即兴创作 1 道绝不重样、充满明代历史张力与意外反差的突发奇遇/宫闱/朝堂暗流奏折！',
+        '你是《天命·山河》月度风云剧作导演。请根据当前王朝的真实局势与人物，即兴创作 1 道绝不重样、符合所附朝代官制、人物与时令的突发奏折。只写眼前要办的事，切勿预知后世。',
         '严禁出现任何英文术语。提供 2~3 个鲜明取舍的朱批选项（附安全有界 ops）和 1 条辛辣的厂卫密夹签 secretWhisper。',
         '严格返回纯 JSON（不要 Markdown）：',
         '{"title":"《...疏》","authorId":"真实大臣id或null","authorName":"官职·姓名","urgency":"urgent|high|normal","excerpt":"80~180字古雅奏疏正文","cabinetDraft":"内阁票拟意见","secretWhisper":"厂卫密夹签辛辣内幕","options":[{"id":"opt1","label":"朱批：...","rescriptText":"...钦此。","ops":[{"type":"APPLY_FISCAL_OUTCOME","treasuryDelta":90000,"reason":"..."}]}]}',
@@ -136,7 +143,9 @@ export async function generateEmergentMonthlyMemorial(
             digest,
             ministers,
             consorts,
-            recentEventTypes,
+            recentEventTypes, 朝代: settledPerceivedView.calendar,
+            近旨: settledPerceivedView.chapter?.decisions.slice(-3).map(row => [row.label, row.result]),
+            在守军镇: Object.values(settledPerceivedView.militaryView.garrisons).map(g => [g.name, g.front?.name, g.supplyDays]),
             avoidRepeatingTitles: (settledPerceivedView.courtView?.pendingMemorials || []).map(m => m.title),
           }),
           aiConfig: aiConfig || settledPerceivedView?.emperorView?.aiConfig,
@@ -176,7 +185,7 @@ export async function generateRandomEncounter(
       const digest = buildScopedStateDigest(perceivedView, { viewerRole: 'emperor' });
       const system = [
         `你是《天命·山河》「微服听风 / 突发奇遇」即兴导演。皇帝微服出巡或暗访（方位：${focus}）。`,
-        '请即兴编织一段充满明代烟火气与意外惊喜的随机遭遇（如酒楼听民怨、街市遇奇人、暗探截密信、宫苑偶遇等），绝不出现英文术语！',
+        '请即兴编织一段符合当朝风俗与意外惊喜的随机遭遇（如酒楼听民怨、街市遇奇人、暗探截密信、宫苑偶遇等），绝不出现英文术语！',
         '严格返回纯 JSON（不要 Markdown）：',
         '{"id":"llm_enc","title":"短标题","headline":"10~20字奇遇主标题","narrative":"80~180字生动描写","outcomeTier":"微服奇遇|大成奇效|意料之外反转","effectsSummary":["太仓实银 +6.0万两"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~70字台词"},"ops":[{"type":"APPLY_FISCAL_OUTCOME","treasuryDelta":60000,"reason":"..."}]}',
       ].join('\n');
@@ -233,7 +242,8 @@ export async function generateRandomEncounter(
     }
   }
 
-  const deck = EMERGENT_TWIST_DECK.randomEncounters || [];
+  const deck = (EMERGENT_TWIST_DECK.randomEncounters || []).filter(item =>
+    perceivedView.meta?.scenarioId !== 'song_1140' || !/western_curio|liulichang/.test(item.id));
   const seenSet = new Set(seenIds || []);
   let pool = deck.filter(e => !seenSet.has(e.id));
   if (pool.length === 0) pool = [...deck];
@@ -243,7 +253,7 @@ export async function generateRandomEncounter(
     if (focusMatches.length > 0) pool = focusMatches;
   }
 
-  const picked = rng.pick(pool);
+  const picked = eraTemplate(perceivedView.meta?.scenarioId, rng.pick(pool));
   const resolvedOps = (picked.ops || [])
     .map(o => resolveOpPlaceholders(o, ctx, perceivedView))
     .filter(Boolean);

@@ -1,3 +1,4 @@
+import { eraTemplate, reignAtlas, reignRegions } from '../data/scenarios/reign-language.mjs';
 import { resumeReign } from './state-factory.mjs';
 import { campaignView } from './historical-campaigns.mjs';
 import { budgetInputs } from './monthly-budget.mjs';
@@ -338,7 +339,7 @@ function projectEmperorView(state) {
     dayPhases,
     talents,
     benefits: imperialBenefits(emp),
-    talentEntries,
+    talentEntries: eraTemplate(state.meta.scenarioId, talentEntries),
     personaTitle: String(emp.personaTitle || '勤政新君'),
     personaTagline: String(emp.personaTagline || '初登大宝，励精图治'),
     absentCourtStreak,
@@ -370,7 +371,7 @@ function projectEmperorView(state) {
           customAuthorNote: '',
           autoOpenHaremTheater: true,
         },
-    venues,
+    venues: eraTemplate(state.meta.scenarioId, venues),
   });
 }
 
@@ -414,7 +415,8 @@ function projectDiplomacyView(state) {
   let atWarCount = 0;
   let discoveredCount = 0;
   let annualTributeSilver = 0;
-  for (const node of KUNYU_WORLD_MAP.nodes || []) {
+  const atlas = state.campaign ? reignAtlas(state.meta.scenarioId, KUNYU_WORLD_MAP) : KUNYU_WORLD_MAP;
+  for (const node of atlas.nodes || []) {
     const saved = rawNodes[node.id];
     const [defSphere, defSov, defDef] =
       node.layer === 'china' ? ['ming', 'ming_core', 70] : defaultGeo[node.id] || ['independent', 'independent', 45];
@@ -475,7 +477,7 @@ function projectDiplomacyView(state) {
       } : null,
       lastLetter: saved?.lastLetter || '',
       lastReturn: saved?.lastReturn || null,
-      lastActionSummary: saved?.lastActionSummary || node.poeticNote || '远邦通使待定',
+      lastActionSummary: saved?.lastActionSummary || eraTemplate(state.meta.scenarioId, node.poeticNote) || '远邦通使待定',
     };
   }
   const expeditions = Array.isArray(dip.expeditions) ? structuredClone(dip.expeditions) : [];
@@ -491,7 +493,8 @@ function projectDiplomacyView(state) {
       discoveredCount,
       annualTributeSilver,
     },
-    kunyuWorldMap: KUNYU_WORLD_MAP,
+    aidFront: state.meta.scenarioId === 'song_1140' ? '京西' : state.meta.scenarioId === 'ming_1582' ? '蓟镇' : '辽东',
+    kunyuWorldMap: atlas,
   };
 }
 
@@ -703,7 +706,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
   } else if (visibleMemorials.length > 0) {
     urgentBriefing =
       arrears > 0
-        ? `急报：案头尚有 ${visibleMemorials.length} 道急奏待批 · 九边积欠 ${(arrears / 10000).toFixed(1)} 万两`
+        ? `急报：案头尚有 ${visibleMemorials.length} 道急奏待批 · 边军积欠 ${(arrears / 10000).toFixed(1)} 万两`
         : `急报：案头尚有 ${visibleMemorials.length} 道章奏候旨批红 · 可择机微服听风`;
   } else {
     urgentBriefing = `邸报：案头清肃，四境民心 ${realmMorale} · 可微服听风寻访奇遇或推进下月结算`;
@@ -793,12 +796,12 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
 
   return Object.freeze({
     meta: { ...state.meta },
-    ...(state.campaign && { chapter: campaignView(state) }),
+    ...(state.campaign && { chapter: campaignView(state, treasuryReported) }),
     calendar: { ...state.calendar },
     emperor: structuredClone(state.emperor),
     emperorView: projectEmperorView(state),
-    frameworkMeta: MING_FRAMEWORK,
-    debateTopics: MEMORIAL_CATALOG.debateTopics,
+    frameworkMeta: eraTemplate(state.meta.scenarioId, MING_FRAMEWORK),
+    debateTopics: eraTemplate(state.meta.scenarioId, MEMORIAL_CATALOG.debateTopics),
     ...(!latestOnly && { shortlists: {
       exam: selectionRoster(state, 'exam').map(item => item.publicProfile),
       palace: selectionRoster(state, 'palace').map(item => item.publicProfile),
@@ -808,7 +811,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       rivers: MING_MACRO_MAP.rivers,
       mountainRanges: MING_MACRO_MAP.mountainRanges,
       canalIntegrity: state.military.canalIntegrity,
-      regions: projectMacroMapRegions(state, psiCenter),
+      regions: reignRegions(state.meta.scenarioId, projectMacroMapRegions(state, psiCenter)),
     },
     fiscalView: {
       treasuryReported,
@@ -902,7 +905,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     latestGazette,
     latestVerdict,
     urgentBriefing,
-    dynastyGoals,
+    dynastyGoals: eraTemplate(state.meta.scenarioId, dynastyGoals),
     encounterQuota,
     stageView: {
       castNames: activeMinisters.slice(0, 6).map(m => m.name),

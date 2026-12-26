@@ -552,7 +552,7 @@ export function createFrontierWarScreen({
             h(
               'div',
               { className: 'tm09-header-sub' },
-              `战事 · ${selected.name}${selected.equippedCannons ? '（红夷火炮列装）' : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
+              `战事 · ${selected.name}${selected.equippedCannons ? (song ? '（床弩列装）' : '（重炮列装）') : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
                 deliveries.length > 0 ? ` ｜ 本镇在途军粮 ${deliveries.length} 批` : ''
               }`
             )
@@ -624,7 +624,7 @@ export function createFrontierWarScreen({
               );
             },
           },
-          seaOpen ? '月港开海纳银（点改严禁）' : '海禁严守（点准开海）'
+          seaOpen ? (song ? '泉州通舶（点改严禁）' : '月港开海纳银（点改严禁）') : '海禁严守（点准开海）'
         )
       ),
 
@@ -642,7 +642,7 @@ export function createFrontierWarScreen({
               style: { width: '100%', fontSize: '13px', marginBottom: '6px', padding: '7px 0' },
               onClick: () => openEmbassy('joseon', embassy?.missionKind ||
                 (joseon.warState === 'at_war' || front?.allyMonths ? 'ally' : 'urgent_aid'), true),
-            }, '朝鲜使臣 · ' + aid + ' ›'),
+            }, (song ? '高丽使臣 · ' : '朝鲜使臣 · ') + aid + ' ›'),
             (selected.lastReport || front?.block) && h('p', { style: { color: '#ffe0a4', lineHeight: 1.5, margin: '3px 0 8px', fontSize: 13 } },
               [front?.block, selected.lastReport].filter(Boolean).join(' · ')),
             h(
@@ -848,9 +848,9 @@ export function createFrontierWarScreen({
                     const statusText = isWar
                       ? `⚔ 交战中 · ${reg.campaignProgress}%`
                       : isProt
-                        ? '👑 大明都护府'
+                        ? '👑 海外都护府'
                         : isVassal
-                          ? '🏮 大明藩属'
+                          ? '🏮 海外藩属'
                           : isFog
                             ? '☁ 迷雾未知'
                             : isRumored
@@ -945,7 +945,7 @@ export function createFrontierWarScreen({
           style: { cursor: 'pointer' }, onClick: () => props.onNavigate(V4_SCREENS.INK_MAP, {
             mapMode: mode, returnWar,
           }),
-        }, mode === 'china' ? '大明全境' : '万国舆图'))
+        }, mode === 'china' ? '山河全图' : '万国舆图'))
       ),
 
       // Bottom 3-Group Crystal-Clear Military Command Bar (强军扩兵 · 粮草后勤 · 战和决断)
@@ -983,7 +983,7 @@ export function createFrontierWarScreen({
                 type: 'button',
                 className: 'tm09-cmd-btn build',
                 disabled: busy || !selected || trained,
-                title: '花 8 万两，训练升至 ' + trainingTarget + '，军心 +7，火器最高四级',
+                title: '花 8 万两，训练升至 ' + trainingTarget + '，军心 +7，军械最高四级',
                 onClick: () => {
                   onIntent(
                     createPlayerIntent('TRAIN_EQUIP_GARRISON', { garrisonId: selected.id }),

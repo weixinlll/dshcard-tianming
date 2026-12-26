@@ -217,12 +217,12 @@ export function compileHistorianAppraisal(state, proseItems) {
     return '史臣曰：民惟邦本，本摇则国危。是月流亡载道而催科未息，虽有严旨峻法，犹抱薪救火也。';
   }
   if (corr <= 40 && arrears === 0) {
-    return '史臣曰：上厉精图治，考成既明，太仓宿逋一清，九边饱腾，诚中兴之气象也！';
+    return '史臣曰：上厉精图治，百司各尽其职，太仓宿逋一清，边军饱腾，诚中兴之气象也！';
   }
   if (proseItems.some(s => s.includes('籍没') || s.includes('新政'))) {
     return '史臣曰：乾纲独断，雷霆破积弊之私；然朝局水深，犹赖持之以恒，方收全功。';
   }
-  return '史臣曰：宵衣旰食，批答万机，然九边与太仓相维，轻重缓急之间，圣心亦良苦矣。';
+  return '史臣曰：宵衣旰食，批答万机，然边镇与太仓相维，轻重缓急之间，圣心亦良苦矣。';
 }
 
 const CHINA_KUNYU_NODE_IDS = new Set([

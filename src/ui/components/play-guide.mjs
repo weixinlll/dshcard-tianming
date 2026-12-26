@@ -26,7 +26,10 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     const [learning, setLearning] = React.useState(false);
     const guide = SCREEN_GUIDES[screen];
     if (!guide) return null;
-    const [title, lead, first, next] = guide;
+    const [title, lead, first, next] = data.meta.scenarioId === 'song_1140' ? guide.map(text => text
+      .replaceAll('奉天殿', '垂拱殿').replaceAll('紫禁城', '临安行在').replaceAll('内阁', '都堂')
+      .replaceAll('厂卫', '皇城司').replaceAll('九边', '江淮').replace('辽东可请朝鲜协防', '京西可请高丽牵制金军')) :
+      data.meta.scenarioId === 'ming_1582' ? guide.map(text => text.replace('辽东可请朝鲜协防', '蓟镇可请朝鲜协防')) : guide;
     const levels = audio.getState();
     const volume = (label, value, change) => h('label', { className: 'tm-guide-level' },
       label, h('input', {

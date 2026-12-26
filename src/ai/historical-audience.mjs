@@ -34,7 +34,8 @@ async function answerQuestion(context, person, text) {
       prompt: JSON.stringify({
         时间: state.calendar.eraName + state.calendar.eraYear + '年' + chapter.date, 天子: state.emperor.name,
         议题: chapter.topic, 奏报: chapter.brief, 本人原话: person.line,
-        已颁诏与回报: chapter.decisions.map(row => [row.date, row.label, row.rescript, row.result]),
+        本朝军情: Object.values(state.military.garrisons).map(g => [g.name, g.morale, g.supplyDays, g.orders?.label, g.lastReport]),
+        已颁诏与回报: chapter.decisions.slice(-6).map(row => [row.date, row.label, row.rescript, row.result]),
         本人此前奏对: history.map(row => [row.question, row.reply]), 御问: text,
         可议办法: viable.map((item, i) => [i + 1, item.label, item.effect, item.note]),
       }),
@@ -53,7 +54,7 @@ async function answerQuestion(context, person, text) {
     }
   }
   const prior = chapter.decisions.at(-1);
-  const recall = prior && /上回|先前|从前|上次|此前|记得|前旨|前次/.test(text) ? prior.result : '';
+  const recall = prior && /上回|先前|从前|上次|此前|记得|前旨|前次/.test(text) ? (prior.rescript ? '陛下曾批「' + prior.rescript + '」。' : '') + prior.result : '';
   const intro = history.at(-1)?.turn === chapter.serial ? '方才说的利害，归根到底要看这笔账。' : person.line;
   return { reply: recall + intro + (preferred ? '若行「' + preferred.label + '」，' + preferred.effect + '。' : ''),
     proposal: preferred?.id || '' };
@@ -64,7 +65,7 @@ export async function handleCampaign(context) {
   const issue = reignIssue(state);
   if (!issue.due || payload.turn !== issue.serial) throw new Error('这场议事已经结束');
   if (kind === INTENT_KINDS.SEAL_CAMPAIGN_ORDER) return sealCampaignOrder(state, payload);
-  if (kind !== INTENT_KINDS.CONSULT_CAMPAIGN) throw new Error('御前篇请从本场议事办理');
+  if (kind !== INTENT_KINDS.CONSULT_CAMPAIGN) throw new Error('请从御前急奏办理');
   const person = consultBrief(state, payload.person);
   const question = String(payload.text || '').trim().slice(0, 240) || '依你看，朕该如何定夺？谁要为此付代价？';
   const answer = await answerQuestion(context, person, question);

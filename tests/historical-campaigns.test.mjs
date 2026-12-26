@@ -38,6 +38,11 @@ test('绍兴可先调军再听奏，军粮与兵部共用，退朝后批旨不�
   for (let i = 0; i < 2; i++) state = await play(state, 'SLEEP_END_DAY');
   state = await seal(state, 'hold');
   state = await play(state, 'END_MONTH');
+  const petition = project(state).courtView.pendingMemorials.find(item => item.templateId === 'return_relay');
+  assert.equal(petition.authorId, 'song_1140.liuqi');
+  const balance = state.fiscal.treasuryTrue;
+  state = await play(state, 'RESOLVE_MEMORIAL_OPTION', { memorialId: petition.id, optionId: petition.options[0].id });
+  assert.equal(state.fiscal.treasuryTrue, balance - 30000);
   state = await seal(state, 'enlist');
   for (let i = 0; i < 2; i++) state = await play(state, 'SLEEP_END_DAY');
   state = await seal(state, 'peace');
@@ -75,7 +80,9 @@ test('万历清丈、河工、考成与时令相接，张居正病逝后仍可�
   assert.equal(before - state.fiscal.treasuryTrue, 80000);
   assert.ok(state.military.canalIntegrity > canal);
   for (let i = 0; i < 3; i++) state = await play(state, 'END_MONTH');
+  assert.ok(state.harem.heirs.some(child => child.name.includes('常洛')));
   state = await seal(state, 'audit');
+  assert.equal(state.court.ministers[state.court.offices.ceremonial_eunuch].name, '张诚');
   for (let i = 0; i < 2; i++) state = await play(state, 'END_MONTH');
   state = await seal(state, 'law');
   assert.equal(state.fiscal.reforms.land_survey.unlocked, true);

@@ -1,3 +1,4 @@
+import { eraTemplate } from '../../data/scenarios/reign-language.mjs';
 import { personalMemorial } from '../../kernel/order-terms.mjs';
 import { MEMORIAL_CATALOG, MING_FRAMEWORK } from '../../data/index.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
@@ -236,10 +237,29 @@ function evaluateMemorialTrigger(trigger, state) {
 
 const PENALTY_LABEL = { reprimanded: '申斥', dismissed: '革职', imprisoned: '下狱' };
 
-function instantiateDynamicMemorial(tpl, state, turn) {
+function instantiateDynamicMemorial(template, state, turn) {
+  const tpl = eraTemplate(state.meta.scenarioId, template);
+  if (state.meta.scenarioId === 'song_1140') {
+    if (tpl.id === 'tpl_portuguese_cannon_surprise') {
+      tpl.title = '《请试制守城床弩》';
+      tpl.excerpt = '襄阳守军献旧弩式，泉州商舶愿以坚木易茶。若在军器监试造，可射及城壕之外。';
+      tpl.cabinetDraft = '拟先制样弩，较射及格再发各军。';
+      tpl.options[0].label = '令军器监试造床弩，犒赏沿淮守军';
+      tpl.options[0].rescriptText = '先造床弩，较其远近，听军中验收。';
+    }
+    if (tpl.id === 'tpl_frontier_victory_or_standoff') {
+      tpl.title = '《沿淮守军请定赏格与和议》';
+      tpl.excerpt = '斥候报金骑探渡，守卒据栅拒之。金使又请互市，先行犒赏还是暂定休兵，请旨。';
+    }
+    if (tpl.id === 'tpl_little_ice_age_canal') {
+      tpl.title = '《淮上冰合，粮舟阻滞请旨疏》';
+      tpl.excerpt = '运粮船阻于汊口。请雇渡头饥民破冰通船，使守军得粮，百姓得工。';
+    }
+  }
   const holderId = state.court.offices[tpl.authorOffice];
   const author = holderId ? state.court.ministers[holderId] : Object.values(state.court.ministers)[0];
-  const officeTitle = OFFICE_TITLE_MAP[tpl.authorOffice] || tpl.fallbackAuthorName;
+  const officeTitle = author?.originalOffice === tpl.authorOffice && author?.postTitle
+    ? author.postTitle : eraTemplate(state.meta.scenarioId, OFFICE_TITLE_MAP[tpl.authorOffice] || tpl.fallbackAuthorName);
   const hookedId = findEligibleHookedMinisterId(state);
   const removed = state.court.ministers[hookedId]?.disgraced;
   const topConsort = Object.values(state.harem.consorts || {})[0];

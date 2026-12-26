@@ -1,3 +1,4 @@
+import { eraTemplate } from '../../data/scenarios/reign-language.mjs';
 import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
 import { courtIsOpen } from '../../kernel/court-session.mjs';
 import { AFTER_COURT_SCENES } from '../../data/index.mjs';
@@ -165,11 +166,11 @@ function pushDailyLogEntry(emp, text) {
 
 function buildMorningBriefForDay(dayNumber, emp, seed = 20261225) {
   const idx = Math.abs((Number(dayNumber) || 1) + Number(seed || 0)) % MORNING_BRIEF_LIST.length;
-  const tpl = MORNING_BRIEF_LIST[idx] || DEFAULT_DAILY_BRIEF;
+  const tpl = eraTemplate(emp.reignId, MORNING_BRIEF_LIST[idx] || DEFAULT_DAILY_BRIEF);
   const activeThreads = (emp.foreshadowThreads || []).filter(t => !t.resolved);
   const dueSoon = activeThreads.find(t => (t.dueInDays ?? 9) <= 1);
   const servantWhisper = dueSoon
-    ? `王承恩低声急禀：前日暗线「${dueSoon.title}」已见风声，今日恐有连锁奏折或人情变动！`
+    ? `内侍低声急禀：前日暗线「${dueSoon.title}」已见风声，今日恐有连锁奏折或人情变动！`
     : tpl.servantWhisper;
   return {
     weather: String(tpl.weather || DEFAULT_DAILY_BRIEF.weather).slice(0, 60),

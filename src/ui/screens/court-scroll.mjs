@@ -16,6 +16,7 @@ export function createCourtScrollScreen({
  }) {
   return function CourtScrollScreen(props) {
     const { data, busy, onIntent, onNavigate } = props;
+    const song = data.meta.scenarioId === 'song_1140';
     const offices = data?.frameworkMeta?.offices || [];
     const officesMap = data?.courtView?.offices || {};
     const ministersMap = data?.courtView?.ministers || {};
@@ -69,12 +70,12 @@ export function createCourtScrollScreen({
             ? '厂卫铁证 · 贪墨强把柄'
             : '厂卫密报 · 私受弱把柄'
           : isSpyingSelected
-            ? '锦衣卫密探侦缉中…'
+            ? '奉旨密查中…'
             : '厂卫暗档 · 暂无把柄';
 
     return h(
       'section',
-      { className: 'tm03-root tm-scene-stage', 'aria-label': '奉天殿内阁六部官制谱' },
+      { className: 'tm03-root tm-scene-stage', 'aria-label': '百官名册' },
       h('style', null, DESK_COURT_CSS),
       h('div', {
         className: 'tm-v4-bg-plate',
@@ -85,7 +86,7 @@ export function createCourtScrollScreen({
       h(
         'header',
         { className: 'tm03-header' },
-        h('div', { className: 'tm03-title-scroll' }, '奉天殿 · 内阁六部水墨官制谱'),
+        h('div', { className: 'tm03-title-scroll' }, song ? '垂拱殿 · 宰执与百官' : '奉天殿 · 内阁六部水墨官制谱'),
         h(
           'div',
           { className: 'tm03-header-right' },
@@ -194,7 +195,7 @@ export function createCourtScrollScreen({
               ),
               h('circle', { cx: 50, cy: 14, r: 4, fill: '#D9B669' })
             ),
-            h('div', { className: 'tm03-scale-label' }, `内阁票拟 ${cabBalance} — 司礼批红 ${100 - cabBalance}`)
+            h('div', { className: 'tm03-scale-label' }, song ? `宰执拟议 ${cabBalance} — 内侍传旨 ${100 - cabBalance}` : `内阁票拟 ${cabBalance} — 司礼批红 ${100 - cabBalance}`)
           ),
 
           // 8 Octagonal Official Nodes
@@ -203,7 +204,8 @@ export function createCourtScrollScreen({
             const holder = holderId ? ministersMap[holderId] : null;
             const isSelected = Boolean(holder && selected && holder.id === selected.id);
             const portraitUrl = holder ? assetUrl(resolvePortrait(holder), props.resolveAssetUrl) : '';
-            const labelTag = h('span', { className: 'tm03-oct-title-tag' }, node.title);
+            const role = data.chapter ? holder?.officeTitle || offices.find(o => o.id === node.officeId)?.title || node.title : node.title;
+            const labelTag = h('span', { className: 'tm03-oct-title-tag' }, role);
             const octEl = h(
               'div',
               { className: 'tm03-oct-frame' },
@@ -211,7 +213,7 @@ export function createCourtScrollScreen({
                 'div',
                 { className: 'tm03-oct-inner' },
                 holder && portraitUrl
-                  ? h('img', { src: portraitUrl, alt: `${node.title} ${holder.name}` })
+                  ? h('img', { src: portraitUrl, alt: `${role} ${holder.name}` })
                   : h(
                       'span',
                       { style: { fontSize: '12px', color: holder ? '#2B2219' : '#9E221B', fontWeight: 700, textAlign: 'center', padding: '4px' } },

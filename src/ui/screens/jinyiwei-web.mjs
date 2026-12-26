@@ -17,6 +17,7 @@ export function createJinyiweiWebScreen({
  }) {
   return function JinyiweiWebScreen(props) {
     const { data, busy, onIntent } = props;
+    const bureau = data.meta.scenarioId === 'song_1140' ? '皇城司' : '锦衣卫北镇抚司';
     const esp = data?.espionageView || {
       agentsTotal: 8,
       agentsActive: 0,
@@ -102,7 +103,7 @@ export function createJinyiweiWebScreen({
 
     return h(
       'section',
-      { className: 'tm06-root tm-scene-stage', 'aria-label': '锦衣卫北镇抚司京师密网' },
+      { className: 'tm06-root tm-scene-stage', 'aria-label': bureau + '密网' },
       h('style', null, FISCAL_SHADOW_CSS),
       h('div', {
         className: 'tm-v4-bg-plate',
@@ -116,7 +117,7 @@ export function createJinyiweiWebScreen({
         h(
           'div',
           { className: 'tm06-title-group' },
-          h('span', { className: 'tm06-title' }, '锦衣卫北镇抚司 · 京师密网')
+          h('span', { className: 'tm06-title' }, bureau + ' · 察事密网')
         ),
         h(
           'div',
@@ -287,7 +288,7 @@ export function createJinyiweiWebScreen({
                     )
                   ),
 
-                  h('div', { className: 'tm06-dossier-band' }, '北镇抚司绝密档'),
+                  h('div', { className: 'tm06-dossier-band' }, bureau + '绝密档'),
 
                   h(
                     'div',

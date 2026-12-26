@@ -12,7 +12,17 @@ export function createFirstWeek(React, Modal) {
   const h = React.createElement;
   return function FirstWeek({ data, onClose, onNavigate, screen }) {
     const [index, setIndex] = React.useState(0);
-    const [title, heading, text, destination, action] = LESSONS[index];
+    const lessons = [...LESSONS];
+    if (data.chapter) {
+      const town = data.militaryView.garrisons.liaodong;
+      lessons[0] = ['临朝问策', '既可自由治国，也可点御前急奏',
+        '御前急奏按时令送到。用印后仍可继续本周理政，银粮和军心与朝廷共用。过期会留中。史事之后每季都有新奏。退朝后本周不能再上朝。',
+        V4_SCREENS.COURT_DEBATE, '去问边粮'];
+      lessons[2] = ['查军情', town.name + ' · ' + town.front.name, '点' + town.front.posts[0] +
+        '问主将。守城防袭，屯田增粮，探哨为下月出战做准备。同一战区每月共用一道军令。',
+        V4_SCREENS.FRONTIER_WAR, '去看军图'];
+    }
+    const [title, heading, text, destination, action] = lessons[index];
     const ended = data.emperorView?.courtOpen === false;
     const atCourt = screen === V4_SCREENS.COURT_DEBATE;
     const visit = () => {
@@ -36,7 +46,7 @@ export function createFirstWeek(React, Modal) {
     h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } },
       h('button', { className: 'tm-lacquer-btn', disabled: index === 0, onClick: () => setIndex(index - 1) }, '上一步'),
       index + 1 < LESSONS.length
-        ? h('button', { className: 'tm-lacquer-btn', onClick: () => setIndex(index + 1) }, '下一步 · ' + LESSONS[index + 1][0])
+        ? h('button', { className: 'tm-lacquer-btn', onClick: () => setIndex(index + 1) }, '下一步 · ' + lessons[index + 1][0])
         : h('button', { className: 'tm-lacquer-btn', onClick: onClose }, '读完了')));
   };
 }

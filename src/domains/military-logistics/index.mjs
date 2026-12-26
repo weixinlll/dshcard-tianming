@@ -242,7 +242,7 @@ export const MilitaryLogisticsModule = Object.freeze({
           garrison.equippedCannons = true;
         }
         garrison.morale = clamp100(garrison.morale + 7);
-        const equipName = MIL_EQUIPMENT_TIER_NAMES[nextLevel] || '冷兵常规营';
+        const equipName = garrison.sector?.equipment?.[nextLevel] || MIL_EQUIPMENT_TIER_NAMES[nextLevel] || '冷兵常规营';
 
         return {
           slicePatches: { military },
@@ -469,7 +469,7 @@ export const MilitaryLogisticsModule = Object.freeze({
           const detail = loss ? '，折兵' + loss + '人' : kind === 'guard' && threatened ? '，击退敌骑，折兵0人' : '，折兵0人';
           g.lastReport = lead + '，敌压' + previousPressure + '→' + g.enemyPressure +
             '，存粮' + previousSupply + '→' + g.supplyDays + '日' + detail +
-            (front.allyMonths ? '，朝鲜协防减敌压5' : '') +
+            (front.allyMonths ? (state.meta.scenarioId === 'song_1140' ? '，高丽牵制减敌压5' : '，朝鲜协防减敌压5') : '') +
             (kind === 'scout' ? '，下月出战战力加' + g.scoutPower : '') + '。';
           events.push({ type: 'FRONTIER_DISPATCH_REPORTED', visibility: VISIBILITY_LEVELS.COURT,
             payload: { garrisonId: g.id, garrisonName: g.name, summary: g.lastReport, needsReview: Boolean(kind || loss) } });

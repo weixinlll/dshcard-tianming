@@ -39,8 +39,11 @@ function selectMorningCourtSpeakers(playerSpeech, perceivedView) {
     ordered = [grandSec, arrears > 100000 ? revMin : warMin, censor || eunuch || warMin];
   }
 
-  const nominations = pool.map(person => {
-    const department = person.officeTitle?.match(/^(户部|兵部|工部|吏部|礼部|刑部|内阁|司礼监)/)?.[0];
+  const candidates = perceivedView.chapter
+    ? allMinisters.filter(person => !person.imprisoned && !person.disgraced) : pool;
+  const nominations = candidates.map(person => {
+    const department = person.officeTitle?.match(/^(户部|兵部|工部|吏部|礼部|刑部|内阁|司礼监)/)?.[0] ||
+      ({ grand_secretary: '都堂', ministry_war: '兵部', ceremonial_eunuch: '内侍省' })[person.officeId];
     const position = person.name && clean.includes(person.name) ? clean.indexOf(person.name)
       : department ? clean.indexOf(department) : -1;
     return { person, position };

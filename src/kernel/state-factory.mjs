@@ -688,7 +688,14 @@ export function resumeReign(state) {
   Object.assign(world.emperor.aiConfig, state.emperor.aiConfig);
   const funds = Math.floor(world.fiscal.treasuryTrue / 10000) + old.stats.funds - book.initial.funds;
   applyReignStats(world, { ...old.stats, funds });
-  if (id === 'ming_1582' && world.calendar.month >= 6) retireOfficial(world, 'zhangjuzheng', 'zhangsiwei');
+  if (id === 'ming_1582') {
+    if (world.calendar.month >= 6) retireOfficial(world, 'zhangjuzheng', 'zhangsiwei');
+    const mother = world.harem.consorts['ming_1582.wanggongfei'];
+    mother.pregnancyMonths = world.calendar.month < 8 ? world.calendar.month + 2 : 0;
+    if (world.calendar.month >= 8) {
+      world.harem.heirs.push({ id: 'h_zhuchangluo', name: '皇长子·常洛', age: 1, motherId: mother.id, talent: 76 });
+    }
+  }
   for (const decision of old.decisions) enactReignOrder(world, decision.id);
   return world;
 }

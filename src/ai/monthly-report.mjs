@@ -1,3 +1,4 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 
 /**
@@ -160,10 +161,10 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
   return {
     id: picked.id,
     category: picked.category,
-    title: picked.title,
-    summary: picked.summary,
+    title: eraTemplate(settledPerceivedView.meta?.scenarioId, picked.title),
+    summary: eraTemplate(settledPerceivedView.meta?.scenarioId, picked.summary),
     effectText: picked.effectText,
-    ops: picked.ops,
+    ops: eraTemplate(settledPerceivedView.meta?.scenarioId, picked.ops),
   };
 }
 
@@ -280,7 +281,7 @@ export function buildMonthlyGazette(
     const result = unpaid ? '新增欠饷 ' + unpaid + ' 两' : repaid ? '其中偿还旧饷 ' + repaid + ' 两' : '本月军饷足额';
     fiscalItems.push('本月实收 ' + netIn + ' 万两，实支 ' + totalOut + ' 万两，' + result + '。');
     if (withheld) fiscalItems.push('军饷定额少拨 ' + withheld + ' 两，各镇积欠加深，军心 −4。');
-    else if (spyBill) fiscalItems.push('厂卫列支 ' + spyBill + ' 两，累计欠饷 ' + arrears + ' 两。');
+    else if (spyBill) fiscalItems.push('密查列支 ' + spyBill + ' 两，累计欠饷 ' + arrears + ' 两。');
   } else {
     fiscalItems.push(`太仓库银 ${(treasuryNow / 10000).toFixed(1)}万两 · 累计欠饷 ${(arrears / 10000).toFixed(1)}万两`);
   }
@@ -468,7 +469,7 @@ export function buildMonthlyGazette(
     {
       id: 'court',
       icon: '🏛️',
-      title: '朝堂人事与厂卫',
+      title: eraTemplate(settledPerceivedView.meta?.scenarioId, '朝堂人事与厂卫'),
       badge: `待批 ${pendingNow} 折`,
       items: courtItems.slice(0, 4),
     },

@@ -432,7 +432,7 @@ const INK_MAP_LANDMARKS = Object.freeze([
 ]);
 
 const INK_MAP_QUICK_INSPIRATIONS = Object.freeze([
-  '发内帑二十万两驰援辽东',
+  '发内帑二十万两补边饷',
   '着北镇抚司突击清查太仓账目',
   '挑浚京杭运河并开仓招抚流民',
 ]);
@@ -702,7 +702,14 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     const encounterRemaining =
       typeof data.encounterQuota?.remaining === 'number' ? data.encounterQuota.remaining : null;
 
-    const selectedLandmark = INK_MAP_LANDMARKS.find(lm => lm.regionId === selectedLandmarkId) || null;
+    const landmarks = INK_MAP_LANDMARKS.flatMap(mark => {
+      const region = regionById[mark.regionId];
+      if (!region) return [];
+      if (!region.location) return [mark];
+      const [x, y] = INK_MAP_CHINA_PROJ.project(...region.location);
+      return [{ ...mark, x, y, shortName: region.name, sealChars: region.name.slice(0, 2), screenLabel: '查看' + region.name }];
+    });
+    const selectedLandmark = landmarks.find(lm => lm.regionId === selectedLandmarkId) || null;
     const selectedRegion = selectedLandmark ? regionById[selectedLandmark.regionId] || null : null;
 
     const BeaconMarker = atmosphereFx?.BeaconFireMarker || null;
@@ -816,7 +823,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     const chinaPinLayer = h(
       'div',
       { className: 'tm-map-pin-layer' },
-      INK_MAP_LANDMARKS.map(lm => {
+      landmarks.map(lm => {
         const reg = regionById[lm.regionId];
         const isSelected = selectedLandmarkId === lm.regionId;
         const isCritical = reg?.alertLevel === 'critical';

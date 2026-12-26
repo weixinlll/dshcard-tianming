@@ -62,13 +62,16 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
       hostStoryPrefix,
       personName: minister.name,
       roleTitle: minister.officeTitle,
-      chapter: view.calendar.eraName + view.calendar.eraYear + '年 · 奉天殿',
+      chapter: view.calendar.eraName + view.calendar.eraYear + '年 · ' + (view.meta.scenarioId === 'song_1140' ? '垂拱殿' : '奉天殿'),
       useConversation,
       aiConfig: config,
       system: '你是' + minister.name + '，正当廷奏对。用两三句明白的口语奏对，约80字，首句直接回答，次句说明谁受益、代价和若拖延会怎样。奏报数字未经实点。' +
         '只可提议，不能宣称奉旨或事情已办。直答问题，提出谁来做、谁担风险。不得透露私下独对。',
       prompt: JSON.stringify({
         官职: minister.officeTitle, 派系: minister.factionName,
+        当朝: view.calendar, 本人所虑: minister.bio,
+        御前待议: view.chapter?.due ? view.chapter.topic : undefined,
+        已颁前旨: view.chapter?.decisions.slice(-3).map(row => [row.label, row.result]),
         本职所虑: PORTFOLIOS[minister.officeId] || '只就自己分管的事，指出一个无人愿担的代价。',
         本月度支档位: view.fiscalView.levers,
         公开奏报: { 太仓报银两: treasuryReported, 欠饷两: arrearsReported, 京仓石: granaryReported, 边镇: frontier },

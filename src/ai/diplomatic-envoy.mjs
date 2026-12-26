@@ -17,7 +17,7 @@ function commandBrief(view, id) {
     front.block || '本月可出兵',
     front.disposition && g.orders.post + '已奉令' + g.orders.label,
     g.scoutBonus && '探哨回报已到，本月出战战力加' + g.scoutBonus,
-    front.allyMonths && '朝鲜协防余' + front.allyMonths + '月',
+    front.allyMonths && '盟援尚余' + front.allyMonths + '月',
     g.lastReport,
   ].filter(Boolean).join('。');
   const options = commandOptions(g, view.meta.turn);
@@ -33,11 +33,12 @@ function commandBrief(view, id) {
   };
 }
 
-function localEnvoyOffer(id, node, options, question) {
+function localEnvoyOffer(id, node, options, question, target) {
+  const song = target === '京西';
   const urgent = options.find(item => item.mission === 'urgent_aid');
   if (urgent && /急援|告急|最快|尽快|来不及|等不及|下月/.test(question)) return {
-    answer: '若等不及大队，可先派哨骑。贵朝出五万两，来月到防，能守三个月。要守足半年，仍须另议盟书。',
-    suggestion: { ...urgent, draft: '请先发哨骑，来月抵辽，守足三个月。明廷拨银五万两为资。' },
+    answer: song ? '请拨五万两备船。下月起敝国愿传递东路军情，牵制金军三个月。' : '若等不及大队，可先派哨骑。贵朝出五万两，来月到防，能守三个月。要守足半年，仍须另议盟书。',
+    suggestion: { ...urgent, draft: song ? '拨银五万两，请高丽下月起牵制金军东路三个月。' : '请发哨骑，来月起协防' + target + '三个月。明廷拨银五万两为资。' },
   };
   const alliance = node.warState === 'at_war' || /协防|交兵|缔盟|结盟|停战|休兵/.test(question);
   if (id === 'joseon' && node.pactMonths > 2 && !/开市|通商/.test(question)) return null;
@@ -45,15 +46,15 @@ function localEnvoyOffer(id, node, options, question) {
   if (!option) return null;
   if (alliance) {
     if (id === 'joseon') return {
-      answer: '请先保住辽东粮道。国书一到，敝国愿出哨守江，半年内遇敌便报烽火。',
-      suggestion: { ...option, draft: '请贵国出哨协防辽东，为期半年。两岸举烽互报，粮道由明军自守。' },
+      answer: song ? '愿在东路牵制金军半年。隔海传报需时，粮运仍要官家亲自照管。' : '请先保住' + target + '粮道。国书一到，敝国愿出哨守江，半年内遇敌便报烽火。',
+      suggestion: { ...option, draft: song ? '请通报东路军情，牵制金兵半年，宋军自守粮道。' : '请贵国出哨协防' + target + '，为期半年。两岸举烽互报，粮道由明军自守。' },
     };
     return {
       answer: '请各自约束军士，使团抵达之日罢兵修好，互保商路。',
       suggestion: { ...option, draft: '两国约束军士，罢兵通市，各护往来商旅。' },
     };
   }
-  if (id === 'japan') return {
+  if (id === 'japan' && !song) return {
     answer: '长崎可先开一港。商船入港须先报船籍和货单，只谈生丝与白银。',
     suggestion: { ...option, draft: '暂开长崎一港，以生丝易白银。入港前先交船籍和货单。' },
   };
@@ -66,20 +67,23 @@ function localEnvoyOffer(id, node, options, question) {
 
 function envoyBrief(view, id, expedition, question = '') {
   const node = view.diplomacyView.worldNodes[id];
-  const profile = WORLD_POLITY_PROFILES[id];
+  const target = view.diplomacyView.aidFront;
+  const destination = view.diplomacyView.kunyuWorldMap.nodes.find(item => item.id === id);
+  const profile = view.chapter && destination ? {
+    name: destination.name, rulerTitle: destination.name + '来使', persona: destination.poeticNote,
+  } : WORLD_POLITY_PROFILES[id];
   if (!node || !profile) throw new Error('此处没有可召见的外使');
   const trip = expedition || view.diplomacyView.expeditions.find(e => e.regionId === id);
   const letter = trip?.note || node.lastLetter;
   const terms = trip ? MISSION_META[trip.missionKind].label + '使团已出发，尚余' + trip.monthsRemaining + '月' : '暂无使团在途';
   const status = [
-    terms, node.pactMonths && '协防辽东余' + node.pactMonths + '月', letter && '上一封国书「' + letter + '」',
+    terms, node.pactMonths && '协防' + target + '余' + node.pactMonths + '月', letter && '上一封国书「' + letter + '」',
     node.lastReturn?.summary, node.warState === 'at_war' && '双方尚在交兵',
     node.tradeActive ? '已有商路' : '未开商路',
     node.contactLevel === 'ally' ? '已有盟约' : '两国尚未缔盟',
   ].filter(Boolean).join('。');
   const options = envoyOptions(node, trip, id);
-  const offer = localEnvoyOffer(id, node, options, question);
-  const destination = view.diplomacyView.kunyuWorldMap.nodes.find(item => item.id === id);
+  const offer = localEnvoyOffer(id, node, options, question, target);
   const prospects = !trip && options.length ? [
     '常规行程' + destination.distanceMonths + '个月',
     id === 'joseon' && '结盟使团两个月后抵达，协防半年。急援只派哨骑，一个月后抵达，守三个月。两约时长不叠加',
@@ -93,7 +97,7 @@ function envoyBrief(view, id, expedition, question = '') {
   return {
     scene: 'envoy', options, suggestion: offer?.suggestion,
     id: 'envoy.' + id, name: profile.name + '使臣', title: profile.rulerTitle,
-    role: profile.persona + '。只按所列方略的使费、期限和效力议价，不得擅加撤兵、额外付款或伤亡条件。你代表本国争取利益，称外臣。只知道外交往来，不知道大明内库军报。可以开条件、拒绝或还价。已发国书只是送出，抵达前不能声称办成。',
+    role: profile.persona + '。只按所列方略的使费、期限和效力议价，不得擅加撤兵、额外付款或伤亡条件。你代表本国争取利益，称外臣。只知道外交往来，不知道对方内库军报。可以开条件、拒绝或还价。已发国书只是送出，抵达前不能声称办成。',
     status: [status, prospects].filter(Boolean).join('。'), fallback: current + pact + answer,
   };
 }
@@ -108,6 +112,10 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
       aiConfig: cfg, useConversation, hostStoryPrefix,
       system: person.role + '只以本人身份用中文直答七十至一百二十字。用今天读得懂的短句，先回应原问，再说该做什么、会损失什么。以当前回报为准，勿编造已执行的命令。' + proposalInstruction(person.options),
       prompt: JSON.stringify({
+        朝局: view.calendar,
+        前旨: person.personaId ? view.chapter?.decisions.slice(-3).map(row => [row.label, row.rescript, row.result]) : undefined,
+        此前奏对: person.personaId ? view.chapter?.exchanges.filter(row => view.meta.scenarioId + '.' + row.person === person.personaId)
+          .slice(-3).map(row => [row.question, row.reply]) : undefined,
         当前回报: person.status, 时间: view.calendar.eraYear + '年' + view.calendar.month + '月',
         本人记得的原话: memory?.rememberedQuotes || [],
         上次答复: history.length ? '' : memory?.lastReply || '',
@@ -129,7 +137,10 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
     }
   }
   const prior = history.at(-2)?.text;
-  const lead = prior && /前|上回|记得/.test(text) ? '上回问的是「' + prior.slice(0, 38) + '」。' : '';
+  const decree = person.personaId && view.chapter?.decisions.at(-1);
+  const recall = /前旨|上次|记得|上回|上道|前次/.test(text);
+  const lead = decree && recall ? '上道御旨「' + (decree.rescript || decree.label) + '」。' + decree.result :
+    prior && recall ? '上回问的是「' + prior.slice(0, 38) + '」。' : '';
   return { reply: lead + person.fallback, suggestion: person.suggestion, source: 'offline' };
 }
 

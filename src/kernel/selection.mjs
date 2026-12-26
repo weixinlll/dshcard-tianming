@@ -1,3 +1,4 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { imperialExamScore } from './imperial-benefits.mjs';
 import { selectionPortraits } from './portraits.mjs';
 import { SeededRng } from './rng.mjs';
@@ -26,7 +27,7 @@ export function selectionRoster(state, kind) {
   return tracks.map(track => {
     const matches = pool.filter(item => (exam ? item.focus : item.preference) === track);
     const available = matches.filter(item => !taken.has(item.name));
-    const profile = rng.pick(available.length ? available : matches);
+    const profile = eraTemplate(state.meta.scenarioId, rng.pick(available.length ? available : matches));
     const names = (exam ? EXAM_NAMES : PALACE_NAMES).filter(name => !taken.has(name));
     let name = profile.name;
     if (!exam || taken.has(name)) {
@@ -42,7 +43,7 @@ export function selectionRoster(state, kind) {
       if (!name) name = family[0] + '承' + taken.size;
     }
     taken.add(name);
-    const [skill, answer, question] = PROFILES[track];
+    const [skill, answer, question] = eraTemplate(state.meta.scenarioId, PROFILES[track]);
     const id = ['trial', state.meta.turn, people.length, track].join('_');
     const halfQuestion = exam ? '只拨一万五千两，你先办什么，缓办什么？' : '若内帑只给五千两，你先办什么，缓办什么？';
     const halfAsked = state.chronicle.audienceLines.some(line =>

@@ -52,6 +52,7 @@ export const REIGN_PROFILES = {
       [null, 'zhangsiwei', '张四维', '内阁次辅', 84, 69, 62],
       [null, 'lishengliang', '李成梁', '辽东总兵', 88, 65, 59],
       [null, 'zhengluo', '郑洛', '宣大总督', 79, 73, 74],
+      [null, 'zhangcheng', '张诚', '司礼监太监', 69, 63, 57],
     ],
     consorts: [
       ['wanghuanghou', '王皇后', '中宫皇后', 'empress', 'wangwei', '余姚王氏', '节俭克己，主持六宫礼事。', 'lady_24'],

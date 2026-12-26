@@ -48,7 +48,7 @@ const WMS_ROUTE_META = Object.freeze({
 });
 
 const WMS_SPHERE_META = Object.freeze({
-  ming: Object.freeze({ label: '大明直辖', short: '大明', color: '#B52016', border: '#7C110B', gradId: 'wms-sp-ming' }),
+  ming: Object.freeze({ label: '朝廷直辖', short: '大明', color: '#B52016', border: '#7C110B', gradId: 'wms-sp-ming' }),
   spain: Object.freeze({ label: '泰西葡西', short: '葡西', color: '#C98912', border: '#875706', gradId: 'wms-sp-spain' }),
   holland: Object.freeze({ label: '红毛东印度', short: '红毛', color: '#D25C16', border: '#8A3608', gradId: 'wms-sp-holland' }),
   ottoman: Object.freeze({ label: '奥斯曼', short: '奥斯曼', color: '#147A5E', border: '#0B4D3B', gradId: 'wms-sp-ottoman' }),
@@ -210,9 +210,9 @@ function WMS_buildTerritorySvgPath(rings, proj) {
 }
 
 const WMS_SOVEREIGNTY_LABELS = Object.freeze({
-  ming_core: Object.freeze({ label: '大明皇舆', tone: 'cinnabar' }),
-  ming_vassal: Object.freeze({ label: '大明附庸', tone: 'cinnabar' }),
-  ming_protectorate: Object.freeze({ label: '大明都护府', tone: 'cinnabar' }),
+  ming_core: Object.freeze({ label: '朝廷直辖', tone: 'cinnabar' }),
+  ming_vassal: Object.freeze({ label: '朝廷附庸', tone: 'cinnabar' }),
+  ming_protectorate: Object.freeze({ label: '海外都护府', tone: 'cinnabar' }),
   rival_colony: Object.freeze({ label: '泰西殖民', tone: 'gold' }),
   independent: Object.freeze({ label: '独立邦国', tone: 'ink' }),
 });
@@ -1524,7 +1524,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     // Project every diplomatic node strictly onto its exact Natural Earth [lon, lat] coastline coordinate!
     const worldProj = WMP_createProjection('world', WMS_VIEW_W, WMS_VIEW_H);
     const worldNodes = rawWorldNodes.map(n => {
-      const [px, py] = WMP_projectNode(n.id, worldProj, (Number(n.mapX || 0) / WMS_VIEW_W) * 100, (Number(n.mapY || 0) / WMS_VIEW_H) * 100);
+      const [px, py] = n.location ? worldProj.project(...n.location) : WMP_projectNode(n.id, worldProj, (Number(n.mapX || 0) / WMS_VIEW_W) * 100, (Number(n.mapY || 0) / WMS_VIEW_H) * 100);
       return { ...n, mapX: px, mapY: py };
     });
     const nodeById = Object.fromEntries(worldNodes.map(n => [n.id, n]));
@@ -1640,7 +1640,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                           liaodong: 'liaodong',
                           xuanda: 'xuanda',
                         };
-                        const [cx, cy] = WMP_projectNode(aliasMap[reg.id] || reg.id, cProj, 60, 50);
+                        const [cx, cy] = reg.location ? cProj.project(...reg.location) : WMP_projectNode(aliasMap[reg.id] || reg.id, cProj, 60, 50);
                         if (!aliasMap[reg.id]) return null;
                         const labelOff = {
                           beizhili: [0, 26],
@@ -1751,7 +1751,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                     h('radialGradient', { id: 'wms-sp-mughal' }, h('stop', { offset: '0%', stopColor: '#2B823C', stopOpacity: '0.52' }), h('stop', { offset: '68%', stopColor: '#3C964E', stopOpacity: '0.28' }), h('stop', { offset: '100%', stopColor: '#2B823C', stopOpacity: '0' })),
                     h('radialGradient', { id: 'wms-sp-tokugawa' }, h('stop', { offset: '0%', stopColor: '#245494', stopOpacity: '0.54' }), h('stop', { offset: '68%', stopColor: '#3668AB', stopOpacity: '0.30' }), h('stop', { offset: '100%', stopColor: '#245494', stopOpacity: '0' })),
                     h('radialGradient', { id: 'wms-sp-north' }, h('stop', { offset: '0%', stopColor: '#485A70', stopOpacity: '0.46' }), h('stop', { offset: '68%', stopColor: '#5D7088', stopOpacity: '0.24' }), h('stop', { offset: '100%', stopColor: '#485A70', stopOpacity: '0' })),
-                    // Diagonal hatch pattern for Ming Vassals (大明藩属 — instantly distinct from solid 大明直辖 & rival powers!)
+                    // Diagonal hatch pattern for Ming Vassals (大明藩属 — instantly distinct from solid 朝廷直辖 & rival powers!)
                     h(
                       'pattern',
                       { id: 'wms-vassal-ming', width: 7, height: 7, patternUnits: 'userSpaceOnUse', patternTransform: 'rotate(45)' },
@@ -1844,7 +1844,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                               paintOrder: 'stroke',
                               fontFamily: '"KaiTi", "STKaiti", "Microsoft YaHei UI", serif',
                             },
-                            '大明'
+                            data?.calendar?.dynastyName || '大明'
                           ),
                           // 2. All Known Overseas Realms (actual country polygons colored by sphere / Ming vassal hatch!)
                           worldNodes
@@ -2174,7 +2174,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
               title: '大明九州山河舆图（自由缩放不自动跳转）',
               onClick: () => handleSetMode('china'),
             },
-            '大明九州'
+            '山河九州'
           ),
           h(
             'button',
@@ -2266,7 +2266,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                   const totalWorld = worldNodes.filter(n => n.layer === 'world').length;
                   const totalTrib = worldNodes.reduce((s, n) => s + (n.layer === 'world' ? Number(n.tributeSilver || 0) : 0), 0);
                   return [
-                    h('span', { key: 'sp-ming', className: 'wms-legend-item', style: { color: '#9C2218', fontWeight: 700 } }, h('span', { className: 'wms-legend-swatch' }), `大明朝贡(藩${vCount}·护${pCount}·贡${(totalTrib / 10000).toFixed(0)}万)`),
+                    h('span', { key: 'sp-ming', className: 'wms-legend-item', style: { color: '#9C2218', fontWeight: 700 } }, h('span', { className: 'wms-legend-swatch' }), `朝贡(藩${vCount}·护${pCount}·贡${(totalTrib / 10000).toFixed(0)}万)`),
                     h('span', { key: 'sp-fog', className: 'wms-legend-item', style: { color: '#5A4A35' } }, `已探明 ${kCount}/${totalWorld} 域`),
                     h('span', { key: 'sp-sp', className: 'wms-legend-item', style: { color: '#A5751C' } }, h('span', { className: 'wms-legend-swatch' }), '葡西'),
                     h('span', { key: 'sp-nl', className: 'wms-legend-item', style: { color: '#B4561C' } }, h('span', { className: 'wms-legend-swatch' }), '红毛'),
@@ -2432,7 +2432,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                 !isKnown
                   ? '势力归属：迷雾未明'
                   : selectedRegion.tributeSilver > 0
-                    ? `年贡大明：${WMS_formatSilverWan(selectedRegion.tributeSilver)}`
+                    ? `年贡朝廷：${WMS_formatSilverWan(selectedRegion.tributeSilver)}`
                     : `邦交态势：${(WMS_CONTACT_LABELS[selectedRegion.contactLevel] || WMS_CONTACT_LABELS.heard).label}`
               ),
               isKnown && (selectedRegion.campaignProgress > 0 || selectedRegion.warState === 'at_war')
@@ -2444,7 +2444,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                 : null,
               h('div', { style: { gridColumn: '1 / -1' } }, `风物特产：${isKnown ? (selectedRegion.specialty || '奇珍异货') : isRumored ? '海商传闻产奇珍异货，尚待宝船实勘' : '沧溟未知，须遣探索舰队方能绘卷'}`),
               isKnown && selectedRegion.pactMonths > 0
-                ? h('div', { style: { gridColumn: '1 / -1' } }, '协防辽东尚余 ' + selectedRegion.pactMonths + ' 个月，每月敌压 −5')
+                ? h('div', { style: { gridColumn: '1 / -1' } }, '协防' + (data.diplomacyView.aidFront || '辽东') + '尚余 ' + selectedRegion.pactMonths + ' 个月，每月敌压 −5')
                 : null,
               isKnown && selectedRegion.tradeActive
                 ? h('div', { style: { gridColumn: '1 / -1', color: '#245850', fontWeight: 700 } }, '◈ 市舶航路已开通')

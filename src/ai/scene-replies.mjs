@@ -416,7 +416,7 @@ function buildOfflineTheaterReply({
     fearDelta = 4;
     tensionDelta = 10;
     partnerMood = '慨然请缨';
-    stageDirection = `${partner.name}闻言双眉一扬，步至灯下以茶代墨在案几上勾画辽东山川，声若洪钟，满室豪气顿生！`;
+    stageDirection = `${partner.name}闻言双眉一扬，步至灯下以茶代墨在案几上勾画各处山川，声若洪钟，满室豪气顿生！`;
     npcSpeech = `陛下谈及「${snippet}」，正中边防七寸！今${snap.worstGarrison.name}将士最盼天子明察前线疾苦——若能以红夷火器固城、清查吃空饷并厚赏敢死哨探，敌骑岂敢轻叩山海关！`;
     innerThought = `（天子非深宫柔弱之主，竟如此洞悉兵机！有此雄主在朝，九边大有可为！）`;
     safeOps.push(

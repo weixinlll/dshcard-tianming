@@ -16,6 +16,8 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
   pregnantConsort, jealousConsort, consorts, ministerList, agentsTotal, vassalCount, dynastyName,
   popularMorale, fireSfx, goToScreen, handleOpenWorldMap }) {
   const { data } = props;
+  const song = data?.meta?.scenarioId === 'song_1140';
+  const hall = song ? '垂拱殿' : '奉天殿';
   const distressed = Object.values(data?.militaryView?.garrisons || {})
     .map(town => ({ ...town, reason: urgentGarrison(town, data.meta.turn) }))
     .filter(town => town.reason)
@@ -38,7 +40,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
   const governanceHalls = [
     {
       id: 'hall_debate',
-      title: ended ? '奉天殿 · 已退朝' : '奉天殿 · 早朝听政',
+      title: hall + (ended ? ' · 已退朝' : ' · 早朝听政'),
       disabled: ended,
       desc: ended ? '安寝至下周，再开朝会' : '问群臣、听两人辩议，或直接下旨',
       seal: '朝',
@@ -53,7 +55,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
     },
     {
       id: 'hall_memorial',
-      title: '乾清宫 · 批阅奏折',
+      title: song ? '便殿 · 批阅奏折' : '乾清宫 · 批阅奏折',
       desc: '看奏折、问本人，选批复或亲笔下旨',
       seal: '奏',
       art: 'bg_02_imperial_desk.jpg',
@@ -109,7 +111,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
     {
       id: 'hall_officials',
       title: '吏部 · 百官与科举',
-      desc: '检视内阁六部、科举取士、升降罢免',
+      desc: '检视百官、科举取士、升降罢免',
       seal: '吏',
       art: 'bg_03_court_palace.jpg',
       badge: `在朝 ${ministerList.length} 臣`,
@@ -121,7 +123,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
     },
     {
       id: 'hall_jinyiwei',
-      title: '锦衣卫 · 厂卫密探',
+      title: song ? '皇城司 · 察事密报' : '锦衣卫 · 厂卫密探',
       desc: '密查官员，抄没偿欠或留中示警',
       seal: '卫',
       art: 'bg_06_beijing_rubbing.jpg',

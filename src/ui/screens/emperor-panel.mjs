@@ -51,7 +51,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
             };
           });
 
-    const emperorSpriteUrl = resolveSpriteArt('emperor', props.resolveAssetUrl);
+    const emperorSpriteUrl = resolveSpriteArt(props.data?.chapter ? 'sprite_' + props.data.chapter.portrait + '.webp' : 'emperor', props.resolveAssetUrl);
     const emperorPortraitUrl = emperorSpriteUrl || resolveArt('portrait_emperor_young.jpg', props.resolveAssetUrl);
     return h(
       'aside',

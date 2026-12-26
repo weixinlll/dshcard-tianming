@@ -28,7 +28,7 @@ function forecast(book, state, option, chosen) {
   const turn = reignIssue(state).serial;
   let blocked = '';
   if (book === SHAOXING && turn <= book.sessions.length) {
-    if (stats.grain + (delta.grain || 0) <= 0) {
+    if (delta.grain < 0 && stats.grain + delta.grain <= 0) {
       delta.grain = -stats.grain;
       delta.force = (delta.force || 0) - 15;
       notes.push('粮尽，军势额外减 15');
@@ -48,6 +48,7 @@ function forecast(book, state, option, chosen) {
     delta.grain += 4;
     notes.push('顺昌船队接运，少耗 4 日粮');
   }
+  if (turn > book.sessions.length && stats.grain + delta.grain < 0) blocked = '军粮不足，先往兵部补粮';
   if (['bridgehead', 'north'].includes(option.id) && state.diplomacy.polities.later_jin.truceMonths) {
     blocked = '休兵期内不能越境';
   }
@@ -57,9 +58,11 @@ function forecast(book, state, option, chosen) {
   const terms = [];
   for (const [key, change] of Object.entries(delta)) {
     const value = stats[key] + change;
-    if (key === 'funds' && value < 0) blocked = '还差 ' + -value + ' 万两';
+    if (key === 'funds' && value < 0) blocked = '实库不足，请先核账或补银';
     next[key] = key === 'funds' || key === 'grain' ? Math.max(0, value) : Math.min(100, Math.max(0, value));
-    if (next[key] !== stats[key]) terms.push(book.measures[key] + ' ' + stats[key] + '→' + next[key] + (book.units[key] || ''));
+    if (key === 'funds') {
+      terms.push('国库 ' + (change >= 0 ? '+' : '') + change + ' 万两');
+    } else if (next[key] !== stats[key]) terms.push(book.measures[key] + ' ' + stats[key] + '→' + next[key] + (book.units[key] || ''));
   }
   for (const [key, threshold] of Object.entries(option.min || {})) {
     if (stats[key] < threshold) blocked = '需' + book.measures[key] + '达到 ' + threshold + (book.units[key] || '');
@@ -72,7 +75,7 @@ function forecast(book, state, option, chosen) {
     effect: terms.join(' · '), note: notes.join('，') };
 }
 
-export function campaignView(state) {
+export function campaignView(state, reportedSilver = 0) {
   const book = REIGN_BOOKS[state.meta.scenarioId];
   const { decisions, exchanges, policy, lastReport, appraisal } = state.campaign;
   const stats = reignStats(state);
@@ -81,7 +84,7 @@ export function campaignView(state) {
   const session = issue.due ? issue.session : null;
   const actors = Object.entries(session?.voices || {}).filter(([key]) => {
     const official = state.court.ministers[book.id + '.' + key];
-    return !official?.imprisoned && !official?.disgraced;
+    return key === 'litaihou' || key === 'wushi' || (official && !official.imprisoned && !official.disgraced);
   }).map(([id, line]) => ({
     id, name: book.people[id].name, title: book.people[id].title, line,
   }));
@@ -97,7 +100,9 @@ export function campaignView(state) {
     title: book.title, seat: book.seat, goal, portrait: book.portrait, due: issue.due,
     serial: issue.serial, closes: issue.closes, date: issue.date, topic: session?.title || issue.hint,
     brief, actors, choices, appraisal, lastReport, policy: policy?.description,
-    stats: Object.entries(stats).map(([key, value]) => ({ name: book.measures[key], value, unit: book.units[key] || '' })),
+    stats: Object.entries(stats).map(([key, value]) => key === 'funds'
+      ? { name: '报银', value: Math.round(reportedSilver / 1000) / 10, unit: '万两' }
+      : { name: book.measures[key], value, unit: book.units[key] || '' }),
     decisions, exchanges,
   });
 }

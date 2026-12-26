@@ -16,7 +16,7 @@ const standingOrders = {
 const immediateOrders = {
   peace: '宋金休兵 3 个月', levee: '漕运修复 20%', joint: '漕运修复 12%',
   retain: '考成法生效', abolish: '废止考成法', law: '清丈田亩生效',
-  audit: '冯保交印，司礼监待补', purge: '冯保与戚继光离任，蓟镇由副将暂领',
+  audit: '冯保交印，收回内廷委政', purge: '冯保与戚继光离任，蓟镇由副将暂领',
 };
 
 export function orderConsequence(id) {
@@ -50,13 +50,16 @@ export function reignIssue(state) {
 export function enactReignOrder(state, id) {
   const { fiscal, diplomacy, campaign } = state;
   if (standingOrders[id]) campaign.policy = { id, description: standingOrders[id] };
-  if (id === 'peace' || id === 'market') diplomacy.polities.later_jin.truceMonths = 3;
+  if (id === 'peace' || id === 'market') {
+    const jin = diplomacy.polities.later_jin;
+    jin.truceMonths = Math.max(3, jin.truceMonths);
+  }
   if (id === 'levee' || id === 'joint') changeWorks(state, id === 'levee' ? 20 : 12);
   if (id === 'retain' || id === 'abolish') {
     fiscal.reforms.kaocheng = { unlocked: id === 'retain', progress: id === 'retain' ? 100 : 0 };
   }
   if (id === 'law') fiscal.reforms.land_survey = { unlocked: true, progress: 100 };
-  if (id === 'audit' || id === 'purge') retireOfficial(state, 'fengbao');
+  if (id === 'audit' || id === 'purge') retireOfficial(state, 'fengbao', 'zhangcheng');
   if (id === 'purge') {
     retireOfficial(state, 'qijiguang');
     const main = state.military.garrisons.liaodong;
@@ -113,7 +116,7 @@ export function closeReignMonth(state) {
       reports.push('六月，张居正病逝。旧奏存于御录，考成簿呈候亲裁。');
     }
   }
-  while (campaign.index < 6) {
+  while (campaign.index < REIGN_BOOKS[state.meta.scenarioId].sessions.length) {
     const current = reignIssue(state);
     if (current.closes > calendar.month) break;
     campaign.decisions.push({ turn: current.serial, date: current.date, title: current.session.title,
@@ -122,6 +125,7 @@ export function closeReignMonth(state) {
     reports.push(current.session.title + ' · 留中未发');
   }
   if (issue.serial > 6 && issue.due && issue.closes === calendar.month) {
+    reports.push(issue.session.title + ' · 留中未发');
     campaign.decisions.push({ turn: issue.serial, date: issue.date, title: issue.session.title,
       id: 'deferred', label: '留中未发', result: '当季未颁新令。' });
   }

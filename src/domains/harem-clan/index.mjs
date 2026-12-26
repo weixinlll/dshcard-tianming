@@ -1,6 +1,10 @@
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
+const REIGN_HEIRS = {
+  song_1140: ['皇子·璟', '皇子·瑜', '皇子·瑾', '皇女·柔嘉', '皇女·令仪', '皇子·璋'],
+  ming_1582: ['皇子·常洵', '皇子·常浩', '皇子·常润', '皇女·轩媖', '皇女·云梦', '皇子·常瀛'],
+};
 const HEIR_NAME_POOL = ['皇子·慈炯', '皇子·慈炤', '皇子·承禧', '皇女·坤仪', '皇女·长平', '皇子·允熥'];
 const MAX_INDUCTED_CONSORTS = 8;
 const MAX_CHAMBER_MEMORIES = 12;
@@ -356,7 +360,8 @@ export const HaremClanModule = Object.freeze({
 
         let bornHeirName = null;
         if (op.birthHeir && harem.heirs.length < 6) {
-          const name = HEIR_NAME_POOL[(state.meta.turn + harem.heirs.length) % HEIR_NAME_POOL.length];
+          const names = REIGN_HEIRS[state.meta.scenarioId] || HEIR_NAME_POOL;
+          const name = names[(state.meta.turn + harem.heirs.length) % names.length];
           harem.heirs.push({
             id: `h_heir_t${state.meta.turn}_${harem.heirs.length + 1}`,
             name,
@@ -756,7 +761,9 @@ export const HaremClanModule = Object.freeze({
           if (consort.pregnancyMonths >= 10) {
             consort.pregnancyMonths = 0;
             const heirSeq = harem.heirs.length + 1;
-            const poolName = HEIR_NAME_POOL[(turn + heirSeq) % HEIR_NAME_POOL.length];
+            const names = REIGN_HEIRS[state.meta.scenarioId] || HEIR_NAME_POOL;
+            const poolName = consort.id === 'ming_1582.wanggongfei' && state.calendar.year === 1582
+              ? '皇长子·常洛' : names[(turn + heirSeq) % names.length];
             const heirName = harem.heirs.some(h => h.name === poolName) ? `${poolName}·序${heirSeq}` : poolName;
             const talent =
               68 +

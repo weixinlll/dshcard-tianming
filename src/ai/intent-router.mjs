@@ -85,7 +85,12 @@ export async function dispatchPlayerIntent({
     }
     agent = wrappedAgent;
   }
-  const safeHostPrefix = typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 3800) : '';
+  state = resumeReign(state);
+  const reignContext = state.campaign
+    ? '当朝为' + state.calendar.dynastyName + state.calendar.eraName + '，天子' + state.emperor.name +
+      (state.meta.scenarioId === 'song_1140' ? '，临安行在，金宋对峙。' : '，万历亲政，蓟镇备边。') +
+      '以存档官职和已颁诏书为准，不预知后世，不引入别朝人物。' : '';
+  const safeHostPrefix = reignContext + (typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 3800) : '');
   const kind = intent?.kind;
   const payload = intent?.payload || {};
 
@@ -114,7 +119,7 @@ export async function dispatchPlayerIntent({
     };
   }
 
-  let workingState = resumeReign(state);
+  let workingState = state;
   if (kind === INTENT_KINDS.CONSULT_CAMPAIGN || kind === INTENT_KINDS.SEAL_CAMPAIGN_ORDER) {
     if (!workingState.campaign) throw new Error('本朝暂无此奏');
     const result = await handleCampaign({ workingState, kind, payload, agent, acceptAgent, useConversation, safeHostPrefix, signal });

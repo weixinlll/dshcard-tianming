@@ -109,7 +109,7 @@ export function WAR_V4_computeGarrisonCombat(g) {
       : g.equippedCannons
         ? 3
         : 1;
-  const equipName = WAR_V4_EQUIPMENT_TIERS[equipLvl] || '冷兵常规营';
+  const equipName = g.front?.equipment?.[equipLvl] || WAR_V4_EQUIPMENT_TIERS[equipLvl] || '冷兵常规营';
   const training =
     typeof g.training === 'number' && Number.isFinite(g.training)
       ? Math.max(0, Math.min(100, Math.round(g.training)))

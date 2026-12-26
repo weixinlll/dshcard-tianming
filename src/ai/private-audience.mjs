@@ -169,6 +169,9 @@ export async function generateAudienceResponse({
         system,
         prompt: JSON.stringify({
           scene: '暖阁独召',
+          近旨: perceivedView.chapter?.decisions.slice(-3).map(row => [row.label, row.rescript, row.result]),
+          此前御前奏对: perceivedView.chapter?.exchanges.filter(row => perceivedView.meta.scenarioId + '.' + row.person === subject.id)
+            .slice(-3).map(row => [row.question, row.reply]),
           currentConcern: memoryHint || undefined,
           家中近况: family ? family.eraLabel + '，' + family.cause : undefined,
           本人补议: alternative?.pledge,
@@ -227,6 +230,12 @@ export async function generateAudienceResponse({
   if (petition) {
     return { speaker: subject.name, reply: petitionAnswer(petition), emotion: '陈情', suggestion };
   }
+  const previous = perceivedView.chapter?.decisions.at(-1);
+  if (previous && /上回|上次|此前|记得|前旨|前次|上道|上道旨意|从前/.test(playerText)) {
+    const quote = previous.rescript ? '，朱批写着「' + previous.rescript + '」' : '';
+    return { speaker: subject.name, reply: '前旨是「' + previous.label + '」' + quote + '。' + previous.result,
+      emotion: '郑重', suggestion: null };
+  }
   let reply;
   let emotion = '恳切';
   if (isConsort) {
@@ -253,6 +262,11 @@ export async function generateAudienceResponse({
   } else if (/饷|银|税|太仓|内帑|宗禄/.test(playerText)) {
     reply = `臣${subject.name}顿首谨奏：目下户部奏报太仓银约 ${(digest.treasuryReported / 10000).toFixed(1)} 万两，积欠边饷 ${(digest.arrearsReported / 10000).toFixed(1)} 万两。依臣愚见，徒加田赋恐驱良民为盗，不若清查账目、裁抑冗禄并暂发内帑以固根本。`;
     emotion = '忧虑';
+  } else if (perceivedView.chapter && /辽|边|军|兵|战|炮|北伐|粮道|蓟镇|渡/.test(playerText)) {
+    const troops = Object.values(perceivedView.militaryView.garrisons);
+    const front = troops.find(g => g.front.personaId === subject.id) || troops[0];
+    reply = '臣' + subject.name + '奏，' + front.name + '尚有粮' + front.supplyDays + '日。' +
+      (front.front.block || (front.enemyPressure >= 75 ? '敌骑将至，请先守' + front.front.posts[0] + '。' : '请先探明敌情，再定进退。'));
   } else if (/辽|边|军|兵|战|炮/.test(playerText)) {
     reply = `臣${subject.name}伏惟圣鉴：九边将士苦寒荷戈，军心全系粮道畅通与火器精良。当务之急在疏通京杭漕脉、星夜解粮关宁，辅以红夷巨炮凭城固守，切戒浪战。`;
     emotion = '忧虑';

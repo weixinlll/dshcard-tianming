@@ -2,13 +2,14 @@
 export function envoyPlan(foreign, target, kind) {
   const node = foreign.worldNodes?.[target?.id];
   const terms = foreign.missionTerms[kind];
+  const front = foreign.aidFront || '辽东';
   const months = Math.max(1, Math.min(6, Math.round(terms.distanceMonths || target?.distanceMonths || 1)));
   const profit = node?.expectedReturns?.[kind];
   const guidance = {
     explore: '探明守备，标出相邻航路',
     trade: node?.tradeActive ? '沿现有商路再走一趟' : '开市通商',
-    ally: target?.id === 'joseon' ? '协防六个月，辽东每月敌压 −5' : '停战结盟，互保通商',
-    urgent_aid: '下月哨骑到防，守三个月，辽东每月敌压 −5。此行不带商队',
+    ally: target?.id === 'joseon' ? '协防六个月，' + front + '每月敌压 −5' : '停战结盟，互保通商',
+    urgent_aid: '下月起牵制敌军三个月，' + front + '每月敌压 −5。此行不带商队',
     pressure: '递交强硬照会，邦交可能转为敌对',
     subvert: '削弱当地守备 16 点，邦交恶化',
     invade: '断绝贸易，推进战线，进度到 100% 即受降',
@@ -18,7 +19,7 @@ export function envoyPlan(foreign, target, kind) {
   let blocked = '';
   if (node?.warState === 'at_war' && kind === 'trade') blocked = '战时商路已断，先选「结好盟约」停战';
   if (kind === 'annex' && node?.sovereignty === 'ming_protectorate') blocked = '此处已设都护府';
-  if (kind === 'vassalize' && ['ming_protectorate', 'ming_vassal'].includes(node?.sovereignty)) blocked = '此地已归附大明';
+  if (kind === 'vassalize' && ['ming_protectorate', 'ming_vassal'].includes(node?.sovereignty)) blocked = '此地已经归附';
   const income = profit ? '。预计回银 ' + profit + ' 两，抵达次月入账' : '';
   return {
     blocked,
@@ -78,7 +79,7 @@ export function renderEnvoyRoutes(h, foreign, nodes, drafts, select) {
       h('small', null, trips.length ? trips.length + ' 支在途' : '选一事商议')),
     homebound && route(homebound, null, '在途 · ' + homebound.shortTitle,
       terms[nextTrip.missionKind]?.label + '，还有 ' + nextTrip.monthsRemaining + ' 个月抵达'),
-    pact && route(pact, 'ally', '请朝鲜协防辽东', '援守半年'),
+    pact && route(pact, 'ally', '请' + (foreign.aidFront === '京西' ? '高丽' : '朝鲜') + '协防' + (foreign.aidFront || '辽东'), '援守半年'),
     market && route(market, 'trade', '赴' + market.shortTitle + (market.tradeActive ? '通商' : '开市'),
       net > 0 ? '预计净得 ' + net + ' 两' : '互通有无'),
     (!homebound || !pact || !market) && frontier && route(frontier, 'explore', '探访' + frontier.shortTitle, '查明守备与航路'),

@@ -31,6 +31,10 @@ export function createCourtDebateScreen({
   const CourtFloor = createCourtFloor(React);
   return function CourtDebateScreen(props) {
     const { data, busy, onIntent, onNavigate, onPreviewFreeform } = props;
+    const song = data.meta.scenarioId === 'song_1140';
+    const hall = song ? '垂拱殿' : '奉天殿';
+    const chief = song ? '宰相' : '首辅';
+    const privy = song ? '内侍省' : '司礼监';
     const topics = data?.debateTopics || [];
     const activeDebate = data?.courtView?.activeDebate || null;
     const officesMap = data?.courtView?.offices || {};
@@ -73,7 +77,7 @@ export function createCourtDebateScreen({
       };
     }, [customEdict]);
     const hallBgUrl =
-      assetUrl('bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
+      assetUrl(song ? 'bg_03_court_palace.jpg' : 'bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
       assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
 
     const pillarCabinet = ministersMap[officesMap.grand_secretary] || allMinisters[0] || null;
@@ -104,9 +108,9 @@ export function createCourtDebateScreen({
 
     const govModeBadge =
       governanceMode === 'chancellor'
-        ? `首辅代政 · ${pillarCabinet?.name || '内阁首辅'}（第${Math.max(1, delegatedMonths)}月）`
+        ? `${chief}代政 · ${pillarCabinet?.name || '内阁首辅'}（第${Math.max(1, delegatedMonths)}月）`
         : governanceMode === 'eunuch'
-          ? `司礼代批 · ${pillarEunuch?.name || '司礼掌印'}（第${Math.max(1, delegatedMonths)}月）`
+          ? `${privy}代批 · ${pillarEunuch?.name || '司礼掌印'}（第${Math.max(1, delegatedMonths)}月）`
           : '天子亲政';
 
     // Normalize live morning court speeches from backend
@@ -289,7 +293,7 @@ export function createCourtDebateScreen({
       await onIntent(createPlayerIntent('EXECUTE_OPS', { ops: d.ops }), { sfx: 'seal', sealText: d.label });
     };
 
-    const headingTopic = activeDebate?.topic ? activeDebate.topic.slice(0, 16) : '奉天殿廷议国策';
+    const headingTopic = activeDebate?.topic ? activeDebate.topic.slice(0, 16) : hall + '廷议国策';
     const formatTopicShort = rawTitle => {
       const clean = String(rawTitle || '')
         .split(/[：:]/)[0]
@@ -336,7 +340,7 @@ export function createCourtDebateScreen({
 
     return h(
       'section',
-      { className: 'tm04-root tm-scene-stage', 'aria-label': '奉天殿早朝 · 临轩听政' },
+      { className: 'tm04-root tm-scene-stage', 'aria-label': hall + '早朝 · 临轩听政' },
       h('style', null, DESK_COURT_CSS),
       h('div', {
         className: 'tm-v4-bg-plate',
@@ -368,7 +372,7 @@ export function createCourtDebateScreen({
             h(
               'div',
               { className: 'tm04-ritual-title-row' },
-              h('div', { className: 'tm04-title' }, '奉天殿早朝'),
+              h('div', { className: 'tm04-title' }, hall + '早朝'),
               governanceMode !== 'personal'
                 ? h('span', { className: 'tm04-gov-badge delegated' }, govModeBadge)
                 : null
@@ -436,14 +440,14 @@ export function createCourtDebateScreen({
             // Lower-Center Translucent Obsidian-Gold Imperial Audience Scroll
             h(
               'section',
-              { className: 'tm04-audience-scroll', 'aria-label': '奉天殿御前奏对与百官劝谏' },
+              { className: 'tm04-audience-scroll', 'aria-label': hall + '御前奏对与百官劝谏' },
               h(
                 'div',
                 { className: 'tm04-scroll-subbar' },
                 h(
                   'div',
                   { className: 'tm04-scroll-subbar-left' },
-                  h('strong', null, '奉天殿 · ' + (lastTurn ? '御前奏对' : '今日三议'))
+                  h('strong', null, hall + ' · ' + (lastTurn ? '御前奏对' : '今日三议'))
                 ),
                 h(
                   'div',
@@ -510,7 +514,7 @@ export function createCourtDebateScreen({
                     disabled: busy,
                     maxLength: 260,
                     placeholder: courtMode === 'council' ? '点名两位大臣，或由六部推举。两人先后奏对，仅问策…' : courtMode === 'consult' ? '向百官问策，听取利弊，暂不执行…' : '先写旨意，下一步核对…',
-                    'aria-label': '奉天殿御前宣谕输入框',
+                    'aria-label': hall + '御前宣谕输入框',
                     onChange: e => setThroneSpeech(e.target.value),
                   }),
                   h(
@@ -690,7 +694,7 @@ export function createCourtDebateScreen({
                             disabled: busy,
                             onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'crackdown' }), { sfx: 'seal', sealText: '考成肃贪' }),
                           },
-                          h('strong', null, '奉天殿当廷考成 · 铁腕肃贪'),
+                          h('strong', null, hall + '当廷考成 · 铁腕肃贪'),
                           h('small', null, '追赃 +5万两 · 贪腐-5 · 帝威+6 · 劳心+6')
                         ),
                         h(
@@ -712,7 +716,7 @@ export function createCourtDebateScreen({
                             disabled: busy,
                             onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }] }), { sfx: 'whisper', sealText: '厂卫核账' }),
                           },
-                          h('strong', null, '遣锦衣卫全朝清核暗账'),
+                          h('strong', null, song ? '遣皇城司清核暗账' : '遣锦衣卫全朝清核暗账'),
                           h('small', null, '提升暗账核查覆盖率，揭露户部虚报与官员私心')
                         ),
                         h(
@@ -725,8 +729,8 @@ export function createCourtDebateScreen({
                               visitOffice(V4_SCREENS.COURT_SCROLL);
                             },
                           },
-                          h('strong', null, '展开内阁六部官制谱（任免 / 下狱 / 私晤） →'),
-                          h('small', null, '查看每位大臣忠奸政绩、调换官职或邀入乾清夜宴')
+                          h('strong', null, '查百官履历 · 任免与召见 →'),
+                          h('small', null, '查看政绩、调换官职或召入暖阁')
                         )
                       )
                     )
@@ -784,13 +788,13 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               { className: 'tm04-lacquer-card-head' },
-                              h('h3', { className: 'tm04-lacquer-card-title' }, '📜 全权委政首辅（丞相代政）'),
+                              h('h3', { className: 'tm04-lacquer-card-title' }, '📜 委政' + chief),
                               h('span', { className: 'tm04-lacquer-meta' }, pillarCabinet?.name || '内阁首辅')
                             ),
                             h(
                               'div',
                               { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
-                              `将朝堂奏折与日常政务全权托付给内阁首辅「${pillarCabinet?.name || '首辅'}」（治政 ${pillarCabinet?.governance ?? 78} · 威望 ${pillarCabinet?.prestige ?? 75}）。贤相代政可保库银丰盈、为你大减劳心；但久委则首辅党羽坐大，小心变成权相专权！`
+                              `由${chief}「${pillarCabinet?.name || '待补'}」代办常政，减轻劳心。久任会让其党羽坐大。御前急奏仍需你亲批。`
                             ),
                             h(
                               'button',
@@ -808,7 +812,7 @@ export function createCourtDebateScreen({
                                     { sfx: 'seal', sealText: '首辅代政' }
                                   ),
                               },
-                              h('strong', null, `本月交给首辅「${pillarCabinet?.name || '首辅'}」全权处理`),
+                              h('strong', null, `本月交给${chief}「${pillarCabinet?.name || '首辅'}」全权处理`),
                               h('small', null, `立刻代批当前全部 ${pendingMemorials.length} 份奏折 · 劳心 -14 · 留出精力去后宫/出宫`)
                             ),
                             h(
@@ -827,8 +831,8 @@ export function createCourtDebateScreen({
                                     { sfx: 'seal', sealText: '垂拱委政' }
                                   ),
                               },
-                              h('strong', null, '开启「长期委政首辅 · 垂拱而治」'),
-                              h('small', null, '今后每月自动由首辅代行常政，安寝后直接于紫禁皇城醒来')
+                              h('strong', null, '长期委政' + chief),
+                              h('small', null, '每月代行常政，安寝后从宫中开始')
                             )
                           ),
 
@@ -839,13 +843,13 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               { className: 'tm04-lacquer-card-head' },
-                              h('h3', { className: 'tm04-lacquer-card-title' }, '🏮 司礼监秉笔代批（内廷制衡）'),
+                              h('h3', { className: 'tm04-lacquer-card-title' }, '🏮 ' + privy + '代批'),
                               h('span', { className: 'tm04-lacquer-meta' }, pillarEunuch?.name || '司礼掌印')
                             ),
                             h(
                               'div',
                               { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
-                              `将朱笔批红权交予司礼监掌印「${pillarEunuch?.name || '王承恩'}」代行。内廷行事决断、可借矿税榷关替你搜罗大量内帑私银并压制东林清流，但贪腐与阉党权势亦会同步抬头。`
+                              `让${privy}「${pillarEunuch?.name || '待补'}」过手章奏。可补内帑、牵制朝臣，贪腐与内廷权势也会增长。`
                             ),
                             h(
                               'button',
@@ -863,7 +867,7 @@ export function createCourtDebateScreen({
                                     { sfx: 'seal', sealText: '司礼代批' }
                                   ),
                               },
-                              h('strong', null, `本月交司礼监「${pillarEunuch?.name || '掌印'}」代批`),
+                              h('strong', null, `本月交${privy}「${pillarEunuch?.name || '掌印'}」代批`),
                               h('small', null, `立刻代决全部 ${pendingMemorials.length} 份奏折 · 内帑 +6.5万两 · 压制清流`)
                             ),
                             h(
@@ -882,7 +886,7 @@ export function createCourtDebateScreen({
                                     { sfx: 'seal', sealText: '内廷秉笔' }
                                   ),
                               },
-                              h('strong', null, '开启「长期司礼监秉笔代政」'),
+                              h('strong', null, '长期交' + privy + '代批'),
                               h('small', null, '效仿深宫垂拱之制，以内廷压制外朝文官')
                             )
                           ),
