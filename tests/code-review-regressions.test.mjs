@@ -723,3 +723,34 @@ test('暖阁按所问政务呈策，同一答复只能批准一次', async () =>
   assert.equal(approval.state.fiscal.arrearsSilver, state.fiscal.arrearsSilver - 200000);
   await assert.rejects(dispatchPlayerIntent({ engine, state: approval.state, intent }), /已办/);
 });
+
+test('自定义遴选接入固定人物代理，并生成可追踪的首任请示', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical' });
+  const calls = [];
+  const agent = async args => {
+    calls.push(args);
+    if (args.id === 'imperial-exam') {
+      return { text: JSON.stringify({
+        name: '顾衡', factionId: 'imperial_loyalist', governance: 80, loyalty: 84,
+        integrity: 88, ambition: 30, prestige: 70, specialty: '水利清丈',
+        examEssay: '查水利与田亩', otherRanksNote: '同榜诸生',
+      }) };
+    }
+    return { text: '顾衡拱手道：臣记得初任所奏，愿先查清水路，再报实数。' };
+  };
+  const recruited = await dispatchPlayerIntent({
+    engine, state, gameId: 'custom-persona', useConversation: true, agent,
+    intent: { kind: 'HOLD_IMPERIAL_EXAM', payload: { chosenName: '顾衡', customPrompt: '专长水利清丈' } },
+  });
+  state = recruited.state;
+  const minister = state.court.ministers.m_exam_001;
+  assert.equal(minister.personaId, 'm_exam_001');
+  assert.ok(state.court.pendingMemorials.some(mem => mem.category === 'first_assignment'));
+  await dispatchPlayerIntent({
+    engine, state, gameId: 'custom-persona', useConversation: true, agent,
+    intent: { kind: 'AUDIENCE_SPEAK', payload: { subjectKind: 'minister', subjectId: minister.id, text: '初任所奏还记得么？' } },
+  });
+  const personaCalls = calls.filter(call => call.conversation);
+  assert.equal(personaCalls.at(-1).id, 'persona.m_exam_001');
+});
