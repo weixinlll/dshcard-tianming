@@ -959,7 +959,7 @@ export function createTianmingUi({
         {
           open: Boolean(activeGazetteModal),
           wide: true,
-          title: `《${data?.calendar?.dynastyName || '大明'}月度大朝结报》· ${activeGazetteModal?.eraLabel || '月终新卷'}`,
+          title: `《${data?.calendar?.dynastyName || '大明'}月报》· ${activeGazetteModal?.eraLabel || '月终新卷'}`,
           subtitle: activeGazetteModal?.headline || '天下月度风云总览',
           badgeText: activeGazetteModal?.mandateStatus || '国运新朔',
           sealText: data?.meta?.sealText || '受命于天',
@@ -1010,7 +1010,7 @@ export function createTianmingUi({
           ? h(
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13.5px', lineHeight: 1.65 } },
-              data.courtView.pendingMemorials.filter(personalMemorial).map(m =>
+              data.courtView.pendingMemorials.filter(m => personalMemorial(m) || m.category === 'reign_return').map(m =>
                 h('button', {
                   type: 'button', key: m.id, className: 'tm-gazette-pulse tm-gazette-petition',
                   onClick: () => {
@@ -1019,7 +1019,7 @@ export function createTianmingUi({
                   },
                 },
                   h('strong', null, m.title),
-                  h('span', null, m.category === 'assignment_return' ? '验看复命 ›' : '查看初任请示 ›'))),
+                  h('span', null, m.category === 'reign_return' ? '核对前旨回折 ›' : m.category === 'assignment_return' ? '验看复命 ›' : '查看初任请示 ›'))),
               Array.isArray(activeGazetteModal.kpis) && activeGazetteModal.kpis.length > 0
                 ? h(
                     'div',

@@ -80,7 +80,8 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
       category: '边关互市',
       seasons: ['春', '秋', '冬'],
       title: song ? '沿淮集市复开，军户领到冬衣' : '边地粮行运货，军屯领到衣料',
-      summary: '商人把衣料送到军屯，沿途先抵运费，剩下的银才解入官库。',
+      summary: market ? '商人把衣料送到军屯，扣除运费后，关吏将余银解入官库。'
+        : '军屯收到了衣料。粮行拿着运单来抵税，这趟买卖没有余银解京。',
       effectText: (market ? '库银 +' + market + ' 两' : '运费抵尽，库银无增收') + ' · 军心 +4 · 军户 +3',
       ops: [
         ...(market ? [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: market, reason: '边地商税实解' }] : []),
@@ -201,11 +202,26 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
   };
 }
 
-// Capture the same accounts the player sees, before the first action of each month.
-export function openingFundsOf({ fiscalView }) {
+function popularMorale(view) {
+  const est = view.strataView?.psiEstimate || { low: 45, high: 55 };
+  return Math.max(0, Math.min(100, 100 - Math.round((est.low + est.high) / 2)));
+}
+
+function armyMorale(view) {
+  const towns = Object.values(view.militaryView?.garrisons || {});
+  if (!towns.length) return 55;
+  return Math.round(towns.reduce((sum, town) => sum + (town.morale ?? 55), 0) / towns.length);
+}
+
+// The baseline includes only what was visible before the first action of the month.
+export function monthlyOpening(view) {
+  const { fiscalView, strataView, courtView } = view;
   return {
     reported: fiscalView.treasuryReported, granary: fiscalView.granaryReported,
     inner: fiscalView.innerTreasury, arrears: fiscalView.arrearsReported,
+    morale: popularMorale(view), army: armyMorale(view), health: view.emperorView.health,
+    support: Object.fromEntries(Object.entries(strataView.groups).map(([id, group]) => [id, group.satisfaction])),
+    influence: Object.fromEntries(Object.entries(courtView.factions).map(([id, faction]) => [id, faction.power])),
   };
 }
 
@@ -215,50 +231,38 @@ export function openingFundsOf({ fiscalView }) {
 export function buildMonthlyGazette(
   settledPerceivedView,
   turnEvents = [],
-  { beforePerceivedView = null, openingFunds = null, emergentMemorial = null, realmPulse = null, source = 'offline_deck' } = {}
+  { beforePerceivedView = null, openingSnapshot = null, emergentMemorial = null, realmPulse = null, source = 'offline_deck' } = {}
 ) {
   const cal = settledPerceivedView.calendar || {};
   const lastEntry = settledPerceivedView.chronicleView?.entries?.at(-1);
   const eraLabel = lastEntry?.eraLabel || `${cal.eraName}${cal.eraYear}年${cal.month}月`;
 
-  const calcMorale = view => {
-    const est = view?.strataView?.psiEstimate || { low: 45, high: 55 };
-    return Math.max(0, Math.min(100, 100 - Math.round((est.low + est.high) / 2)));
-  };
-  const calcArmyAvg = view => {
-    const gs = Object.values(view?.militaryView?.garrisons || {});
-    if (gs.length === 0) return 55;
-    return Math.round(gs.reduce((acc, g) => acc + (g.morale ?? 55), 0) / gs.length);
-  };
-
-  const realmMorale = calcMorale(settledPerceivedView);
-  const prevMorale = beforePerceivedView ? calcMorale(beforePerceivedView) : realmMorale;
-  const moraleDiff = realmMorale - prevMorale;
+  const opening = openingSnapshot || (beforePerceivedView && monthlyOpening(beforePerceivedView));
+  const realmMorale = popularMorale(settledPerceivedView);
+  const moraleDiff = realmMorale - (opening?.morale ?? realmMorale);
 
   const treasuryNow = settledPerceivedView.fiscalView?.treasuryReported ?? 0;
-  const treasuryPrev = openingFunds?.reported ?? beforePerceivedView?.fiscalView?.treasuryReported ?? treasuryNow;
+  const treasuryPrev = opening?.reported ?? treasuryNow;
   const treasuryDiff = treasuryNow - treasuryPrev;
 
   const granaryNow = settledPerceivedView.fiscalView?.granaryReported ?? 0;
-  const granaryPrev = openingFunds?.granary ?? beforePerceivedView?.fiscalView?.granaryReported ?? granaryNow;
+  const granaryPrev = opening?.granary ?? granaryNow;
   const granaryDiff = granaryNow - granaryPrev;
 
   const innerNow = settledPerceivedView.fiscalView?.innerTreasury ?? 0;
-  const innerPrev = openingFunds?.inner ?? beforePerceivedView?.fiscalView?.innerTreasury ?? innerNow;
+  const innerPrev = opening?.inner ?? innerNow;
   const innerDiff = innerNow - innerPrev;
 
   const arrears = settledPerceivedView.fiscalView?.arrearsReported ?? 0;
-  const debtChange = arrears - (openingFunds?.arrears ?? beforePerceivedView?.fiscalView?.arrearsReported ?? arrears);
+  const debtChange = arrears - (opening?.arrears ?? arrears);
   const song = settledPerceivedView.meta?.scenarioId === 'song_1140';
 
-  const armyAvg = calcArmyAvg(settledPerceivedView);
-  const prevArmyAvg = beforePerceivedView ? calcArmyAvg(beforePerceivedView) : armyAvg;
-  const armyDiff = armyAvg - prevArmyAvg;
+  const armyAvg = armyMorale(settledPerceivedView);
+  const armyDiff = armyAvg - (opening?.army ?? armyAvg);
 
   const empNow = settledPerceivedView.emperorView || {};
-  const empPrev = beforePerceivedView?.emperorView || empNow;
   const healthNow = empNow.health ?? 85;
-  const healthDiff = healthNow - (empPrev.health ?? healthNow);
+  const healthDiff = healthNow - (opening?.health ?? healthNow);
   const energyNow = empNow.energy ?? 6;
   const maxEnergyNow = empNow.maxEnergy ?? 6;
 
@@ -338,7 +342,7 @@ export function buildMonthlyGazette(
     const tax = revEvt?.payload;
     if (tax?.landDue != null) {
       const sea = tax.maritimeDue ? '。海贸应解 ' + tax.maritimeDue + '，实解 ' + tax.maritimeBonus + ' 两' : '';
-      fiscalItems.push('田赋应征 ' + tax.landDue + '，征不上 ' + tax.landUncollected + '，扣损后实收 ' + tax.landPaid + ' 两' + sea + '。');
+      fiscalItems.push('田赋应征 ' + tax.landDue + '，征到 ' + (tax.landDue - tax.landUncollected) + '，扣损后实收 ' + tax.landPaid + ' 两' + sea + '。');
     }
     if (withheld) fiscalItems.push('军饷定额少拨 ' + withheld + ' 两，各镇积欠加深，军心 −4。');
     else if (spyBill) fiscalItems.push('密查列支 ' + spyBill + ' 两，累计欠饷 ' + arrears + ' 两。');
@@ -346,7 +350,7 @@ export function buildMonthlyGazette(
     fiscalItems.push(`太仓库银 ${(treasuryNow / 10000).toFixed(1)}万两 · 累计欠饷 ${(arrears / 10000).toFixed(1)}万两`);
   }
   const terms = beforePerceivedView?.fiscalView?.budgetInputs?.collection;
-  if (terms) fiscalItems.push(terms.title + ' · ' + terms.problem + terms.remedy);
+  if (terms) fiscalItems.push(terms.title + ' · ' + terms.problem);
   // Arrival confirms the outcome. Silver is collected in the next fiscal settlement.
   const dispatches = [];
   for (const { type, payload } of turnEvents) {
@@ -389,12 +393,11 @@ export function buildMonthlyGazette(
     royal_clan: '宗室亲藩',
   };
   const groupsNow = settledPerceivedView.strataView?.groups || {};
-  const groupsPrev = beforePerceivedView?.strataView?.groups || {};
   const strataShifts = Object.entries(groupsNow)
     .map(([id, g]) => ({
       name: g?.name || STRATA_LABELS[id] || id,
       val: Math.round(g?.satisfaction ?? 50),
-      diff: Math.round((g?.satisfaction ?? 50) - (groupsPrev[id]?.satisfaction ?? g?.satisfaction ?? 50)),
+      diff: Math.round((g?.satisfaction ?? 50) - (opening?.support?.[id] ?? g?.satisfaction ?? 50)),
     }))
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff));
   const movedStrata = strataShifts.filter(s => s.diff !== 0).slice(0, 3);
@@ -460,13 +463,10 @@ export function buildMonthlyGazette(
   const factions = Object.values(settledPerceivedView.courtView?.factions || {});
   if (factions.length > 0) {
     const sortedF = [...factions].sort((a, b) => (b.power ?? 0) - (a.power ?? 0));
-    const topF = sortedF[0];
-    const secondF = sortedF[1];
-    courtItems.push(
-      secondF
-        ? `朝堂派系格局：${topF.name}权势最盛（权重 ${topF.power}），次为${secondF.name}（${secondF.power}）`
-        : `当前朝堂权势最盛派系：${topF.name}（权重 ${topF.power}）`
-    );
+    const changed = sortedF.filter(f => opening?.influence?.[f.id] != null && opening.influence[f.id] !== f.power);
+    courtItems.push(changed.length
+      ? '本月权势变动 · ' + changed.map(f => f.name + ' ' + opening.influence[f.id] + '→' + f.power).join('、')
+      : '朝中权势 · ' + sortedF.slice(0, 2).map(f => f.name + ' ' + f.power).join('、'));
   }
   const activeThreads = (empNow.foreshadowThreads || []).filter(t => !t.resolved);
   if (activeThreads.length > 0) {
@@ -558,12 +558,17 @@ export function buildMonthlyGazette(
   const hasIntrigue = turnEvents.some(e => e.type === 'MINISTER_INTRIGUE_ERUPTED');
 
   let headline;
-  if (hasMutiny) headline = `${cal.dynastyName}月报：边镇哗变震动京师，朝野急盼圣裁！`;
-  else if (hasHeirBorn) headline = `${cal.dynastyName}月报：六宫喜诞皇嗣，紫禁同庆国本弥坚！`;
-  else if (hasReformDone) headline = `${cal.dynastyName}月报：国策新政大成，中兴气象初显！`;
-  else if (hasIntrigue) headline = `${cal.dynastyName}月报：党争暗流骤起，急奏新呈御案！`;
-  else if (arrears === 0) headline = `${cal.dynastyName}月报：太仓宿逋一清，四境军民渐安`;
-  else headline = `${cal.dynastyName}月报：${eraLabel}月终结报毕功，天下万象新呈`;
+  if (hasMutiny) headline = '边镇发生哗变，先查战报和各镇欠饷。';
+  else if (hasHeirBorn) headline = '宫中添了皇嗣，可到后宫查看玉牒。';
+  else if (hasReformDone) headline = '新政本月施行，户部已列明进展。';
+  else if (hasIntrigue) headline = '朝臣私下串联，请查朝中各派动向。';
+  else if (revEvt?.payload?.landUncollected > 0) {
+    headline = '田赋有 ' + revEvt.payload.landUncollected + ' 两收不上来。' + (terms?.remedy || '请户部复核田册。');
+  } else if (debtChange < 0) {
+    headline = '本月少欠军饷 ' + (-debtChange) + ' 两，' + (arrears ? '尚欠 ' + arrears + ' 两。' : '旧饷已经还清。');
+  } else if (debtChange > 0) headline = '本月又欠军饷 ' + debtChange + ' 两，开支和欠数可在户部核对。';
+  else if (terms) headline = terms.remedy;
+  else headline = arrears ? '还欠各镇军饷 ' + arrears + ' 两，先核下月支用。' : '各镇军饷已结清。';
 
   const twistSummary = emergentMemorial
     ? `【本月突发急奏】${emergentMemorial.title} 已置顶呈上御案，请陛下速往批红！`

@@ -15,6 +15,7 @@ const seal = (state, choice) => play(state, 'SEAL_CAMPAIGN_ORDER', { turn: proje
 test('崇祯丝市兴旺不必然增税，内帑和晋商垫饷各自入账', async () => {
   const { state } = await game.create({ input: { mode: 'historical', scenarioId: 'ming_1627_chongzhen' } });
   const view = project(state);
+  const openingPressure = state.strata.psi;
   const silk = simulateMonthlyRealmPulse(view, { ...view, meta: { ...view.meta, seed: 14 } });
   assert.equal(silk.id, 'pulse_jiangnan_silk');
   assert.deepEqual(silk.ops, [{ type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 4 }]);
@@ -25,7 +26,9 @@ test('崇祯丝市兴旺不必然增税，内帑和晋商垫饷各自入账', as
   assert.match(project(advance).fiscalView.budgetInputs.collection.problem, /晋商/);
   const paid = await approve('approve_inner_silver');
   const month = await game.advance({ state: paid, input: { kind: 'END_MONTH', payload: {} } });
-  const { kpis } = month.state.chronicle.latestGazette;
+  const { kpis, sections } = month.state.chronicle.latestGazette;
+  assert.ok(Math.abs(month.state.strata.psi - openingPressure) < 12, '还饷不应使民心在月末突然翻倍');
+  assert.match(sections.find(section => section.id === 'court').items.join(''), /东林清流 52→56/);
   assert.equal(kpis.find(row => row.label === '皇帝内帑').delta, '-20.00万两');
   assert.equal(kpis.find(row => row.label === '积欠军饷').delta, '-20.0万两');
   const income = month.events.find(row => row.type === 'MONTHLY_REVENUE_COLLECTED').payload;

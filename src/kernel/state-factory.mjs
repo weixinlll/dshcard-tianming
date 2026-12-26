@@ -303,7 +303,7 @@ export function createHistoricalScenarioState(
   { seed = 20261225, turnPhase = 'court' } = {}
 ) {
   const cloned = structuredClone(scenario);
-  return createInitialWorldState({
+  const world = createInitialWorldState({
     meta: {
       schemaVersion: 1,
       scenarioId: cloned.id,
@@ -354,6 +354,8 @@ export function createHistoricalScenarioState(
       ],
     },
   });
+  if (cloned.id === SCENARIO_CHONGZHEN_1627.id) world.strata.psi = computeCliodynamicsPsi(world);
+  return world;
 }
 
 /**

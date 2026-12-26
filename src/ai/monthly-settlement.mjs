@@ -2,7 +2,7 @@ import { reignPetition } from './reign-petitions.mjs';
 import { assignmentReturnOps } from './assignment-returns.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { generateEmergentMonthlyMemorial, generateHistorianPolish } from './ports.mjs';
-import { simulateMonthlyRealmPulse, buildMonthlyGazette, openingFundsOf } from './monthly-report.mjs';
+import { simulateMonthlyRealmPulse, buildMonthlyGazette, monthlyOpening } from './monthly-report.mjs';
 import { buildAiImperialCounsel } from './context-builder.mjs';
 
 function buildForeshadowDetonationMemorial(thread, state) {
@@ -180,7 +180,7 @@ export async function runMonthlySettlementPipeline({
   const postMemoPerceived = engine.project(finalState, { latestOnly: true });
   const gazette = buildMonthlyGazette(postMemoPerceived, [...turnReport.events, ...extraEvents], {
     beforePerceivedView: beforePerceived,
-    openingFunds: workingState.chronicle.openingFunds,
+    openingSnapshot: workingState.chronicle.openingSnapshot,
     emergentMemorial: emergent?.memorial || null,
     realmPulse,
     source: emergent?.source || 'offline_deck',
@@ -210,7 +210,7 @@ export async function runMonthlySettlementPipeline({
     if (polRes.committed) finalState = polRes.state;
   }
 
-  finalState.chronicle.openingFunds = openingFundsOf(postMemoPerceived);
+  finalState.chronicle.openingSnapshot = monthlyOpening(postMemoPerceived);
   finalState.chronicle.turnFacts = finalState.chronicle.turnFacts.map(event => ({
     ...event, reportedAtClose: true,
   }));

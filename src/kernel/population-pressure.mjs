@@ -18,11 +18,11 @@ export function computeCliodynamicsPsi(state, clioCfg = CORE_BALANCE.cliodynamic
     w.fiscalDistress * fiscalDistressRatio -
     w.stateCapacityRelief * stateCapacity;
 
-  // The two historical courts track relief and levies directly in household satisfaction.
-  // Preserve the original pressure scale for campaigns balanced around late Ming arrears.
-  if (!state.campaign) return clamp100(Math.round(rawPsi));
+  // Late Ming arrears and displaced households already account for much of the pressure.
+  const lateMing = state.meta?.scenarioId === 'ming_1627_chongzhen';
+  if (!state.campaign && !lateMing) return clamp100(Math.round(rawPsi));
   const discontent = Object.values(groups).reduce(
     (sum, group) => sum + group.population * (100 - group.satisfaction), 0
   ) / totalPop;
-  return clamp100(Math.round(discontent + rawPsi));
+  return clamp100(Math.round(rawPsi + discontent * (lateMing ? 0.5 : 1)));
 }
