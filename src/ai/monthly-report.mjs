@@ -276,11 +276,11 @@ export function buildMonthlyGazette(
     const netIn = ((revEvt?.payload?.netSilver || 0) / 10000).toFixed(1);
     const totalOut = ((expEvt?.payload?.totalBill || 0) / 10000).toFixed(1);
     const unpaid = expEvt?.payload?.unpaid || 0;
-    fiscalItems.push(
-      unpaid > 0
-        ? `本月赋税实收 ${netIn}万两，岁出 ${totalOut}万两，新添欠饷 ${(unpaid / 10000).toFixed(1)}万两（累计积欠 ${(arrears / 10000).toFixed(1)}万两）`
-        : `本月赋税实收 ${netIn}万两，足额支应岁出 ${totalOut}万两，库银收支安稳`
-    );
+    const { repaid = 0, withheld = 0, spyBill = 0 } = expEvt?.payload || {};
+    const result = unpaid ? '新增欠饷 ' + unpaid + ' 两' : repaid ? '其中偿还旧饷 ' + repaid + ' 两' : '本月军饷足额';
+    fiscalItems.push('本月实收 ' + netIn + ' 万两，实支 ' + totalOut + ' 万两，' + result + '。');
+    if (withheld) fiscalItems.push('军饷定额少拨 ' + withheld + ' 两，各镇积欠加深，军心 −4。');
+    else if (spyBill) fiscalItems.push('厂卫列支 ' + spyBill + ' 两，累计欠饷 ' + arrears + ' 两。');
   } else {
     fiscalItems.push(`太仓库银 ${(treasuryNow / 10000).toFixed(1)}万两 · 累计欠饷 ${(arrears / 10000).toFixed(1)}万两`);
   }
@@ -312,6 +312,11 @@ export function buildMonthlyGazette(
 
   // 2. Realm & Six Strata Section
   const realmItems = [];
+  const farms = turnEvents.find(event => event.type === 'FARM_HOUSEHOLDS_CHANGED')?.payload;
+  if (farms) {
+    realmItems.push(farms.migration > 0 ? '田赋 ' + farms.tax + '、赈灾 ' + farms.relief + '，' + farms.migration + ' 户流民归农。'
+      : '田赋 ' + farms.tax + '，' + -farms.migration + ' 户弃田流亡。');
+  }
   if (realmPulse) {
     realmItems.push(`【${realmPulse.category}】${realmPulse.title}（${realmPulse.effectText}）`);
   }

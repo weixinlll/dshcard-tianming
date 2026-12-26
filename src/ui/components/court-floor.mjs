@@ -2,14 +2,17 @@ import { V4_SCREENS, createPlayerIntent, formatSilverWan, computePopularMorale }
 
 function courtSubjects(data) {
   const fiscal = data.fiscalView;
+  const shortPay = fiscal.levers.frontierStipendRate < 60;
   const weak = Object.values(data.militaryView.garrisons).sort((a, b) => a.supplyDays - b.supplyDays)[0];
   return [
+    shortPay ? ['户部 · 缺饷', '军饷只拨到 ' + fiscal.levers.frontierStipendRate + '，本月将添欠',
+      '户部、兵部，军饷少拨，本月再欠多少？是恢复足饷还是用内帑还旧欠？'] :
     ['户部 · 欠饷', '积欠 ' + formatSilverWan(fiscal.arrearsReported) + '，内帑存 ' + formatSilverWan(fiscal.innerTreasury),
       '户部、兵部，边军欠饷，先发内帑还是先查实账？各有什么代价？'],
     ['兵部 · 军粮', weak ? weak.name + '余粮 ' + weak.supplyDays + ' 日，军心 ' + weak.morale : '各镇兵粮待核',
       '兵部、户部，' + (weak?.name || '边镇') + '军粮能否撑到援粮抵达？现在要怎么救？'],
     ['内阁 · 民生', '民心 ' + computePopularMorale(data.strataView.psiEstimate) + '，太仓报银 ' + formatSilverWan(fiscal.treasuryReported),
-      '内阁、户部，灾区百姓盼减税，少收的银子从哪里补？'],
+      '内阁、户部，让流民归农，改田赋与拨银急赈各要什么代价？'],
   ];
 }
 

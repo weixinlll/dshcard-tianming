@@ -18,9 +18,10 @@ function courtOptions(question, view, previous) {
     const town = supplyTarget(view, question);
     return town ? ['grain_' + town.id, 'military_aid'] : [];
   }
+  if (/军饷|足饷|少拨|缺饷/.test(question) && view.fiscalView.levers.frontierStipendRate < 60) return ['full_pay', 'inner_fund'];
   if (topic === 'arrears' || /补饷/.test(question)) return ['inner_fund', 'audit'];
   if (/肃贪|追赃|亏空|查账|核账/.test(question)) return ['audit', 'crackdown'];
-  if (/灾|流民|安民|免税|减税|赈|百姓/.test(question)) return ['tax_relief', 'audit'];
+  if (/灾|流民|安民|免税|减税|赈|百姓/.test(question)) return ['farm_relief', 'tax_relief'];
   if (topic === 'silver') return ['audit', 'inner_fund'];
   if (/犒军|军心|练兵|整军/.test(question)) return ['military_aid', 'inner_fund'];
   return [];
@@ -34,6 +35,9 @@ function preparedReply(index, choices, view, previous) {
   if (!option) return previous?.adopted ? '上回已准行。' + previous.effectsSummary.join('。') :
     '此事尚待核实。请指明要查哪笔银、哪一镇的军粮，或带原折到暖阁详问。';
   if (option.blocked) return option.blocked + '，臣请暂缓。';
+  if (option.levers?.reliefBudget) return '臣请先让流民有田可种。少征的银子月月都得从别处省，换来的是明年还能收粮。';
+  if (option.levers?.frontierStipendRate) return '旧欠可以分期补，眼前的饷得先发足。再少发一月，恐怕连守堡的人都要走了。';
+  if (option.label === '减免灾区赋税') return '眼下有人等米下锅。先拨一笔银解急，往后的税额还可以随年景再议。';
   return reason + (index ? '臣另有一策，' : '臣请') + option.label + '。' + option.effect + '。';
 }
 
@@ -66,6 +70,7 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
       prompt: JSON.stringify({
         官职: minister.officeTitle, 派系: minister.factionName,
         本职所虑: PORTFOLIOS[minister.officeId] || '只就自己分管的事，指出一个无人愿担的代价。',
+        本月度支档位: view.fiscalView.levers,
         公开奏报: { 太仓报银两: treasuryReported, 欠饷两: arrearsReported, 京仓石: granaryReported, 边镇: frontier },
         已由户部当面读出的账簿: statement ? statement + '只议后果，不复述数字或再扣减。' : undefined,
         可当殿办理的备选方案: choices,

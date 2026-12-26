@@ -57,6 +57,13 @@ export function orderConfirmation({ kind, payload = {} }, data) {
       const plan = military.garrisons[op.garrisonId].front.plans.find(p => p.post === op.post && p.kind === op.kind);
       if (plan) return [op.post + ' · ' + plan.label, plan.cost + '。下令后本月本战区不能改令或出击。', '确认军令'];
     }
+    const transaction = ops.find(item => item.type === 'TRANSFER_INNER_TREASURY' || item.type === 'START_REFORM');
+    if (!offered && transaction) {
+      const terms = orderTerms(data, ops);
+      return transaction.type === 'START_REFORM'
+        ? ['颁行新法', terms.effect + '。一经颁行，将按月推进。', '确认颁行']
+        : ['动用内帑', terms.effect, '确认拨银'];
+    }
     if (offered) {
       const { effect, blocked } = orderTerms(data, ops);
       return [offered.label, blocked || effect || offered.cost || line.text, '确认施行'];

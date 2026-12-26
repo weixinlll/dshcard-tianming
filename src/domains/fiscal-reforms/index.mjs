@@ -1,3 +1,4 @@
+import { budgetInputs, monthlyBudget } from '../../kernel/monthly-budget.mjs';
 import { MISSION_META } from '../../data/mission-terms.mjs';
 import {
   POLICY_TECH_TREE, TREE_TO_LEGACY, LEGACY_CORE_IDS, POLICY_NODE_MAP,
@@ -556,8 +557,6 @@ export const FiscalReformsModule = Object.freeze({
     fiscal_revenue({ state, balanceConfig }) {
       const fiscal = structuredClone(state.fiscal);
       const cfg = balanceConfig.fiscal;
-      const yeomanPop = state.strata.groups.yeoman?.population ?? 0;
-      const taxFactor = fiscal.levers.landTaxRate / 50;
       const surveyBonus = getReformStatus(fiscal.reforms, 'land_survey').unlocked
         ? cfg.landSurveyLeakageReduction || 0
         : 0;
@@ -586,7 +585,7 @@ export const FiscalReformsModule = Object.freeze({
         (fiscal.corruptionIndex / 100) * cfg.gentryExemptionLeakageFactor - surveyBonus - extraTaxEfficiency
       );
 
-      const grossSilver = yeomanPop * cfg.baseSilverPerPeasantUnit * 20 * taxFactor;
+      const { grossTax: grossSilver } = monthlyBudget(budgetInputs(state, balanceConfig), fiscal.levers, fiscal.arrearsSilver);
       const maritimeUnlocked = getReformStatus(fiscal.reforms, 'maritime_opening').unlocked;
       const maritimeBonus =
         (state.diplomacy.seaBanPolicy === 'licensed_trade'
@@ -629,23 +628,13 @@ export const FiscalReformsModule = Object.freeze({
 
     fiscal_expenditure({ state, balanceConfig }) {
       const fiscal = structuredClone(state.fiscal);
-      const milCfg = balanceConfig.military;
-      const totalTroops = Object.values(state.military.garrisons || {}).reduce((s, g) => s + g.troops, 0);
-      const militaryBill = Math.round(
-        totalTroops * milCfg.monthlySilverPerSoldier * (fiscal.levers.frontierStipendRate / 60)
-      );
-      const monthlyClanBill = Math.round((state.harem.annualClanStipendLoad || 0) / 12);
-      const reliefBill = Math.round((fiscal.levers.reliefBudget / 100) * 60000);
-      const totalBill = militaryBill + monthlyClanBill + reliefBill;
-
-      let unpaid = 0;
-      if (fiscal.treasuryTrue >= totalBill) {
-        fiscal.treasuryTrue -= totalBill;
-      } else {
-        unpaid = totalBill - fiscal.treasuryTrue;
-        fiscal.treasuryTrue = 0;
-        fiscal.arrearsSilver += unpaid;
-      }
+      const budget = monthlyBudget(budgetInputs(state, balanceConfig), fiscal.levers, fiscal.arrearsSilver);
+      // Pay the current payroll and ordinary expenses first. Only cash left can retire old debt.
+      const paid = Math.min(fiscal.treasuryTrue, budget.totalBill);
+      const unpaid = budget.newDebt + budget.totalBill - paid;
+      const repaid = Math.min(budget.repayment, fiscal.treasuryTrue - paid);
+      fiscal.treasuryTrue -= paid + repaid;
+      fiscal.arrearsSilver += unpaid - repaid;
 
       return {
         slicePatches: { fiscal },
@@ -653,7 +642,7 @@ export const FiscalReformsModule = Object.freeze({
           {
             type: 'MONTHLY_EXPENDITURE_SETTLED',
             visibility: VISIBILITY_LEVELS.COURT,
-            payload: { totalBill, unpaid },
+            payload: { totalBill: paid + repaid, unpaid, repaid, spyBill: budget.spyBill, withheld: budget.newDebt },
           },
         ],
       };

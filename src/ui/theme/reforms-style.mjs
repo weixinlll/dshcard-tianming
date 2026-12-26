@@ -251,6 +251,19 @@ export const REFORMS_SCREEN_STYLE = `
   opacity: 0.42;
   cursor: default;
 }
+.tm05-ledger-book > * { flex-shrink: 0; }
+.tm05-month-plan {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 6px 2px;
+  color: #762519;
+  border-block: 1px solid #8e653a66;
+  font-size: 14px;
+}
+.tm05-abacus-stack .tm-fx-abacus-hint { font-size: 13px; color: #593e22; }
 .tm05-abacus-stack {
   display: flex;
   flex-direction: column;

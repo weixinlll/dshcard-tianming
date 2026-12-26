@@ -1,3 +1,4 @@
+import { budgetInputs, farmMigration, monthlyBudget } from './monthly-budget.mjs';
 import { imperialBenefits } from './imperial-benefits.mjs';
 // Public terms for the same orders available at the six ministries.
 export function courtReliefAmount(reserve) {
@@ -7,7 +8,29 @@ export function courtReliefAmount(reserve) {
 export function courtPlans(state, balance) {
   const silver = courtReliefAmount(state.fiscal.innerTreasury);
   const repay = Math.min(silver, state.fiscal.arrearsSilver);
+  const inputs = budgetInputs(state, balance);
+  const { levers, arrearsSilver } = state.fiscal;
+  const relief = {
+    landTaxRate: Math.min(40, levers.landTaxRate),
+    reliefBudget: Math.max(30, levers.reliefBudget),
+  };
+  const proposal = { ...levers, ...relief };
+  const returning = farmMigration(proposal, inputs);
+  const current = monthlyBudget(inputs, levers, arrearsSilver);
+  const planned = monthlyBudget(inputs, proposal, arrearsSilver);
   const plans = {
+    farm_relief: {
+      label: '减赋赈灾', levers: relief,
+      effect: '田赋调至 ' + relief.landTaxRate + '，赈灾调至 ' + relief.reliefBudget +
+        '。每月少征约 ' + Math.round(current.grossTax - planned.grossTax) + ' 两，多支 ' +
+        (planned.reliefBill - current.reliefBill) + ' 两，月末预计 ' + returning + ' 户归农',
+      blocked: levers.landTaxRate === relief.landTaxRate && levers.reliefBudget === relief.reliefBudget ? '已按此例执行' : '',
+    },
+    full_pay: {
+      label: '恢复足饷', levers: { frontierStipendRate: 60 },
+      effect: '将军饷调回 60，每月多支 ' + current.newDebt + ' 两，库银充足时本月不再增欠。旧欠另计',
+      blocked: current.newDebt ? '' : '已足额编饷',
+    },
     tax_relief: { label: '减免灾区赋税', effect: '太仓支出 4 万两，自耕农满意 +7、流民 +6，圣望 +5、劳心 −4' },
     military_aid: { label: '犒赏三军', effect: '太仓支出 6 万两，各镇军心 +10、军户满意 +6。欠饷另计' },
     crackdown: { label: '追缴亏空', effect: '太仓收回 5 万两，贪腐 −5、天威 +6、圣望 +3、劳心 +6',

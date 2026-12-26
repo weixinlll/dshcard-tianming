@@ -1,3 +1,4 @@
+import { monthlyBudget, investigationProgress, farmMigration } from '../../kernel/monthly-budget.mjs';
 import { createPlayerIntent, formatSilverWan, formatRumorSilver } from '../contracts.mjs';
 import { FISCAL_REFORM_NAME_MAP, PLUM_V4_COORDS } from './fiscal-and-shadow-data.mjs';
 
@@ -90,43 +91,48 @@ export function createPlumReformScreen({
           ? Math.round((corrPer.low + corrPer.high) / 2)
           : 50;
 
-    const commitLever = (lever, val) => {
-      onIntent(
-        createPlayerIntent('EXECUTE_OPS', {
-          ops: [{ type: 'ADJUST_FISCAL_LEVER', lever, value: val }],
-        }),
-        { sfx: 'abacus' }
-      );
-    };
+    const reliefPlan = data.courtView.plans.farm_relief;
+    const inputs = fis.budgetInputs;
+    const estimate = levers => monthlyBudget(inputs, levers, fis.arrearsReported);
+    const budget = inputs && estimate(fis.levers);
+    function setLevers(changes) {
+      const ops = Object.entries(changes).filter(([key, value]) => value !== fis.levers[key])
+        .map(([lever, value]) => ({ type: 'ADJUST_FISCAL_LEVER', lever, value }));
+      if (ops.length) onIntent(createPlayerIntent('EXECUTE_OPS', { ops }), { sfx: 'abacus' });
+    }
 
-    const renderAbacusRow = ({ label, lever, value, hint }) => {
-      if (CarvedAbacus) {
-        return h(
-          'div',
-          { key: lever, title: hint },
-          h(CarvedAbacus, {
-            label,
-            value,
-            hint: '',
-            disabled: busy,
-            compact: true,
-            onSlideSound: () => sound('abacus', props.playSfx),
-            onCommit: v => commitLever(lever, v),
-          })
-        );
+    function describe(lever, value) {
+      if (!inputs) return '';
+      const next = { ...fis.levers, [lever]: value };
+      const bill = estimate(next);
+      const farms = farmMigration(next, inputs);
+      if (lever === 'frontierStipendRate') {
+        if (bill.newDebt) return '少拨 ' + bill.newDebt + ' 两，各镇军心 −4';
+        if (bill.repayment) return '足饷后，余银最多补欠 ' + bill.repayment + ' 两';
+        return '足饷需 ' + bill.fullPay + ' 两，超过六成可补旧欠';
       }
-      if (FallbackAbacus) {
-        return h(FallbackAbacus, {
-          key: lever,
-          label,
-          value,
-          hint: '',
-          disabled: busy,
-          onCommit: v => commitLever(lever, v),
-        });
+      if (lever === 'espionageBudget') {
+        const progress = investigationProgress(value, inputs.investigationGain);
+        return '月支 ' + bill.spyBill + ' 两，每案每月推进 ' + progress + '%';
       }
-      return null;
-    };
+      if (lever === 'landTaxRate') {
+        return '田赋应收 ' + Math.round(bill.grossTax) + ' 两' +
+          (farms < 0 ? '，预计流失 ' + -farms + ' 户' : '，实收需扣损耗');
+      }
+      return '月支 ' + bill.reliefBill + ' 两，' + (farms > 0 ? '预计 ' + farms + ' 户归农'
+        : '田赋 ≤ ' + inputs.lowTax + '、赈灾 ≥ 30 可归农');
+    }
+    function renderAbacusRow(lever, label) {
+      const Slider = CarvedAbacus || FallbackAbacus;
+      if (!Slider) return null;
+      const value = fis.levers[lever];
+      return h(Slider, {
+        key: lever, label, value, disabled: busy, compact: true,
+        hint: CarvedAbacus ? draft => describe(lever, draft) : describe(lever, value),
+        onSlideSound: () => sound('abacus', props.playSfx),
+        onCommit: amount => setLevers({ [lever]: amount }),
+      });
+    }
 
     const launchBtnLabel = activeState.unlocked
       ? `《${activeReform.name}》已成祖制`
@@ -301,7 +307,7 @@ export function createPlumReformScreen({
                 {
                   type: 'button',
                   className: 'tm05-inner-seal-btn',
-                  disabled: busy || (fis.innerTreasury || 0) < 100000,
+                  disabled: busy || Boolean(data.courtView.plans.inner_fund.blocked),
                   onClick: () => {
                     onIntent(
                       createPlayerIntent('EXECUTE_OPS', {
@@ -311,40 +317,23 @@ export function createPlumReformScreen({
                     );
                   },
                 },
-                '拨内帑'
+                '发帑补饷'
               )
             )
           ),
 
-          // 4 Tactile Carved Rosewood Abacus Sliders
-          h(
-            'div',
-            { className: 'tm05-abacus-stack' },
-            renderAbacusRow({
-              label: '田赋税率',
-              lever: 'landTaxRate',
-              value: fis.levers.landTaxRate,
-              hint: '逾六十五则民流，低于四十五配赈可归农',
-            }),
-            renderAbacusRow({
-              label: '战事军饷',
-              lever: 'frontierStipendRate',
-              value: fis.levers.frontierStipendRate,
-              hint: '足额支放消弭哗变之虞',
-            }),
-            renderAbacusRow({
-              label: '赈灾拨款',
-              lever: 'reliefBudget',
-              value: fis.levers.reliefBudget,
-              hint: '平抑民怨、化盗为民',
-            }),
-            renderAbacusRow({
-              label: '厂卫密费',
-              lever: 'espionageBudget',
-              value: fis.levers.espionageBudget,
-              hint: '增明暗双账核查与奏折密签洞察',
-            })
-          ),
+          budget && h('div', { className: 'tm05-month-plan' },
+            h('strong', null, '月支预算 ' + formatSilverWan(budget.totalBill + budget.repayment)),
+            h('button', { type: 'button', className: 'tm05-inner-seal-btn',
+              disabled: busy || Boolean(reliefPlan.blocked),
+              title: reliefPlan.effect,
+              onClick: () => setLevers(reliefPlan.levers),
+            }, reliefPlan.blocked ? '已减赋赈灾' : reliefPlan.label)),
+          h('div', { className: 'tm05-abacus-stack' },
+            renderAbacusRow('landTaxRate', '田赋'),
+            renderAbacusRow('frontierStipendRate', '军饷'),
+            renderAbacusRow('reliefBudget', '赈灾'),
+            renderAbacusRow('espionageBudget', '厂卫密费')),
 
           // Single Carved Vermilion Reform Launch Button
           h(

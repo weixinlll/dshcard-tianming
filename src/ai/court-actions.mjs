@@ -95,6 +95,15 @@ export function resolveMorningCourtAction(engine, state, payload) {
         courtReaction: { speaker: '户部尚书', line: '陛下不惜私帑以济天下，臣等唯有竭诚理财以报圣恩！' },
       },
     });
+  } else if (plan.levers) {
+    for (const [lever, value] of Object.entries(plan.levers)) {
+      ops.push({ type: 'ADJUST_FISCAL_LEVER', lever, value });
+    }
+    ops.push({
+      type: 'RECORD_DECREE_OUTCOME',
+      outcome: { headline: plan.label, decreeText: plan.label, outcomeTier: '度支已改',
+        effectsSummary: plan.effect, narrative: '户部已按新例改册。月末查阅收支，往后每月沿用，直到再次调拨。' },
+    });
   } else if (action === 'audit' || plan.garrisonId) {
     ops.push(action === 'audit' ? { type: 'TIGHTEN_AUDIT_SWEEP' } :
       { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: plan.garrisonId });

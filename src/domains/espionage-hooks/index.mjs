@@ -1,3 +1,4 @@
+import { investigationProgress } from '../../kernel/monthly-budget.mjs';
 import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp01 } from '../../kernel/invariants.mjs';
@@ -100,8 +101,7 @@ export const EspionageHooksModule = Object.freeze({
   phases: {
     espionage_and_plots({ state, balanceConfig }) {
       const espionage = structuredClone(state.espionage);
-      const budgetBoost = Math.max(0.4, state.fiscal.levers.espionageBudget / 50);
-      const gain = Math.round(balanceConfig.espionage.monthlyInvestigationBaseGain * budgetBoost);
+      const gain = investigationProgress(state.fiscal.levers.espionageBudget, balanceConfig.espionage.monthlyInvestigationBaseGain);
       const baselineAudit = clamp01(0.15 + (state.fiscal.levers.espionageBudget / 100) * 0.72);
       // Gradually decay temporary audit spikes toward budget baseline
       espionage.auditCoverage = clamp01(

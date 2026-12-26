@@ -1296,7 +1296,7 @@ export function createAtmosphereFx({ React } = {}) {
           },
         })
       ),
-      hint ? h('div', { className: 'tm-fx-abacus-hint' }, hint) : null
+      hint ? h('div', { className: 'tm-fx-abacus-hint' }, typeof hint === 'function' ? hint(draft) : hint) : null
     );
   }
 

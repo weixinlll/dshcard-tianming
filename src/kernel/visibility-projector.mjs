@@ -1,3 +1,4 @@
+import { budgetInputs } from './monthly-budget.mjs';
 import { reformPrices } from './reform-catalog.mjs';
 import { imperialBenefits } from './imperial-benefits.mjs';
 import { courtPlans } from './court-plans.mjs';
@@ -815,6 +816,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       granaryReported: Math.round(state.fiscal.granaryTrue * (1 + lieRatio * 0.5)),
       corruptionPerceived,
       levers: { ...state.fiscal.levers },
+      budgetInputs: budgetInputs(state, balanceConfig),
       reforms: structuredClone(state.fiscal.reforms),
       customReformNodes: structuredClone(state.fiscal.customReformNodes || []),
       reformLaunchCost: fiscalCfg.reformLaunchSilverCost,

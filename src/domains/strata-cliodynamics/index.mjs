@@ -1,3 +1,4 @@
+import { budgetInputs, farmMigration } from '../../kernel/monthly-budget.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
@@ -174,28 +175,11 @@ export const StrataCliodynamicsModule = Object.freeze({
     strata_cliodynamics({ state, turnEvents, balanceConfig }) {
       const strata = structuredClone(state.strata);
       const clioCfg = balanceConfig.cliodynamics;
-      const tax = state.fiscal.levers.landTaxRate;
-      const relief = state.fiscal.levers.reliefBudget;
-
-      // 1. Heavy taxation squeezes borderline yeomen into vagrants
-      if (tax > (clioCfg.highTaxThreshold || 65)) {
-        const converted = Math.min(
-          strata.groups.yeoman.population,
-          Math.round((tax - (clioCfg.highTaxThreshold || 65)) * 1.5)
-        );
-        strata.groups.yeoman.population -= converted;
-        strata.groups.vagrant.population += converted;
-        strata.groups.yeoman.satisfaction = clamp100(strata.groups.yeoman.satisfaction - 3);
-      } else if (tax <= (clioCfg.lowTaxRecoveryThreshold || 45) && relief >= 30) {
-        // Benevolent relief & low tax gradually reabsorbs vagrants into farming households
-        const reabsorbed = Math.min(
-          Math.max(0, strata.groups.vagrant.population - 60),
-          Math.round(relief * (clioCfg.reliefVagrantReabsorbFactor || 0.45))
-        );
-        strata.groups.vagrant.population -= reabsorbed;
-        strata.groups.yeoman.population += reabsorbed;
-        strata.groups.yeoman.satisfaction = clamp100(strata.groups.yeoman.satisfaction + 2);
-      }
+      const migration = farmMigration(state.fiscal.levers, budgetInputs(state, balanceConfig));
+      strata.groups.yeoman.population += migration;
+      strata.groups.vagrant.population -= migration;
+      const mood = migration < 0 ? -3 : migration > 0 ? 2 : 0;
+      strata.groups.yeoman.satisfaction = clamp100(strata.groups.yeoman.satisfaction + mood);
 
       // 2. React to cross-domain FactEvents (frontier mutinies & clan stipend cuts & maritime trade)
       for (const evt of turnEvents) {
@@ -217,6 +201,10 @@ export const StrataCliodynamicsModule = Object.freeze({
       strata.psi = computeCliodynamicsPsi({ ...state, strata }, clioCfg);
 
       const events = [];
+      if (migration) {
+        events.push({ type: 'FARM_HOUSEHOLDS_CHANGED', visibility: VISIBILITY_LEVELS.COURT,
+          payload: { migration, tax: state.fiscal.levers.landTaxRate, relief: state.fiscal.levers.reliefBudget } });
+      }
       if (strata.psi >= clioCfg.thresholds.widespreadRebellion) {
         events.push({
           type: 'DYNASTIC_STRESS_CRITICAL',

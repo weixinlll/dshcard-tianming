@@ -130,3 +130,24 @@ test('Kernel 5: Heavy taxation (>65) drives Yeoman -> Vagrant immiseration and u
   const totalClout = Object.values(state.strata.clout).reduce((a, b) => a + b, 0);
   assert.ok(Math.abs(totalClout - 1) < 0.005, 'Normalized strata clout must sum to ~1.0');
 });
+
+test('少拨军饷转为新欠，超额部分只能补旧欠，厂卫密费照档实扣', () => {
+  const engine = createTianmingEngine();
+  const start = engine.createScenarioGame({ mode: 'historical' });
+  function settle(pay, spies) {
+    const changed = engine.executeOperations(start, [
+      { type: 'ADJUST_FISCAL_LEVER', lever: 'frontierStipendRate', value: pay },
+      { type: 'ADJUST_FISCAL_LEVER', lever: 'espionageBudget', value: spies },
+    ], { atomic: true });
+    return engine.endMonthlyTurn(changed.state).state.fiscal;
+  }
+  const full = settle(60, 0);
+  const withheld = settle(0, 0);
+  const repaid = settle(90, 0);
+  const amount = Math.round(engine.project(start).fiscalView.budgetInputs.fullPay);
+  assert.equal(withheld.arrearsSilver - full.arrearsSilver, amount);
+  assert.equal(withheld.treasuryTrue - full.treasuryTrue, amount);
+  assert.equal(full.arrearsSilver - repaid.arrearsSilver, amount / 2);
+  assert.equal(full.treasuryTrue - repaid.treasuryTrue, amount / 2);
+  assert.equal(full.treasuryTrue - settle(60, 100).treasuryTrue, engine.balanceConfig.espionage.monthlyBudgetLimit);
+});

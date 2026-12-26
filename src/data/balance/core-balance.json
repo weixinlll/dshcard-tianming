@@ -66,6 +66,7 @@
       "strong": 0.9
     },
     "monthlyInvestigationBaseGain": 36,
+    "monthlyBudgetLimit": 20000,
     "blackmailLoyaltyFloor": 88
   },
   "military": {
