@@ -442,7 +442,7 @@ export async function advanceAfterCourtScene({
   };
 
   const statecraft = perceivedView?.emperorView?.talents?.statecraft ?? 52;
-  const partnerKey = activeScene.partner?.personaId || activeScene.partner?.id || activeScene.partner?.name || 'anon';
+  const partnerKey = activeScene.partner?.id || activeScene.partner?.name || 'anon';
   const prevBond = Number(activeScene.bond) || 0;
   const bondDelta = (turnResult.trustDelta || 0) >= 8 ? 6 : (turnResult.fearDelta || 0) >= 12 ? 3 : 2;
   const nextBond = clamp100(prevBond + bondDelta);

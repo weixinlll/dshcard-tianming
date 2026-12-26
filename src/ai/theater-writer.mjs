@@ -60,6 +60,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     const lengthSpec = resolveProseLength(effLength);
 
     const styleDirective = buildStylePromptSuffix({
+      useConversation,
       narrativeStyle: effStyle,
       proseLength: effLength,
       writerPreset: effPreset,
@@ -84,7 +85,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
       '【输出铁律】直接输出纯中文文学小说正文（包含环境光影、微表情动作、人物对白与心理氛围）。严禁输出 JSON、严禁使用 Markdown 代码块、严禁输出任何英文术语或系统元说明！',
     ].join('\n');
 
-    const recall = mode === 'open' ? buildCharacterRecall(perceivedView, partner?.id) : null;
+    const recall = buildCharacterRecall(perceivedView, partner?.id);
     const recentHistory = history.slice(-4).map(h => {
       const pLine = h.playerAction ? `天子【${h.playerAction.tone}】：「${h.playerAction.text}」` : '';
       const nLine = `${h.speaker || partnerName}：${String(h.npcSpeech || h.text || '').slice(-360)}`;
@@ -135,7 +136,9 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     const callArgs = buildPersonaCallArgs({
       gameId,
       seed: perceivedView?.meta?.seed ?? 20261225,
-      personId: partner?.personaId || partner?.id || venue?.id || 'npc',
+      hostStoryPrefix,
+      personId: perceivedView.courtView?.ministers?.[partner?.id]?.personaId ||
+        perceivedView.haremView?.consorts?.[partner?.id]?.personaId || partner?.id || venue?.id || 'npc',
       personName: partnerName,
       roleTitle,
       chapter: `${cal.eraName || '崇祯'}${cal.eraYear || 1}年 · ${venue?.title || '紫禁对戏'}`,

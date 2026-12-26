@@ -155,7 +155,7 @@ export async function generateMorningCourtAudience({
   const speakers = selectMorningCourtSpeakers(effectiveSpeech, perceivedView);
   if (council) {
     return conveneCouncil({
-      agent, acceptAgent, useConversation, config: aiConfig || {}, speakers,
+      agent, acceptAgent, useConversation, config: aiConfig || {}, speakers, hostStoryPrefix,
       question: effectiveSpeech, view: perceivedView, history,
     });
   }

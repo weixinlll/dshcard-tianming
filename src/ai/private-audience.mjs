@@ -124,6 +124,7 @@ export async function generateAudienceResponse({
           ? '注意：皇帝手中握有锦衣卫查实的你的贪墨黑档且留中未发，你对皇上既畏惧又极力表忠。'
           : '';
       const styleDirective = buildStylePromptSuffix({
+        useConversation,
         narrativeStyle: cfg.narrativeStyle || (isConsort ? 'palace_romance' : 'chronicle'),
         proseLength: cfg.proseLength || 'concise',
         writerPreset: cfg.writerPreset || '',
@@ -141,6 +142,7 @@ export async function generateAudienceResponse({
       const callArgs = buildPersonaCallArgs({
         gameId,
         seed: perceivedView.meta.seed,
+        hostStoryPrefix,
         personId: subject.personaId || subject.id,
         personName: subject.name,
         roleTitle,

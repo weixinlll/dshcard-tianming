@@ -191,6 +191,7 @@ function extractTextResponse(raw) {
 export function createGameModeController({
   engine = createTianmingEngine(),
   useConversation = false,
+  adviserMembers = new Set(),
   getHostStoryPrefix = null,
   resolveHostPresetText = null,
   resolveForegroundModel = null,
@@ -326,6 +327,12 @@ export function createGameModeController({
                 if (signal?.aborted || err?.name === 'AbortError') throw err;
                 lastAiError = err?.message || String(err);
               }
+            }
+
+            // A member reuses a worker with a fresh context. Explicit model choices take precedence.
+            if (!explicitSel && !callArgs.conversation && adviserMembers.has(callArgs.member) && typeof agent === 'function') {
+              const raw = await agent({ id: safeId, member: callArgs.member, system, prompt });
+              return extractTextResponse(raw);
             }
 
             // Tier 2: Explicit Model (`modelText` or host `runTask`)

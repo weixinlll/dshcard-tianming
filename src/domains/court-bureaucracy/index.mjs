@@ -319,6 +319,7 @@ export const CourtBureaucracyModule = Object.freeze({
         }
         court.offices[op.officeId] = op.ministerId;
         targetMinister.officeId = op.officeId;
+        targetMinister.disgraced = false;
         targetMinister.loyalty = clamp100(targetMinister.loyalty + 5);
         const title = OFFICE_TITLE_MAP[op.officeId] || op.officeId;
 
@@ -361,6 +362,7 @@ export const CourtBureaucracyModule = Object.freeze({
         const factionPower = court.factions[minister.factionId]?.power ?? 30;
         const backlash = Math.round(factionPower * (minister.prestige / 100) * (1 - suppression));
 
+        if (op.severity !== 'reprimanded') minister.disgraced = true;
         if (op.severity !== 'reprimanded' && minister.officeId) {
           if (court.offices[minister.officeId] === minister.id) {
             court.offices[minister.officeId] = null;

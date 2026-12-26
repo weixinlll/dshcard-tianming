@@ -117,7 +117,7 @@ export function buildAiWorldContext(
         consortTitle: consort?.title || '',
         favor: consort?.favor ?? 50,
         clanKinNames: kinMinisters.map(k => k.name),
-        clanKinDisgraced: kinMinisters.some(k => !k.officeId),
+        clanKinDisgraced: kinMinisters.some(k => k.disgraced),
       }),
       emperor: emperorSummary,
       npcMemory: npcMemories[consortId] || null,

@@ -137,6 +137,13 @@ export function apply(ctx) {
   }
 
   const useConversation = tavern.capabilities?.gameModeAgentConversation === 1;
+  const adviserMembers = new Set();
+  if (typeof tavern.member === 'function') {
+    for (const [name, title] of [['tm-recorder', '起居郎 · 场记'], ['tm-deliberation', '内议 · 人物取舍']]) {
+      keep(tavern.member({ name, title }));
+      adviserMembers.add(name);
+    }
+  }
   const presetCache = new Map();
 
   // Official DSH Tavern v8 API: `tavern.getStorySettingPrefix({ gameId })` is ASYNC and requires non-empty `gameId`!
@@ -233,6 +240,7 @@ export function apply(ctx) {
 
   const controller = createGameModeController({
     useConversation,
+    adviserMembers,
     getHostStoryPrefix: resolveHostStoryPrefix,
     resolveHostPresetText,
     resolveForegroundModel,

@@ -754,3 +754,32 @@ test('自定义遴选接入固定人物代理，并生成可追踪的首任请�
   const personaCalls = calls.filter(call => call.conversation);
   assert.equal(personaCalls.at(-1).id, 'persona.m_exam_001');
 });
+
+test('人物决策由独立成员准备，只有本人的常驻答话被采纳', async () => {
+  const { gameModeSpec: mode } = createGameModeController({
+    useConversation: true, adviserMembers: new Set(['tm-deliberation']),
+  });
+  const { state } = await mode.create({ input: { mode: 'historical' } });
+  state.emperor.aiConfig.writingMode = 'actor';
+  const accepted = [];
+  const reply = { text: '臣妾愿亲笔回家，劝舍弟去考个功名。' };
+  const calls = [];
+  await mode.advance({
+    gameId: 'actor', state,
+    input: { kind: 'AUDIENCE_SPEAK', payload: { subjectId: 'c_empress_zhou', subjectKind: 'consort', text: '家书如何回？' } },
+    agent: async args => {
+      calls.push(args);
+      return args.member ? { text: JSON.stringify({ move: '拒绝', quote: '家书', aim: '不代弟弟求官' }) } : reply;
+    },
+    acceptAgent: response => accepted.push(response),
+  });
+  assert.equal(calls[0].member, 'tm-deliberation');
+  assert.equal(calls[0].conversation, undefined);
+  assert.equal(calls[1].id, 'persona.c_empress_zhou');
+  assert.ok(calls[1].conversation);
+  assert.equal(calls[1].member, undefined);
+  assert.match(calls[1].prompt, /不代弟弟求官/);
+  assert.doesNotMatch(calls[1].prompt, /惩处革职/);
+  assert.equal(accepted.length, 1);
+  assert.equal(accepted[0], reply);
+});

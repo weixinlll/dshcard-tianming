@@ -44,6 +44,7 @@ export async function writeScene(agent, request, { scene, config, strategy, time
       prompt: JSON.stringify({ 场景要求: DIRECTION[scene], 本场资料: request.prompt }),
       aiConfig: config,
     });
+    adviser.member = actor ? 'tm-deliberation' : 'tm-recorder';
     try {
       const response = await invokeAgentWithTimeout(agent, adviser, Math.min(20000, timeout / 2));
       if (actor) {

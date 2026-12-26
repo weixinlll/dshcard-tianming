@@ -44,14 +44,14 @@ export function buildScopedStateDigest(
     const kinMinisters = Object.values(perceivedView.courtView.ministers || {}).filter(
       m => consort?.clanId && m.clanId === consort.clanId
     );
-    const kinDisgraced = kinMinisters.some(m => !m.officeId);
+    const kinDisgraced = kinMinisters.some(m => m.disgraced);
     return Object.freeze({
       ...baseDigest,
       viewerConsortId: consortId,
       consortName: consort?.name || '',
       consortTitle: consort?.title || '',
       favor: consort?.favor ?? 50,
-      clanKinNames: kinMinisters.map(k => k.name),
+      clanKinNames: kinMinisters.filter(k => !kinDisgraced || k.disgraced).map(k => k.name),
       clanKinDisgraced: kinDisgraced,
     });
   }

@@ -107,16 +107,17 @@ export function buildStylePromptSuffix({
   writerPreset = '',
   customAuthorNote = '',
   hostStoryPrefix = '',
+  useConversation = false,
 } = {}) {
   const styleSpec = resolveNarrativeStyle(narrativeStyle);
   const lengthSpec = resolveProseLength(proseLength);
   const parts = [];
   const hostPrefix = String(hostStoryPrefix || '').trim().slice(0, 3800);
-  if (hostPrefix) {
+  if (hostPrefix && !useConversation) {
     parts.push(`【DSH酒馆本局原生设定（自动继承）】\n${hostPrefix}`);
   }
   const preset = String(writerPreset || '').trim().slice(0, 3200);
-  if (preset) {
+  if (preset && !useConversation) {
     parts.push(`【玩家导入酒馆写作预设 / 文风指令（最高优先级）】\n${preset}`);
   }
   parts.push(`【文风指导 · ${styleSpec.label}】${styleSpec.promptDirective}`);
@@ -204,6 +205,7 @@ export function buildPersonaCallArgs({
   chapter = '',
   system = '',
   prompt = '',
+  hostStoryPrefix = '',
   useConversation = false,
   aiConfig = null,
 } = {}) {
@@ -221,13 +223,29 @@ export function buildPersonaCallArgs({
     prompt,
   };
   if (useConversation) {
-    const safeTitle = `${roleTitle || '宫中人物'}·${personName || '近臣'}`.trim().slice(0, 120) || '紫禁人物';
+    const publicSession = safePersonId.startsWith('public.');
+    const safeTitle = ((publicSession ? '廷对 · ' : '御前 · ') + personName).slice(0, 120);
+    // Keep the conversation prefix independent of promotions, scene and current relationships.
+    const preset = String(aiConfig?.writerPreset || '').trim().slice(0, 3200);
+    const setting = String(hostStoryPrefix || '').trim().slice(0, 3800);
+    args.system = [
+      '你始终扮演《天命·山河》中的' + personName + '。只写本人能知、能说、能做的事。以本轮存档、实际朱批和采纳的答话为准。',
+      publicSession ? '这是公开廷议。只据公开奏报和殿上发言。' : '你有自己的牵挂和难言之处。可以向天子提条件，或指出他记错的地方。',
+      setting, preset,
+    ].filter(Boolean).join('\n');
+    const sceneRules = system.trim();
+    const fields = tryExtractLegacyJson(prompt);
+    args.prompt = fields
+      ? JSON.stringify({ 当前身份: roleTitle, 本场要求: sceneRules, ...fields })
+      : '【当前身份】' + roleTitle + '\n' + sceneRules + '\n' + prompt;
     const safeChapter = String(chapter || '紫禁春秋').trim().slice(0, 120) || '紫禁春秋';
     const conv = {
       title: safeTitle,
       chapter: safeChapter,
       opening: `此处只接续${personName}亲历或确知的事。场景已换至${safeChapter}。前情与现在冲突时，以本轮给出的事实、已选稿和实际回执为准。`,
-      compactionPrompt: `保留${roleTitle || '宫中人物'}${personName || '近臣'}与天子之间所有关键对话、亲密与恩怨转折、暗中承诺、知晓的前朝秘闻与当前心理态度，略去重复景物。`,
+      compactionPrompt: publicSession
+        ? '只记本人当廷所主张的办法、同僚异议、尚待核实的数字和已颁旨意。'
+        : '为' + personName + '保留亲历、身份变化、对天子的称呼、原话和未偿承诺。区分提议、准行、暂缓和已办，舍去旧稿及重复景物。',
     };
     if (selection) conv.selection = selection;
     args.conversation = conv;

@@ -43,11 +43,12 @@ export async function interviewCandidate({ engine, workingState, payload, agent,
   let source = 'offline';
   if (agent) {
     const args = buildPersonaCallArgs({
+      hostStoryPrefix: safeHostPrefix,
       personId: nominee.trialId, personName: nominee.name, roleTitle: exam ? '贡士' : '候选女官',
       chapter: exam ? '殿试' : '宫中面选', useConversation, aiConfig: workingState.emperor.aiConfig,
       system: '你是尚未获选的' + nominee.name + '。用第一人称作答，不替天子补写追问，先回应问题，再给一个能让天子追问的细节。只写中文答话，约一百字，不代天子定夺。',
       prompt: JSON.stringify({
-        设定: safeHostPrefix, 所长: nominee.specialty || nominee.personality,
+        设定: useConversation ? undefined : safeHostPrefix, 所长: nominee.specialty || nominee.personality,
         出身或策论: nominee.clanName || nominee.examEssay, 户部奏报: fiscal || undefined,
         前文: nominee.lines.slice(-4).map(line => [line.speaker, line.text]),
         天子问: text,

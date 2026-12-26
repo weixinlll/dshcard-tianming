@@ -62,6 +62,7 @@ export async function composeHaremChamberScene(
   const cal = perceivedView?.calendar || {};
   const styleSpec = resolveNarrativeStyle(effStyle);
   const styleDirective = buildStylePromptSuffix({
+    useConversation,
     narrativeStyle: effStyle,
     proseLength: effLength,
     writerPreset: effPreset,
@@ -97,6 +98,7 @@ export async function composeHaremChamberScene(
       const callArgs = buildPersonaCallArgs({
         gameId,
         seed: perceivedView?.meta?.seed ?? 20261225,
+        hostStoryPrefix,
         personId: consort?.personaId || consort?.id || 'consort',
         personName: consortName,
         roleTitle: consortTitle,
