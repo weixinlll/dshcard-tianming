@@ -150,6 +150,7 @@ export async function summonPerson({ engine, workingState, kind, payload, gameId
   const people = subjectKind === 'consort' ? perceived.haremView.consorts : perceived.courtView.ministers;
   const subject = payload.subjectId ? people[payload.subjectId] : Object.values(people)[0];
   if (!subject?.id) throw new Error('传召之人已不在此处，请另择一人');
+  if (subjectKind === 'consort' && subject.confined) throw new Error('尚在禁足，请到后宫玉牒解除禁足');
   if (text.length > 1600) throw new Error('召对问话请控制在 1600 字内');
   const alternative = requestAlternative(workingState, subject.id, text, payload.petition);
   const reply = await generateAudienceResponse({

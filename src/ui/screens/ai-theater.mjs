@@ -1,4 +1,4 @@
-import { createPlayerIntent } from '../contracts.mjs';
+import { createPlayerIntent, V4_SCREENS } from '../contracts.mjs';
 import {
   EMPEROR_LIFE_DEFAULT_VENUES,
   emperorLifeNormalizeAsset,
@@ -233,7 +233,9 @@ export function createAiDramaTheaterScreen({
       fireSfx('scroll', props);
       fireSeal('起驾回宫', props);
       const ok = await emitIntent(createPlayerIntent('CONCLUDE_SCENE', { sceneId: scene.id }), props);
-      if (ok !== false) goToScreen(destScreen || getAfterCourtScreenId(), props);
+      if (ok === false) return;
+      if (scene.chamberAction) goToScreen(V4_SCREENS.HAREM_JADE, props, { subjectId: partnerId });
+      else goToScreen(destScreen || getAfterCourtScreenId(), props);
     }
 
     const renderHistory =
@@ -365,7 +367,7 @@ export function createAiDramaTheaterScreen({
                     disabled: busy,
                     onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
                   },
-                  '起驾回宫'
+                  scene.chamberAction ? '回后宫玉牒' : '起驾回宫'
                 )
               )
             ),
@@ -608,7 +610,7 @@ export function createAiDramaTheaterScreen({
                       disabled: busy,
                       onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
                     },
-                    '起驾回宫'
+                    scene.chamberAction ? '回后宫玉牒' : '起驾回宫'
                   )
                 )
               : h(

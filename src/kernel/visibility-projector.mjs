@@ -1,3 +1,4 @@
+import { palaceNightView } from './palace-nights.mjs';
 import { eraTemplate, reignAtlas, reignRegions } from '../data/scenarios/reign-language.mjs';
 import { resumeReign } from './state-factory.mjs';
 import { campaignView } from './historical-campaigns.mjs';
@@ -498,7 +499,7 @@ function projectDiplomacyView(state) {
   };
 }
 
-function projectHaremView(state) {
+function projectHaremView(state, compact) {
   const rawHarem = state.harem || {};
   const rawConsorts = rawHarem.consorts && typeof rawHarem.consorts === 'object' ? rawHarem.consorts : {};
   const consorts = {};
@@ -536,6 +537,7 @@ function projectHaremView(state) {
       confined: Boolean(c.inColdPalace ?? c.confined),
       inColdPalace: Boolean(c.inColdPalace ?? c.confined),
       bedchamberMemories: memories,
+      evening: palaceNightView(state, c, compact),
     };
   }
   const recentChamberEvents = Array.isArray(rawHarem.recentChamberEvents)
@@ -890,7 +892,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       return mil;
     })(),
     diplomacyView: projectDiplomacyView(state),
-    haremView: projectHaremView(state),
+    haremView: projectHaremView(state, latestOnly),
     chronicleView: {
       ...(!latestOnly && { journal: structuredClone(state.chronicle.journal || []) }),
       entries,

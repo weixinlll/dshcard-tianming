@@ -54,7 +54,9 @@ export async function composeHaremChamberScene(
   const effNote = customAuthorNote ?? cfg.customAuthorNote ?? '';
   const lengthSpec = resolveProseLength(effLength);
 
-  const actionLabel = CHAMBER_ACTION_LABELS[action] || '夜召侍奉';
+  const evening = outcomeMeta.evening;
+  const actionLabel = outcomeMeta.actionLabel || CHAMBER_ACTION_LABELS[action] || '夜召侍奉';
+  const details = perceivedView.haremView?.consorts?.[consort?.id]?.evening;
   const consortName = consort?.name || '六宫佳人';
   const consortTitle = consort?.title || '宫妃';
   const archetype = consort?.personaArchetype || '';
@@ -85,6 +87,10 @@ export async function composeHaremChamberScene(
 
       const promptParts = [
         `【今夜仪节】天子于深宫召见${consortTitle}·${consortName}，举行【${actionLabel}】。`,
+        evening && '【已发生】' + JSON.stringify({ 事情: evening.story, 当面所问: evening.topic, 实际选择: evening.label,
+          眼前结果: evening.line, 上回相约: evening.prior, 相处: details?.relation, 合她心意: evening.favorite,
+          孩子: evening.child, 本人性情: consort.personality, 家事进展: evening.story ? details?.matter?.message : undefined }),
+        '她可以有自己的打算。用一件具体的小事和一句带试探的回话推进关系。涉及用度，说明谁会吃亏。尊重实际选择，未到期的消息留待下周。若只想聊天或游玩，就陪他做这件事。',
         `【当前情势】恩宠 ${consort?.favor ?? 70}/100 · 情愫 ${consort?.intimacy ?? 55}/100 · 醋意 ${consort?.jealousy ?? 20}/100${consort?.pregnancyMonths ? ` · 身怀龙裔第${consort.pregnancyMonths}月` : ''}`,
         playerNote ? `【天子亲口言语/意图】「${String(playerNote).trim().slice(0, 240)}」` : '',
         ctx.npcMemory?.assignment ? '【初任差事与朱批】' + JSON.stringify(ctx.npcMemory.assignment) : '',
@@ -171,7 +177,7 @@ export async function composeHaremChamberScene(
             headline: `${actionLabel} · ${consortName}`,
             narrative: pureProse,
             stageDirection: meta.stageDirection,
-            whisperLine: meta.innerThought || '陛下万望保重龙体，妾身愿常伴君侧。',
+            whisperLine: '',
             innerThought: meta.innerThought,
             partnerMood: meta.partnerMood,
             memoryQuote: meta.memoryQuote,
@@ -193,10 +199,28 @@ export async function composeHaremChamberScene(
     }
   }
 
+  if (evening?.line) {
+    const closeness = details?.relation || '相伴';
+    const prose = [
+      evening.topic && consortName + '把私笺递到你手里。「' + evening.topic + '」',
+      evening.line,
+    ].filter(Boolean).join('\n\n');
+    const topics = evening.story ? ['你是从哪里看出蹊跷的？', '这件事，你最担心谁？']
+      : ['若一切都由你作主，今晚想做什么？', '你还记得我们上回说了什么吗？'];
+    return {
+      headline: (evening.story || actionLabel) + ' · ' + consortName,
+      narrative: prose, stageDirection: consortName + ' · ' + actionLabel,
+      whisperLine: '', innerThought: evening.clue || details?.invitation, partnerMood: closeness,
+      memoryQuote: evening.label + ' · ' + String(evening.note || evening.line).slice(0, 52),
+      choices: topics.map((label, i) => ({ id: 'evening_' + i, label, tone: '温言抚慰', stanceTag: '问她', previewHint: '听她亲口说' })),
+      styleLabel: actionLabel, aiFallbackReason, source: 'offline_romance',
+    };
+  }
+
   const dancerFlair = archetype === 'exotic_dancer'
     ? '腕间金铃随呼吸发出极轻的清响，西域郁金香混着龙涎幽雾氤氲满室。'
     : '发间步摇随烛影轻轻摇曳，沉水香雾漫过青玉屏风与描金窗棂。';
-  const noteEcho = playerNote ? `听闻圣上亲口低语「${String(playerNote).trim().slice(0, 28)}」，她眸光倏然一颤。` : '';
+  const noteEcho = playerNote ? '听完你的话，她抬眸看了你一眼。' : '';
 
   const offlineMap = {
     bathe: {

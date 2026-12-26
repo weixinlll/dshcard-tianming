@@ -583,6 +583,22 @@ export function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perce
   const venueId = activeScene.venueId;
   const partner = activeScene.partner;
   const isConsort = partner?.kind === 'consort' || venueId === 'harem_night';
+  const night = activeScene.evening;
+  if (isConsort && night?.line) {
+    const c = perceivedView.haremView?.consorts?.[partner.id];
+    let reply = c?.evening?.invitation || night.line;
+    if (/记得|上次|上回|那晚/.test(playerText)) reply = night.prior || night.note || night.line;
+    else if (night.story && /蹊跷|怎么|从哪|线索/.test(playerText)) reply = night.clue;
+    else if (night.story && /担心|怕|谁/.test(playerText)) reply = '我担心的是那个最先开口的人。若要追查，能不能先把递消息的人护住？';
+    else if (night.story) reply = c?.evening?.matter?.message || night.line;
+    else if (night.note) reply = '你方才说「' + night.note + '」。我也有个主意，' + reply;
+    return {
+      npcSpeech: reply, stageDirection: partner.name + '侧过身，把声音放轻了。',
+      partnerMood: c?.evening?.relation || '相伴', innerThought: night.clue || reply,
+      trustDelta: 2, fearDelta: -1, tensionDelta: -1, choices: [], concluded: nextTurn >= maxTurns,
+      safeOps: [], worldEffectsSummary: [], source: 'offline_director',
+    };
+  }
   if (inDisguise(venueId, partner)) {
     return {
       ...streetEncounter(partner, playerText, nextTurn, partner.knowsIdentity),

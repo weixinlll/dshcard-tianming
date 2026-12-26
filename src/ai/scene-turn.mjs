@@ -154,7 +154,9 @@ export async function advanceAfterCourtScene({
     const isConsort = activeScene.partner?.kind === 'consort' || activeScene.venueId === 'harem_night';
     const partnerName = activeScene.partner?.name || '对方';
     const street = inDisguise(activeScene.venueId, activeScene.partner);
-    const offlineCont = street
+    const offlineCont = activeScene.evening?.story
+      ? partnerName + '将纸笺翻到背面，指给你看。「' + activeScene.evening.clue + '」'
+      : street
       ? streetEncounter(activeScene.partner, '', 4, activeScene.partner.knowsIdentity).npcSpeech
       : isConsort
       ? `红烛悄然滴下一串烛泪，暖香在罗帐间愈发缱绻。${partnerName}微微抬眸望向天子，指尖轻轻摩挲着帝王温热的掌心，低声呢喃道：「外头雪深风紧，陛下今夜便多留片刻……莫急着去想六部那些烦心事，可好？」`

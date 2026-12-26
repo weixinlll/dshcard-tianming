@@ -399,9 +399,15 @@ export function buildCharacterRecall(view, personId) {
     (turn.speeches || []).filter(s => s.speakerId === personId)
       .map(s => ({ question: turn.emperorSpeech, reply: s.text.slice(-320), ruling: turn.effectsSummary }))
   ).slice(-2);
-  if (!memory && !dialogue.length && !court.length) return null;
+  const consort = view.haremView?.consorts?.[personId];
+  if (!memory && !dialogue.length && !court.length && !consort) return null;
+  const evening = consort?.evening;
   return {
     court,
+    ...(evening && { 宫中旧事: {
+      上回: consort.bedchamberMemories.at(-1)?.note, 近况: evening.relation, 回笺: evening.letter,
+      牵挂: evening.matter?.title, 进展: evening.matter?.message, 陛下原话: evening.matter?.promise,
+    } }),
     assignment: memory?.assignment,
     impression: memory?.impression,
     lastTopic: memory?.lastTopic,

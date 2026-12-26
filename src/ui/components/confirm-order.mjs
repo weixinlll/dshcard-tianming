@@ -25,10 +25,14 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   if (kind === 'SKIP_COURT_INDULGE') return ['本周罢朝', '本周放弃朝会，连续罢朝会引起朝臣非议。', '确认罢朝'];
   if (kind === 'HAREM_CHAMBER_INTIMATE') {
     const consort = data.haremView.consorts[payload.consortId];
+    if (payload.action === 'gift') return [consort.name + ' · 赏赐珠翠', '内帑支出 2000 两，各宫醋意上升。', '确认赏赐'];
+    if (emperor.courtOpen && !['pardon', 'promote', 'cold_palace'].includes(payload.action)) {
+      return ['移驾内廷', '此行耗 1 点精力，本周朝会随即结束。', '确认移驾'];
+    }
     if (payload.action === 'cold_palace') return [consort.name + ' · 禁足冷宫',
       '撤牌禁足。恩宠 −22、亲密 −16、健康 −6，嫉妒 +18。', '确认禁足'];
     if (payload.action === 'promote') return [consort.name + ' · 晋封',
-      '晋升一阶，恩宠 +14、亲密 +6。其余妃嫔嫉妒上升。' + (consort.confined ? '将同时解除禁足。' : ''), '确认晋封'];
+      '晋升一阶，恩宠 +14、亲密 +6。其余妃嫔嫉妒上升。', '确认晋封'];
   }
   if (kind === 'DELEGATE_COURT_GOVERNANCE' && payload.mode !== 'personal') {
     const official = payload.mode === 'eunuch' ? '司礼监' : '内阁首辅';

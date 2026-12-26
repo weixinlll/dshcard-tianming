@@ -75,6 +75,9 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
         }),
       };
     }
+    if (callArgs.id === 'persona.c_empress_zhou' && calls.filter(call => call.id === callArgs.id).length > 2) {
+      return { text: '窗下的炭火轻轻一响。周皇后搁下茶盏，指着匣子里的两张票据，把旧日的一件小事细细讲给天子听。' };
+    }
     // Writer Track returns PURE UNSHACKLED NON-JSON PROSE (no JSON wrapper!)
     return {
       text:
@@ -140,6 +143,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   assert.equal(active.partner.id, 'c_empress_zhou');
   assert.equal(active.versions.length, 1);
   assert.equal(active.partnerMood, '情动微醺');
+  assert.doesNotMatch(active.npcSpeech, /妾身只盼长夜未央/);
 
   // 3c. In-Card Tavern Controls: Continue (续写), Regenerate (重写 + Swipe), Switch Version, Edit Text!
   const contRes = await dispatchPlayerIntent({
@@ -187,6 +191,10 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   });
   state = editRes.state;
   assert.equal(state.emperor.activeScene.npcSpeech, '天子含笑执起皇后素手，红烛映照两心相契。');
+
+  assert.equal(engine.project(state).emperorView.courtOpen, false);
+  state = (await dispatchPlayerIntent({ engine, state, intent: { kind: INTENT_KINDS.CONCLUDE_SCENE } })).state;
+  state = (await dispatchPlayerIntent({ engine, state, intent: { kind: INTENT_KINDS.SLEEP_END_DAY } })).state;
 
   // 3d. Court Debate routes to Logic Track (`gemini-2.5-flash`)
   const debRes = await dispatchPlayerIntent({

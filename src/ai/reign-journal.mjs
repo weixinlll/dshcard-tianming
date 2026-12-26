@@ -32,13 +32,17 @@ export function publicChanges(before, after, monthly) {
       delta(label + '家底', from?.wealth, to?.wealth);
     }
     delta('宗室岁禄', before.harem.annualClanStipendLoad, after.harem.annualClanStipendLoad, ' 两');
-    delta('皇嗣器识', before.harem.heirs?.[0]?.talent, after.harem.heirs?.[0]?.talent);
+    for (const child of after.harem.heirs || []) {
+      delta(child.name + '器识', before.harem.heirs?.find(old => old.id === child.id)?.talent, child.talent);
+    }
     delta('在外缇骑', before.espionage.agentsActive, after.espionage.agentsActive);
     for (const [id, consort] of Object.entries(after.harem.consorts)) {
       const old = before.harem.consorts[id];
       if (!old) continue;
       delta(consort.name + '恩宠', old.favor, consort.favor);
       delta(consort.name + '健康', old.health, consort.health);
+      delta(consort.name + '情愫', old.intimacy, consort.intimacy);
+      delta(consort.name + '醋意', old.jealousy, consort.jealousy);
     }
     for (const [id, town] of Object.entries(after.military.garrisons)) {
       const old = before.military.garrisons[id];
@@ -88,7 +92,7 @@ export function recordReignAction(before, result, kind, payload) {
   if (scene && kind === 'SCENE_INTERACT' && scene.turnCount === before.emperor.activeScene?.turnCount) return result;
   const decree = kind === 'SEAL_CAMPAIGN_ORDER' && after.campaign.decisions.at(-1);
   const exchange = kind === 'CONSULT_CAMPAIGN' && after.campaign.exchanges.at(-1);
-  const question = exchange?.question || decree?.rescript || scene?.lastPlayerInput || payload.customTopic || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
+  const question = kind === 'HAREM_CHAMBER_INTIMATE' ? payload.playerNote || payload.note : exchange?.question || decree?.rescript || scene?.lastPlayerInput || payload.customTopic || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
     payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
   const replies = exchange ? [{ speaker: exchange.name, text: exchange.reply }] : scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
@@ -151,7 +155,10 @@ export function recordReignAction(before, result, kind, payload) {
     text = receipt?.summary || text;
     title = labels[op?.type] || String(text || '内阁奉旨').split(/[（，·。]/)[0].trim().slice(0, 22);
   }
-  if (kind === 'HAREM_CHAMBER_INTIMATE' && outcome?.headline) title = outcome.headline;
+  if (kind === 'HAREM_CHAMBER_INTIMATE' && outcome?.headline) {
+    title = outcome.headline;
+    text = result.chamberScene?.stageDirection || outcome.headline;
+  }
   if (approval) title = '准行 · ' + (approval.outcomeSummary || '').replace(/^已准行 · /, '');
   const seq = (history.journalSeq || 0) + 1;
   const entry = {

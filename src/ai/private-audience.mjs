@@ -97,7 +97,7 @@ export async function generateAudienceResponse({
 } = {}) {
   const isConsort = subjectKind === 'consort';
   const subject = isConsort
-    ? perceivedView.haremView.consorts?.[subjectId] || Object.values(perceivedView.haremView.consorts || {})[0]
+    ? perceivedView.haremView.consorts?.[subjectId]
     : perceivedView.courtView.ministers?.[subjectId] || Object.values(perceivedView.courtView.ministers || {})[0];
 
   if (!subject) {
@@ -231,7 +231,7 @@ export async function generateAudienceResponse({
     return { speaker: subject.name, reply: petitionAnswer(petition), emotion: '陈情', suggestion };
   }
   const previous = perceivedView.chapter?.decisions.at(-1);
-  if (previous && /上回|上次|此前|记得|前旨|前次|上道|上道旨意|从前/.test(playerText)) {
+  if (!isConsort && previous && /上回|上次|此前|记得|前旨|前次|上道|上道旨意|从前/.test(playerText)) {
     const quote = previous.rescript ? '，朱批写着「' + previous.rescript + '」' : '';
     return { speaker: subject.name, reply: '前旨是「' + previous.label + '」' + quote + '。' + previous.result,
       emotion: '郑重', suggestion: null };
@@ -248,9 +248,15 @@ export async function generateAudienceResponse({
       reply = `妾身叩见陛下……外家${digest.clanKinNames.join('、')}不肖，上负圣恩获罪前朝，妾身日夜惶悚泣涕，不敢乞陛下枉祖宗之法，唯愿陛下念结发微情，稍宽其残年，妾身在佛前日夜为圣躬祈福。`;
       emotion = '惶恐';
     } else {
-      reply = `妾身叩见陛下。今岁六宫脂粉用度已遵旨俭省三成，听闻前朝军国浩繁，陛下宵衣旰食，万望保重龙体。${
-        subject.favor >= 75 ? '东宫皇嗣近日习字大进，妾身已备参汤候驾。' : '宫闱静谧，惟仰圣裁。'
-      }`;
+      const { matter, letter, invitation } = subject.evening || {};
+      const memory = subject.bedchamberMemories?.at(-1)?.note;
+      if (matter && /回信|查得|心事|家事|办得|进展|打算/.test(playerText)) {
+        reply = matter.message + (matter.promise ? '你当时说「' + matter.promise + '」，我记着。' : '');
+      } else if (memory && /记得|上回|上次|那晚|约定/.test(playerText)) {
+        reply = '那晚的事我记得。' + memory + '。' + (letter || '');
+      } else {
+        reply = letter || invitation || '今夜我只想同陛下说说家常。';
+      }
       emotion = subject.favor >= 75 ? '欣慰' : '平静';
     }
   } else if (digest.isUnderSecretBlackmail) {

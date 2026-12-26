@@ -277,6 +277,7 @@ export function buildHaremTheaterSceneFromChamber({
   consort,
   action = 'bedchamber',
   chamberScene,
+  evening,
   perceivedView,
   playerNote = '',
   effectsSummary = '',
@@ -332,7 +333,7 @@ export function buildHaremTheaterSceneFromChamber({
           },
         ];
 
-  const effectsArr = effectsSummary ? [String(effectsSummary).slice(0, 64)] : ['红帐春暖 · 圣眷升温'];
+  const effectsArr = effectsSummary ? effectsSummary.split(' · ') : [];
   const trust = clamp100(Number(consort?.favor ?? 70));
   const fear = clamp100(Number(consort?.jealousy ?? 24));
   const tension = clamp100(Math.max(45, Number(consort?.intimacy ?? 60)));
@@ -351,7 +352,8 @@ export function buildHaremTheaterSceneFromChamber({
   return {
     id: `scene_harem_t${turn}_${consortId}_${action}`,
     venueId: 'harem_night',
-    venueTitle: '坤宁红帐 · 椒房长剧',
+    venueTitle: evening?.story || evening?.label || '椒房夜话',
+    evening,
     chamberAction: action,
     title: chamberScene?.headline || `红帐夜话 · ${consortName}`,
     backdropKey: 'bg_08_kunning_snow.jpg',
@@ -381,14 +383,14 @@ export function buildHaremTheaterSceneFromChamber({
     cumulativeEffects: [...effectsArr],
     recalledMemoryQuote: chamberScene?.memoryQuote || null,
     memoryImpression: '红烛恩浓，情愫渐深',
-    memoryUpdatedNote: `已与「${consortName}」接续专属角色子代理记忆`,
+    memoryUpdatedNote: consortName + '记下了今晚的话',
     plantedForeshadow: chamberScene?.foreshadow || null,
     aiBadges: ['后宫红帐长文', chamberScene?.source === 'llm' ? '专属角色子代理' : '本地演义'],
     aiAdvisorHints: buildAiImperialCounsel(perceivedView),
     history: [
       {
         turn: 1,
-        playerAction: playerNote ? { text: String(playerNote).slice(0, 120), tone: '温言抚慰', stanceTag: '红帐宣召' } : null,
+        playerAction: playerNote ? { text: String(playerNote).slice(0, 120), tone: '温言抚慰', stanceTag: evening?.label || '宣召' } : null,
         speaker: consortName,
         stageDirection: stageDir,
         text: fullSpeech,

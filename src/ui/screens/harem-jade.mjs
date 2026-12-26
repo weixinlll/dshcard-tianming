@@ -1,3 +1,4 @@
+import { createPalaceInvitation } from '../components/palace-invitation.mjs';
 import { V4_SCREENS, createPlayerIntent, formatSilverWan } from '../contracts.mjs';
 import { HAREM_V4_RANK_TABS } from './palace-war-chronicle-data.mjs';
 
@@ -16,6 +17,7 @@ export function createHaremJadeScreen({
   sound,
   goBackMap,
  }) {
+  const PalaceInvitation = createPalaceInvitation({ React, assetUrl, resolveSprite });
   return function HaremJadeScreen(props) {
     const { data, busy, onIntent, onNavigate } = props;
     const harem = data?.haremView || {
@@ -29,6 +31,7 @@ export function createHaremJadeScreen({
     const ministers = Object.values(data?.courtView?.ministers || {});
 
     const [selectedConsortId, setSelectedConsortId] = React.useState(props.navContext?.subjectId || consorts[0]?.id || '');
+    const [invitation, setInvitation] = React.useState(props.navContext?.invitation || null);
     const [detailsOpen, setDetailsOpen] = React.useState(false);
     const selected = consorts.find(c => c.id === selectedConsortId) || consorts[0] || null;
     const pageSize = 4;
@@ -53,38 +56,9 @@ export function createHaremJadeScreen({
     const chamberMemories = Array.isArray(selected?.bedchamberMemories) ? selected.bedchamberMemories : [];
     const recentEvents = Array.isArray(harem.recentChamberEvents) ? harem.recentChamberEvents : [];
 
-    const curIntimacy = Number(selected?.intimacy ?? 50);
-    const curFavor = Number(selected?.favor ?? 0);
-    const curJealousy = Number(selected?.jealousy ?? 0);
-    const curPreg = Number(selected?.pregnancyMonths ?? 0);
-    const whisperUnlocked = Boolean(selected && (curIntimacy >= 50 || curFavor >= 75));
-    const computeInnerWhisper = c => {
-      if (!c) return '';
-      const cid = String(c.id || '');
-      const arch = String(c.personaArchetype || '');
-      if ((c.pregnancyMonths || 0) > 0) {
-        return '腹中骨肉一日日稳了……只要陛下肯常来看臣妾，外头那些风言风语，皆不足挂齿。';
-      }
-      if (c.confined) {
-        return '窗外雪冷，殿里炭火早灰了……陛下当真忍心，连一句软话都不肯赐吗？';
-      }
-      if ((c.jealousy || 0) >= 60) {
-        if (cid.includes('empress') || arch === 'dignified_empress') return '后宫雨露本该均沾，偏陛下今夜才想起坤宁宫……旁人若恃宠越矩，臣妾可未必纵容。';
-        if (arch === 'exotic_dancer' || cid.includes('chen')) return '宫里姐姐们一个个端得那样庄重，可陛下看着奴家跳舞时，眸光明明滚烫得很呐……';
-        if (arch === 'gentle_scholar' || cid.includes('yuan')) return '臣妾不善争锋，只怕哪日连在廊下吹笛给陛下听的工夫，也叫旁人占了去。';
-        return '她凭什么事事压我一头？陛下今晚既然来了，可别再提那边的名字……';
-      }
-      if (cid.includes('empress') || arch === 'dignified_empress') {
-        return '前朝风波难测，臣妾只愿夜深炭暖时，替陛下把皱着的眉头轻轻抚平。';
-      }
-      if (arch === 'exotic_dancer' || cid.includes('chen')) {
-        return '这深宫的灯烛亮得出奇，可奴家最喜欢的，还是红纱帐落下时陛下压低的呼吸声。';
-      }
-      if (arch === 'gentle_scholar' || cid.includes('yuan')) {
-        return '陛下若烦闷，不妨来听半卷新诗、一曲清笛……臣妾不要凤印，只要这一盏共饮的灯。';
-      }
-      return '金步摇虽重，比不得陛下回眸一笑；只要圣心系在此处，满殿寒霜也作春风。';
-    };
+    const evening = selected?.evening;
+    const matter = evening?.matter;
+    const invite = tab => setInvitation({ id: selected.id, tab });
     const extractChamberText = entry => {
       if (!entry) return '';
       if (typeof entry === 'string') return entry;
@@ -96,13 +70,7 @@ export function createHaremJadeScreen({
       return '';
     };
     const latestMemText = chamberMemories.length > 0 ? extractChamberText(chamberMemories.at(-1)) : '';
-    const latestEvtText = recentEvents.length > 0 ? extractChamberText(recentEvents.at(-1)) : '';
-    const latestEcho = latestMemText
-      ? { tag: '御前闺记', text: latestMemText }
-      : latestEvtText
-        ? { tag: '宫闱回响', text: latestEvtText }
-        : null;
-
+    const latestEvtText = extractChamberText(recentEvents.findLast(event => event.consortId === selected?.id));
     const runChamberAction = (action, sfxKind, sealLabel) => {
       if (!selected || busy) return;
       onIntent(
@@ -146,7 +114,7 @@ export function createHaremJadeScreen({
               },
             },
             h('img', { src: assetUrl(resolveSprite(c), props.resolveAssetUrl), alt: '' }),
-            `${c.name}${(c.pregnancyMonths || 0) > 0 ? '·喜' : c.confined ? '·冷' : ''}`
+            `${c.name}${c.confined ? '·冷' : c.evening?.matter?.stage === 'answer' ? '·信' : c.pregnancyMonths ? '·喜' : ''}`
           )
         ),
         pages > 1 && h('button', {
@@ -258,86 +226,26 @@ export function createHaremJadeScreen({
                   renderStatBar({ label: '凤体', value: selected.health, displayValue: String(selected.health), tone: 'celadon' })
                 ),
 
-                // Primary Bedchamber CTA + 4 Clean Chamber Actions
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '7px' } },
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm08-vintage-btn crimson',
-                      style: { width: '100%', padding: '10px 12px', fontSize: '15px', letterSpacing: '0.2em' },
-                      disabled: busy,
-                      onClick: () => runChamberAction('bedchamber', 'lantern', '红帐侍寝'),
-                    },
-                    selected.confined ? '诏赦出冷宫 · 红帐侍寝' : '红帐侍寝'
-                  ),
-                  h(
-                    'div',
-                    { className: 'tm08-action-grid-sub' },
-                    h(
-                      'button',
-                      { type: 'button', className: 'tm08-sub-btn', disabled: busy, onClick: () => runChamberAction('bathe', 'goblet', '赐浴更衣') },
-                      '赐浴更衣'
-                    ),
-                    h(
-                      'button',
-                      { type: 'button', className: 'tm08-sub-btn', disabled: busy, onClick: () => runChamberAction('wine', 'goblet', '合卺微醺') },
-                      '合卺微醺'
-                    ),
-                    h(
-                      'button',
-                      { type: 'button', className: 'tm08-sub-btn', disabled: busy, onClick: () => runChamberAction('pillow_talk', 'lantern', '枕边密语') },
-                      '枕边密语'
-                    ),
-                    h(
-                      'button',
-                      {
-                        type: 'button',
-                        className: 'tm08-sub-btn',
-                        style: { background: 'linear-gradient(180deg, #9A2A22 0%, #6D1711 100%)' },
-                        disabled: busy,
-                        title: `直启与${selected.name}的椒房夜话多轮 AI 长剧`,
-                        onClick: async () => {
-                          if (data?.emperorView) {
-                            const ok = await onIntent(
-                              createPlayerIntent('START_AFTER_COURT_SCENE', {
-                                venueId: 'harem_night',
-                                partnerKind: 'consort',
-                                partnerId: selected.id,
-                              }),
-                              { sfx: 'lantern', sealText: '翻牌长剧' }
-                            );
-                            if (ok !== false) {
-                              onNavigate?.(V4_SCREENS.AI_THEATER || 'ai_theater', {
-                                venueId: 'harem_night',
-                                subjectKind: 'consort',
-                                subjectId: selected.id,
-                              });
-                            }
-                          }
-                        },
-                      },
-                      '翻牌长剧'
-                    )
-                  )
-                ),
+                h('div', { style: { display: 'grid', gap: '7px' } },
+                  h('button', {
+                    type: 'button', className: 'tm08-vintage-btn crimson',
+                    style: { width: '100%', padding: '10px 12px', fontSize: '16px', letterSpacing: '0.2em' },
+                    onClick: () => setInvitation({}),
+                  }, '翻牌子'),
+                  selected.confined
+                    ? h('button', { type: 'button', className: 'tm08-sub-btn', disabled: busy,
+                        onClick: () => runChamberAction('pardon', 'seal', '解除禁足') }, '解除禁足')
+                    : h('div', { className: 'tm08-action-grid-sub', style: { gridTemplateColumns: matter ? 'repeat(3,1fr)' : '1fr 1fr' } },
+                        h('button', { type: 'button', className: 'tm08-sub-btn', onClick: () => invite('相伴') }, '约她相见'),
+                        matter && h('button', { type: 'button', className: 'tm08-sub-btn', onClick: () => invite('心事') },
+                          matter.stage === 'answer' ? '拆回信' : matter.stage === 'waiting' ? '看留话' : '她的心事'),
+                        h('button', { type: 'button', className: 'tm08-sub-btn', onClick: () => invite('亲近') }, '亲近'))),
+                !selected.confined && evening && h('div', { className: 'tm08-heart-whisper' },
+                  evening.relation, ' · 「', evening.letter || evening.invitation, '」'),
+                !selected.confined && matter && h('div', { className: 'tm08-echo-slip' },
+                  h('strong', null, matter.title, ' · '),
+                  matter.stage === 'answer' ? '回信到了，点「拆回信」定夺。' : matter.message),
 
-                // Phase 6.5: Unlocked Inner Whisper & Live Chamber Echo directly on main scroll
-                whisperUnlocked
-                  ? h('div', { className: 'tm08-heart-whisper' }, `心声：「${computeInnerWhisper(selected)}」`)
-                  : h('div', { className: 'tm08-heart-whisper locked' }, `🔒 情愫达 50 窥探心声（当前 ${Math.round(curIntimacy)}）`),
-                latestEcho && latestEcho.text
-                  ? h(
-                      'div',
-                      { className: 'tm08-echo-slip' + (curJealousy >= 60 || curPreg > 0 ? ' alert' : '') },
-                      h('strong', null, `${latestEcho.tag} ·`),
-                      String(latestEcho.text)
-                    )
-                  : null,
-
-                // Collapsible Details Drawer: Rites, Clan Links, Heirs, Chamber Memories & Rivalry Log
                 h(
                   'button',
                   {
@@ -359,7 +267,7 @@ export function createHaremJadeScreen({
                         'div',
                         { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
                         h('button', { type: 'button', className: 'tm08-curb-seal', disabled: busy, onClick: () => runChamberAction('gift', 'bell', '赏赐珠翠') }, '赏赐珠翠'),
-                        h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#9C7328' }, disabled: busy || ['empress', 'imperial_noble_consort'].includes(selected.rankId), onClick: () => runChamberAction('promote', 'seal', '晋封位分') }, '晋封位分'),
+                        h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#9C7328' }, disabled: busy || selected.confined || ['empress', 'imperial_noble_consort'].includes(selected.rankId), onClick: () => runChamberAction('promote', 'seal', '晋封位分') }, '晋封位分'),
                         h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#3F5266' }, disabled: busy || selected.confined, onClick: () => runChamberAction('cold_palace', 'drum', '禁足冷宫') }, '禁足冷宫'),
                         h(
                           'button',
@@ -401,7 +309,7 @@ export function createHaremJadeScreen({
 
                 h('div', { className: 'tm08-tavern-hint' },
                   selected.familyNews && h('div', null, selected.familyNews.eraLabel + ' · ' + selected.familyNews.cause),
-                  h('button', { type: 'button', className: 'tm08-curb-seal', disabled: busy, onClick: () =>
+                  h('button', { type: 'button', className: 'tm08-curb-seal', disabled: busy || selected.confined, onClick: () =>
                     onNavigate(V4_SCREENS.STAGE_AUDIENCE, {
                       subjectKind: 'consort', subjectId: selected.id, returnHarem: selected.id,
                       question: selected.familyNews ? '外家这件事，你有什么话想同朕说？' : '今日若由你自己拿主意，最想办哪件事？',
@@ -410,7 +318,11 @@ export function createHaremJadeScreen({
             : null
         ),
         h('div', { className: 'tm08-scroll-roller', 'aria-hidden': 'true' })
-      )
+      ),
+      invitation && h(PalaceInvitation, {
+        data, busy, onIntent, resolveAssetUrl: props.resolveAssetUrl, playSfx: props.playSfx,
+        start: invitation, select: setSelectedConsortId, onClose: () => setInvitation(null),
+      })
     );
   };
 }

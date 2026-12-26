@@ -629,7 +629,7 @@ export function createTianmingUi({
       const isDirectHaremTheater =
         finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' &&
         autoOpenHarem &&
-        finalIntent?.payload?.action !== 'cold_palace' &&
+        !['cold_palace', 'pardon', 'gift', 'promote'].includes(finalIntent?.payload?.action) &&
         finalIntent?.payload?.openTheater !== false;
 
       if (

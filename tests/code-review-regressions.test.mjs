@@ -525,6 +525,9 @@ test('Regression 4 (P0): Faithful DSH Tavern 2.0.24-next plugin-game-mode keyPat
     assert.equal(modelTextLog[1].selection.model, 'gemini-2.5-flash');
     assert.equal(modelTextLog[0].selection.model, 'gemini-2.5-flash');
 
+    for (const kind of [INTENT_KINDS.CONCLUDE_SCENE, INTENT_KINDS.SLEEP_END_DAY]) {
+      state = (await registeredMode.advance({ gameId: 'dsh_real_host_1', state, input: { kind } })).state;
+    }
     // 4b. Clear logicSelection -> Court Debate routes to stateless agent() WITHOUT calling acceptAgent!
     state = (
       await registeredMode.advance({
@@ -1073,4 +1076,40 @@ test('朝鲜急援须亲自签发，次月援军抵达，三个月后撤防', as
   assert.equal(front(state).allyMonths, 3);
   for (let i = 0; i < 3; i++) state = engine.endMonthlyTurn(state).state;
   assert.equal(front(state).allyMonths, 0);
+});
+
+test('宫中来信隔周送到，留话和账目随人保存，旧笺仅能办一次', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical' });
+  const consortId = 'c_empress_zhou';
+  const matter = () => engine.project(state).haremView.consorts[consortId].evening.matter;
+  const send = async (kind, payload = {}) => {
+    const result = await dispatchPlayerIntent({ engine, state, intent: { kind, payload } });
+    state = result.state;
+  };
+  const start = state;
+  const playerNote = '先照顾织户，别惊动别宫。';
+  const petition = { consortId, action: 'petition', caseKey: matter().key, choice: 0, playerNote };
+  await send('HAREM_CHAMBER_INTIMATE', petition);
+  assert.equal(state.fiscal.innerTreasury, start.fiscal.innerTreasury - 6000);
+  assert.equal(matter().stage, 'waiting');
+  assert.equal(matter().actions.length, 0);
+  await send('SCENE_INTERACT', { speech: '从哪里看出蹊跷？' });
+  assert.match(state.emperor.activeScene.npcSpeech, /当票/);
+  await send('CONCLUDE_SCENE');
+  await send('SLEEP_END_DAY');
+  assert.equal(matter().promise, playerNote);
+  assert.match(matter().message, /借据/);
+  const order = { consortId, action: 'answer', choice: 0, caseKey: matter().key };
+  const poor = { ...state, fiscal: { ...state.fiscal, innerTreasury: 10 } };
+  const failed = engine.executeOperations(poor, [{ ...order, type: 'INTIMATE_CHAMBER_ACTION' }]);
+  assert.equal(failed.committed, false);
+  assert.equal(failed.state, poor);
+  await send('HAREM_CHAMBER_INTIMATE', order);
+  assert.equal(matter(), null);
+  assert.equal(state.fiscal.innerTreasury, start.fiscal.innerTreasury - 18000);
+  assert.equal(state.strata.groups.yeoman.satisfaction, start.strata.groups.yeoman.satisfaction + 5);
+  assert.equal(state.fiscal.corruptionIndex, start.fiscal.corruptionIndex - 2);
+  await send('CONCLUDE_SCENE');
+  await assert.rejects(send('HAREM_CHAMBER_INTIMATE', order), /过期/);
 });

@@ -138,29 +138,14 @@ export function createAfterCourtPalaceScreen({
       await emitIntent(createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', {}), props);
     }
 
-    async function handleSkipCourtToHarem() {
-      if (busy) return;
-      setLocalNotice('');
-      fireSfx('lantern', props);
-      fireSeal('罢朝入宫', props);
-      const res = await emitIntent(
-        createPlayerIntent('SKIP_COURT_INDULGE', {
-          destination: 'harem',
-          partnerId: chosenConsort?.id || undefined,
-          partnerName: chosenConsort?.name || undefined,
-          openScene: true,
-        }),
-        props
-      );
-      if (res !== false) {
-        goToScreen(getAiTheaterScreenId(), props, { venueId: 'harem_night' });
-        return;
-      }
-
+    function openTablets() {
+      goToScreen(V4_SCREENS.HAREM_JADE, props, { invitation: {} });
     }
 
     async function handleStartVenue(venue, overrideTarget = null) {
-      if (busy || !venue) return;
+      if (!venue) return;
+      if (venue.id === 'harem_night' && !overrideTarget) return openTablets();
+      if (busy) return;
       setLocalNotice('');
       const cost = Number(venue.energyCost ?? 1);
       if (ev.energy < cost && cost > 0) {
@@ -250,7 +235,7 @@ export function createAfterCourtPalaceScreen({
     function renderVenueCard(venue) {
       const isVisited = Boolean(venue.visitedThisMonth || doneSet.has(venue.id));
       const isMinisterVenue = venue.pickerKind === 'minister';
-      const isConsortVenue = venue.pickerKind === 'consort';
+      const isConsortVenue = venue.pickerKind === 'consort' && venue.id !== 'harem_night';
       const pickedPartner = isMinisterVenue ? chosenMinister : isConsortVenue ? chosenConsort : null;
       const costVal = Number(venue.energyCost ?? 1);
       const venueArtUrl = resolveArt(venue.backdropKey || 'bg_11_after_court_palace.jpg', props.resolveAssetUrl);
@@ -850,10 +835,9 @@ export function createAfterCourtPalaceScreen({
                           {
                             type: 'button',
                             className: 'tm11-indulge-seal',
-                            disabled: busy,
-                            onClick: data?.emperorView?.courtOpen === false ? () => goToScreen(V4_SCREENS.HAREM_JADE, props) : handleSkipCourtToHarem,
+                            onClick: openTablets,
                           },
-                          data?.emperorView?.courtOpen === false ? '前往后宫玉牒' : '今日罢朝 · 径入后宫'
+                          '翻牌子'
                         ),
                         h(
                           'button',
@@ -1177,7 +1161,7 @@ export function createAfterCourtPalaceScreen({
                       portraitObj: m,
                     }))
                   : summonTab === 'consort'
-                    ? consorts.map(c => ({
+                    ? consorts.filter(c => !c.confined).map(c => ({
                         id: c.id,
                         name: c.name,
                         role: c.title || '后妃',

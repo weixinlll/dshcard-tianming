@@ -404,7 +404,11 @@ export function pickPortraitForConsort(c) {
 export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceivedView, rng }) {
   const spec = THEATER_VENUE_SPECS[venueId] || THEATER_VENUE_SPECS.imperial_garden;
   const ministers = Object.values(perceivedView?.courtView?.ministers || {});
-  const consorts = Object.values(perceivedView?.haremView?.consorts || {});
+  const consorts = Object.values(perceivedView?.haremView?.consorts || {}).filter(c => !c.confined);
+  if (partnerKind === 'consort' || venueId === 'harem_night') {
+    if (partnerId && !consorts.some(c => c.id === partnerId)) throw new Error('她已撤牌，请先核对玉牒或解除禁足');
+    if (!consorts.length) throw new Error('当前无人可召，请先查看后宫玉牒');
+  }
 
   // Explicit partner selection from UI (e.g. Screen 03/08/11)
   if (partnerId) {
@@ -436,6 +440,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
     }
     if ((partnerKind === 'consort' || !perceivedView?.courtView?.ministers?.[partnerId]) && perceivedView?.haremView?.consorts?.[partnerId]) {
       const c = perceivedView.haremView.consorts[partnerId];
+      if (c.confined) throw new Error('她已撤牌，请先解除禁足');
       return {
         kind: 'consort',
         id: c.id,

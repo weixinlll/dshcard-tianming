@@ -1,4 +1,5 @@
 import { CORE_BALANCE, MING_FRAMEWORK } from '../data/index.mjs';
+import { palaceNightOrders } from '../kernel/palace-nights.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { CommandBus } from '../kernel/command-bus.mjs';
 import { TurnPipeline } from '../kernel/turn-pipeline.mjs';
@@ -26,7 +27,11 @@ import { CalendarChronicleModule } from '../domains/calendar-chronicle/index.mjs
  */
 
 // Keep hand-written orders and older callers consistent with the paired operations from the bureau.
-function sealCaseFiles(ops, role) {
+function prepareOrders(state, ops, role) {
+  if (ops.some(op => op?.type === 'INTIMATE_CHAMBER_ACTION')) {
+    if (ops.length !== 1) throw new Error('一次只能安排一场宫中邀约');
+    return palaceNightOrders(state, ops[0]);
+  }
   if (role === ACTOR_ROLES.SYSTEM) return ops;
   if (!ops.some(op => ['CONFISCATE_ILLICIT_ESTATE', 'BLACKMAIL_MINISTER'].includes(op?.type))) return ops;
   const sealed = new Set();
@@ -76,11 +81,13 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
     },
 
     previewOperations(state, ops, options = {}) {
-      return commandBus.previewOps(state, sealCaseFiles(ops, options.actorRole), { ...options, balanceConfig });
+      return commandBus.previewOps(state, prepareOrders(state, ops, options.actorRole), { ...options, balanceConfig });
     },
 
     executeOperations(state, ops, options = {}) {
-      return commandBus.confirmOps(state, sealCaseFiles(ops, options.actorRole), { ...options, balanceConfig });
+      const orders = prepareOrders(state, ops, options.actorRole);
+      const atomic = options.atomic || orders[0]?.type === 'INTIMATE_CHAMBER_ACTION';
+      return commandBus.confirmOps(state, orders, { ...options, atomic, balanceConfig });
     },
 
     endMonthlyTurn(state) {

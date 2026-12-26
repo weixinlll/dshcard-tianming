@@ -1,3 +1,4 @@
+import { palaceNightPlan, recordPalaceNight } from '../../kernel/palace-nights.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
@@ -10,93 +11,6 @@ const MAX_INDUCTED_CONSORTS = 8;
 const MAX_CHAMBER_MEMORIES = 12;
 const MAX_RECENT_CHAMBER_EVENTS = 12;
 const MAX_HEIRS = 12;
-
-const CHAMBER_ACTION_META = Object.freeze({
-  bathe: Object.freeze({
-    label: '赐浴更衣',
-    favorDelta: 5,
-    intimacyDelta: 8,
-    healthDelta: 4,
-    jealousyDelta: -4,
-    schemingDelta: 0,
-    othersJealousy: 3,
-    pregnancyChance: 0,
-    liftsColdPalace: true,
-    defaultMemory: '华清暖雾，解簪拭香，灯影摇漾温池之畔。',
-  }),
-  bedchamber: Object.freeze({
-    label: '红帐侍寝',
-    favorDelta: 9,
-    intimacyDelta: 14,
-    healthDelta: -2,
-    jealousyDelta: -8,
-    schemingDelta: 0,
-    othersJealousy: 7,
-    pregnancyChance: 0.28,
-    liftsColdPalace: true,
-    defaultMemory: '红烛低垂，芙蓉帐暖，更漏声迟而私语未休。',
-  }),
-  wine: Object.freeze({
-    label: '合卺微醺',
-    favorDelta: 6,
-    intimacyDelta: 10,
-    healthDelta: 0,
-    jealousyDelta: -5,
-    schemingDelta: 2,
-    othersJealousy: 4,
-    pregnancyChance: 0.08,
-    liftsColdPalace: true,
-    defaultMemory: '玉盏对月，浅酌微醺，笑意盈眸而暗藏情愫。',
-  }),
-  gift: Object.freeze({
-    label: '赏赐珠翠',
-    favorDelta: 10,
-    intimacyDelta: 5,
-    healthDelta: 1,
-    jealousyDelta: -10,
-    schemingDelta: 0,
-    othersJealousy: 5,
-    pregnancyChance: 0,
-    liftsColdPalace: false,
-    defaultMemory: '赐东珠步摇与蜀锦霞帔，满殿宫娥无不羡慕。',
-  }),
-  promote: Object.freeze({
-    label: '晋封位分',
-    favorDelta: 14,
-    intimacyDelta: 6,
-    healthDelta: 2,
-    jealousyDelta: -14,
-    schemingDelta: 4,
-    othersJealousy: 10,
-    pregnancyChance: 0,
-    liftsColdPalace: true,
-    defaultMemory: '礼部捧金册宝印宣诏晋封，六宫俱来贺喜。',
-  }),
-  pillow_talk: Object.freeze({
-    label: '枕边密语',
-    favorDelta: 4,
-    intimacyDelta: 9,
-    healthDelta: 0,
-    jealousyDelta: -3,
-    schemingDelta: 3,
-    othersJealousy: 2,
-    pregnancyChance: 0,
-    liftsColdPalace: true,
-    defaultMemory: '银烛微斜，伏枕细陈家世旧闻与前朝风向。',
-  }),
-  cold_palace: Object.freeze({
-    label: '禁足冷宫',
-    favorDelta: -22,
-    intimacyDelta: -16,
-    healthDelta: -6,
-    jealousyDelta: 18,
-    schemingDelta: 5,
-    othersJealousy: -8,
-    pregnancyChance: 0,
-    liftsColdPalace: false,
-    defaultMemory: '撤牌闭门，寒窗孤灯，昔日宠恩瞬成旧梦。',
-  }),
-});
 
 const RIVALRY_TEMPLATES = Object.freeze([
   Object.freeze({ kind: 'public_slight', label: '宫斗争风' }),
@@ -150,7 +64,7 @@ function ensureConsortDefaults(consort) {
     consort.bedchamberMemories = [];
   }
   if (typeof consort.inColdPalace !== 'boolean') {
-    consort.inColdPalace = false;
+    consort.inColdPalace = Boolean(consort.confined);
   }
   return consort;
 }
@@ -520,12 +434,12 @@ export const HaremClanModule = Object.freeze({
         if (!consort) {
           return { ok: false, code: 'CONSORT_NOT_FOUND', reason: '六宫玉牒查无此妃' };
         }
-        const meta = CHAMBER_ACTION_META[op.action];
+        const meta = palaceNightPlan(state, consort, op);
         if (!meta) {
           return {
             ok: false,
             code: 'INVALID_CHAMBER_ACTION',
-            reason: '后宫仪注仅支持 bathe / bedchamber / wine / gift / promote / pillow_talk / cold_palace',
+            reason: (consort.inColdPalace ?? consort.confined) ? '尚在禁足，请先解除禁足' : '这项邀约已过期，请重看她的近况',
           };
         }
         if (op.action === 'cold_palace' && (consort.inColdPalace ?? consort.confined)) {
@@ -542,7 +456,7 @@ export const HaremClanModule = Object.freeze({
           ensureConsortDefaults(c);
         }
         const consort = harem.consorts[op.consortId];
-        const meta = CHAMBER_ACTION_META[op.action];
+        const meta = palaceNightPlan(state, consort, op);
         const turn = Number(state.meta?.turn || 1);
         const dayNumber = Number(state.emperor?.dayNumber || 1);
         const eraLabel = `${state.calendar.eraName}${state.calendar.eraYear}年${state.calendar.month}月`;
@@ -552,7 +466,7 @@ export const HaremClanModule = Object.freeze({
         if (op.action === 'cold_palace') {
           consort.inColdPalace = true;
           notes.push('贬入冷宫');
-        } else if (meta.liftsColdPalace && consort.inColdPalace) {
+        } else if (op.action === 'pardon') {
           consort.inColdPalace = false;
           liftedColdPalace = true;
           notes.push('诏赦复宠');
@@ -569,18 +483,18 @@ export const HaremClanModule = Object.freeze({
           }
         }
 
-        consort.favor = clamp100(consort.favor + meta.favorDelta);
-        consort.intimacy = clamp100(consort.intimacy + meta.intimacyDelta);
-        consort.health = clamp(consort.health + meta.healthDelta, 10, 100);
-        consort.jealousy = clamp100(consort.jealousy + meta.jealousyDelta);
-        consort.scheming = clamp100((consort.scheming ?? 36) + meta.schemingDelta);
+        consort.favor = clamp100(consort.favor + (meta.favor || 0));
+        consort.intimacy = clamp100(consort.intimacy + (meta.intimacy || 0));
+        consort.health = clamp(consort.health + (meta.health || 0), 10, 100);
+        consort.jealousy = clamp100(consort.jealousy + (meta.jealousy || 0));
+        consort.scheming = clamp100((consort.scheming ?? 36) + (meta.scheming || 0));
 
         // Exclusive favor fans jealousy across rival harem chambers
         const jealousRivals = [];
         for (const other of Object.values(harem.consorts || {})) {
           if (other.id === consort.id) continue;
-          const mult = meta.othersJealousy > 0 && (other.scheming ?? 35) >= 50 ? 1.25 : 1.0;
-          const jDelta = Math.round(meta.othersJealousy * mult);
+          const mult = meta.rivals > 0 && (other.scheming ?? 35) >= 50 ? 1.25 : 1.0;
+          const jDelta = Math.round((meta.rivals || 0) * mult);
           if (jDelta !== 0) {
             other.jealousy = clamp100(other.jealousy + jDelta);
             if (jDelta > 0 && other.jealousy >= 65) {
@@ -591,36 +505,27 @@ export const HaremClanModule = Object.freeze({
 
         // Deterministic pregnancy conception check for bedchamber & wine
         let newlyConceived = false;
-        if (meta.pregnancyChance > 0 && consort.pregnancyMonths === 0 && consort.health >= 40) {
+        if (meta.pregnancy > 0 && consort.pregnancyMonths === 0 && consort.health >= 40) {
           const priorNights = consort.bedchamberMemories.filter(m => m.action === 'bedchamber').length;
           const roll = deterministicRoll01(
             `conceive:${state.meta?.seed || 1}:${turn}:${dayNumber}:${consort.id}:${consort.bedchamberMemories.length}:${op.action}`
           );
-          if (roll < meta.pregnancyChance || (op.action === 'bedchamber' && priorNights >= 3)) {
+          if (roll < meta.pregnancy || (op.action === 'bedchamber' && priorNights >= 3)) {
             consort.pregnancyMonths = 1;
             newlyConceived = true;
             notes.push('太医诊出喜脉（1月）');
           }
         }
 
-        const customNote =
-          typeof op.memoryLine === 'string' && op.memoryLine.trim()
-            ? op.memoryLine.trim().slice(0, 140)
-            : typeof op.note === 'string' && op.note.trim()
-              ? op.note.trim().slice(0, 140)
-              : '';
-        const memoryNote =
-          customNote ||
-          (newlyConceived
-            ? `${meta.defaultMemory}翌晨太医喜报似有麟儿吉兆。`
-            : promotedToTitle
-              ? `金册晋封「${promotedToTitle}」，凤烛高照。`
-              : liftedColdPalace
-                ? `诏赦出冷宫，${meta.defaultMemory}`
-                : meta.defaultMemory);
+        const seq = (harem.eveningSeq || 0) + 1;
+        harem.eveningSeq = seq;
+        const evening = recordPalaceNight(state, harem, consort, op, meta,
+          deterministicRoll01('hook:' + state.meta.seed + ':' + consort.id + ':' + turn + ':' + seq));
+        const memoryNote = [evening.story, evening.line || meta.label, op.memoryLine || evening.note,
+          newlyConceived && '太医诊出喜脉', promotedToTitle].filter(Boolean).join(' · ').slice(0, 280);
 
         consort.bedchamberMemories.push({
-          id: `bm_t${turn}_${consort.bedchamberMemories.length + 1}`,
+          id: `bm_t${turn}_${seq}`,
           turn,
           dayNumber,
           eraLabel,
@@ -645,7 +550,7 @@ export const HaremClanModule = Object.freeze({
         const summary = `内廷「${meta.label}」· ${consort.name}：圣眷 ${consort.favor} / 情愫 ${consort.intimacy}${noteSuffix}`;
 
         pushRecentChamberEvent(harem, {
-          id: `hce_t${turn}_${(harem.recentChamberEvents?.length || 0) + 1}`,
+          id: `hce_t${turn}_${seq}`,
           type: 'HAREM_CHAMBER_ACTION',
           turn,
           eraLabel,
@@ -691,6 +596,7 @@ export const HaremClanModule = Object.freeze({
                 promotedToTitle,
                 liftedColdPalace,
                 pillowClue,
+                evening,
                 summary,
               },
             },

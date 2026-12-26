@@ -37,6 +37,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
         : '天子亲政';
 
   // 9 Illustrated Governance Halls for Tab 1 (紫禁理政)
+  const letters = consorts.filter(c => !c.confined && c.evening?.matter?.stage === 'answer');
   const governanceHalls = [
     {
       id: 'hall_debate',
@@ -98,10 +99,10 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
     {
       id: 'hall_harem',
       title: '后宫 · 佳丽与选秀',
-      desc: '御苑选秀、召见妃嫔、查看皇嗣',
+      desc: '翻牌相约、听她的心事、钦选秀女',
       seal: '妃',
       art: 'bg_08_kunning_snow.jpg',
-      badge: pregnantConsort ? `${pregnantConsort.name}有喜` : `六宫 ${consorts.length} 位`,
+      badge: letters.length ? `${letters.length} 封回信` : pregnantConsort ? `${pregnantConsort.name}有喜` : `六宫 ${consorts.length} 位`,
       badgeTone: pregnantConsort ? 'normal' : 'jade',
       onClick: () => {
         fireSfx('lantern', props);
@@ -192,6 +193,16 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
         fireSfx('drum', props);
         goToScreen(V4_SCREENS.FRONTIER_WAR, props, { garrisonId: urgentTown.id });
       },
+    });
+  }
+  if (letters.length) {
+    const firstLetter = letters[0];
+    todoItems.push({
+      id: 'todo_letter', tone: 'joy',
+      text: firstLetter.name + '来信 · ' + firstLetter.evening.matter.title,
+      onClick: () => goToScreen(V4_SCREENS.HAREM_JADE, props, {
+        subjectId: firstLetter.id, invitation: { id: firstLetter.id, tab: '心事' },
+      }),
     });
   }
   if (pregnantConsort) {

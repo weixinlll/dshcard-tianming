@@ -1,3 +1,4 @@
+import { publicChanges } from './reign-journal.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { buildIndulgeOutcome, composeHaremChamberScene } from './ports.mjs';
 import { buildAiWorldContext } from './context-builder.mjs';
@@ -130,12 +131,12 @@ export async function skipCourt({ engine, workingState, payload, gameId, agent, 
 export async function visitChamber({ engine, workingState, kind, payload, gameId, agent, acceptAgent, useConversation, safeHostPrefix }) {
   const consortId = String(payload.consortId || '').trim();
   const action = String(payload.action || 'wine').trim();
-  const validActions = ['bathe', 'bedchamber', 'wine', 'gift', 'promote', 'pillow_talk', 'cold_palace'];
-  if (!validActions.includes(action)) {
-    throw new Error('未知后宫宣召仪节');
-  }
-  const consort = workingState.harem?.consorts?.[consortId] || Object.values(workingState.harem?.consorts || {})[0];
-  if (!consort) throw new Error('六宫玉牒查无此妃');
+  const consort = workingState.harem?.consorts?.[consortId];
+  if (!consort?.id) throw new Error('六宫玉牒查无此妃');
+  const playerNote = String(payload.playerNote || payload.note || '').trim().slice(0, 160);
+  if (action === 'free' && !playerNote) throw new Error('写一句今晚想说的话，或选一件想一起做的事');
+  const { hand, caseKey, choice } = payload;
+  const op = { type: 'INTIMATE_CHAMBER_ACTION', consortId, action, hand, caseKey, choice, note: playerNote };
 
   let nextState = workingState;
   const allEvents = [];
@@ -143,8 +144,8 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
 
   const actRes = engine.executeOperations(
     nextState,
-    [{ type: 'INTIMATE_CHAMBER_ACTION', consortId: consort.id, action }],
-    { actorRole: ACTOR_ROLES.PLAYER }
+    [op],
+    { actorRole: ACTOR_ROLES.PLAYER, atomic: true }
   );
   if (!actRes.committed) {
     const reason = actRes.receipts.map(r => r.reason).filter(Boolean).join('；') || '当前无法施行此宫闱仪节';
@@ -168,7 +169,7 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
       writerPreset: payload.writerPreset ?? null,
       customAuthorNote: payload.customAuthorNote ?? null,
       hostStoryPrefix: safeHostPrefix,
-      playerNote: payload.playerNote || payload.note || '',
+      playerNote,
       outcomeMeta: chamberEvt,
       gameId,
       aiConfig: haremAiCfg,
@@ -178,11 +179,11 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
     acceptAgent
   );
 
-  const effSummary =
-    actRes.receipts?.[0]?.summary ||
-    `恩宠 ${updatedConsort.favor} · 情愫 ${updatedConsort.intimacy ?? '—'} · 醋意 ${updatedConsort.jealousy ?? '—'}`;
+  const actual = publicChanges(workingState, nextState, false);
+  const effSummary = [chamberEvt.actionLabel, chamberEvt.evening?.result, ...actual, '精力 -1',
+    chamberEvt.conceived && '诊出喜脉', action === 'petition' && '下周等她回信'].filter(Boolean).join(' · ');
   const shouldOpenTheater =
-    action !== 'cold_palace' &&
+    !['cold_palace', 'pardon', 'gift', 'promote'].includes(action) &&
     payload.openTheater !== false &&
     haremAiCfg.autoOpenHaremTheater !== false;
 
@@ -192,12 +193,13 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
       personId: consort.id,
       name: updatedConsort.name,
       kind: 'consort',
-      impression: action === 'cold_palace' ? '惊惧凄凉，心存幽怨' : '红烛恩浓，情愫渐深',
+      impression: action === 'cold_palace' ? '惊惧凄凉，心存幽怨' : sceneText.partnerMood || chamberEvt.actionLabel,
       trust: Math.min(100, (updatedConsort.favor ?? 70)),
       fear: action === 'cold_palace' ? 78 : 24,
       bond: Math.min(100, (updatedConsort.intimacy ?? 55) + 6),
       lastTopic: sceneText.headline,
-      rememberedQuote: sceneText.memoryQuote,
+      rememberedQuote: [chamberEvt.actionLabel, playerNote || sceneText.memoryQuote].filter(Boolean).join(' · ').slice(0, 150),
+      lastReply: String(sceneText.whisperLine || sceneText.narrative).slice(-240),
       secretKnown:
         action === 'pillow_talk'
           ? String(sceneText.whisperLine || sceneText.memoryQuote || '枕边深宫密闻').slice(0, 64)
@@ -211,8 +213,8 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
       type: 'RECORD_DECREE_OUTCOME',
       outcome: {
         kind: 'harem_chamber',
-        decreeText: payload.playerNote ? `「${String(payload.playerNote).slice(0, 48)}」` : `${consort.name} · ${sceneText.styleLabel}`,
-        outcomeTier: sceneText.styleLabel || '旖旎深宫',
+        decreeText: playerNote ? `「${playerNote}」` : `${consort.name} · ${chamberEvt.actionLabel}`,
+        outcomeTier: chamberEvt.actionLabel,
         headline: sceneText.headline,
         narrative: sceneText.narrative,
         effectsSummary: effSummary,
@@ -230,22 +232,25 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
       consort: updatedConsort,
       action,
       chamberScene: sceneText,
+      evening: chamberEvt.evening,
       perceivedView: postActionPerceived,
-      playerNote: payload.playerNote || payload.note || '',
+      playerNote,
       effectsSummary: effSummary,
       aiConfig: haremAiCfg,
     });
     sysOps.push({ type: 'SET_ACTIVE_AI_SCENE', scene: theaterScene });
   }
+  const saved = engine.executeOperations(nextState, sysOps, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+  if (!saved.committed) throw new Error(saved.receipts.find(r => r.reason)?.reason || '起居注未能写入');
+  nextState = saved.state;
+  allEvents.push(...saved.events);
+  allReceipts.push(...saved.receipts);
   if (sceneText.foreshadow) {
-    sysOps.push({ type: 'PLANT_FORESHADOW_THREAD', ...sceneText.foreshadow });
-  }
-  for (const sop of sysOps) {
-    const sr = engine.executeOperations(nextState, [sop], { actorRole: ACTOR_ROLES.SYSTEM });
-    if (sr.committed) {
-      nextState = sr.state;
-      allEvents.push(...sr.events);
-      allReceipts.push(...sr.receipts);
+    const future = engine.executeOperations(nextState, [{ ...sceneText.foreshadow, type: 'PLANT_FORESHADOW_THREAD' }], { actorRole: ACTOR_ROLES.SYSTEM });
+    if (future.committed) {
+      nextState = future.state;
+      allEvents.push(...future.events);
+      allReceipts.push(...future.receipts);
     }
   }
 

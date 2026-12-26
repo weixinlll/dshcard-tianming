@@ -54,6 +54,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/theme/records-style.mjs',
   'src/ui/screens/palace-war-chronicle-data.mjs',
   'src/ui/screens/warm-pavilion.mjs',
+  'src/ui/components/palace-invitation.mjs',
   'src/ui/screens/harem-jade.mjs',
   'src/ui/screens/frontier-war.mjs',
   'src/ui/screens/veritable-record.mjs',
