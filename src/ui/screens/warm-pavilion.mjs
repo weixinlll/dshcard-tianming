@@ -29,9 +29,9 @@ export function createStageAudienceScreen({
     const [subjectId, setSubjectId] = React.useState(initId);
     const [drawerOpen, setDrawerOpen] = React.useState(false);
     const [historyOpen, setHistoryOpen] = React.useState(false);
-    const [questions, setQuestions] = React.useState(() => focus?.courtQuote
-      ? { [initId]: '方才你在殿上说「' + focus.courtQuote + '」。私下里，可还有所顾虑？' }
-      : {});
+    const initialQuestion = focus?.question || (focus?.courtQuote
+      ? '方才你在殿上说「' + focus.courtQuote + '」。私下里，可还有所顾虑？' : '');
+    const [questions, setQuestions] = React.useState(() => ({ [initId]: initialQuestion }));
     const askText = questions[subjectId] || '';
     const setAskText = value => setQuestions(prev => ({ ...prev, [subjectId]: value }));
 
@@ -51,7 +51,9 @@ export function createStageAudienceScreen({
     const lines = audienceForSubject(data?.chronicleView?.audienceLines || [], activeSubject);
     const latestLine = lines.at(-1)?.dialogueRole === 'question' ? null : lines.at(-1);
     const question = lines.at(-2)?.dialogueRole === 'question' ? lines.at(-2).text : '';
-    const followUp = subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
+    const assignment = data.emperorView?.npcMemories?.[activeSubject?.id]?.assignment;
+    const followUp = assignment ? assignment.title + '这件差事，朕当初如何批的？眼下你打算怎么办？'
+      : subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
       : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
       : '此事若交给你，几时可有回音？谁会从中阻挠？';
     const latestCounsel = latestLine?.suggestion && Array.isArray(latestLine.suggestion.ops) ? latestLine.suggestion : null;
@@ -349,10 +351,10 @@ export function createStageAudienceScreen({
                 if (e.key === 'Enter' && !e.nativeEvent.isComposing) askQuestion(askText);
               },
             }),
-            latestLine && !askText && h('button', {
+            (latestLine || assignment) && !askText && h('button', {
               type: 'button', className: 'tm07-drawer-tab', disabled: busy, title: followUp,
               onClick: () => setAskText(followUp),
-            }, '拟追问'),
+            }, assignment ? '问' + assignment.title : '拟追问'),
             h(
               'button',
               {

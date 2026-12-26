@@ -511,7 +511,9 @@ export function createTianmingUi({
     const sendIntent = async (intent, opts = {}) => {
       if (busy || inFlight.current) return false;
       inFlight.current = true;
-      lastFailedIntent.current = intent;
+      const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK'].includes(intent.kind) ||
+        (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
+      lastFailedIntent.current = retryable ? intent : null;
       setLocalError('');
       setDismissedHostError('');
       const finalIntent = intent;

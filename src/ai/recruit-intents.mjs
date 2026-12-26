@@ -49,13 +49,10 @@ export async function holdExam({ engine, workingState, kind, payload, gameId, ag
   const allReceipts = [...recruitRes.receipts];
   const hiredName = cand.name;
   const ministerId = recruitRes.receipts[0].previewImpact.ministerId;
-  const assignmentCandidate = cand.trialId
-    ? cand
-    : { ...cand, trialId: ministerId, statement: cand.statement || cand.examEssay || cand.specialty };
   const outRes = engine.executeOperations(
     nextState,
     [
-      ...firstAssignment(assignmentCandidate, ministerId, true),
+      ...firstAssignment(cand, ministerId, true),
       {
         type: 'RECORD_DECREE_OUTCOME',
         outcome: {
@@ -63,7 +60,7 @@ export async function holdExam({ engine, workingState, kind, payload, gameId, ag
           decreeText: '诏开恩科 · 钦点今科状元',
           outcomeTier: '金榜题名',
           headline: `钦点今科状元「${hiredName}」入朝侍读！`,
-          narrative: `【对策精华】${cand.statement || cand.examEssay} ${selected ? '下月留意御案中的初任请示。' : cand.otherRanksNote || ''}`,
+          narrative: `【对策精华】${cand.statement || cand.examEssay} ${cand.otherRanksNote || ''} 下月起可在御案审阅初任请示。`,
           effectsSummary: `专长「${cand.specialty}」 · 治政 ${cand.governance} · 忠诚 ${cand.loyalty} · 清廉 ${cand.integrity}`,
           courtReaction: {
             speaker: hiredName,
@@ -135,13 +132,10 @@ export async function holdSelection({ engine, workingState, kind, payload, gameI
   const allEvents = [...indRes.events];
   const allReceipts = [...indRes.receipts];
   const consortId = indRes.receipts[0].previewImpact.consortId;
-  const assignmentCandidate = cand.trialId
-    ? cand
-    : { ...cand, trialId: consortId, statement: cand.statement || cand.secretNote || cand.personality };
   const outRes = engine.executeOperations(
     nextState,
     [
-      ...firstAssignment(assignmentCandidate, consortId, false),
+      ...firstAssignment(cand, consortId, false),
       {
         type: 'RECORD_DECREE_OUTCOME',
         outcome: {
@@ -149,7 +143,7 @@ export async function holdSelection({ engine, workingState, kind, payload, gameI
           decreeText: '钦选秀女 · 册封六宫佳人',
           outcomeTier: '椒房添芳',
           headline: `册封${cand.clanName}「${inductedName}」为${cand.rankTitle}！`,
-          narrative: `【性情】${cand.personality}。${selected ? cand.statement + " 下月留意尚宫局代呈的请示。" : cand.secretNote}`,
+          narrative: `【性情】${cand.personality}。${cand.statement || cand.secretNote} 下月起留意尚宫局代呈的请示。`,
           effectsSummary: `位分「${cand.rankTitle}」 · 圣眷 ${cand.favor} · 凤体 ${cand.health} · 门第「${cand.clanName}」`,
           courtReaction: {
             speaker: inductedName,

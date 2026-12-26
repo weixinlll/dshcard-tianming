@@ -401,6 +401,7 @@ export function buildCharacterRecall(view, personId) {
   if (!memory && !dialogue.length && !court.length) return null;
   return {
     court,
+    assignment: memory?.assignment,
     impression: memory?.impression,
     lastTopic: memory?.lastTopic,
     quotes: memory?.rememberedQuotes?.slice(-3),

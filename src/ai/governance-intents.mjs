@@ -37,7 +37,7 @@ export async function delegateCourt({ engine, workingState, payload }) {
     const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
     const holderName = holder?.name || (isEunuch ? '司礼监掌印' : '内阁首辅');
     const roleTitle = isEunuch ? '司礼监掌印' : '内阁首辅';
-    const pendingCount = Array.isArray(court.pendingMemorials) ? court.pendingMemorials.length : 0;
+    const pendingCount = (court.pendingMemorials || []).filter(m => m.category !== 'first_assignment').length;
 
     if (permanent) {
       ops.push({ type: 'SET_GOVERNANCE_MODE', mode });

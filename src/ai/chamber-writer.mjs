@@ -87,6 +87,7 @@ export async function composeHaremChamberScene(
         `【今夜仪节】天子于深宫召见${consortTitle}·${consortName}，举行【${actionLabel}】。`,
         `【当前情势】恩宠 ${consort?.favor ?? 70}/100 · 情愫 ${consort?.intimacy ?? 55}/100 · 醋意 ${consort?.jealousy ?? 20}/100${consort?.pregnancyMonths ? ` · 身怀龙裔第${consort.pregnancyMonths}月` : ''}`,
         playerNote ? `【天子亲口言语/意图】「${String(playerNote).trim().slice(0, 240)}」` : '',
+        ctx.npcMemory?.assignment ? '【初任差事与朱批】' + JSON.stringify(ctx.npcMemory.assignment) : '',
         ctx.npcMemory?.rememberedQuotes?.length
           ? `【你铭记的过往】${ctx.npcMemory.rememberedQuotes.slice(-3).join('；')}`
           : '',

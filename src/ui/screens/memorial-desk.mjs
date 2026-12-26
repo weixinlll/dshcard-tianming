@@ -60,6 +60,9 @@ export function createMemorialDeskScreen({
     const bgUrl = assetUrl('bg_02_imperial_desk.jpg', props.resolveAssetUrl);
     const esp = data?.espionageView || { agentsActive: 0, agentsTotal: 8, auditCoverage: 0.25, hooks: {}, missions: [] };
     const authorId = currentMem?.authorId || null;
+    const firstAssignment = currentMem?.category === 'first_assignment';
+    const subjectId = firstAssignment ? currentMem.id.replace(/^first_/, '') : authorId;
+    const subject = data.courtView?.ministers?.[subjectId] || data.haremView?.consorts?.[subjectId];
     const authorHooked = Boolean(authorId && esp.hooks?.[authorId]?.investigated);
     const authorInFlight = Boolean(authorId && (esp.missions || []).some(m => m.targetMinisterId === authorId));
 
@@ -232,7 +235,7 @@ export function createMemorialDeskScreen({
                     'div',
                     { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' } },
                     h('span', { className: 'tm02-mem-author' }, `奏臣：${currentMem.authorName || '廷臣'} 谨奏`),
-                    authorId
+                    subject
                       ? h(
                           'button',
                           {
@@ -242,13 +245,14 @@ export function createMemorialDeskScreen({
                             onClick: () => {
                               sound('scroll', props.playSfx);
                               onNavigate?.(V4_SCREENS.STAGE_AUDIENCE, {
-                                subjectKind: 'minister',
-                                subjectId: authorId,
+                                subjectKind: authorId ? 'minister' : 'consort',
+                                subjectId,
+                                question: firstAssignment ? '这份' + currentMem.title + '，你准备如何验明成效？' : '',
                                 returnDesk: { ...props.navContext, memorialId: currentMem.id },
                               });
                             },
                           },
-                          '💬 召此臣暖阁对谈'
+                          firstAssignment ? '问' + subject.name + '本人' : '召此臣暖阁对谈'
                         )
                       : null
                   )

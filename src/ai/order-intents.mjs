@@ -1,3 +1,4 @@
+import { assignmentDecision, assignmentReply } from './first-assignment.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { resolveFreeformEdictWithTwist } from './ports.mjs';
 
@@ -35,6 +36,7 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
   }
   const option = mem.options?.find(o => o.id === payload.optionId);
   if (!option) throw new Error('该批复选项已失效，请重新阅折');
+  const decision = assignmentDecision(workingState, mem, option.id, payload.rescriptText || option.rescriptText);
   const combinedOps = [
     {
       type: 'RESOLVE_MEMORIAL',
@@ -43,6 +45,7 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
       rescriptText: payload.rescriptText || option?.rescriptText,
     },
     ...(option?.ops || []),
+    ...(decision ? [decision] : []),
   ];
   const res = engine.executeOperations(workingState, combinedOps, { atomic: true });
   if (!res.committed) {
@@ -69,7 +72,11 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
         headline: `已批红${mem.title}`,
         narrative: payload.rescriptText || option?.rescriptText || '知道了，着依议办理，钦此。',
         effectsSummary: effectsSummary.length ? effectsSummary : ['旨意已交六科颁行天下'],
-        courtReaction: {
+        courtReaction: decision ? {
+          speaker: decision.name,
+          title: '初任回奏',
+          line: assignmentReply(decision.assignment),
+        } : {
           speaker: mem.authorName || '通政司',
           title: '呈奏堂官',
           line: '臣奉朱批星夜遵办，敢不竭力图报圣恩！',
@@ -148,6 +155,8 @@ export async function issueEdict({ engine, workingState, payload, gameId, agent,
   // 4c. Dismiss target memorial if handwritten reply, inject follow-up chain memorial + record outcome
   const systemOps = [];
   if (targetMemorial) {
+    const decision = assignmentDecision(workingState, targetMemorial, 'custom', text);
+    if (decision) systemOps.push(decision);
     systemOps.push({
       type: 'DISMISS_MEMORIAL_BY_RESCRIPT',
       memorialId: targetMemorial.id,

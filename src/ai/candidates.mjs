@@ -1,4 +1,5 @@
 import { EXAM_CANDIDATE_POOL, HAREM_CANDIDATE_POOL } from '../data/candidates.mjs';
+import { assignmentTrack } from './first-assignment.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { clamp } from '../kernel/invariants.mjs';
 import { buildAiWorldContext } from './context-builder.mjs';
@@ -59,7 +60,7 @@ export async function generateImperialExamCandidate(
           ambition: clamp(Math.round(Number(parsed.ambition) || 35), 20, 75),
           prestige: clamp(Math.round(Number(parsed.prestige) || 72), 55, 90),
           specialty: String(parsed.specialty || '经世实学').trim().slice(0, 24),
-          track: ['military', 'fiscal', 'integrity'].includes(focus) ? focus : inferExamTrack(parsed, cleanPrompt),
+          track: assignmentTrack(true, focus, cleanPrompt, parsed.specialty),
           examEssay: String(parsed.examEssay || '对策切中时弊，条理分明。').trim().slice(0, 160),
           otherRanksNote: String(parsed.otherRanksNote || '榜眼探花亦俱系一时俊彦，已分派翰林历练。').trim().slice(0, 90),
           source: 'llm',
@@ -96,7 +97,7 @@ export async function generateImperialExamCandidate(
   return {
     ...picked,
     name: cleanChosenName || picked.name,
-    track: picked.focus || (['military', 'fiscal', 'integrity'].includes(focus) ? focus : 'fiscal'),
+    track: assignmentTrack(true, focus, cleanPrompt, picked.specialty, picked.focus),
     specialty: cleanPrompt ? cleanPrompt.slice(0, 20) : picked.specialty,
     examEssay: cleanPrompt
       ? `殿试对策紧扣圣意「${cleanPrompt.slice(0, 36)}」，条分缕析，字字切中肯綮！`
@@ -159,7 +160,7 @@ export async function generateHaremSelectionCandidate(
           scheming: clamp(Math.round(Number(parsed.scheming) || 40), 20, 75),
           personality: String(parsed.personality || '温婉灵秀').trim().slice(0, 24),
           secretNote: String(parsed.secretNote || '初入宫阙，仪态端方。').trim().slice(0, 120),
-          track: ['grace', 'wit', 'clan'].includes(preference) ? preference : inferHaremTrack(parsed, cleanPrompt),
+          track: assignmentTrack(false, preference, cleanPrompt, parsed.personality),
           source: 'llm',
         };
       }
@@ -193,25 +194,11 @@ export async function generateHaremSelectionCandidate(
   return {
     ...picked,
     name: cleanChosenName || picked.name,
-    track: picked.preference || (['grace', 'wit', 'clan'].includes(preference) ? preference : 'clan'),
+    track: assignmentTrack(false, preference, cleanPrompt, picked.personality, picked.preference),
     personality: cleanPrompt ? cleanPrompt.slice(0, 20) : picked.personality,
     secretNote: cleanPrompt
       ? `应圣意特选入宫（${cleanPrompt.slice(0, 42)}），风姿独绝，六宫侧目。`
       : picked.secretNote,
     source: 'offline_selection',
   };
-}
-
-function inferExamTrack(parsed, prompt) {
-  const text = [prompt, parsed?.specialty, parsed?.examEssay].filter(Boolean).join(' ');
-  if (/军|边|兵|海防|辽东|城|驿/.test(text)) return 'military';
-  if (/清廉|考成|乡|田|查|民|廉/.test(text)) return 'integrity';
-  return 'fiscal';
-}
-
-function inferHaremTrack(parsed, prompt) {
-  const text = [prompt, parsed?.personality, parsed?.secretNote].filter(Boolean).join(' ');
-  if (/书|文|学|诗|画|识字|墨/.test(text)) return 'wit';
-  if (/乐|琴|舞|香|膳|医|艺/.test(text)) return 'grace';
-  return 'clan';
 }

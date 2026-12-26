@@ -783,3 +783,54 @@ test('人物决策由独立成员准备，只有本人的常驻答话被采纳',
   assert.equal(accepted.length, 1);
   assert.equal(accepted[0], reply);
 });
+
+test('面询、委政、首任批复与跨场复召沿用本人会话，太仓和内帑分别扣款', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical' });
+  state.emperor.aiConfig.writingMode = 'direct';
+  const calls = [];
+  const agent = async args => {
+    if (args.conversation) calls.push(args);
+    return { text: '愿先把经手的账册逐页勘对，再请陛下亲验。' };
+  };
+  const step = async (kind, payload, online = false) => {
+    const res = await dispatchPlayerIntent({
+      engine, state, useConversation: true, agent: online ? agent : null, intent: { kind, payload },
+    });
+    state = res.state;
+    return res;
+  };
+  const people = [
+    ['exam', 'HOLD_IMPERIAL_EXAM', 'minister', 'm_exam_001', 'treasuryTrue', 30000],
+    ['palace', 'HOLD_HAREM_SELECTION', 'consort', 'c_sel_001', 'innerTreasury', 10000],
+  ];
+  for (const [selection, recruit] of people) {
+    const candidate = engine.project(state).shortlists[selection].at(-1);
+    await step('INTERVIEW_CANDIDATE', { selection, candidateId: candidate.id, text: candidate.question }, true);
+    await step(recruit, { candidateId: candidate.id });
+  }
+  await step('DELEGATE_COURT_GOVERNANCE', { mode: 'chancellor' });
+  const previousMonths = state.court.delegatedMonths;
+  await step('END_MONTH');
+  assert.equal(state.court.delegatedMonths, previousMonths + 1);
+  for (const [index, [, , subjectKind, subjectId, fund, amount]] of people.entries()) {
+    const before = state.fiscal[fund];
+    const prior = state.emperor.npcMemories[subjectId];
+    const payload = { memorialId: 'first_' + subjectId, optionId: 'pilot' };
+    await step('RESOLVE_MEMORIAL_OPTION', payload);
+    assert.equal(state.fiscal[fund], before - amount);
+    assert.equal(state.emperor.npcMemories[subjectId].trust, prior.trust + 5);
+    await assert.rejects(step('RESOLVE_MEMORIAL_OPTION', payload), /归档/);
+    await step('AUDIENCE_SPEAK', { subjectId, subjectKind, text: '初任差事如何？' }, true);
+    assert.match(calls.at(-1).prompt, /准行/);
+    await step('START_AFTER_COURT_SCENE', {
+      venueId: 'private_banquet', partnerKind: subjectKind, partnerId: subjectId,
+    }, true);
+    for (const call of calls.slice(-2)) {
+      assert.equal(call.id, calls[index].id);
+      assert.equal(call.system, calls[index].system);
+      assert.equal(call.conversation.title, calls[index].conversation.title);
+    }
+    await step('CONCLUDE_SCENE', {});
+  }
+});

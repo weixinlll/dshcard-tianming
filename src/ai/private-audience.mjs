@@ -1,3 +1,4 @@
+import { assignmentReply } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
 import { fiscalAnswer, fiscalCounsel, fiscalTopic } from './fiscal-dialogue.mjs';
 import { buildCharacterRecall } from './context-builder.mjs';
@@ -111,7 +112,9 @@ export async function generateAudienceResponse({
     consortId: isConsort ? subject.id : null,
   });
 
-  const suggestion = audienceCounsel(subject, isConsort, perceivedView, playerText);
+  const assignment = perceivedView.emperorView?.npcMemories?.[subject.id]?.assignment;
+  const askingAssignment = assignment && (playerText.includes(assignment.title) || /初任|首任|第一件差事|上次的请示|那道朱批/.test(playerText));
+  const suggestion = askingAssignment ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
 
   if (typeof agent === 'function') {
     try {
@@ -187,6 +190,9 @@ export async function generateAudienceResponse({
     }
   }
 
+  if (askingAssignment) {
+    return { speaker: subject.name, reply: assignmentReply(assignment), emotion: '郑重', suggestion };
+  }
   let reply;
   let emotion = '恳切';
   if (isConsort) {
