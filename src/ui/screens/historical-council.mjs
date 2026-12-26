@@ -36,7 +36,7 @@ const COUNCIL_CSS = `
 .hc-form {margin:10px 0}
 .hc-form button {flex-shrink:0}
 .hc-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:8px}
-.hc-options button {text-align:left;line-height:1.55;padding:9px 11px}
+.hc-options button {text-align:left;line-height:1.55;padding:11px 13px;position:relative}.hc-options button[aria-pressed=true] {outline:3px solid #d69a3a;box-shadow:0 0 0 4px #fff3c444}.hc-step-help {margin:10px 0;padding:9px 12px;border-left:4px solid #a6462b;background:#fff3d266;color:#5d301b;font-weight:700}.hc-choice-action {display:block;margin-top:6px;color:#7b271d;font-size:13px;font-weight:700}
 .hc-options small {display:block;font-size:13px;line-height:1.6;color:inherit}
 .hc-options .hc-mark {color:#8d2317;font-weight:bold}
 .hc-options button:hover .hc-mark,.hc-options button[aria-pressed=true] .hc-mark {color:inherit}
@@ -137,6 +137,7 @@ export function createHistoricalCouncil(React) {
       return h(React.Fragment, null,
         h('small', null, chapter.date + ' · ' + chapter.closes + ' 月底前可批，逾期留中'),
         h('h1', null, chapter.topic),
+        h('div', { className: 'hc-step-help' }, selected ? '第 3 步 · 已选方案。先看下方代价，再点「采纳并核准」完成用印。' : '第 2 步 · 听完回答后，从下方方案中点一项。点中后会出现核对和用印按钮。'),
         last && h('p', { className: 'hc-prior' }, '前旨回报 · ' + last.result),
         h('p', null, chapter.brief),
         person && h(React.Fragment, null,
@@ -147,17 +148,19 @@ export function createHistoricalCouncil(React) {
         h('div', { className: 'hc-reply', key: person.id + chapter.exchanges.length, 'aria-live': 'polite' },
           exchange && h('small', null, '朕问 · ' + exchange.question),
           h('p', null, exchange?.reply || person.line)),
+        h('div', { className: 'hc-step-help' }, exchange ? '第 1 步完成 · 你已经听到回答。还想追问就继续输入，否则直接选择下方方案。' : '第 1 步 · 先问一位大臣，问话不会执行任何政令。'),
         h('form', { className: 'hc-form', onSubmit: ask },
           h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy,
             'aria-label': '御问', placeholder: '依你看，朕该如何定夺？谁要为此付代价？',
             onChange: e => setQuestions({ ...questions, [person.id]: e.target.value }) }),
           h('button', { type: 'submit', disabled: busy }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
-        h('h3', null, '御前裁决'),
+        h('h3', null, '第 2 步 · 选择你要采纳的方案'),
         h('div', { className: 'hc-options' }, chapter.choices.map(item => {
           return h('button', { type: 'button', key: item.id, disabled: busy || (!!item.blocked && !item.askPerson),
             'aria-pressed': item.id === selection, onClick: () => choose(item) },
             h('b', null, item.label),
             h('small', null, item.blocked || item.effect),
+            !item.blocked && h('span', { className: 'hc-choice-action' }, '点击选择此方案'),
             !item.blocked && item.note && h('small', null, item.note),
             item.id === exchange?.proposal && h('small', { className: 'hc-mark' }, person.name + '请行此议'));
         })),
@@ -165,7 +168,8 @@ export function createHistoricalCouncil(React) {
           h('input', { maxLength: 160, value: rescripts[selection] || '', disabled: busy, 'aria-label': '御笔附言',
             placeholder: '可附一句朱批，留在御录供日后追问',
             onChange: e => setRescripts({ ...rescripts, [selection]: e.target.value }) }),
-          h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: seal }, '用印 · ' + selected.label)),
+          h('div', { className: 'hc-step-help' }, '第 4 步 · 点击后会弹出代价确认。确认后才扣钱、加粮或改变军心。'),
+          h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: seal }, '采纳并核准 · ' + selected.label)),
         h('small', { className: 'hc-goal' }, chapter.goal));
     }
 
