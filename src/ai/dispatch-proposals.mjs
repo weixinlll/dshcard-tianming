@@ -11,14 +11,16 @@ export function commandOptions(g, turn) {
     }));
 }
 
-export function envoyOptions(node, trip) {
+export function envoyOptions(node, trip, regionId) {
   if (trip || node.fogLevel !== 'known') return [];
   const options = ['explore'];
   if (node.warState !== 'at_war') options.push('trade');
-  if (node.contactLevel !== 'ally' || node.pactMonths === 1) options.push('ally');
+  if (node.contactLevel !== 'ally' || node.warState === 'at_war' || (regionId === 'joseon' && node.pactMonths <= 2)) options.push('ally');
+  if (regionId === 'joseon' && node.warState !== 'at_war' && !node.pactMonths) options.push('urgent_aid');
   return options.map(kind => ({
     mission: kind, label: MISSION_META[kind].label,
-    cost: '使费' + MISSION_META[kind].defaultCost + '两',
+    cost: '使费' + MISSION_META[kind].defaultCost + '两' + (kind === 'urgent_aid' ? '，一月后派哨骑守三个月'
+      : kind === 'ally' && regionId === 'joseon' ? '，两月后协防半年' : ''),
   }));
 }
 

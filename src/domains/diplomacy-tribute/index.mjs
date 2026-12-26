@@ -1,4 +1,4 @@
-import { MISSION_META } from '../../data/mission-terms.mjs';
+import { MISSION_META, computeExpeditionProfit } from '../../data/mission-terms.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp100 } from '../../kernel/invariants.mjs';
 import kunyuWorldMapRaw from '../../data/geography/kunyu-world-map.json' with { type: 'json' };
@@ -24,7 +24,7 @@ const WORLD_NODE_BY_ID = Object.freeze(
 );
 
 const VALID_CONTACT_LEVELS = new Set(['unknown', 'heard', 'embassy', 'trade', 'hostile', 'ally']);
-const VALID_MISSION_KINDS = new Set(['explore', 'trade', 'ally', 'pressure', 'vassalize', 'invade', 'annex', 'subvert']);
+const VALID_MISSION_KINDS = new Set(Object.keys(MISSION_META));
 const VALID_SPHERES = new Set(['ming', 'spain', 'holland', 'ottoman', 'safavid', 'mughal', 'tokugawa', 'europe_north', 'independent']);
 const VALID_SOVEREIGNTY = new Set(['ming_core', 'ming_vassal', 'ming_protectorate', 'independent', 'rival_colony']);
 const VALID_WAR_STATES = new Set(['peace', 'at_war', 'truce']);
@@ -186,15 +186,6 @@ function ensureWorldState(diplomacy) {
   return diplomacy;
 }
 
-function computeExpeditionProfit(node, missionKind, seaBanPolicy) {
-  const basePotential = Math.max(0, Number(node.tradeSilverPotential || 0));
-  const seaMult = node.layer === 'china' ? 0.35 : seaBanPolicy === 'licensed_trade' ? 1.0 : 0.45;
-  if (missionKind === 'trade') return Math.round(basePotential * 0.42 * seaMult);
-  if (missionKind === 'ally') return Math.round(basePotential * 0.25 * seaMult);
-  if (missionKind === 'explore') return Math.round(basePotential * 0.14 * seaMult);
-  return 0;
-}
-
 export const DiplomacyTributeModule = Object.freeze({
   id: 'diplomacy-tribute',
   ownedSlices: ['diplomacy'],
@@ -282,6 +273,10 @@ export const DiplomacyTributeModule = Object.freeze({
         if (!VALID_MISSION_KINDS.has(op.missionKind)) {
           return { ok: false, code: 'INVALID_MISSION_KIND', reason: '使团方略无效' };
         }
+        const requiredRegion = MISSION_META[op.missionKind].regionId;
+        if (requiredRegion && requiredRegion !== node.id) return { ok: false, reason: '此约只供朝鲜协防辽东' };
+        if (op.missionKind === 'urgent_aid' && entry?.warState === 'at_war') return { ok: false, reason: '交战中须先议和' };
+        if (op.missionKind === 'urgent_aid' && entry?.pactMonths > 0) return { ok: false, reason: '已有朝鲜军协防，期满后再议急援' };
         const activeCount = Array.isArray(state.diplomacy?.expeditions) ? state.diplomacy.expeditions.length : 0;
         if (activeCount >= MAX_EXPEDITIONS) {
           return {
@@ -293,7 +288,7 @@ export const DiplomacyTributeModule = Object.freeze({
         const meta = MISSION_META[op.missionKind];
         return {
           ok: true,
-          summary: `遣使赴「${node.name}」执行${meta.label}（预计航程 ${node.distanceMonths || 1} 月）`,
+          summary: `遣使赴「${node.name}」执行${meta.label}（预计航程 ${meta.distanceMonths || node.distanceMonths || 1} 月）`,
         };
       },
       apply(state, op) {
@@ -304,7 +299,7 @@ export const DiplomacyTributeModule = Object.freeze({
         const attitudeDelta = meta.defaultAttitude;
         const immediateNudge = Math.sign(attitudeDelta) * Math.ceil(Math.abs(attitudeDelta) / 2);
         const silverCost = meta.defaultCost;
-        const totalMonths = clampRange(Math.round(Number(node.distanceMonths || 1)), 1, 6);
+        const totalMonths = clampRange(Math.round(Number(meta.distanceMonths || node.distanceMonths || 1)), 1, 6);
         const turn = Number(state.meta?.turn || 1);
         const expSeq = diplomacy.nextExpeditionSeq;
         diplomacy.nextExpeditionSeq = expSeq + 1;
@@ -559,6 +554,8 @@ export const DiplomacyTributeModule = Object.freeze({
               entry.contactLevel = 'trade';
             }
             entry.attitude = clampRange(entry.attitude + 4, -100, 100);
+          } else if (exp.missionKind === 'urgent_aid') {
+            entry.pactMonths = Math.max(entry.pactMonths || 0, MISSION_META.urgent_aid.pactMonths);
           } else if (exp.missionKind === 'ally') {
             if (node.id === 'joseon') entry.pactMonths = 6;
             entry.warState = 'peace';
@@ -620,6 +617,7 @@ export const DiplomacyTributeModule = Object.freeze({
           const outcome = {
             explore: '舆图已补，邻邦传闻可查',
             trade: '商路开通',
+            urgent_aid: '朝鲜哨骑抵达，协防尚余' + entry.pactMonths + '个月，辽东每月敌压减五',
             ally: node.id === 'joseon' ? '朝鲜协防六个月，辽东每月敌压减五' : '双方缔约，开市互保',
             pressure: '已递交照会，对方戒备加深',
             subvert: '细作归报，守备降至' + entry.defenseStrength,

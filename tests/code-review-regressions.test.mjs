@@ -168,6 +168,7 @@ test('Regression 2 (P0/P1): Espionage sweep releases agent on month-end, World e
   assert.equal(state.espionage.agentsActive, agentsBefore, 'Sweep agent must be returned at month-end');
   assert.equal(state.espionage.sweepAgentsThisTurn, 0);
 
+  const quotedSilver = engine.project(state).diplomacyView.worldNodes.japan.expectedReturns.trade;
   // 2b. WORLD_REGION_ACTION actually enqueues an expedition & credits arrival silver without printing 0万两
   const worldRes = await dispatchPlayerIntent({
     engine,
@@ -179,6 +180,7 @@ test('Regression 2 (P0/P1): Espionage sweep releases agent on month-end, World e
   });
   state = worldRes.state;
   assert.ok(state.diplomacy.expeditions.length >= 1, 'WORLD_REGION_ACTION must enqueue expedition');
+  assert.equal(state.diplomacy.expeditions.at(-1).projectedSilverProfit, quotedSilver);
   const tradeSentence = compileClassicalEventSentence({
     type: 'WORLD_TRADE_PROFIT',
     payload: { silverProfit: 120000 },
@@ -1036,4 +1038,30 @@ test('国书使费只收一次，同一目的地不得重发，太仓不足不�
   const poor = sail(state);
   assert.equal(poor.committed, false);
   assert.equal(poor.state.diplomacy.expeditions?.length || 0, 0);
+});
+
+test('朝鲜急援须亲自签发，次月援军抵达，三个月后撤防', async () => {
+  const engine = createTianmingEngine();
+  const start = engine.createScenarioGame({ mode: 'historical' });
+  const asked = await dispatchPlayerIntent({
+    engine, state: start,
+    intent: { kind: INTENT_KINDS.CONSULT_FRONTIER, payload: { regionId: 'joseon', text: '辽东告急，最快几时到防？' } },
+  });
+  const proposal = asked.state.chronicle.audienceLines.at(-1).suggestion;
+  assert.equal(proposal.mission, 'urgent_aid');
+  assert.equal(asked.state.fiscal.treasuryTrue, start.fiscal.treasuryTrue);
+  assert.equal(engine.executeOperations(start, [
+    { type: 'SEND_WORLD_ENVOY', regionId: 'japan', missionKind: proposal.mission },
+  ]).committed, false);
+  const sent = await dispatchPlayerIntent({
+    engine, state: asked.state, intent: { kind: INTENT_KINDS.WORLD_REGION_ACTION,
+      payload: { regionId: 'joseon', missionKind: proposal.mission, prompt: proposal.draft } },
+  });
+  assert.equal(sent.state.fiscal.treasuryTrue, start.fiscal.treasuryTrue - 50000);
+  const front = state => engine.project(state).militaryView.garrisons.liaodong.front;
+  assert.equal(front(sent.state).allyMonths, 0);
+  let state = engine.endMonthlyTurn(sent.state).state;
+  assert.equal(front(state).allyMonths, 3);
+  for (let i = 0; i < 3; i++) state = engine.endMonthlyTurn(state).state;
+  assert.equal(front(state).allyMonths, 0);
 });

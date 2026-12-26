@@ -33,7 +33,38 @@ function commandBrief(view, id) {
   };
 }
 
-function envoyBrief(view, id, expedition) {
+function localEnvoyOffer(id, node, options, question) {
+  const urgent = options.find(item => item.mission === 'urgent_aid');
+  if (urgent && /急援|告急|最快|尽快|来不及|等不及|下月/.test(question)) return {
+    answer: '若等不及大队，可先派哨骑。贵朝出五万两，来月到防，能守三个月。要守足半年，仍须另议盟书。',
+    suggestion: { ...urgent, draft: '请先发哨骑，来月抵辽，守足三个月。明廷拨银五万两为资。' },
+  };
+  const alliance = node.warState === 'at_war' || /协防|交兵|缔盟|结盟|停战|休兵/.test(question);
+  if (id === 'joseon' && node.pactMonths > 2 && !/开市|通商/.test(question)) return null;
+  const option = options.find(item => item.mission === (alliance ? 'ally' : 'trade'));
+  if (!option) return null;
+  if (alliance) {
+    if (id === 'joseon') return {
+      answer: '请先保住辽东粮道。国书一到，敝国愿出哨守江，半年内遇敌便报烽火。',
+      suggestion: { ...option, draft: '请贵国出哨协防辽东，为期半年。两岸举烽互报，粮道由明军自守。' },
+    };
+    return {
+      answer: '请各自约束军士，使团抵达之日罢兵修好，互保商路。',
+      suggestion: { ...option, draft: '两国约束军士，罢兵通市，各护往来商旅。' },
+    };
+  }
+  if (id === 'japan') return {
+    answer: '长崎可先开一港。商船入港须先报船籍和货单，只谈生丝与白银。',
+    suggestion: { ...option, draft: '暂开长崎一港，以生丝易白银。入港前先交船籍和货单。' },
+  };
+  const cargo = id === 'luzon' ? '丝瓷与白银' : '两地货物';
+  return {
+    answer: '请先互换船籍，把' + cargo + '写进货单，在埠口照册验放。',
+    suggestion: { ...option, draft: '两地互通，商船先报船籍，' + cargo + '照册验放。' },
+  };
+}
+
+function envoyBrief(view, id, expedition, question = '') {
   const node = view.diplomacyView.worldNodes[id];
   const profile = WORLD_POLITY_PROFILES[id];
   if (!node || !profile) throw new Error('此处没有可召见的外使');
@@ -46,14 +77,24 @@ function envoyBrief(view, id, expedition) {
     node.tradeActive ? '已有商路' : '未开商路',
     node.contactLevel === 'ally' ? '已有盟约' : '两国尚未缔盟',
   ].filter(Boolean).join('。');
-  const demand = id === 'joseon' ? '若肯先保辽东粮道，敝国愿与贵朝互报烽火。'
-    : id === 'japan' ? '若许商船入港，须先交船籍和货单。只谈生丝与白银，传教一事恕难开口。'
-    : '请贵朝先写明入港货色与抽税之例，敝国才好议价。';
+  const options = envoyOptions(node, trip, id);
+  const offer = localEnvoyOffer(id, node, options, question);
+  const destination = view.diplomacyView.kunyuWorldMap.nodes.find(item => item.id === id);
+  const prospects = !trip && options.length ? [
+    '常规行程' + destination.distanceMonths + '个月',
+    id === 'joseon' && '结盟使团两个月后抵达，协防半年。急援只派哨骑，一个月后抵达，守三个月。两约时长不叠加',
+    node.warState === 'at_war' && '交战中须先议和才能通商',
+  ].filter(Boolean).join('。') : '';
+  const pact = node.pactMonths ? '沿江烽哨还守' + node.pactMonths + '个月。' : '';
+  const current = trip ? '使团还要' + trip.monthsRemaining + '个月才到。'
+    : node.lastReturn ? node.lastReturn.summary + '。' : '';
+  const answer = trip ? '国书的条件，待使团抵达再议。'
+    : offer?.answer || (pact ? '这期间如有敌情，两岸举火相告。' : '请先议定下一次互遣使节的日子。');
   return {
-    scene: 'envoy', options: envoyOptions(node, trip),
+    scene: 'envoy', options, suggestion: offer?.suggestion,
     id: 'envoy.' + id, name: profile.name + '使臣', title: profile.rulerTitle,
-    role: profile.persona + '。你代表本国争取利益，称外臣。只知道外交往来，不知道大明内库军报。可以开条件、拒绝或还价。已发国书只是送出，抵达前不能声称办成。',
-    status, fallback: status + '。' + (trip ? '待使团抵达，再凭两国文书复议。' : node.tradeActive ? '续市之事，还请明定下次船期。' : demand),
+    role: profile.persona + '。只按所列方略的使费、期限和效力议价，不得擅加撤兵、额外付款或伤亡条件。你代表本国争取利益，称外臣。只知道外交往来，不知道大明内库军报。可以开条件、拒绝或还价。已发国书只是送出，抵达前不能声称办成。',
+    status: [status, prospects].filter(Boolean).join('。'), fallback: current + pact + answer,
   };
 }
 
@@ -107,7 +148,7 @@ export async function consultFrontier({ engine, workingState, payload, agent, ac
   const text = String(payload.text || '').trim().slice(0, 320);
   if (!text) throw new Error('请写下要问的话');
   const view = engine.project(workingState, { latestOnly: true });
-  const person = payload.garrisonId ? commandBrief(view, payload.garrisonId) : envoyBrief(view, payload.regionId);
+  const person = payload.garrisonId ? commandBrief(view, payload.garrisonId) : envoyBrief(view, payload.regionId, null, text);
   const answer = await speak(person, text, view, agent, acceptAgent, useConversation, safeHostPrefix);
   const result = engine.executeOperations(workingState, record(person, text, answer), { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
   if (!result.committed) throw new Error('问答未能入册');

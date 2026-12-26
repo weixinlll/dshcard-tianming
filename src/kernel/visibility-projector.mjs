@@ -4,7 +4,7 @@ import { imperialBenefits } from './imperial-benefits.mjs';
 import { courtPlans } from './court-plans.mjs';
 import { courtIsOpen } from './court-session.mjs';
 import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
-import { MISSION_META } from '../data/mission-terms.mjs';
+import { MISSION_META, computeExpeditionProfit } from '../data/mission-terms.mjs';
 import { frontStatus, previewPositions } from './frontier.mjs';
 import {
   MING_FRAMEWORK,
@@ -466,6 +466,11 @@ function projectDiplomacyView(state) {
       fogLevel,
       tributeSilver,
       pactMonths: saved?.pactMonths || 0,
+      expectedReturns: node.layer === 'world' && fogLevel === 'known' ? {
+        trade: computeExpeditionProfit(node, 'trade', dip.seaBanPolicy),
+        ally: computeExpeditionProfit(node, 'ally', dip.seaBanPolicy),
+        explore: computeExpeditionProfit(node, 'explore', dip.seaBanPolicy),
+      } : null,
       lastLetter: saved?.lastLetter || '',
       lastReturn: saved?.lastReturn || null,
       lastActionSummary: saved?.lastActionSummary || node.poeticNote || '远邦通使待定',

@@ -1,3 +1,4 @@
+import { renderEnvoyRoutes, envoyPlan } from './envoy-routes.mjs';
 import { createDispatchCouncil } from './dispatch-council.mjs';
 import {
   WMP_createProjection,
@@ -1330,8 +1331,9 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     const [hoveredId, setHoveredId] = React.useState(null);
     const [hoveredRouteId, setHoveredRouteId] = React.useState(null);
     const [audienceOpen, setAudienceOpen] = React.useState(Boolean(props.openCouncil));
-    const [mission, setMission] = React.useState('explore');
-    const [freeformText, setFreeformText] = React.useState('');
+    const [drafts, setDrafts] = React.useState(() => activeRegionId && props.initialMission
+      ? { [activeRegionId]: { mission: props.initialMission } } : {});
+    const [moreActions, setMoreActions] = React.useState(false);
     const [worldBgFailed, setWorldBgFailed] = React.useState(false);
     const [chinaBgFailed, setChinaBgFailed] = React.useState(false);
     const [modeAnimKey, setModeAnimKey] = React.useState(0);
@@ -1490,17 +1492,18 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       setPan({ x: 0, y: 0 });
     };
 
-    const handleSelectWorldNode = (node, e) => {
-      e?.stopPropagation?.();
-      if (dragRef.current.movedDistance >= WMS_DRAG_THRESHOLD_PX) return;
+    function selectPort(node, kind) {
       playSfx?.('click');
       setLocalSelectedId(node.id);
-      setFreeformText('');
-      setMission('explore');
       setAudienceOpen(false);
-      if (typeof onSelectRegion === 'function') {
-        onSelectRegion(node.id, node);
-      }
+      setMoreActions(false);
+      if (kind) setDrafts(old => ({ ...old, [node.id]: { ...old[node.id], mission: kind } }));
+      onSelectRegion?.(node.id, node);
+    }
+
+    const handleSelectWorldNode = (node, e) => {
+      e?.stopPropagation?.();
+      if (dragRef.current.movedDistance < WMS_DRAG_THRESHOLD_PX) selectPort(node);
     };
 
     const handleStageBackgroundClick = e => {
@@ -1531,13 +1534,20 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     const resolvedWorldBg = WMS_resolveUrl(worldBackdropUrl, resolveAssetUrl);
     const resolvedChinaBg = WMS_resolveUrl(chinaBackdropUrl, resolveAssetUrl);
 
+    const draft = drafts[effectiveSelectedId];
+    const mission = draft?.mission || (selectedRegion?.warState === 'at_war' ? 'ally' : 'explore');
+    const freeformText = draft?.text || '';
+    function updateLetter(patch) {
+      setDrafts(old => ({ ...old, [effectiveSelectedId]: { ...old[effectiveSelectedId], ...patch } }));
+    }
+
     const sendLetter = async () => {
       if (!selectedRegion || busy) return;
       const payload = { regionId: selectedRegion.id, regionName: selectedRegion.name, missionKind: mission, prompt: freeformText.trim() };
       const ok = onWorldAction
         ? await onWorldAction(payload)
         : await onDispatchFreeform?.({ kind: 'WORLD_REGION_ACTION', payload });
-      if (ok !== false) setFreeformText('');
+      if (ok !== false && (onWorldAction || onDispatchFreeform)) updateLetter({ text: '' });
     };
 
     const sealClassFor = node => {
@@ -2284,12 +2294,13 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
         : null,
 
       // Featherweight Xuan-Paper Kunyu Diplomatic Letter-Slip (`坤舆国书签` — Fog-of-War & Intel Asymmetry Enforced!)
+      mode === 'world' && !selectedRegion && data?.diplomacyView?.missionTerms &&
+        renderEnvoyRoutes(h, data.diplomacyView, worldNodes, drafts, selectPort),
       selectedRegion && audienceOpen && h(DispatchCouncil, {
-        key: selectedRegion.id, data, busy, onIntent, region: selectedRegion,
+        key: selectedRegion.id, data, busy, onIntent, region: selectedRegion, mission,
         portrait: resolveAssetUrl?.(data?.diplomacyView.worldNodes[selectedRegion.id]?.sprite || 'sprite_revenue_scholar.webp'),
         onDraft: freeformText.trim() ? null : proposal => {
-          setMission(proposal.mission);
-          setFreeformText(proposal.draft);
+          updateLetter({ mission: proposal.mission, text: proposal.draft });
           setAudienceOpen(false);
         },
         onClose: () => setAudienceOpen(false),
@@ -2301,18 +2312,12 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
             const isKnown = selectedRegion.fogLevel === 'known';
             const trip = expeditions.find(e => e.regionId === selectedRegion.id);
             const terms = data?.diplomacyView?.missionTerms || {};
-            const choices = isFogged ? ['explore'] : isRumored ? ['explore', 'trade', 'subvert']
-              : ['trade', 'ally', 'pressure', 'explore', 'subvert', 'invade', 'vassalize', 'annex'];
-            const guidance = {
-              explore: '探明当地守备和相邻航路',
-              trade: '抵达后开市，回银于下期入账',
-              ally: selectedRegion.id === 'joseon' ? '协防六个月，辽东每月敌压 −5' : '停战结盟，互保通商',
-              pressure: '递交照会，对方将提高戒备',
-              subvert: '削弱守备，恶化邦交',
-              invade: '断绝贸易，推进战线，满百受降',
-              vassalize: '须友好达45、战线达75或守备不高于32',
-              annex: '须已受封为藩属或战线达75',
-            };
+            const basic = isFogged ? ['explore'] : isRumored ? ['explore', 'trade', 'subvert'] : ['trade', 'ally', 'explore'];
+            const urgentAid = selectedRegion.id === 'joseon' && !selectedRegion.pactMonths && selectedRegion.warState !== 'at_war';
+            if (urgentAid && terms.urgent_aid) basic.unshift('urgent_aid');
+            const extra = isKnown ? ['pressure', 'subvert', 'invade', 'vassalize', 'annex'] : [];
+            const choices = moreActions ? [...basic, ...extra] : basic;
+            const plan = terms[mission] ? envoyPlan(data.diplomacyView, selectedRegion, mission) : {};
             const roughDef = Math.max(15, Math.round((selectedRegion.defenseStrength ?? 48) / 20) * 20);
             return h(
             'aside',
@@ -2420,7 +2425,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
               { className: 'wms-meta-grid' },
               h('div', null, `贸易潜银：${isKnown ? WMS_formatSilverWan(selectedRegion.tradeSilverPotential) : isRumored ? '传闻丰饶（未确）' : '？？？'}`),
               h('div', null, `守备军力：${isKnown ? (selectedRegion.defenseStrength ?? 48) : isRumored ? `约 ${roughDef}±15` : '？？？'}`),
-              h('div', null, `预计航程：${selectedRegion.distanceMonths || 1} 月`),
+              h('div', null, `预计行程：${trip?.totalMonths || terms[mission]?.distanceMonths || selectedRegion.distanceMonths || 1} 月`),
               h(
                 'div',
                 { style: { color: isKnown && selectedRegion.tributeSilver > 0 ? '#8C1D14' : undefined, fontWeight: isKnown && selectedRegion.tributeSilver > 0 ? 700 : undefined } },
@@ -2455,16 +2460,19 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                 h('strong', null, terms[trip.missionKind]?.label + ' · 还有 ' + trip.monthsRemaining + ' 月抵达'),
                 h('p', null, trip.note || '使团在途，待回报后可再发书。'))
               : h('div', { className: 'wms-freeform-box' },
-                h('div', { className: 'wms-action-grid' }, choices.map(kind => h('button', {
+                h('div', { className: 'wms-action-grid', style: choices.length === 4 ? { gridTemplateColumns: '1fr 1fr' } : {} }, choices.map(kind => h('button', {
                   key: kind, type: 'button', className: 'wms-action-btn', disabled: busy,
                   'aria-pressed': mission === kind,
                   style: mission === kind ? { background: '#872a1e', color: '#fff0c8' } : {},
-                  onClick: () => setMission(kind),
+                  onClick: () => updateLetter({ mission: kind }),
                 }, terms[kind]?.label || kind))),
-                h('p', { style: { margin: '6px 0', fontSize: '13px', color: '#5d3421' } }, guidance[mission]),
+                !!extra.length && h('button', { type: 'button', className: 'wms-action-btn', 'aria-expanded': moreActions,
+                  onClick: () => setMoreActions(!moreActions) }, moreActions ? '收起方略' : '更多方略 · 册封、兵事'),
+                h('p', { style: { margin: '6px 0', fontSize: '13px', lineHeight: 1.5, color: '#5d3421' }, 'aria-live': 'polite' },
+                  (extra.includes(mission) && !moreActions ? terms[mission].label + ' · ' : '') + (plan.effect || '')),
                 h('textarea', { className: 'wms-freeform-input', maxLength: 220, disabled: busy, value: freeformText,
-                  placeholder: '可附国书，写明条件。上方方略决定使团任务。', onChange: e => setFreeformText(e.target.value) }),
-                h('button', { type: 'button', className: 'wms-freeform-send', disabled: busy || !choices.includes(mission),
+                  placeholder: '可附国书写明条件，送交对方答复。', onChange: e => updateLetter({ text: e.target.value }) }),
+                h('button', { type: 'button', className: 'wms-freeform-send', disabled: busy || !!plan.blocked || !(basic.includes(mission) || extra.includes(mission)),
                   onClick: sendLetter }, '遣使 · ' + (terms[mission]?.label || '') + ' · ' + (terms[mission]?.defaultCost || 0) / 10000 + ' 万两')
               ))
           );

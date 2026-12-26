@@ -781,6 +781,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
         subvert: '密使离间',
         pressure: '耀武宣威',
         ally: '远洋结盟',
+        urgent_aid: '烽火急援',
       };
       return emitIntent(createPlayerIntent('WORLD_REGION_ACTION', intentPayload), {
         sfx: ['pressure', 'invade', 'annex'].includes(actionType) ? 'drum' : actionType === 'vassalize' ? 'seal' : 'scroll',
@@ -1009,6 +1010,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             expeditions: diplo.expeditions || [],
             activeRegionId: activeWorldRegionId,
             openCouncil: navContext?.openCouncil,
+            initialMission: navContext?.mission,
             onSelectRegion: regionId => {
               setActiveWorldRegionId(regionId || null);
               setShowQuickEdict(false);

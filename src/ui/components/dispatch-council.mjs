@@ -20,16 +20,24 @@ const DISPATCH_STYLE = `
 
 export function createDispatchCouncil(React) {
   const h = React.createElement;
-  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait, onDraft, initialPost }) {
+  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait, onDraft, initialPost, mission }) {
     const front = garrison?.front;
     const id = front ? 'front.' + garrison.id : 'envoy.' + region.id;
     const lines = data.chronicleView.audienceLines.filter(line => line.subjectId === id);
     const last = lines.at(-1);
     const [text, setText] = React.useState('');
     const [post, setPost] = React.useState(initialPost || front?.posts[0]);
+    const trip = region && data.diplomacyView.expeditions.find(item => item.regionId === region.id);
+    const port = region && data.diplomacyView.worldNodes[region.id];
     const suggestion = front
       ? garrison.lastReport ? '上回军令结果如何，损了多少人？下一步呢？' : '守城还是出击？要多少粮，最怕什么？'
-      : last ? '上回谈的条件还算数吗？使团到了没有？' : '若只许先开一处商埠，你方要什么条件？';
+      : trip ? '使团还有多久抵达？上回谈的条件还算数吗？'
+      : port.warState === 'at_war' ? '若要停战，你方肯出什么条件？'
+      : mission === 'urgent_aid' ? '辽东告急，最快何时到防？使费几何，能守几个月？'
+      : port.lastReturn && mission !== 'ally' ? '前次使团办成了什么？接下来你方打算如何？'
+      : mission === 'ally' && region.id === 'joseon' ? '能否协防辽东？能守多久，要朕答应什么？'
+      : mission === 'ally' ? '若要缔盟，你方肯出什么条件？'
+      : last ? '上回谈的条件还算数吗？' : '若只许先开一处商埠，你方要什么条件？';
     const ask = async e => {
       e.preventDefault();
       if (busy) return;
@@ -44,7 +52,6 @@ export function createDispatchCouncil(React) {
       if (ok !== false) onClose();
     };
     const engaged = front && (front.disposition || garrison.lastBattle?.turn === data.meta.turn);
-    const trip = region && data.diplomacyView.expeditions.find(item => item.regionId === region.id);
     const proposal = last?.turn === data.meta.turn && !last.adopted && !engaged && !trip ? last?.suggestion : null;
     const adopt = async () => {
       const ok = await onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: last.id }), { sfx: 'drum' });

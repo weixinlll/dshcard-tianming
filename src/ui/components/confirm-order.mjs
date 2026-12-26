@@ -1,3 +1,4 @@
+import { envoyPlan } from './envoy-routes.mjs';
 import { orderTerms, personalMemorial } from '../../kernel/order-terms.mjs';
 
 // Viewing a dossier and asking a question are reversible. Reserve this prompt for commitments.
@@ -45,8 +46,11 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   if (kind === 'WORLD_REGION_ACTION') {
     const mission = foreign.missionTerms[payload.missionKind || 'explore'];
     const target = foreign.kunyuWorldMap.nodes.find(region => region.id === payload.regionId);
-    if (mission) return [(target?.name || '使团') + ' · ' + mission.label,
-      '即付盘缠 ' + mission.defaultCost + ' 两。使团出发后须等回报。' + (payload.prompt || ''), '确认派遣'];
+    if (mission) {
+      const plan = envoyPlan(foreign, target, payload.missionKind || 'explore');
+      return [(target?.name || '使团') + ' · ' + mission.label,
+        plan.summary + plan.effect + '。' + (payload.prompt ? '国书写道「' + payload.prompt + '」' : ''), '确认派遣'];
+    }
   }
   if (kind === 'EXECUTE_OPS') {
     const line = payload.counselLineId && data.chronicleView.audienceLines.find(row => row.id === payload.counselLineId);
