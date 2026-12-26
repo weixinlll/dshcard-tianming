@@ -154,6 +154,7 @@ export async function summonPerson({ engine, workingState, kind, payload, gameId
     subjectKind,
     subjectId: subject.id,
     playerText: text,
+    petitionFocus: payload.petition,
     perceivedView: perceived,
     gameId,
     agent,

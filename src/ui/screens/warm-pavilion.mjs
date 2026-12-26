@@ -81,6 +81,8 @@ export function createStageAudienceScreen({
         createPlayerIntent('AUDIENCE_SPEAK', {
           subjectKind,
           subjectId: activeSubject.id,
+          petition: focus?.returnDesk && focus.subjectId === activeSubject.id
+            ? { id: focus.returnDesk.memorialId, optionId: focus.returnDesk.optionId } : undefined,
           text: clean,
         }),
         { sfx: 'brush' }

@@ -1,3 +1,4 @@
+import { petitionContext, petitionAnswer } from './petition-dialogue.mjs';
 import { assignmentReply } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
 import { debtStatement, reportWithAdvice, fiscalAnswer, fiscalCounsel, fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
@@ -84,6 +85,7 @@ export async function generateAudienceResponse({
   subjectKind = 'minister',
   subjectId,
   playerText,
+  petitionFocus,
   perceivedView,
   gameId = 'local',
   agent,
@@ -112,10 +114,11 @@ export async function generateAudienceResponse({
     consortId: isConsort ? subject.id : null,
   });
 
+  const petition = petitionContext(perceivedView, subject.id, petitionFocus);
   const assignment = perceivedView.emperorView?.npcMemories?.[subject.id]?.assignment;
   const askingAssignment = assignment && (playerText.includes(assignment.title) || /初任|首任|第一件差事|上次的请示|那道朱批/.test(playerText));
-  const statement = !isConsort && debtStatement(perceivedView, playerText);
-  const suggestion = askingAssignment ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
+  const statement = !askingAssignment && !petition && !isConsort && debtStatement(perceivedView, playerText);
+  const suggestion = askingAssignment || petition ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
 
   if (typeof agent === 'function') {
     try {
@@ -139,6 +142,7 @@ export async function generateAudienceResponse({
         `你是${perceivedView.calendar.dynastyName}${roleTitle}「${subject.name}」（${subject.bio || '朝廷重臣'}）。`,
         '先回答眼下的问话。若在追问前议，接续你本人的答话与承诺，说明缘由和可行的下一步，勿替皇帝作决定。',
         styleDirective,
+        petition && '御案尚未批红。针对勾选的批法回答；未勾选则比较两条路。用日常能听懂的话讲清谁得益、谁担代价、怎样验明。不得代批、调钱或宣称已办。',
         statement && '户部已按真实账簿向天子报数，只补充你本人的意见，用短句说明接下来向谁核实、可能出什么差错。不复述数字，不再扣减。',
         '请直接以角色第一/第三人称古风奏对正文作答（不要输出 JSON 或 Markdown 代码块，严禁出现英文术语）。',
       ]
@@ -158,6 +162,7 @@ export async function generateAudienceResponse({
           currentConcern: memoryHint || undefined,
           report: !isConsort && fiscalTopic(playerText) ? fiscalAnswer(perceivedView, playerText) : undefined,
           digest,
+          御案原折: petition || undefined,
           recall: buildCharacterRecall(perceivedView, subject.id),
           可呈请的办法: suggestion?.label,
           核验: '先对照上次的裁决和今日奏报。已准行的毋须再次申请，相同的办法若需追加请说明。',
@@ -196,6 +201,9 @@ export async function generateAudienceResponse({
 
   if (askingAssignment) {
     return { speaker: subject.name, reply: assignmentReply(assignment, playerText), emotion: '郑重', suggestion };
+  }
+  if (petition) {
+    return { speaker: subject.name, reply: petitionAnswer(petition), emotion: '陈情', suggestion };
   }
   let reply;
   let emotion = '恳切';
