@@ -1,6 +1,5 @@
 import { createDispatchCouncil } from '../components/dispatch-council.mjs';
 import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
-import { WMP_getProceduralMapCanvas } from '../map-engine/parchment-renderer.mjs';
 import {
   warLayout,
   WAR_V4_computeGarrisonCombat,
@@ -30,7 +29,7 @@ export function createFrontierWarScreen({
     const garrisons = Object.values(mil.garrisons || {});
     const { towns, pins, mode, projection } = warLayout(data.meta.scenarioId, garrisons);
     const song = mode === 'song_1140';
-    const mapTitle = song ? '江淮防务 · 京西与两淮' : mode === 'ming_1582' ? '北疆军图 · 蓟镇、宣大与辽东' : '九边全图 · 三大战区共辖九镇';
+    const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : '九边军略 · 三大战区自由调度';
     const polities = Object.values(dip.polities || {});
 
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
@@ -205,19 +204,48 @@ export function createFrontierWarScreen({
     React.useEffect(() => {
       const el = frontierCanvasRef.current;
       if (!el || typeof document === 'undefined') return;
-      const atlas = WMP_getProceduralMapCanvas(mode, 1600, 900);
       if (el.width !== 1600 || el.height !== 900) {
         el.width = 1600;
         el.height = 900;
       }
       const ctx = el.getContext('2d');
-      if (ctx && atlas?.canvas) {
-        ctx.clearRect(0, 0, 1600, 900);
-        ctx.drawImage(atlas.canvas, 0, 0, 1600, 900);
+      if (!ctx) return;
+      const W = 1600;
+      const H = 900;
+      const paper = ctx.createLinearGradient(0, 0, W, H);
+      paper.addColorStop(0, '#D9C79B');
+      paper.addColorStop(0.5, '#BDA879');
+      paper.addColorStop(1, '#9F8A61');
+      ctx.fillStyle = paper;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(73, 51, 29, 0.18)';
+      ctx.lineWidth = 1;
+      for (let x = 40; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+      for (let y = 40; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+      const points = towns.map(t => ({ x: (Number(t.left) / 100) * W, y: (Number(t.top) / 100) * H }));
+      const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+      ctx.strokeStyle = 'rgba(66, 51, 33, 0.62)';
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 8]);
+      for (let i = 1; i < sorted.length; i += 1) {
+        const a = sorted[i - 1]; const b = sorted[i];
+        ctx.beginPath(); ctx.moveTo(a.x, a.y);
+        ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 42, b.x, b.y); ctx.stroke();
       }
-    }, [mode]);
-
-    const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
+      ctx.setLineDash([]);
+      const zoneColors = ['#6D231B', '#986A22', '#2B6254'];
+      garrisons.forEach((g, i) => {
+        const zonePosts = towns.filter(t => t.id === g.id); if (!zonePosts.length) return;
+        const avgX = zonePosts.reduce((sum, t) => sum + Number(t.left), 0) / zonePosts.length / 100 * W;
+        const avgY = zonePosts.reduce((sum, t) => sum + Number(t.top), 0) / zonePosts.length / 100 * H;
+        ctx.fillStyle = zoneColors[i % zoneColors.length]; ctx.globalAlpha = 0.09;
+        ctx.beginPath(); ctx.arc(avgX, avgY, 150, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
+      });
+      ctx.fillStyle = 'rgba(55, 39, 23, 0.72)'; ctx.font = '700 22px Microsoft YaHei, sans-serif';
+      ctx.fillText(song ? '江淮三路 · 自由军略盘' : '九边九镇 · 自由军略盘', 46, 58);
+      ctx.font = '500 14px Microsoft YaHei, sans-serif'; ctx.fillStyle = 'rgba(55, 39, 23, 0.58)';
+      ctx.fillText('拖拽移动 · 滚轮缩放 · 点击任一军镇召将', 48, 84);
+    }, [mode, towns, garrisons]);    const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
     const seaOpen = dip.seaBanPolicy === 'licensed_trade';
     const combatStats = WAR_V4_computeGarrisonCombat(selected);
     const overseasRegions = WAR_V4_extractOverseasRegions(dip);
@@ -467,10 +495,13 @@ export function createFrontierWarScreen({
               );
             }),
             (() => {
-              const route = song ? [[120.16, 30.25], [119.4, 32.2], [115.82, 32.9], [113.99, 33.59]]
-                : [[116.4, 34.8], [116.6, 37.5], [117.2, 39.1], [116.4, 39.92]];
-              const [c0, c1, c2, c3] = route.map(point => projection.project(...point));
-              const canalPath = `M ${c0[0].toFixed(2)} ${c0[1].toFixed(2)} L ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} L ${c3[0].toFixed(2)} ${c3[1].toFixed(2)}`;
+              const routeNames = song ? ['襄阳', '镇江', '顺昌', '郾城'] : ['山西', '宣府', '蓟州', '辽东'];
+              const route = routeNames.map(name => {
+                const town = towns.find(item => item.name === name);
+                return [Number(town?.x || 50), Number(town?.y || 50)];
+              });
+              const [c0, c1, c2, c3] = route;
+              const canalPath = 'M ' + c0[0].toFixed(2) + ' ' + c0[1].toFixed(2) + ' L ' + c1[0].toFixed(2) + ' ' + c1[1].toFixed(2) + ' L ' + c2[0].toFixed(2) + ' ' + c2[1].toFixed(2) + ' L ' + c3[0].toFixed(2) + ' ' + c3[1].toFixed(2);
               return h(
                 'g',
                 null,
@@ -489,9 +520,11 @@ export function createFrontierWarScreen({
               activeGarrison &&
               activeGarrison.morale < 65;
             if (!showLiaodongIncursion) return null;
-            const pFrom = song ? projection.project(114.3, 34.8) : projection.project(125.6, 42.9);
-            const pCtrl = song ? projection.project(113.8, 34.6) : projection.project(123.6, 43.3);
-            const pTo = song ? projection.project(114, 33.6) : projection.project(121.8, 41.5);
+            const attackNames = song ? ['襄阳', '郾城', '颍昌'] : ['开原', '辽东', '蓟州'];
+            const pointFor = name => { const town = towns.find(item => item.name === name); return [Number(town?.x || 50), Number(town?.y || 50)]; };
+            const pFrom = pointFor(attackNames[0]);
+            const pCtrl = pointFor(attackNames[1]);
+            const pTo = pointFor(attackNames[2]);
             return h(
               'svg',
               {

@@ -278,7 +278,7 @@ export async function buildDshCard({
         dsh_tavern: {
           schemaVersion: 1,
           assetBindings: { boundPackIds: [] },
-          stage: { enabled: false },
+          stage: { enabled: true },
           gameMode: `${PLUGIN_PACKAGE_NAME}:${GAME_MODE_NAME}`,
         },
       },

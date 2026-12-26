@@ -65,8 +65,10 @@ export function warLayout(scenario, garrisons) {
   const projection = WMP_createProjection(scenario, 100, 100);
   const pins = {};
   const towns = garrisons.flatMap(g => g.front.posts.map((post, index) => {
-    const [lon, lat, left, top] = coordinates[post];
-    const [x, y] = projection.project(lon, lat);
+    const [, , left, top] = coordinates[post] || [0, 0, 50, 50];
+    // The military board is a free command diagram. Screen coordinates are the source of truth.
+    const x = left;
+    const y = top;
     if (index === 0) pins[g.id] = { x, y, short: g.name, commanderTitle: g.front.title };
     return { name: post, id: g.id, post, x, y, left, top };
   }));
