@@ -1,5 +1,26 @@
 // Fictional petitions. A reply depends on who was entrusted with the first inquiry.
 export const PALACE_STORIES = {
+  weaving: {
+    title: '夹在袍底的田契',
+    petitions: {
+      sea_first: '陛下准商人垫饷。这张契上，织户只押了一季的丝，怎么连水田都过了户？',
+      canal: '陛下准等到秋收。田里还种着稻，织造局怎么已经在收今年的桑叶钱了？',
+      relief: '淳安奉旨验契。这张就缝在御袍的里子里。县里给了收条，商行却还攥着一份。',
+    },
+    clue: '透过灯看，契尾有两排针眼。装订过两回，后半页叫人换过了。',
+    leads: [
+      { label: '从御袍查到经手人', stress: 4, intimacy: 5,
+        response: '我认得这针脚。绣娘带来半页存根，缝上恰好合成一纸契。换页的是织造局的书吏。' },
+      { label: '赎回商行的底契', silver: 5000, group: 'yeoman', support: 2,
+        response: '商行交回了契。旁边还有一行小字，若宫里退货，就拿全村来年的稻谷抵。' },
+    ],
+    ends: [
+      { label: '宫里认下这批货，解除连保', silver: 18000, group: 'yeoman', support: 4, intimacy: 4,
+        line: '那家人按了手印，各拿一份新契。今年收了稻，他们终于能自己留种。' },
+      { label: '停收御袍，逐家核契', corruption: -3, group: 'merchant', support: -3, stress: 4,
+        line: '我把旧袍的袖口接长了。新契退下去重写，两家染坊却说，工钱也得等核完才能发。' },
+    ],
+  },
   silk: {
     title: '一匹绸，两本账',
     ask: '这件新衣，宫里付了三十两。织户收到的，怎么只有七两？',

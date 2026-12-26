@@ -93,6 +93,7 @@ test('嘉靖开局接入西苑、东南海防与自由议事', async () => {
   assert.equal(view.chapter.topic, '西苑开斋，谁来掌内阁？');
   assert.ok(view.chapter.choices.some(choice => choice.id === 'personal'));
   assert.ok(view.shortlists && Object.values(view.haremView.consorts).some(c => c.name === '方皇后'));
+  assert.equal(view.haremView.consorts['ming_1542_jiajing.dufei'].evening.child, '皇子·朱载坖');
 });
 
 test('嘉靖奏对、改桑回折与内帑在同一局兑现，岁末只议一次', async () => {
@@ -121,7 +122,18 @@ test('嘉靖奏对、改桑回折与内帑在同一局兑现，岁末只议一�
   const funds = state.fiscal.treasuryTrue;
   state = await seal(state, 'relief');
   assert.equal(state.fiscal.treasuryTrue, funds - 50000, '御前底册节省四万');
+  const consortId = 'ming_1542_jiajing.shufei';
+  const matter = () => project(state).haremView.consorts[consortId].evening.matter;
+  const reply = (action, choice) => play(state, 'HAREM_CHAMBER_INTIMATE', {
+    consortId, action, choice, caseKey: matter().key, openTheater: false,
+  });
+  assert.match(matter().message, /淳安奉旨验契/);
+  state = await reply('petition', 1);
   await month();
+  assert.match(matter().message, /拿全村来年的稻谷抵/);
+  const privateFunds = state.fiscal.innerTreasury;
+  state = await reply('answer', 0);
+  assert.equal(state.fiscal.innerTreasury, privateFunds - 18000);
   const memorial = project(state).courtView.pendingMemorials.find(row => row.templateId === 'return_relief');
   assert.equal(memorial.authorId, hai);
   const balance = state.fiscal.treasuryTrue;

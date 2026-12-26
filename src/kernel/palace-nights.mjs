@@ -7,6 +7,9 @@ const PALACE_PREFERENCES = {
   c_consort_chen: ['wine', 'song', '先把酒盏放稳。等我转完这一圈，你可不许移开眼。'],
   'song_1140.wushi': ['stroll', 'crossing', '今夜江上风小，想陪官家走到水边。'],
   'song_1140.zhangshi': ['pillow_talk', 'lamp', '灯油钱倒不值什么，我只怕有人借它生事。'],
+  'ming_1542_jiajing.fanghuanghou': ['stroll', 'lamp', '昨晚西苑的灯又灭了。陛下陪我走一遍值夜的路，好么？'],
+  'ming_1542_jiajing.shufei': ['pillow_talk', 'silk', '吴兴的绸我从小就认得。新送来的御袍，怕是有人多算了一笔。'],
+  'ming_1542_jiajing.dufei': ['teach', 'tutor', '载坖画了条海船，非要等父皇来，才肯讲它往哪儿去。'],
   'ming_1582.wanghuanghou': ['banquet', 'silk', '宴席不必铺张，几张旧桌子也摆得开。'],
   'ming_1582.wanggongfei': ['care', 'lamp', '有陛下坐一坐，我心里就踏实了。'],
   'ming_1582.zhengfei': ['guess', 'song', '总是臣妾答话。今夜换我问一句，陛下敢不敢应？'],
@@ -69,15 +72,19 @@ function familyMatter(state, c) {
   if (palaceChild(state, c)) stories.splice(1, 0, 'tutor');
   if (c.clanId && !state.campaign) stories.push('salt');
   const deck = [...new Set(stories)];
-  const id = open?.id || deck[(c.mattersDone || 0) % deck.length];
+  const silkOrder = c.id === 'ming_1542_jiajing.shufei' && !c.weavingResolved
+    ? state.campaign?.decisions.find(row => Object.hasOwn(PALACE_STORIES.weaving.petitions, row.id))
+    : null;
+  const id = open?.id || (silkOrder ? 'weaving' : deck[(c.mattersDone || 0) % deck.length]);
   const story = PALACE_STORIES[id];
   if (!story) return null;
   const ready = open && nightWeek(state) > open.week;
   const stage = !open ? 'petition' : ready ? 'answer' : 'waiting';
   const branch = story.leads[open?.choice];
+  const question = story.petitions?.[silkOrder?.id] || story.ask;
   return {
     id, stage, title: story.title, key: [c.id, id, stage, open?.week || nightWeek(state)].join('.'),
-    message: ready ? branch.response : open ? '已定「' + branch.label + '」，下周等她回话。' : story.ask,
+    message: ready ? branch.response : open ? '已定「' + branch.label + '」，下周等她回话。' : question,
     clue: story.clue, promise: open?.note || '',
     actions: ready ? story.ends : open ? [] : story.leads,
   };
@@ -166,7 +173,8 @@ export function recordPalaceNight(state, harem, c, op, plan, roll) {
   } else if (op.action === 'answer') {
     delete c.palacePromise;
     c.matterClosedTurn = state.meta.turn;
-    c.mattersDone = (c.mattersDone || 0) + 1;
+    if (plan.id === 'weaving') c.weavingResolved = true;
+    else c.mattersDone = (c.mattersDone || 0) + 1;
   }
   let line = plan.line;
   let result;

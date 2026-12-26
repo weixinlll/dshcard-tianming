@@ -102,6 +102,8 @@ export const REIGN_PROFILES = {
     ],
     fronts: [['浙江海防', 'qijiguang', ['台州', '宁波', '舟山'], 52000, 48, 32, 64, 'later_jin'], ['福建水寨', 'yudayou', ['福州', '泉州', '漳州'], 46000, 55, 39, 58, 'later_jin'], ['蓟镇边墙', 'xia_yan', ['蓟州', '山海关', '宣府'], 68000, 63, 45, 42, 'mongol_chahar']],
     rivals: [['倭寇海商', 67, 0], ['俺答诸部', 56, 3], ['朝鲜', 8, 0]],
-    treasury: 1850000, inner: 760000, arrears: 210000, granary: 4300000, corruption: 48, heirs: [], watches: [1, 1, 2, 1, 2, 1],
+    treasury: 1850000, inner: 760000, arrears: 210000, granary: 4300000, corruption: 48,
+    heirs: [{ id: 'h_zhuzaihou', name: '皇子·朱载坖', age: 5, motherId: 'dufei', talent: 73 }],
+    watches: [1, 1, 2, 1, 2, 1],
   },
 };
