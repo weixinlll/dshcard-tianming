@@ -494,7 +494,7 @@ function projectDiplomacyView(state) {
       discoveredCount,
       annualTributeSilver,
     },
-    aidFront: state.meta.scenarioId === 'song_1140' ? '京西' : state.meta.scenarioId === 'ming_1582' ? '蓟镇' : '辽东',
+    aidFront: state.meta.scenarioId === 'song_1140' ? '京西' : state.meta.scenarioId === 'ming_1582' ? '蓟镇' : state.meta.scenarioId === 'ming_1542_jiajing' ? '浙江海防' : '辽东',
     kunyuWorldMap: atlas,
   };
 }

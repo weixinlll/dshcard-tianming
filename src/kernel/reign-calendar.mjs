@@ -11,6 +11,10 @@ const standingOrders = {
   bridgehead: '前军每月耗粮 3 日换操练 +5，粮不足停练',
   levy: '每月入库 3 万两，民力 −3', dikes: '漕运每月修复 6%', corvee: '漕运每月修复 2%',
   drill: '蓟镇每月操练 +5', roll: '每月贪腐 −2', review: '每月贪腐 −2',
+  coastal_muster: '东南海防每月操练 +5', licensed_sea: '每月入库海商税 4 万两，海警敌压 +2',
+  strict_sea: '每月海警敌压 −3，沿海民力 −2', canal: '漕运每月修复 5%',
+  raid: '东南海警敌压 −5，水寨每月耗银 2 万两', amnesty: '每月安置归籍海户 8 户',
+  measured_ritual: '斋醮定额，朝局每月 +1', stop_ritual: '内帑赈海每月民力 +3',
 };
 
 const immediateOrders = {
@@ -38,7 +42,7 @@ export function reignIssue(state) {
   const quarter = Math.floor((month - 1) / 3);
   const serial = 7 + (year - book.year) * 4 + quarter;
   const recurring = SEASONAL_COUNCILS[id][quarter];
-  const due = (year > book.year || (id === 'song_1140' && month >= 10)) && decisions.at(-1)?.turn !== serial;
+  const due = (year > book.year || (id === 'song_1140' && month >= 10) || id === 'ming_1542_jiajing') && decisions.at(-1)?.turn !== serial;
   const closes = quarter * 3 + 3;
   const nextMonth = closes % 12 + 1;
   const next = SEASONAL_COUNCILS[id][(quarter + 1) % 4];
@@ -99,6 +103,14 @@ function settlePolicy(state, id) {
   }
   if (id === 'dikes' || id === 'corvee') changeWorks(state, id === 'dikes' ? 6 : 2);
   if (id === 'roll' || id === 'review') fiscal.corruptionIndex = clamp100(fiscal.corruptionIndex - 2);
+  if (id === 'coastal_muster') front.training = clamp100((front.training || 55) + 5);
+  if (id === 'licensed_sea') { fiscal.treasuryTrue += 40000; front.enemyPressure = clamp100(front.enemyPressure + 2); }
+  if (id === 'strict_sea') { front.enemyPressure = clamp100(front.enemyPressure - 3); yeoman.satisfaction = clamp100(yeoman.satisfaction - 2); }
+  if (id === 'canal') changeWorks(state, 5);
+  if (id === 'raid') { front.enemyPressure = clamp100(front.enemyPressure - 5); fiscal.treasuryTrue = Math.max(0, fiscal.treasuryTrue - 20000); }
+  if (id === 'amnesty') { const moved = Math.min(8, vagrant.population); yeoman.population += moved; vagrant.population -= moved; }
+  if (id === 'measured_ritual') state.campaign.reform = clamp100(state.campaign.reform + 1);
+  if (id === 'stop_ritual') yeoman.satisfaction = clamp100(yeoman.satisfaction + 3);
   return standingOrders[id];
 }
 
@@ -115,6 +127,10 @@ export function closeReignMonth(state) {
       retireOfficial(state, 'zhangjuzheng', 'zhangsiwei');
       reports.push('六月，张居正病逝。旧奏存于御录，考成簿呈候亲裁。');
     }
+  }
+  if (state.meta.scenarioId === 'ming_1542_jiajing') {
+    adjustReform(state);
+    if (campaign.policy?.id === 'licensed_sea') state.diplomacy.seaBanPolicy = 'licensed_trade';
   }
   while (campaign.index < REIGN_BOOKS[state.meta.scenarioId].sessions.length) {
     const current = reignIssue(state);

@@ -1,12 +1,14 @@
 import { REIGN_PROFILES } from '../data/scenarios/reign-profiles.mjs';
 import { SHAOXING } from '../data/scenarios/shaoxing.mjs';
 import { WANLI } from '../data/scenarios/wanli.mjs';
+import { JIAJING } from '../data/scenarios/jiajing.mjs';
 import { computeCliodynamicsPsi } from './population-pressure.mjs';
 import { clamp100 } from './invariants.mjs';
 
-export const REIGN_BOOKS = { [SHAOXING.id]: SHAOXING, [WANLI.id]: WANLI };
+export const REIGN_BOOKS = { [SHAOXING.id]: SHAOXING, [WANLI.id]: WANLI, [JIAJING.id]: JIAJING };
 
-function initialMemorials(song, court) {
+function initialMemorials(id, court) {
+  const song = id === SHAOXING.id;
   function petition(office, title, excerpt, options) {
     const author = court.ministers[court.offices[office]];
     return {
@@ -18,6 +20,16 @@ function initialMemorials(song, court) {
     };
   }
   const lever = (key, value) => ({ type: 'ADJUST_FISCAL_LEVER', lever: key, value });
+  if (id === JIAJING.id) return [
+    petition('ministry_war', '东南海防请练水陆兵', '浙江、福建塘报同日告急，请拨银练兵、修水寨，或先严禁海舶。', [
+      ['拨银练浙兵，分港守望', { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }],
+      ['暂严海禁，先核船籍'],
+    ]),
+    petition('ministry_revenue', '漕河淤塞请核灾田', '徐州河道淤塞，漕运与灾田复核争同一笔银。', [
+      ['雇工修堤，灾田另册', lever('reliefBudget', 30)],
+      ['按旧册催征，先保漕额', lever('landTaxRate', 55)],
+    ]),
+  ];
   return [
     petition('ministry_war', song ? '请由鄂州发粮接济郾城' : '蓟门车营缺练饷请按月支发',
       song ? '粮舟逆水，今日发运也要等驿队抵达。若先给军饷，渡口只得再等。' : '请先补车营耗粮，或月月增拨练饷，偿清旧欠。', [
@@ -67,7 +79,7 @@ export function buildReignPack(base, id) {
     };
     if (officeId) court.offices[officeId] = ministerId;
   }
-  court.pendingMemorials = initialMemorials(song, court);
+  court.pendingMemorials = initialMemorials(id, court);
   Object.assign(fiscal, { treasuryTrue: profile.treasury, innerTreasury: profile.inner, arrearsSilver: profile.arrears,
     granaryTrue: profile.granary, corruptionIndex: profile.corruption });
   if (!song) fiscal.reforms.kaocheng = { unlocked: true, progress: 100 };
@@ -98,7 +110,7 @@ export function buildReignPack(base, id) {
       spriteKey: 'sprite_' + sprite + '.webp', favor: 70, intimacy: 60, jealousy: 18, health: 83,
       scheming: 35, pregnancyMonths: 0, bedchamberMemories: [], personality: bio, bio };
   }
-  if (!song) harem.consorts['ming_1582.wanggongfei'].pregnancyMonths = 6;
+  if (id === WANLI.id) harem.consorts['ming_1582.wanggongfei'].pregnancyMonths = 6;
   for (const child of harem.heirs) child.motherId = id + '.' + child.motherId;
   return pack;
 }

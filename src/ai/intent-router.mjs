@@ -89,7 +89,7 @@ export async function dispatchPlayerIntent({
   state = resumeReign(state);
   const reignContext = state.campaign
     ? '当朝为' + state.calendar.dynastyName + state.calendar.eraName + '，天子' + state.emperor.name +
-      (state.meta.scenarioId === 'song_1140' ? '，临安行在，金宋对峙。' : '，万历亲政，蓟镇备边。') +
+      (state.meta.scenarioId === 'song_1140' ? '，临安行在，金宋对峙。' : state.meta.scenarioId === 'ming_1542_jiajing' ? '，嘉靖西苑听政，东南海防与内阁权柄相争。' : '，万历亲政，蓟镇备边。') +
       '以存档官职和已颁诏书为准，不预知后世，不引入别朝人物。' : '';
   const safeHostPrefix = reignContext + (typeof hostStoryPrefix === 'string' ? hostStoryPrefix.trim().slice(0, 3800) : '');
   const kind = intent?.kind;

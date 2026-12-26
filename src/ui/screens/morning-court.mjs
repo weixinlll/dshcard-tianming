@@ -32,6 +32,7 @@ export function createCourtDebateScreen({
   return function CourtDebateScreen(props) {
     const { data, busy, onIntent, onNavigate, onPreviewFreeform } = props;
     const song = data.meta.scenarioId === 'song_1140';
+    const jiajing = data.meta.scenarioId === 'ming_1542_jiajing';
     const hall = song ? '垂拱殿' : '奉天殿';
     const chief = song ? '宰相' : '首辅';
     const privy = song ? '内侍省' : '司礼监';
@@ -904,7 +905,7 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
-                              '今日朝议已毕，或倦听百官争吵？可传旨退朝回紫禁皇城，亦可径入坤宁宫翻牌侍寝或微服出宫巡游，全凭圣心做主。'
+                              `今日朝议已毕，或倦听百官争吵？可传旨退朝回${jiajing ? '西苑' : '紫禁皇城'}，亦可径入坤宁宫翻牌侍寝或微服出宫巡游，全凭圣心做主。`
                             ),
                             h(
                               'button',
@@ -914,7 +915,7 @@ export function createCourtDebateScreen({
                                 disabled: busy,
                                 onClick: returnToPalaceHub,
                               },
-                              h('strong', null, '🏛 礼毕退朝 · 返回紫禁皇城主殿'),
+                              h('strong', null, `🏛 礼毕退朝 · 返回${jiajing ? '西苑' : '紫禁皇城'}主殿`),
                               h('small', null, '正常结束早朝仪程，展开九殿理政、后宫或出宫巡游')
                             ),
                             h(

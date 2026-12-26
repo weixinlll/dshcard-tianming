@@ -6,6 +6,11 @@ const earlyMing = {
   红夷巨炮: '佛郎机炮', 红夷重炮: '佛郎机炮', 红夷: '佛郎机', 东林清流: '言官清议', 东林: '台谏',
   崇祯: '万历', 皇太极: '建州首领', 魏忠贤: '内监', 嘉定伯: '外戚', 周奎: '王伟',
 };
+const jiajing = {
+  紫禁城: '西苑', 紫禁: '西苑', 文华殿: '无逸殿', 奉天殿: '无逸殿', 北京: '北京', 京师: '京师',
+  内阁首辅: '内阁首辅', 司礼监掌印: '司礼监秉笔', 九边: '北边诸镇', 辽东: '蓟镇',
+  海禁: '海禁', 月港: '泉州港', 倭寇: '倭寇海商', 红夷大炮: '佛郎机炮', 大明: '大明', 皇爷: '陛下',
+};
 const southernSong = {
   两京: '行在内外', 六科给事中: '给事中', 六科: '台谏', 黄册: '户籍', 宗人府: '大宗正司',
   满蒙语: '女真语', 建州: '金营', 贝勒: '将领', 通州仓: '临安仓', 关宁: '襄阳', 关外: '淮北', 南直隶: '江南东路', 直隶: '两浙', 阁臣: '宰执', 藩王: '宗室',
@@ -28,7 +33,7 @@ const southernSong = {
   京师五城: '临安府', 两湖: '荆湖', '延安、凤翔': '江陵、襄阳', 京畿: '两浙', 五城兵马司: '临安府',
 };
 const vocabularies = {};
-for (const [id, words] of Object.entries({ song_1140: southernSong, ming_1582: earlyMing })) {
+for (const [id, words] of Object.entries({ song_1140: southernSong, ming_1582: earlyMing, ming_1542_jiajing: jiajing })) {
   vocabularies[id] = { words, pattern: new RegExp(Object.keys(words).sort((a, b) => b.length - a.length).join('|'), 'g') };
 }
 
@@ -61,10 +66,11 @@ const songSites = {
   sichuan: ['成都府路', 104.07, 30.67], henan: ['金境 · 汴京', 114.31, 34.8],
 };
 const wanliSites = { liaodong: ['蓟镇车营', 117.4, 40.05], shaanxi_frontier: ['辽东边墙', 123.17, 41.27] };
+const jiajingSites = { liaodong: ['浙江海防', 121.4, 28.6], xuanda: ['福建水寨', 119.3, 26.1], shaanxi_frontier: ['蓟镇边墙', 119.8, 40.0] };
 
 export function reignRegions(id, regions) {
-  if (id !== 'song_1140' && id !== 'ming_1582') return regions;
-  const sites = id === 'song_1140' ? songSites : wanliSites;
+  if (id !== 'song_1140' && id !== 'ming_1582' && id !== 'ming_1542_jiajing') return regions;
+  const sites = id === 'song_1140' ? songSites : id === 'ming_1542_jiajing' ? jiajingSites : wanliSites;
   return regions.flatMap(region => {
     const site = sites[region.id];
     if (!site) return id === 'song_1140' ? [] : [region];
@@ -103,7 +109,8 @@ export function reignPort(id, node) {
 export function reignAtlas(id, atlas) {
   const nodes = atlas.nodes.map(node => {
     const key = ({ beijing: 'beizhili', shaanxi: 'shaanxi_frontier', nanjing: 'nanzhili', yuegang: 'fujian' })[node.id] || node.id;
-    const site = (id === 'song_1140' ? songSites : wanliSites)[key];
+    const sites = id === 'song_1140' ? songSites : id === 'ming_1542_jiajing' ? jiajingSites : wanliSites;
+    const site = sites[key];
     if (site) return { ...node, name: site[0], shortTitle: site[0].slice(0, 2), sealText: site[0].slice(0, 2),
       location: site.slice(1), polity: id === 'song_1140' ? '南宋' : '大明', specialty: site[0], poeticNote: '沿路军民与商旅的消息在此汇集。' };
     if (node.layer === 'world') return reignPort(id, node);

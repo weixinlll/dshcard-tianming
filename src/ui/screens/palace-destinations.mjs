@@ -17,7 +17,8 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
   popularMorale, fireSfx, goToScreen, handleOpenWorldMap }) {
   const { data } = props;
   const song = data?.meta?.scenarioId === 'song_1140';
-  const hall = song ? '垂拱殿' : '奉天殿';
+  const jiajing = data?.meta?.scenarioId === 'ming_1542_jiajing';
+  const hall = song ? '垂拱殿' : jiajing ? '西苑无逸殿' : '奉天殿';
   const distressed = Object.values(data?.militaryView?.garrisons || {})
     .map(town => ({ ...town, reason: urgentGarrison(town, data.meta.turn) }))
     .filter(town => town.reason)
@@ -56,7 +57,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
     },
     {
       id: 'hall_memorial',
-      title: song ? '便殿 · 批阅奏折' : '乾清宫 · 批阅奏折',
+      title: song ? '便殿 · 批阅奏折' : jiajing ? '无逸殿 · 批阅奏折' : '乾清宫 · 批阅奏折',
       desc: '看奏折、问本人，选批复或亲笔下旨',
       seal: '奏',
       art: 'bg_02_imperial_desk.jpg',

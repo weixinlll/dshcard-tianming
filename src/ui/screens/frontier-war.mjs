@@ -29,7 +29,7 @@ export function createFrontierWarScreen({
     const garrisons = Object.values(mil.garrisons || {});
     const { towns, pins, mode } = warLayout(data.meta.scenarioId, garrisons);
     const song = mode === 'song_1140';
-    const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : '九边军略 · 三大战区自由调度';
+    const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : data.meta.scenarioId === 'ming_1542_jiajing' ? '东南海防 · 三路自由调度' : '九边军略 · 三大战区自由调度';
     const polities = Object.values(dip.polities || {});
 
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(

@@ -1,5 +1,6 @@
 import { SHAOXING } from '../data/scenarios/shaoxing.mjs';
 import { WANLI } from '../data/scenarios/wanli.mjs';
+import { JIAJING } from '../data/scenarios/jiajing.mjs';
 
 import { REIGN_BOOKS, applyReignStats, reignStats } from './reign-world.mjs';
 import { enactReignOrder, orderConsequence, reignIssue } from './reign-calendar.mjs';
@@ -11,6 +12,13 @@ function verdict(book, stats, chosen) {
     if (chosen.has('peace') && stats.hearts >= 65) return ['淮上开市', '边市重开，米船北上。临安争来的这段安稳，以暂缓恢复故土为代价。'];
     if (stats.force < 45) return ['退保江南', '北岸烽信渐疏，朝廷须将兵力收回江防。'];
     return ['长淮有守', '诸军分守淮河，渡头能见粮船。朝廷还有再议战和的余地。'];
+  }
+  if (book === JIAJING) {
+    if (stats.hearts < 35) return ['海户离散', '海禁与征银叠在一起，沿岸百姓开始把生计寄托在私船上。下一年要先修复信任。'];
+    if (stats.defense < 40) return ['海口失守', '军报仍称水寨在手，潮汛却已经替倭船打开了缺口。东南军政必须重整。'];
+    if (chosen.has('cabinet_limit') && stats.reform >= 60) return ['西苑有制', '斋醮、内阁和海防都留下了可核的账。你仍亲裁，却没有让一人独吞朝局。'];
+    if (chosen.has('coastal_mandate') && stats.defense >= 65) return ['东南靖海', '三年军政权换来一支能在潮汛中行动的水军，也让地方将领拥有了更重的分量。'];
+    return ['海防相持', '河工、海防和内廷各得一半。沿海暂安，明年仍要在钱粮与权柄之间继续取舍。'];
   }
   if (stats.defense < 40) return ['蓟门空饷', '太仓结册时，蓟门已送来第三封缺额奏报。修补军镇，远比更换一纸任命艰难。'];
   if (stats.hearts < 40) return ['册盈户空', '账册上的田亩多了，县里却报来逃户的数字。朝廷催得越紧，银越难收。'];
@@ -42,6 +50,16 @@ function forecast(book, state, option, chosen) {
     if (delta.funds > 0 && stats.hearts + (delta.hearts || 0) < 40) {
       delta.funds = Math.floor(delta.funds / 2);
       notes.push('民力低于 40，银仅收半数');
+    }
+  }
+  if (book === JIAJING) {
+    if (chosen.has('licensed_sea') && option.id === 'coastal_muster') {
+      delta.funds += 3;
+      notes.push('牌照互市提供海防商税 3 万两');
+    }
+    if (chosen.has('ritual') && option.id === 'measured_ritual') {
+      delta.hearts -= 3;
+      notes.push('大醮余波使减礼后的民望暂受影响');
     }
   }
   if (option.id === 'spring_seed' && chosen.has('relay')) {
@@ -95,7 +113,9 @@ export function campaignView(state, reportedSilver = 0) {
   const brief = [variant?.[1], session?.brief].filter(Boolean).join('');
   const goal = book === SHAOXING
     ? '军粮、军势取京西军的余粮与军心。民望看自耕农，库银从国库支取。'
-    : '边备看蓟镇军心，民力看自耕农。考成与清丈逐月巩固新法，民力低于 40 征银减半。';
+    : book === JIAJING
+      ? '海防看东南军心，民力看沿海自耕农。斋醮、河工和海防共用太仓，互市政策会改变后续银粮。'
+      : '边备看蓟镇军心，民力看自耕农。考成与清丈逐月巩固新法，民力低于 40 征银减半。';
   return structuredClone({
     title: book.title, seat: book.seat, goal, portrait: book.portrait, due: issue.due,
     serial: issue.serial, closes: issue.closes, date: issue.date, topic: session?.title || issue.hint,
