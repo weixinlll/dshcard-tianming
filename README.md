@@ -2,7 +2,7 @@
 
 **在 DSH Tavern 里，做一回可以自己拿主意的皇帝。** 当赵构收到岳飞的捷报，你可以先查军粮、派船接运，也可以把捷报搁在一边，先批减税、开科取士。到了下月，船户也许会捧着修船的账单来找你。
 
-[下载 v0.4.0 程序卡](https://github.com/weixinlll/dshcard-tianming/releases/download/v0.4.0/tianming-shanhe.dshcard) ｜ [所有版本](https://github.com/weixinlll/dshcard-tianming/releases) ｜ [本地运行与构建](#本地运行与构建)
+[下载 v0.4.1 程序卡](https://github.com/weixinlll/dshcard-tianming/releases/download/v0.4.1/tianming-shanhe.dshcard) ｜ [所有版本](https://github.com/weixinlll/dshcard-tianming/releases) ｜ [本地运行与构建](#本地运行与构建)
 
 ![选择赵构、朱翊钧、朱由检或另立新朝](docs/images/choose.jpg)
 
@@ -205,7 +205,7 @@ npm run dev
 | `npm run sim` | 用三种政略各推演 120 个月，观察长期平衡 |
 | `npm run build` | 生成 `dist/tianming-shanhe.dshcard`，供酒馆导入 |
 
-卡包面向 `tavernApi: 8`、`gameMode: 1`。人物常驻会话使用 `gameModeAgentConversation: 1`。模型访问由宿主提供。
+卡包面向 `tavernApi: 8`、`gameMode: 1`。请使用 DSH Tavern 3.7.0 或更新版本，并从人物卡重新开始一局，旧聊天窗口不会自动切换到全屏 gameMode。人物常驻会话使用 `gameModeAgentConversation: 1`。模型访问由宿主提供。
 
 ### 从哪里改玩法
 
