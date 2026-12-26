@@ -220,7 +220,7 @@ const WMS_SOVEREIGNTY_LABELS = Object.freeze({
 const WMS_LAYER_MODES = Object.freeze([
   { id: 'terrain', label: '山水', title: '纯净古卷山水舆图' },
   { id: 'spheres', label: '势界', title: '显示大明朝贡圈、列强势力范围、附庸藩属与远征战线' },
-  { id: 'stability', label: '民情', title: '实时显示天下安靖、灾荒与边警热力' },
+  { id: 'stability', label: '民情', title: '各地安靖与外邦态度' },
   { id: 'trade', label: '海贸', title: '高亮白银海贸航路、盟友与外邦态度' },
 ]);
 
@@ -1550,6 +1550,16 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       if (ok !== false && (onWorldAction || onDispatchFreeform)) updateLetter({ text: '' });
     };
 
+    const relationFor = node => {
+      if (layerMode !== 'stability' || node.fogLevel !== 'known' || node.layer === 'china') return null;
+      if (node.warState === 'at_war' || node.contactLevel === 'hostile' || node.attitude < -10) {
+        return { text: node.warState === 'at_war' ? '交战' : '敌对', color: '#92241A', seal: 'hostile' };
+      }
+      return node.attitude >= 40
+        ? { text: '友好', color: '#155A48', seal: 'jade' }
+        : { text: '中立', color: '#80510E', seal: 'gold' };
+    };
+
     const sealClassFor = node => {
       if (node.fogLevel === 'fogged') return 'wms-node-seal wms-seal-unknown';
       if (node.contactLevel === 'hostile' || node.warState === 'at_war') return 'wms-node-seal wms-seal-hostile';
@@ -1612,14 +1622,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         preserveAspectRatio: 'none',
                         'aria-hidden': 'true',
                       },
-                      h(
-                        'defs',
-                        null,
-                        h('radialGradient', { id: 'wms-wash-red' }, h('stop', { offset: '0%', stopColor: '#AC2A1E', stopOpacity: '0.28' }), h('stop', { offset: '55%', stopColor: '#AC2A1E', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#AC2A1E', stopOpacity: '0' })),
-                        h('radialGradient', { id: 'wms-wash-amber' }, h('stop', { offset: '0%', stopColor: '#C4922E', stopOpacity: '0.24' }), h('stop', { offset: '55%', stopColor: '#C4922E', stopOpacity: '0.09' }), h('stop', { offset: '100%', stopColor: '#C4922E', stopOpacity: '0' })),
-                        h('radialGradient', { id: 'wms-wash-jade' }, h('stop', { offset: '0%', stopColor: '#287662', stopOpacity: '0.24' }), h('stop', { offset: '55%', stopColor: '#287662', stopOpacity: '0.09' }), h('stop', { offset: '100%', stopColor: '#287662', stopOpacity: '0' })),
-                        h('radialGradient', { id: 'wms-wash-gold' }, h('stop', { offset: '0%', stopColor: '#D4A43A', stopOpacity: '0.28' }), h('stop', { offset: '55%', stopColor: '#D4A43A', stopOpacity: '0.10' }), h('stop', { offset: '100%', stopColor: '#D4A43A', stopOpacity: '0' }))
-                      ),
                       chinaOverlayRegions.map(reg => {
                         const cProj = WMP_createProjection('china', WMS_VIEW_W, WMS_VIEW_H);
                         const aliasMap = {
@@ -1659,15 +1661,9 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         const showStabilityText = Boolean(labelOff);
                         if (layerMode === 'stability') {
                           const s = Number(reg.stabilityScore ?? 60);
-                          const fill = s < 45 || reg.alertLevel === 'critical'
-                            ? 'url(#wms-wash-red)'
-                            : s < 65
-                              ? 'url(#wms-wash-amber)'
-                              : 'url(#wms-wash-jade)';
                           return h(
                             'g',
                             { key: reg.id },
-                            h('circle', { cx, cy, r: showStabilityText ? 76 : 56, fill }),
                             showStabilityText
                               ? h(
                                   'text',
@@ -1695,7 +1691,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                             ? h(
                                 'g',
                                 { key: reg.id },
-                                h('circle', { cx, cy, r: 72, fill: 'url(#wms-wash-gold)' }),
                                 h(
                                   'text',
                                   {
@@ -1738,10 +1733,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                   h(
                     'defs',
                     null,
-                    h('radialGradient', { id: 'wms-w-red' }, h('stop', { offset: '0%', stopColor: '#AC2A1E', stopOpacity: '0.28' }), h('stop', { offset: '55%', stopColor: '#AC2A1E', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#AC2A1E', stopOpacity: '0' })),
-                    h('radialGradient', { id: 'wms-w-amber' }, h('stop', { offset: '0%', stopColor: '#C4922E', stopOpacity: '0.24' }), h('stop', { offset: '55%', stopColor: '#C4922E', stopOpacity: '0.09' }), h('stop', { offset: '100%', stopColor: '#C4922E', stopOpacity: '0' })),
-                    h('radialGradient', { id: 'wms-w-jade' }, h('stop', { offset: '0%', stopColor: '#287662', stopOpacity: '0.26' }), h('stop', { offset: '55%', stopColor: '#287662', stopOpacity: '0.10' }), h('stop', { offset: '100%', stopColor: '#287662', stopOpacity: '0' })),
-                    h('radialGradient', { id: 'wms-w-gold' }, h('stop', { offset: '0%', stopColor: '#D4A43A', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#D4A43A', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#D4A43A', stopOpacity: '0' })),
                     // Bold Mineral-Pigment Sphere-of-Influence Gradients (`势界` Faction Territories — unmistakable at a glance!)
                     h('radialGradient', { id: 'wms-sp-ming' }, h('stop', { offset: '0%', stopColor: '#B82016', stopOpacity: '0.56' }), h('stop', { offset: '68%', stopColor: '#C42E20', stopOpacity: '0.32' }), h('stop', { offset: '100%', stopColor: '#B82016', stopOpacity: '0' })),
                     h('radialGradient', { id: 'wms-sp-spain' }, h('stop', { offset: '0%', stopColor: '#D48E10', stopOpacity: '0.54' }), h('stop', { offset: '68%', stopColor: '#E0A024', stopOpacity: '0.30' }), h('stop', { offset: '100%', stopColor: '#D48E10', stopOpacity: '0' })),
@@ -1758,55 +1749,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                       h('rect', { width: 7, height: 7, fill: '#B52016', fillOpacity: '0.20' }),
                       h('line', { x1: 0, y1: 0, x2: 0, y2: 7, stroke: '#9E1B13', strokeWidth: '2.4', strokeOpacity: '0.72' })
                     ),
-                    // GPU-fast feathered Fog-of-War mask gradients (zero CPU feGaussianBlur overhead -> smooth 60fps!)
-                    h(
-                      'radialGradient',
-                      { id: 'wms-fog-hole-known' },
-                      h('stop', { offset: '0%', stopColor: '#000000' }),
-                      h('stop', { offset: '58%', stopColor: '#000000' }),
-                      h('stop', { offset: '84%', stopColor: '#909090' }),
-                      h('stop', { offset: '100%', stopColor: '#FFFFFF' })
-                    ),
-                    h(
-                      'radialGradient',
-                      { id: 'wms-fog-hole-rumored' },
-                      h('stop', { offset: '0%', stopColor: '#666666' }),
-                      h('stop', { offset: '60%', stopColor: '#9E9E9E' }),
-                      h('stop', { offset: '100%', stopColor: '#FFFFFF' })
-                    ),
-                    h(
-                      'radialGradient',
-                      { id: 'wms-cloud-puff' },
-                      h('stop', { offset: '0%', stopColor: '#F6EFE0', stopOpacity: '0.42' }),
-                      h('stop', { offset: '55%', stopColor: '#EFE4CC', stopOpacity: '0.18' }),
-                      h('stop', { offset: '100%', stopColor: '#EFE4CC', stopOpacity: '0' })
-                    ),
-                    h(
-                      'mask',
-                      { id: 'wms-fog-mask' },
-                      h('rect', { x: 0, y: 0, width: WMS_VIEW_W, height: WMS_VIEW_H, fill: '#FFFFFF' }),
-                      worldNodes.map(node => {
-                        if (node.fogLevel === 'known') {
-                          return h('circle', {
-                            key: `fgk-${node.id}`,
-                            cx: node.mapX,
-                            cy: node.mapY,
-                            r: node.layer === 'china' ? 112 : 96,
-                            fill: 'url(#wms-fog-hole-known)',
-                          });
-                        }
-                        if (node.fogLevel === 'rumored') {
-                          return h('circle', {
-                            key: `fgr-${node.id}`,
-                            cx: node.mapX,
-                            cy: node.mapY,
-                            r: 78,
-                            fill: 'url(#wms-fog-hole-rumored)',
-                          });
-                        }
-                        return null;
-                      })
-                    )
                   ),
                   // REAL GEOGRAPHIC POLITICAL TERRITORIES (`势界` Mode — clean painted countries/borders, ZERO messy circles!)
                   layerMode === 'spheres'
@@ -1904,70 +1846,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                             })
                         );
                       })()
-                    : layerMode !== 'terrain'
-                    ? worldNodes.map(node => {
-                        if (node.fogLevel !== 'known') return null;
-                        if (layerMode === 'stability') {
-                          const att = Number(node.attitude ?? 0);
-                          const fill = att < -10 || node.contactLevel === 'hostile'
-                            ? 'url(#wms-w-red)'
-                            : att >= 40
-                              ? 'url(#wms-w-jade)'
-                              : 'url(#wms-w-amber)';
-                          return h('circle', { key: `st-${node.id}`, cx: node.mapX, cy: node.mapY, r: node.layer === 'china' ? 32 : 48, fill });
-                        }
-                        if (layerMode === 'trade') {
-                          const pot = Number(node.tradeSilverPotential || 0);
-                          const fill = node.tradeActive
-                            ? 'url(#wms-w-gold)'
-                            : pot >= 250000
-                              ? 'url(#wms-w-amber)'
-                              : 'url(#wms-w-jade)';
-                          return h(
-                            'g',
-                            { key: `tr-${node.id}` },
-                            h('circle', {
-                              cx: node.mapX,
-                              cy: node.mapY,
-                              r: node.tradeActive ? 52 : 36,
-                              fill,
-                            }),
-                            pot >= 280000 && node.layer === 'world' && (node.id !== 'england' || zoom >= 1.35)
-                              ? (() => {
-                                  const off = {
-                                    malacca: [18, 16],
-                                    java: [26, -4],
-                                    luzon: [20, 14],
-                                    japan: [20, 12],
-                                    holland: [22, 13],
-                                    england: [-22, 12],
-                                    europe_west: [0, 20],
-                                    mexico: [0, 19],
-                                    americas: [0, 22],
-                                  }[node.id] || [0, 18];
-                                  const zs = Math.pow(Math.max(1, zoom), 0.72);
-                                  return h(
-                                    'text',
-                                    {
-                                      x: node.mapX + off[0] / zs,
-                                      y: node.mapY + off[1] / zs,
-                                      textAnchor: 'middle',
-                                      fontSize: (9.2 / Math.pow(Math.max(1, zoom), 0.65)).toFixed(2),
-                                      fontWeight: 700,
-                                      fill: '#6E4612',
-                                      stroke: 'rgba(246,238,218,0.95)',
-                                      strokeWidth: (2.6 / Math.pow(Math.max(1, zoom), 0.65)).toFixed(2),
-                                      paintOrder: 'stroke',
-                                      fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
-                                    },
-                                    `${Math.round(pot / 10000)}万`
-                                  );
-                                })()
-                              : null
-                          );
-                        }
-                        return null;
-                      })
                     : null,
                   worldRoutes.map(route => {
                     const fromNode = nodeById[route.from];
@@ -2066,19 +1944,6 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         );
                       })
                     : null,
-                  // Antique Parchment Ink-Cloud Fog of War (`沧溟云雾`) — soft feathered mist, zero oval edges!
-                  h(
-                    'g',
-                    { mask: 'url(#wms-fog-mask)', style: { pointerEvents: 'none' } },
-                    h('rect', { x: 0, y: 0, width: WMS_VIEW_W, height: WMS_VIEW_H, fill: '#DDD0B4', fillOpacity: '0.68' }),
-                    h('circle', { cx: 120, cy: 175, r: 150, fill: 'url(#wms-cloud-puff)' }),
-                    h('circle', { cx: 185, cy: 365, r: 165, fill: 'url(#wms-cloud-puff)' }),
-                    h('circle', { cx: 475, cy: 440, r: 135, fill: 'url(#wms-cloud-puff)' }),
-                    h('circle', { cx: 790, cy: 205, r: 175, fill: 'url(#wms-cloud-puff)' }),
-                    h('circle', { cx: 880, cy: 385, r: 155, fill: 'url(#wms-cloud-puff)' }),
-                    h('text', { x: 130, y: 248, textAnchor: 'middle', fontSize: 13, letterSpacing: '0.26em', fill: 'rgba(84, 66, 42, 0.42)', fontFamily: '"KaiTi", "STKaiti", "Microsoft YaHei UI", serif' }, '泰西云雾 · 遣舰探查'),
-                    h('text', { x: 845, y: 292, textAnchor: 'middle', fontSize: 13, letterSpacing: '0.26em', fill: 'rgba(84, 66, 42, 0.42)', fontFamily: '"KaiTi", "STKaiti", "Microsoft YaHei UI", serif' }, '东海沧溟 · 未知新洲')
-                  )
                 ),
                 // 20 Interactive Ancient Seal Nodes
                 h(
@@ -2095,6 +1960,9 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                     const isActive = selectedRegion?.id === node.id;
                     const isFogged = node.fogLevel === 'fogged';
                     const isRumored = node.fogLevel === 'rumored';
+                    const relation = relationFor(node);
+                    const silver = layerMode === 'trade' && node.fogLevel === 'known' && node.layer === 'world'
+                      ? Math.round((node.tradeSilverPotential || 0) / 10000) : 0;
                     const quietLabel = isFogged
                       ? !isActive && hoveredId !== node.id
                       : !showDenseLabels && !WMS_ALWAYS_VISIBLE_LABELS.has(node.id) && !isActive && hoveredId !== node.id;
@@ -2128,7 +1996,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                       },
                       h(
                         'span',
-                        { className: sealClassFor(node) },
+                        { className: relation ? 'wms-node-seal wms-seal-' + relation.seal : sealClassFor(node) },
                         isFogged ? '?' : node.sealText || node.shortTitle,
                         !isFogged && node.tradeActive && node.layer === 'world'
                           ? h('span', { className: 'wms-node-trade-dot', 'aria-hidden': 'true' })
@@ -2147,8 +2015,11 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                         'span',
                         {
                           className: `wms-node-label wms-dir-${dir}` + (quietLabel ? ' wms-quiet' : ''),
+                          style: relation ? { color: relation.color } : undefined,
                         },
-                        displayLabel
+                        displayLabel,
+                        relation && h('span', { style: { display: 'block', textAlign: 'center' } }, relation.text),
+                        silver > 0 && h('span', { style: { display: 'block', color: '#76490c', textAlign: 'center' } }, '潜银 ' + silver + '万')
                       )
                     );
                   })
@@ -2206,7 +2077,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                   setLayerMode(lm.id);
                 },
               },
-              lm.label
+              mode === 'world' && lm.id === 'stability' ? '邦交' : lm.label
             )
           )
         ),
@@ -2275,9 +2146,9 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                 })()
               : layerMode === 'stability'
               ? [
-                  h('span', { key: 'st-j', className: 'wms-legend-item', style: { color: '#215C4D' } }, h('span', { className: 'wms-legend-swatch' }), '安靖翠色'),
-                  h('span', { key: 'st-a', className: 'wms-legend-item', style: { color: '#9D7120' } }, h('span', { className: 'wms-legend-swatch' }), '动荡琥珀'),
-                  h('span', { key: 'st-r', className: 'wms-legend-item', style: { color: '#9A261D' } }, h('span', { className: 'wms-legend-swatch' }), '危急朱砂'),
+                  h('span', { key: 'st-j', className: 'wms-legend-item', style: { color: '#215C4D' } }, h('span', { className: 'wms-legend-swatch' }), mode === 'world' ? '友好' : '安靖翠色'),
+                  h('span', { key: 'st-a', className: 'wms-legend-item', style: { color: '#9D7120' } }, h('span', { className: 'wms-legend-swatch' }), mode === 'world' ? '中立' : '动荡琥珀'),
+                  h('span', { key: 'st-r', className: 'wms-legend-item', style: { color: '#9A261D' } }, h('span', { className: 'wms-legend-swatch' }), mode === 'world' ? '敌对或交战' : '危急朱砂'),
                 ]
               : layerMode === 'trade'
                 ? [

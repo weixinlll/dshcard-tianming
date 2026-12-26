@@ -336,6 +336,7 @@ export function createTianmingUi({
     const lastFailedIntent = React.useRef(null);
     const [selection, setSelection] = React.useState(null);
     const [sessionKey, setSessionKey] = React.useState(0);
+    const welcomedSession = React.useRef(null);
     const [showCouncil, setShowCouncil] = React.useState(false);
     const inCouncil = showCouncil && data?.chapter;
     const [showSetupModal, setShowSetupModal] = React.useState(false);
@@ -747,8 +748,11 @@ export function createTianmingUi({
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      !isSetupPhase && data && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
+      !isSetupPhase && !inCouncil && data && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
         ? h(PlayGuide, {
+            welcome: welcomedSession.current !== sessionKey && activeScreen === V4_SCREENS.COURT_DEBATE &&
+              data.meta.turn === 1 && data.emperorView?.dayNumber <= 1 && !data.courtView?.morningCourtLog?.length,
+            onWelcomeClose: () => { welcomedSession.current = sessionKey; },
             key: activeScreen, screen: activeScreen, data, onCouncil: sharedScreenProps.onOpenCouncil, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,
           })

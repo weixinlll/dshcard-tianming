@@ -27,7 +27,7 @@ export function createFrontierWarScreen({
     const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
     const garrisons = Object.values(mil.garrisons || {});
-    const { towns, pins, mode, projection } = warLayout(data.meta.scenarioId, garrisons);
+    const { towns, pins, mode } = warLayout(data.meta.scenarioId, garrisons);
     const song = mode === 'song_1140';
     const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : '九边军略 · 三大战区自由调度';
     const polities = Object.values(dip.polities || {});
@@ -199,53 +199,7 @@ export function createFrontierWarScreen({
     const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
     const front = selected?.front;
     const generalPortraitUrl = assetUrl(selected?.front?.sprite || 'portrait_war_general.jpg', props.resolveAssetUrl);
-    const frontierCanvasRef = React.useRef(null);
-
-    React.useEffect(() => {
-      const el = frontierCanvasRef.current;
-      if (!el || typeof document === 'undefined') return;
-      if (el.width !== 1600 || el.height !== 900) {
-        el.width = 1600;
-        el.height = 900;
-      }
-      const ctx = el.getContext('2d');
-      if (!ctx) return;
-      const W = 1600;
-      const H = 900;
-      const paper = ctx.createLinearGradient(0, 0, W, H);
-      paper.addColorStop(0, '#D9C79B');
-      paper.addColorStop(0.5, '#BDA879');
-      paper.addColorStop(1, '#9F8A61');
-      ctx.fillStyle = paper;
-      ctx.fillRect(0, 0, W, H);
-      ctx.strokeStyle = 'rgba(73, 51, 29, 0.18)';
-      ctx.lineWidth = 1;
-      for (let x = 40; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
-      for (let y = 40; y < H; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-      const points = towns.map(t => ({ x: (Number(t.left) / 100) * W, y: (Number(t.top) / 100) * H }));
-      const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
-      ctx.strokeStyle = 'rgba(66, 51, 33, 0.62)';
-      ctx.lineWidth = 3;
-      ctx.setLineDash([12, 8]);
-      for (let i = 1; i < sorted.length; i += 1) {
-        const a = sorted[i - 1]; const b = sorted[i];
-        ctx.beginPath(); ctx.moveTo(a.x, a.y);
-        ctx.quadraticCurveTo((a.x + b.x) / 2, Math.min(a.y, b.y) - 42, b.x, b.y); ctx.stroke();
-      }
-      ctx.setLineDash([]);
-      const zoneColors = ['#6D231B', '#986A22', '#2B6254'];
-      garrisons.forEach((g, i) => {
-        const zonePosts = towns.filter(t => t.id === g.id); if (!zonePosts.length) return;
-        const avgX = zonePosts.reduce((sum, t) => sum + Number(t.left), 0) / zonePosts.length / 100 * W;
-        const avgY = zonePosts.reduce((sum, t) => sum + Number(t.top), 0) / zonePosts.length / 100 * H;
-        ctx.fillStyle = zoneColors[i % zoneColors.length]; ctx.globalAlpha = 0.09;
-        ctx.beginPath(); ctx.arc(avgX, avgY, 150, 0, Math.PI * 2); ctx.fill(); ctx.globalAlpha = 1;
-      });
-      ctx.fillStyle = 'rgba(55, 39, 23, 0.72)'; ctx.font = '700 22px Microsoft YaHei, sans-serif';
-      ctx.fillText(song ? '江淮三路 · 自由军略盘' : '九边九镇 · 自由军略盘', 46, 58);
-      ctx.font = '500 14px Microsoft YaHei, sans-serif'; ctx.fillStyle = 'rgba(55, 39, 23, 0.58)';
-      ctx.fillText('拖拽移动 · 滚轮缩放 · 点击任一军镇召将', 48, 84);
-    }, [mode, towns, garrisons]);    const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
+    const canalPct = Math.round((mil.canalIntegrity ?? 0.8) * 100);
     const seaOpen = dip.seaBanPolicy === 'licensed_trade';
     const combatStats = WAR_V4_computeGarrisonCombat(selected);
     const overseasRegions = WAR_V4_extractOverseasRegions(dip);
@@ -413,9 +367,10 @@ export function createFrontierWarScreen({
 
     const pinInvScale = 1 / Math.pow(Math.max(1, warZoom), 0.55);
 
-    return h(
+    const board = h(
       'section',
       {
+        inert: councilOpen ? true : undefined,
         ref: warViewportRef,
         className: 'tm09-root tm-scene-stage' + (isPanning ? ' panning' : ''),
         'aria-label': mapTitle,
@@ -427,11 +382,6 @@ export function createFrontierWarScreen({
         onDoubleClick: handleWarDoubleClick,
       },
       h('style', null, PALACE_WAR_CSS),
-      councilOpen && selected && h(DispatchCouncil, {
-        key: selected.id, data, busy, garrison: selected, initialPost: chosenPost, onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
-      }),
-
-      // Full-bleed Smooth Pan & Zoom Transformed Layer (canvas + auras + arrows + canal badge + chess pieces in 100% pixel-perfect sync!)
       h(
         'div',
         { className: 'tm09-viewport' },
@@ -444,118 +394,26 @@ export function createFrontierWarScreen({
               transformOrigin: 'center center',
             },
           },
-          h('canvas', {
-            ref: frontierCanvasRef,
-            width: 1600,
-            height: 900,
-            className: 'tm-v4-bg-plate',
-            'data-wms-pure-code': 'true',
-            'data-wms-map-mode': 'frontier',
-            style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
-            'aria-hidden': 'true',
+          h('img', {
+            src: assetUrl('bg_24_chronicle_xuan_folio.jpg', props.resolveAssetUrl), alt: '',
+            draggable: false, style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
           }),
-
-          // Grand Canal Label right along the golden dotted supply line
-          h('div', { className: 'tm09-canal-badge' }, `漕运粮道 ${canalPct}%`),
-
-          // Live Dynamic Garrison Supply Aura + Animated Grand Canal Grain Fleet (100% pure code SVG!)
-          h(
-            'svg',
-            {
-              viewBox: '0 0 100 100',
-              preserveAspectRatio: 'none',
-              style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 7 },
-              'aria-hidden': 'true',
-            },
-            h(
-              'defs',
-              null,
-              h('radialGradient', { id: 'tm09-aura-red' }, h('stop', { offset: '0%', stopColor: '#A8261C', stopOpacity: '0.38' }), h('stop', { offset: '55%', stopColor: '#A8261C', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#A8261C', stopOpacity: '0' })),
-              h('radialGradient', { id: 'tm09-aura-amber' }, h('stop', { offset: '0%', stopColor: '#C49430', stopOpacity: '0.34' }), h('stop', { offset: '55%', stopColor: '#C49430', stopOpacity: '0.12' }), h('stop', { offset: '100%', stopColor: '#C49430', stopOpacity: '0' })),
-              h('radialGradient', { id: 'tm09-aura-jade' }, h('stop', { offset: '0%', stopColor: '#2A7260', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#2A7260', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#2A7260', stopOpacity: '0' }))
-            ),
-            garrisons.map(g => {
-              const pin = pins[g.id];
-              if (!pin) return null;
-              const critical = g.arrearsMonths >= 3 || g.morale < 50;
-              const low = !critical && g.supplyDays < 35;
-              const col = critical ? 'url(#tm09-aura-red)' : low ? 'url(#tm09-aura-amber)' : 'url(#tm09-aura-jade)';
-              return h(
-                'g',
-                { key: `aura-${g.id}` },
-                h('circle', { cx: pin.x, cy: pin.y, r: critical ? 11.5 : 9.2, fill: col }),
-                critical
-                  ? h(
-                      'circle',
-                      { cx: pin.x, cy: pin.y, r: 2.2, fill: 'none', stroke: 'rgba(176, 38, 28, 0.72)', strokeWidth: 0.35 },
-                      h('animate', { attributeName: 'r', values: '2.2;7.8', dur: '2.8s', repeatCount: 'indefinite' }),
-                      h('animate', { attributeName: 'opacity', values: '0.8;0', dur: '2.8s', repeatCount: 'indefinite' })
-                    )
-                  : null
-              );
-            }),
-            (() => {
-              const routeNames = song ? ['襄阳', '镇江', '顺昌', '郾城'] : ['山西', '宣府', '蓟州', '辽东'];
-              const route = routeNames.map(name => {
-                const town = towns.find(item => item.name === name);
-                return [Number(town?.x || 50), Number(town?.y || 50)];
-              });
-              const [c0, c1, c2, c3] = route;
-              const canalPath = 'M ' + c0[0].toFixed(2) + ' ' + c0[1].toFixed(2) + ' L ' + c1[0].toFixed(2) + ' ' + c1[1].toFixed(2) + ' L ' + c2[0].toFixed(2) + ' ' + c2[1].toFixed(2) + ' L ' + c3[0].toFixed(2) + ' ' + c3[1].toFixed(2);
-              return h(
-                'g',
-                null,
-                h('path', { d: 'M -1.1 0.3 L 1.2 0 L -1.1 -0.7 Z', fill: '#F4CE72', stroke: '#6E4612', strokeWidth: 0.16 }),
-                h('animateMotion', { dur: '9s', repeatCount: 'indefinite', rotate: 'auto', path: canalPath })
-              );
-            })()
-          ),
-
-          // Dynamic Live War-Front Arrows (drawn strictly when real hostility/active conflict exists)
-          (() => {
-            const hostilePolities = polities.filter(p => Number(p.hostility || 0) >= 80 && !Number(p.truceMonths || 0));
-            const activeGarrison = garrisons.find(g => g.id === 'liaodong');
-            const showLiaodongIncursion =
-              hostilePolities.some(p => String(p.id).includes('jin') || String(p.name).includes('后金') || Number(p.hostility) >= 88) &&
-              activeGarrison &&
-              activeGarrison.morale < 65;
-            if (!showLiaodongIncursion) return null;
-            const attackNames = song ? ['襄阳', '郾城', '颍昌'] : ['开原', '辽东', '蓟州'];
-            const pointFor = name => { const town = towns.find(item => item.name === name); return [Number(town?.x || 50), Number(town?.y || 50)]; };
-            const pFrom = pointFor(attackNames[0]);
-            const pCtrl = pointFor(attackNames[1]);
-            const pTo = pointFor(attackNames[2]);
-            return h(
-              'svg',
-              {
-                viewBox: '0 0 100 100',
-                preserveAspectRatio: 'none',
-                style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 8 },
-                'aria-hidden': 'true',
-              },
-              h('path', {
-                d: `M ${pFrom[0]} ${pFrom[1]} Q ${pCtrl[0]} ${pCtrl[1]} ${pTo[0]} ${pTo[1]}`,
-                fill: 'none',
-                stroke: 'rgba(138, 30, 22, 0.34)',
-                strokeWidth: 0.56,
-                strokeDasharray: '1.8 1.2',
-              }),
-              h('circle', { cx: pTo[0], cy: pTo[1], r: 0.78, fill: 'rgba(154, 34, 24, 0.48)' })
-            );
-          })(),
-
           h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
             style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
-            towns.map(t => h('g', { key: t.name, stroke: '#71351e' },
-              h('line', { x1: t.x, y1: t.y, x2: t.left, y2: t.top, strokeWidth: 0.13 }),
-              h('circle', { cx: t.x, cy: t.y, r: 0.38, strokeWidth: 0.12, fill: '#fae6ab' })))),
+            garrisons.map(g => {
+              const points = towns.filter(t => t.id === g.id).sort((a, b) => a.top - b.top);
+              const active = selected?.id === g.id;
+              return h('polyline', { key: g.id, points: points.map(t => t.left + ',' + t.top).join(' '),
+                fill: 'none', stroke: active ? '#912a20' : '#5f4d36', strokeOpacity: active ? .8 : .52,
+                strokeWidth: active ? 2.5 : 2, strokeDasharray: active ? undefined : '6 5', vectorEffect: 'non-scaling-stroke' });
+            })),
           towns.map(town => {
             const g = mil.garrisons[town.id];
             if (!g) return null;
-            const active = selected?.id === g.id && town.post === (chosenPost || g.front.posts[0]);
-            const ordered = g.front.disposition && (g.orders.post === town.post || (town.name === '辽东' && g.orders.post === '锦州'));
+            const active = selected?.id === g.id && town.post === (chosenPost || g.orders?.post || g.front.posts[0]);
+            const ordered = g.front.disposition && g.orders.post === town.post;
             return h('button', {
-              key: town.name, type: 'button', 'data-war-no-drag': 'true',
+              key: town.post, type: 'button', 'data-war-no-drag': 'true',
               className: 'tm09-garrison-pin' + (active ? ' selected' : ''),
               title: g.name + ' · ' + town.post + ' · 点此召将',
               style: { left: town.left + '%', top: town.top + '%', transform: 'translate(-50%,-50%) scale(' + pinInvScale + ')' },
@@ -566,7 +424,7 @@ export function createFrontierWarScreen({
                 setCouncilOpen(true);
               },
             }, h(WoodChessSvg, { active }),
-            h('span', { className: 'tm09-pin-label' }, town.name + (ordered ? ' · ' + g.orders.label : '')),
+            h('span', { className: 'tm09-pin-label' }, town.post + (ordered ? ' · ' + g.orders.label : '')),
             h('span', { className: 'tm09-pin-state' }, g.front.truce ? '休兵' : g.enemyPressure >= 75 ? '敌骑将至' : '敌压 ' + g.enemyPressure));
           })
         )
@@ -585,7 +443,7 @@ export function createFrontierWarScreen({
             h(
               'div',
               { className: 'tm09-header-sub' },
-              `战事 · ${selected.name}${selected.equippedCannons ? (song ? '（床弩列装）' : '（重炮列装）') : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
+              `战事 · ${selected.name}${selected.equippedCannons ? (song ? '（床弩列装）' : '（重炮列装）') : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万 ｜ 漕运 ${canalPct}%${
                 deliveries.length > 0 ? ` ｜ 本镇在途军粮 ${deliveries.length} 批` : ''
               }`
             )
@@ -1164,5 +1022,10 @@ export function createFrontierWarScreen({
         )
       )
     );
+
+    return h(React.Fragment, null, board, councilOpen && selected && h(DispatchCouncil, {
+      key: selected.id, data, busy, garrison: selected, initialPost: chosenPost || selected.orders?.post,
+      onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
+    }));
   };
 }

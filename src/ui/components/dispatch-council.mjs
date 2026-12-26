@@ -4,7 +4,7 @@ const DISPATCH_STYLE = `
 .tm-dispatch {position:fixed;inset:0;z-index:900;display:grid;place-items:center;background:#100f0db0;backdrop-filter:blur(5px);pointer-events:auto}
 .tm-dispatch-box {width:min(740px,94vw);max-height:89vh;overflow:auto;box-sizing:border-box;background:linear-gradient(110deg,#e8cf9e,#fff1ce 45%,#f3dfb8);color:#372616;border:5px double #89572a;box-shadow:0 18px 70px #150d08cc;padding:clamp(14px,2vw,26px);text-align:left;font:15px/1.55 "KaiTi",serif}
 .tm-dispatch-box header,.tm-dispatch-box form,.tm-dispatch-box nav {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
-.tm-dispatch-box header {justify-content:space-between;font-size:22px;border-bottom:1px solid #987341;padding-bottom:8px}
+.tm-dispatch-box header {position:sticky;top:0;z-index:1;background:#faeac7;justify-content:space-between;font-size:22px;border-bottom:1px solid #987341;padding-bottom:8px}
 .tm-dispatch-box section {margin:12px 0;line-height:1.65}
 .tm-dispatch-box button,.tm-dispatch-box input {background:#fffae999;color:#572d1c;font:inherit;font-size:15px;border:1px solid #9b713d;padding:7px 12px;cursor:pointer;border-radius:3px}
 .tm-dispatch-box button:hover,.tm-dispatch-box button[aria-pressed=true],.tm-dispatch-box button[type=submit] {background:#852e24;color:#fff1cc}
@@ -26,6 +26,13 @@ export function createDispatchCouncil(React) {
     const lines = data.chronicleView.audienceLines.filter(line => line.subjectId === id);
     const last = lines.at(-1);
     const [text, setText] = React.useState('');
+    const closeRef = React.useRef(null);
+    React.useEffect(() => {
+      const button = closeRef.current;
+      const previous = button?.getRootNode?.().activeElement;
+      button?.focus?.({ preventScroll: true });
+      return () => previous?.focus?.({ preventScroll: true });
+    }, []);
     const [post, setPost] = React.useState(initialPost || front?.posts[0]);
     const trip = region && data.diplomacyView.expeditions.find(item => item.regionId === region.id);
     const port = region && data.diplomacyView.worldNodes[region.id];
@@ -62,13 +69,15 @@ export function createDispatchCouncil(React) {
       const ok = await onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: last.id }), { sfx: 'drum' });
       if (ok !== false) onClose();
     };
-    return h('div', { className: 'tm-dispatch', 'data-war-no-drag': 'true', role: 'dialog', 'aria-modal': true,
+    return h('div', { className: 'tm-dispatch', 'data-war-no-drag': 'true', 'data-wms-no-drag': 'true',
+      role: 'dialog', 'aria-modal': true, 'aria-label': front ? '边将问策' : '使臣交涉',
+      onClick: e => { if (e.target === e.currentTarget) onClose(); },
       onPointerDown: e => e.stopPropagation(), onWheel: e => e.stopPropagation(),
-      onKeyDown: e => { if (e.key === 'Escape') onClose(); } },
+      onKeyDown: e => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } } },
       h('style', null, DISPATCH_STYLE),
       h('div', { className: 'tm-dispatch-box' },
         h('header', null, h('strong', null, front ? front.title + ' · ' + front.name : '召见 · ' + region.name + '使臣'),
-          h('button', { type: 'button', onClick: onClose }, front ? '回军图' : '回舆图拟国书')),
+          h('button', { type: 'button', ref: closeRef, onClick: e => { e.stopPropagation(); onClose(); } }, front ? '回军图' : '回舆图拟国书')),
         portrait && h('img', { src: portrait, alt: '' }),
         front ? h('section', null,
           h('b', null, garrison.name + ' · ' + front.opponent + (front.truce ? '休兵中' : '对峙中')),

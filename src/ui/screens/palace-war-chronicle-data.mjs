@@ -1,5 +1,3 @@
-import { WMP_createProjection, WMP_projectNode } from '../map-engine/parchment-renderer.mjs';
-
 export const HAREM_V4_RANK_TABS = Object.freeze([
   { rankId: 'empress', label: '皇后' },
   { rankId: 'imperial_noble_consort', label: '皇贵妃' },
@@ -7,72 +5,38 @@ export const HAREM_V4_RANK_TABS = Object.freeze([
   { rankId: 'concubine', label: '九嫔' },
 ]);
 
-export const WAR_V4_FRONTIER_PROJ = WMP_createProjection('frontier', 100, 100);
-
-// Historical towns and their command posts. Label offsets keep nearby northern forts legible.
-export const WAR_TOWNS = [
-  ['甘肃', 'shaanxi_three_borders', '甘肃', 100.45, 38.93, 36, 29],
-  ['宁夏', 'shaanxi_three_borders', '宁夏', 106.28, 38.47, 46, 38],
-  ['固原', 'shaanxi_three_borders', '固原', 106.29, 36.01, 48, 75],
-  ['延绥', 'shaanxi_three_borders', '延绥', 109.74, 38.29, 56, 63],
-  ['山西', 'xuanda', '山西', 112.73, 39.07, 64, 57],
-  ['大同', 'xuanda', '大同', 113.3, 40.08, 61, 25],
-  ['宣府', 'xuanda', '宣府', 115.04, 40.61, 70, 31],
-  ['蓟州', 'liaodong', '山海关', 117.4, 40.05, 76, 57],
-  ['辽东', 'liaodong', '宁远', 120.72, 40.62, 81, 26],
-].map(([name, id, post, lon, lat, left, top]) => {
-  const [x, y] = WAR_V4_FRONTIER_PROJ.project(lon, lat);
-  return { name, id, post, x, y, left, top };
-});
-
-export const WAR_V4_GARRISON_PINS = Object.freeze({
-  shaanxi_three_borders: {
-    x: WAR_V4_FRONTIER_PROJ.project(110.2, 36.8)[0],
-    y: WAR_V4_FRONTIER_PROJ.project(110.2, 36.8)[1],
-    short: '陕西三边',
-    commanderTitle: '三边总制',
-  },
-  xuanda: {
-    x: WMP_projectNode('xuanda', WAR_V4_FRONTIER_PROJ, 42, 38)[0],
-    y: WMP_projectNode('xuanda', WAR_V4_FRONTIER_PROJ, 42, 38)[1],
-    short: '宣大重镇',
-    commanderTitle: '宣大总督',
-  },
-  liaodong: {
-    x: WMP_projectNode('liaodong', WAR_V4_FRONTIER_PROJ, 71, 35)[0],
-    y: WMP_projectNode('liaodong', WAR_V4_FRONTIER_PROJ, 71, 35)[1],
-    short: '辽东宁锦',
-    commanderTitle: '辽东督师',
-  },
-});
-
+// The military board uses the same coordinates for a post, its route and its camera target.
 const REIGN_POSTS = {
+  frontier: {
+    甘肃: [33, 30], 宁夏: [42, 41], 固原: [39, 69], 延绥: [51, 58],
+    大同: [56, 29], 宣府: [66, 35], 山西: [62, 62],
+    山海关: [75, 62], 宁远: [80, 39], 锦州: [89, 24],
+  },
   song_1140: {
-    郾城: [113.99, 33.59, 43, 32], 颍昌: [113.85, 34.03, 53, 22], 襄阳: [112.14, 32.04, 39, 68],
-    楚州: [119.14, 33.5, 79, 30], 扬州: [119.42, 32.39, 83, 55], 镇江: [119.45, 32.2, 76, 72],
-    顺昌: [115.82, 32.9, 54, 52], 庐州: [117.28, 31.86, 60, 73], 濠州: [117.55, 32.88, 68, 41],
+    郾城: [40, 37], 颍昌: [48, 22], 襄阳: [35, 65],
+    楚州: [81, 28], 扬州: [86, 52], 镇江: [79, 70],
+    顺昌: [55, 48], 庐州: [61, 70], 濠州: [68, 36],
   },
   ming_1582: {
-    蓟州: [117.4, 40.05, 57, 68], 山海关: [119.75, 40, 68, 67], 喜峰口: [118.3, 40.4, 60, 35],
-    宣府: [115.04, 40.61, 50, 29], 大同: [113.3, 40.08, 40, 40], 山西: [112.73, 39.07, 42, 67],
-    辽阳: [123.17, 41.27, 83, 51], 广宁: [121.8, 41.6, 71, 29], 开原: [124, 42.55, 83, 22],
+    蓟州: [57, 65], 山海关: [69, 62], 喜峰口: [61, 32],
+    宣府: [48, 27], 大同: [36, 39], 山西: [42, 65],
+    辽阳: [84, 51], 广宁: [73, 29], 开原: [86, 23],
   },
 };
 
 export function warLayout(scenario, garrisons) {
-  const coordinates = REIGN_POSTS[scenario];
-  if (!coordinates) return { towns: WAR_TOWNS, pins: WAR_V4_GARRISON_PINS, mode: 'frontier', projection: WAR_V4_FRONTIER_PROJ };
-  const projection = WMP_createProjection(scenario, 100, 100);
+  const mode = REIGN_POSTS[scenario] ? scenario : 'frontier';
   const pins = {};
-  const towns = garrisons.flatMap(g => g.front.posts.map((post, index) => {
-    const [, , left, top] = coordinates[post] || [0, 0, 50, 50];
-    // The military board is a free command diagram. Screen coordinates are the source of truth.
-    const x = left;
-    const y = top;
-    if (index === 0) pins[g.id] = { x, y, short: g.name, commanderTitle: g.front.title };
-    return { name: post, id: g.id, post, x, y, left, top };
-  }));
-  return { towns, pins, mode: scenario, projection };
+  const towns = garrisons.flatMap(g => {
+    const posts = g.front.posts.map(post => {
+      const [left, top] = REIGN_POSTS[mode][post];
+      return { id: g.id, post, left, top };
+    });
+    const anchor = posts.find(t => t.post === g.orders?.post) || posts[0];
+    pins[g.id] = { x: anchor.left, y: anchor.top, short: g.name, commanderTitle: g.front.title };
+    return posts;
+  });
+  return { towns, pins, mode };
 }
 
 export const CHRONICLE_V4_STRATA_PEAKS = Object.freeze([

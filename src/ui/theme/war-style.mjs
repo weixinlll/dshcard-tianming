@@ -451,25 +451,6 @@ export const WAR_SCREEN_STYLE = `
   border-color: rgba(214, 62, 46, 0.9);
   color: #FFCEC7;
 }
-.tm09-canal-badge {
-  position: absolute;
-  left: 71%;
-  top: 71%;
-  transform: translate(-50%, -50%);
-  z-index: 18;
-  writing-mode: vertical-rl;
-  text-orientation: upright;
-  padding: 5px 4px;
-  background: rgba(246, 238, 218, 0.80);
-  backdrop-filter: blur(2px);
-  border: 1px solid rgba(154, 118, 58, 0.55);
-  box-shadow: 0 2px 8px rgba(32, 22, 10, 0.16);
-  color: #3D2B14;
-  font-size: 11.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  pointer-events: none;
-}
 
 /* Floating Crisp Zoom Control Bar (Bottom-Right Above Command Bar — Zero Collision with Left Intel Card!) */
 .tm09-zoom-bar {
