@@ -3,14 +3,17 @@
 export const SECTORS = {
   liaodong: {
     polityId: 'later_jin', name: '邵承远', title: '辽东经略', voice: '重城防和红夷炮，先问援军几时到。',
+    sprite: 'sprite_general_liao.webp',
     posts: ['宁远', '锦州', '山海关'],
   },
   xuanda: {
     polityId: 'mongol_chahar', name: '高定川', title: '宣大总督', voice: '熟悉马市与草原商路，担忧商队失信。',
+    sprite: 'sprite_general_xuan.webp',
     posts: ['宣府', '大同', '山西'],
   },
   shaanxi_three_borders: {
     polityId: 'mongol_chahar', name: '秦守义', title: '三边总制', voice: '看重军屯和脚夫，反对饥年强征。',
+    sprite: 'sprite_general_shan.webp',
     posts: ['延绥', '宁夏', '甘肃'],
   },
 };

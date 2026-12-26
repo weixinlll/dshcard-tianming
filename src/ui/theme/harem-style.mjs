@@ -29,8 +29,18 @@ export const HAREM_SCREEN_STYLE = `
   z-index: 24;
   display: flex;
   align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: clamp(3px, .5vw, 8px);
+  max-width: 46%;
+}
+.tm08-turn {
+  flex: none;
+  font-family: inherit;
+  font-size: 14px;
+  padding: 7px;
+  border: 1px solid #b5945d;
+  background: #252431df;
+  color: #f5dfae;
+  cursor: pointer;
 }
 .tm08-heart-whisper {
   font-family: var(--tm-kaiti, "STKaiti", "KaiTi", serif);
@@ -157,15 +167,31 @@ export const HAREM_SCREEN_STYLE = `
   flex-wrap: wrap;
 }
 .tm08-roster-dot {
+  display: flex;
+  align-items: center;
+  gap: .4em;
+  white-space: nowrap;
   font-family: inherit;
-  font-size: 11px;
+  font-size: clamp(12px, 1vw, 16px);
   font-weight: 700;
-  padding: 2px 8px;
+  padding: 2px .65em 2px 2px;
   background: rgba(34, 48, 56, 0.85);
   color: #E6D8BC;
   border: 1px solid rgba(196, 160, 88, 0.52);
   border-radius: 12px;
   cursor: pointer;
+}
+.tm08-roster-dot img {
+  width: 2.5em;
+  height: 2.5em;
+  object-fit: cover;
+  object-position: center top;
+  border-radius: 50%;
+  background: radial-gradient(#ffe4a8, #94754a);
+}
+@media (max-width: 1150px) {
+  .tm08-roster-dot { flex-direction: column; padding: 3px; gap: 1px; }
+  .tm08-consort-badges { left: 1.5%; top: 1.5%; max-width: 47%; overflow-x: auto; }
 }
 .tm08-roster-dot.active {
   background: #9E221B;

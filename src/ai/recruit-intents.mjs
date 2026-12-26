@@ -1,3 +1,4 @@
+import { selectionPortraits } from '../kernel/portraits.mjs';
 import { resolveNominee } from './candidate-interview.mjs';
 import { firstAssignment } from './first-assignment.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
@@ -19,6 +20,7 @@ export async function holdExam({ engine, workingState, kind, payload, gameId, ag
     agent,
     acceptAgent
   );
+  cand.spriteKey ||= selectionPortraits(workingState, true)(payload.focus);
   const recruitRes = engine.executeOperations(
     workingState,
     [
@@ -103,6 +105,7 @@ export async function holdSelection({ engine, workingState, kind, payload, gameI
     agent,
     acceptAgent
   );
+  cand.spriteKey ||= selectionPortraits(workingState, false)(payload.preference);
   const inductedName = cand.name;
   const indRes = engine.executeOperations(
     workingState,

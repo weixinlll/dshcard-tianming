@@ -31,6 +31,11 @@ export function createHaremJadeScreen({
     const [selectedConsortId, setSelectedConsortId] = React.useState(props.navContext?.subjectId || consorts[0]?.id || '');
     const [detailsOpen, setDetailsOpen] = React.useState(false);
     const selected = consorts.find(c => c.id === selectedConsortId) || consorts[0] || null;
+    const pageSize = 4;
+    const selectedPage = Math.floor(Math.max(0, consorts.indexOf(selected)) / pageSize);
+    const [page, setPage] = React.useState(selectedPage);
+    React.useEffect(() => setPage(selectedPage), [selectedPage, selected?.id]);
+    const pages = Math.ceil(consorts.length / pageSize);
     const bgUrl = assetUrl('bg_08_kunning_snow.jpg', props.resolveAssetUrl);
     const consortSpriteUrl = selected ? assetUrl(resolveSprite(selected), props.resolveAssetUrl) : '';
 
@@ -123,21 +128,31 @@ export function createHaremJadeScreen({
       h(
         'div',
         { className: 'tm08-consort-badges' },
-        consorts.map(c =>
+        pages > 1 && h('button', {
+          type: 'button', className: 'tm08-turn', 'aria-label': '上一页妃嫔',
+          onClick: () => setPage((page + pages - 1) % pages),
+        }, '‹'),
+        consorts.slice(page * pageSize, (page + 1) * pageSize).map(c =>
           h(
             'button',
             {
               key: c.id,
               type: 'button',
+              'aria-pressed': selected?.id === c.id,
               className: 'tm08-roster-dot' + (selected?.id === c.id ? ' active' : ''),
               onClick: () => {
                 sound('scroll', props.playSfx);
                 setSelectedConsortId(c.id);
               },
             },
+            h('img', { src: assetUrl(resolveSprite(c), props.resolveAssetUrl), alt: '' }),
             `${c.name}${(c.pregnancyMonths || 0) > 0 ? '·喜' : c.confined ? '·冷' : ''}`
           )
-        )
+        ),
+        pages > 1 && h('button', {
+          type: 'button', className: 'tm08-turn', 'aria-label': '下一页妃嫔',
+          onClick: () => setPage((page + 1) % pages),
+        }, (page + 1) + '/' + pages + ' ›')
       ),
 
       // Top-Right Carved Return Seal

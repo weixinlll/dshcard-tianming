@@ -1,3 +1,4 @@
+import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
 import { MISSION_META } from '../data/mission-terms.mjs';
 import { frontStatus } from './frontier.mjs';
 import {
@@ -443,6 +444,7 @@ function projectDiplomacyView(state) {
       annualTributeSilver += tributeSilver;
     }
     worldNodes[node.id] = {
+      sprite: envoyPortrait(node.id),
       attitude: Math.max(-100, Math.min(100, Math.round(Number(saved?.attitude ?? node.defaultAttitude ?? 0)))),
       contactLevel: saved?.contactLevel || defaultContact,
       tradeActive:
@@ -483,26 +485,10 @@ function projectHaremView(state) {
   const rawHarem = state.harem || {};
   const rawConsorts = rawHarem.consorts && typeof rawHarem.consorts === 'object' ? rawHarem.consorts : {};
   const consorts = {};
+  const portraits = palacePortraits(state);
   for (const [id, c] of Object.entries(rawConsorts)) {
     if (!c || typeof c !== 'object') continue;
     const rankId = String(c.rankId || 'concubine');
-    const defaultSprite =
-      rankId === 'empress' || id.includes('empress')
-        ? 'sprite_empress_zhou.webp'
-        : c.personaArchetype === 'exotic_dancer' || id === 'c_consort_chen'
-          ? 'sprite_consort_dancer.webp'
-          : c.personaArchetype === 'talented_rival' || id === 'c_consort_tian'
-            ? 'sprite_consort_noble.webp'
-            : c.personaArchetype === 'gentle_scholar' || id === 'c_consort_yuan'
-              ? 'sprite_consort_scholar.webp'
-              : 'sprite_consort_noble.webp';
-    const rawSprite = String(c.spriteKey || defaultSprite);
-    const normalizedSprite =
-      rawSprite === 'sprite_consort_tian.webp'
-        ? 'sprite_consort_noble.webp'
-        : rawSprite === 'sprite_consort_yuan.webp'
-          ? 'sprite_consort_scholar.webp'
-          : rawSprite;
     const memories = Array.isArray(c.bedchamberMemories)
       ? c.bedchamberMemories
           .slice(-12)
@@ -526,7 +512,7 @@ function projectHaremView(state) {
       scheming: clamp100(Math.round(Number(c.scheming ?? 35))),
       pregnancyMonths: Math.max(0, Math.min(10, Math.round(Number(c.pregnancyMonths ?? 0)))),
       personaArchetype: String(c.personaArchetype || 'gentle_noble'),
-      spriteKey: normalizedSprite,
+      spriteKey: portraits[id],
       personality: c.personality ? String(c.personality) : '',
       bio: c.bio ? String(c.bio) : '',
       confined: Boolean(c.inColdPalace ?? c.confined),
@@ -581,7 +567,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       blackmailed: Boolean(m.blackmailed),
       disgraced: Boolean(m.disgraced),
       bio: m.bio || '',
-      spriteKey: m.spriteKey || null,
+      spriteKey: m.spriteKey || courtPortrait(id),
       integrityPerceived: investigated
         ? m.integrity
         : projectRumorRange(m.integrity, {

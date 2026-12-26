@@ -295,7 +295,7 @@ export function buildHaremTheaterSceneFromChamber({
     factionName: '后宫玉牒',
     bio: consort?.bio || '蕙质兰心，深宫长伴',
     portraitKey: pickPortraitForConsort(consort),
-    spriteKey: resolveSpriteForPartner({ ...consort, kind: 'consort' }),
+    spriteKey: perceivedView?.haremView?.consorts?.[consortId]?.spriteKey || resolveSpriteForPartner({ ...consort, kind: 'consort' }),
   };
 
   const prose = String(chamberScene?.narrative || '').trim();

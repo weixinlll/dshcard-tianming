@@ -369,6 +369,7 @@ function pickPortraitForMinister(m) {
 
 export function resolveSpriteForPartner(partner) {
   if (!partner) return 'sprite_elder_cabinet.webp';
+  if (partner.spriteKey) return partner.spriteKey;
   if (partner.kind === 'consort') {
     if (partner.personaArchetype === 'exotic_dancer' || String(partner.name || '').includes('陈')) {
       return 'sprite_consort_dancer.webp';
@@ -416,7 +417,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         title: '京师说书奇人',
         factionName: '民间士林',
         portraitFile: 'portrait_censor_qingliu.jpg',
-        spriteKey: 'sprite_censor_qingliu.webp',
+        spriteKey: 'sprite_storyteller.webp',
         archetype: 'storyteller',
         bio: '前门老茶楼说书名家，洞悉京师市井暗流与九边风闻。',
       };
@@ -482,7 +483,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
       title: '太医院院判 · 御医',
       factionName: '太医院',
       portraitFile: 'portrait_elder_cabinet.jpg',
-      spriteKey: 'sprite_elder_cabinet.webp',
+      spriteKey: 'sprite_physician.webp',
       archetype: 'imperial_physician',
       bio: '太医院资深院判，精研岐黄养生与安神调理之道。',
     };
@@ -508,7 +509,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
       title: '钦天监监正 · 礼官',
       factionName: '太常礼官',
       portraitFile: 'portrait_elder_cabinet.jpg',
-      spriteKey: 'sprite_elder_cabinet.webp',
+      spriteKey: 'sprite_astrologer.webp',
       archetype: 'mystic_scholar',
       bio: '掌观云气节气与南郊圜丘祭天大典，素以清正稳重闻名。',
     };
@@ -521,7 +522,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
       title: '鸿胪寺序班 · 四夷馆译官',
       factionName: '万国使团',
       portraitFile: 'portrait_revenue_scholar.jpg',
-      spriteKey: 'sprite_revenue_scholar.webp',
+      spriteKey: 'sprite_envoy_portugal.webp',
       archetype: 'foreign_envoy',
       bio: '引领泰西商使与朝鲜、南洋贡使候见，携海图火炮样本议定通商结盟。',
     };
@@ -533,6 +534,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         kind: 'citizen',
         id: null,
         name: '沈万川',
+        spriteKey: 'sprite_merchant_shen.webp',
         title: '两淮盐商大掌柜',
         factionName: '江南商帮',
         portraitFile: 'portrait_merchant_salt.jpg',
@@ -543,6 +545,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         kind: 'citizen',
         id: null,
         name: '顾清渊',
+        spriteKey: 'sprite_poor_scholar.webp',
         title: '落第经世寒士',
         factionName: '民间士林',
         portraitFile: 'portrait_censor_qingliu.jpg',
@@ -563,6 +566,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         kind: 'minister',
         id: m.id,
         name: m.name,
+        spriteKey: m.spriteKey || null,
         title: m.officeTitle || '司礼监掌印',
         factionId: m.factionId,
         factionName: m.factionName || '司礼内廷',
@@ -580,6 +584,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
       kind: 'consort',
       id: picked.id,
       name: picked.name,
+      spriteKey: picked.spriteKey || null,
       title: picked.title || '六宫宫妃',
       factionName: '六宫内廷',
       clanId: picked.clanId || null,
@@ -599,6 +604,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         kind: 'minister',
         id: m.id,
         name: m.name,
+        spriteKey: m.spriteKey || null,
         title: m.officeTitle || '兵部尚书',
         factionId: m.factionId,
         factionName: m.factionName || '九边勋贵',
@@ -621,6 +627,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         kind: 'minister',
         id: m.id,
         name: m.name,
+        spriteKey: m.spriteKey || null,
         title: m.officeTitle || '内阁重臣',
         factionId: m.factionId,
         factionName: m.factionName || '东林清流',
@@ -642,6 +649,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         kind: 'minister',
         id: m.id,
         name: m.name,
+        spriteKey: m.spriteKey || null,
         title: m.officeTitle || '司礼内臣',
         factionId: m.factionId,
         factionName: m.factionName || '司礼内廷',
@@ -661,6 +669,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
       kind: 'minister',
       id: picked.id,
       name: picked.name,
+      spriteKey: picked.spriteKey || null,
       title: picked.officeTitle || '朝堂重臣',
       factionId: picked.factionId,
       factionName: picked.factionName || '内阁六部',

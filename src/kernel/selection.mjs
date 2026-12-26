@@ -1,13 +1,14 @@
+import { selectionPortraits } from './portraits.mjs';
 import { SeededRng } from './rng.mjs';
 import { EXAM_CANDIDATE_POOL, HAREM_CANDIDATE_POOL } from '../data/candidates.mjs';
 
 const PROFILES = {
-  military: ['边备', 'war_general', '先遣小队踏勘驿路，再让各堡轮番屯田。急在通粮，险在分兵。', '边军缺粮，你先办哪一件事？'],
-  fiscal: ['钱谷', 'revenue_scholar', '若只拿一本总账上殿，陛下看到的永远是平账。请以船户的收条，对州县的发单。', '不用加税，如何查清亏空？'],
-  integrity: ['考成', 'censor_qingliu', '臣愿从自己的乡里查起。先张榜公示实征数，让乡民带着完粮的小票来辨。', '若查到你的同乡，你如何处置？'],
-  grace: ['礼乐', 'consort_dancer', '旧谱里有一段无声的拍子，留给乐工换气。我也想给在宫里当差的人，留一日喘息。', '你最想给宫中添一条什么规矩？'],
-  wit: ['文墨', 'consort_scholar', '我愿把宫人识字的课挪到晚膳后。她们要是能自己读家书，便不用把心事交给旁人。', '若由你掌书，第一件事是什么？'],
-  clan: ['持家', 'consort_noble', '我出阁前常替母亲管账。亲眷来求情，最难的便是头一回。只好把用度一笔笔写给众人看。', '若外家来求赏，你如何拒绝？'],
+  military: ['边备', '先遣小队踏勘驿路，再让各堡轮番屯田。急在通粮，险在分兵。', '边军缺粮，你先办哪一件事？'],
+  fiscal: ['钱谷', '若只拿一本总账上殿，陛下看到的永远是平账。请以船户的收条，对州县的发单。', '不用加税，如何查清亏空？'],
+  integrity: ['考成', '臣愿从自己的乡里查起。先张榜公示实征数，让乡民带着完粮的小票来辨。', '若查到你的同乡，你如何处置？'],
+  grace: ['礼乐', '旧谱里有一段无声的拍子，留给乐工换气。我也想给在宫里当差的人，留一日喘息。', '你最想给宫中添一条什么规矩？'],
+  wit: ['文墨', '我愿把宫人识字的课挪到晚膳后。她们要是能自己读家书，便不用把心事交给旁人。', '若由你掌书，第一件事是什么？'],
+  clan: ['持家', '我出阁前常替母亲管账。亲眷来求情，最难的便是头一回。只好把用度一笔笔写给众人看。', '若外家来求赏，你如何拒绝？'],
 };
 
 const EXAM_NAMES = ['林砚舟','沈廷简','夏衡','许怀川','孟闻道','罗之桢','谷澄','陆承远','徐望舒','方树德','严问渠','叶长清','崔知行','邹允平','季清和'];
@@ -20,6 +21,7 @@ export function selectionRoster(state, kind) {
   const rng = new SeededRng(state.meta.seed).fork('selection:' + kind + ':' + state.meta.turn + ':' + people.length);
   const pool = exam ? EXAM_CANDIDATE_POOL : HAREM_CANDIDATE_POOL;
   const tracks = exam ? ['military', 'fiscal', 'integrity'] : ['grace', 'wit', 'clan'];
+  const portrait = selectionPortraits(state, exam);
   return tracks.map(track => {
     const matches = pool.filter(item => (exam ? item.focus : item.preference) === track);
     const available = matches.filter(item => !taken.has(item.name));
@@ -39,12 +41,12 @@ export function selectionRoster(state, kind) {
       if (!name) name = family[0] + '承' + taken.size;
     }
     taken.add(name);
-    const [skill, sprite, answer, question] = PROFILES[track];
+    const [skill, answer, question] = PROFILES[track];
     const id = ['trial', state.meta.turn, people.length, track].join('_');
     const halfQuestion = exam ? '只拨一万五千两，你先办什么，缓办什么？' : '若内帑只给五千两，你先办什么，缓办什么？';
     const halfAsked = state.chronicle.audienceLines.some(line =>
       line.subjectId === id && line.dialogueRole === 'question' && line.text === halfQuestion);
-    const candidate = { ...profile, name, spriteKey: 'sprite_' + sprite + '.webp' };
+    const candidate = { ...profile, name, spriteKey: portrait(track) };
     const publicProfile = {
       id, name, skill, question, answer, halfQuestion, halfAsked, spriteKey: candidate.spriteKey,
       title: exam ? candidate.specialty : candidate.personality,
