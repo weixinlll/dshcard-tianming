@@ -76,7 +76,8 @@ export function recordReignAction(before, result, kind, payload) {
   const previousIds = new Set(oldLines.map(line => line.id));
   const lines = (history.audienceLines || []).filter(line => !previousIds.has(line.id));
   const counsel = payload.counselLineId && oldLines.find(line => line.id === payload.counselLineId);
-  const op = (counsel?.suggestion?.ops || payload.ops)?.[0];
+  const applied = counsel?.suggestion?.ops || payload.ops || [];
+  const op = applied.find(item => item.garrisonId) || applied[0];
   const garrisonId = op?.garrisonId || payload.garrisonId;
   const town = after.military.garrisons[garrisonId];
   const approval = payload.debateId ? history.activeDebate?.history?.at(-1) : null;
@@ -134,13 +135,30 @@ export function recordReignAction(before, result, kind, payload) {
   } else if (monthEnd) {
     text = history.latestGazette?.headline || '本月钱粮与边情已结算';
   }
+  const shipment = result.events?.find(event => event.type === 'EMERGENCY_SUPPLY_DISPATCHED')?.payload;
+  if (shipment) {
+    const grain = before.fiscal.granaryTrue - after.fiscal.granaryTrue;
+    title = '运粮赴' + shipment.garrisonName;
+    text = '京仓发粮 ' + grain.toLocaleString('zh-CN') + ' 石，预计 ' + shipment.monthsRemaining + ' 个月后到达，补足 ' + shipment.supplyDaysGain + ' 日军粮。';
+    status = '在途 · 等候抵报';
+  } else if (title === '施行政令') {
+    const labels = {
+      BOOST_GARRISON_MORALE: '犒赏三军', DREDGE_GRAND_CANAL: '疏通漕运', SIGN_FRONTIER_TRUCE: '边境议和',
+      TUTOR_IMPERIAL_HEIR: '经筵育储', CURB_CLAN_STIPEND: '裁抑宗禄', RESETTLE_VAGRANTS: '安置流民',
+      SET_SEA_BAN_POLICY: '调整海禁', INTIMATE_CHAMBER_ACTION: '内廷起居',
+    };
+    const receipt = result.receipts?.find(r => r.op?.type === op?.type);
+    text = receipt?.summary || text;
+    title = labels[op?.type] || String(text || '内阁奉旨').split(/[（，·。]/)[0].trim().slice(0, 22);
+  }
+  if (kind === 'HAREM_CHAMBER_INTIMATE' && outcome?.headline) title = outcome.headline;
   if (approval) title = '准行 · ' + (approval.outcomeSummary || '').replace(/^已准行 · /, '');
   const seq = (history.journalSeq || 0) + 1;
   const entry = {
     id: 'reign_' + seq, title, text: String(text || changes.join(' · ') || title).slice(0, 300),
     turn: before.meta.turn, eraLabel: calendar.eraName + calendar.eraYear + '年' + calendar.month + '月',
     week: before.emperor.weekOfMonth || Math.floor(((before.emperor.dayNumber || 1) - 1) / 7) % 4 + 1,
-    subjectId, status, changes,
+    subjectId, status, changes, kind,
     ...(memorial?.category && memorialSubjectId(memorial) && { memorialId: memorial.id }),
     question: String(question || '').slice(0, 800),
     replies: replies.slice(0, 4).map(item => ({ speaker: item.speaker || '廷臣', text: String(item.text).slice(0, 1200) })),

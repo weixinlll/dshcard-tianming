@@ -93,68 +93,134 @@ function lifeEvents(data) {
   });
 }
 
+// Older saves recorded most direct orders under the same generic heading.
+function journalHeading(entry, data) {
+  if (entry.title !== '施行政令') return entry.title || '起居';
+  const garrison = data.militaryView?.garrisons?.[entry.focus?.garrisonId];
+  if (garrison && entry.changes?.some(line => /^京仓\s*-/.test(line)) && /启程|在途/.test(entry.status)) {
+    return '运粮赴' + garrison.name;
+  }
+  return entry.decision || entry.text || entry.changes?.[0] || '旧令';
+}
+
+export function reignWeeks(data) {
+  const events = lifeEvents(data);
+  const weeks = new Map();
+  for (const entry of events) {
+    const week = entry.week || (entry.title === '登极' ? 1 : null);
+    const key = entry.turn + '/' + (week || 'month');
+    if (!weeks.has(key)) {
+      weeks.set(key, {
+        key, turn: entry.turn, week, label: entry.eraLabel || '往事',
+        period: week ? '第' + week + '周' : '月记', groups: [], count: 0,
+      });
+    }
+    const page = weeks.get(key);
+    const title = journalHeading(entry, data);
+    const match = page.groups.find(group => group.title === title && group.subjectId === entry.subjectId);
+    if (match) match.entries.push(entry);
+    else page.groups.push({ title, subjectId: entry.subjectId, entries: [entry] });
+    page.count++;
+  }
+  return [...weeks.values()].sort((a, b) => b.turn - a.turn || (b.week || 0) - (a.week || 0));
+}
+
 export function createEmperorLifeTimeline(React) {
   const h = React.createElement;
   return function EmperorLifeTimeline({ data, onOpenJournal }) {
-    const entries = lifeEvents(data);
+    const weeks = reignWeeks(data);
     return h('section', { className: 'tm-life-stream', 'aria-label': '皇帝生平纪年' },
       h('style', null, `
-        .tm-life-stream {display:grid;gap:9px;color:#ffedcb;font-size:15px;}
-        .tm-life-event {display:grid;gap:4px;padding:12px;text-align:left;line-height:1.55;background:#211813da;color:inherit;border:1px solid #9f8054;border-radius:5px;cursor:pointer;}
-        .tm-life-event:hover {background:#4b3020;}
-        .tm-life-event strong {color:#ffda93;}
-        .tm-life-event time {font-size:13px;color:#e0c298;}
+        .tm-life-stream{display:grid;gap:8px;color:#ffedcb;font-size:14px}
+        .tm-life-event{display:grid;gap:4px;padding:12px;text-align:left;line-height:1.55;background:#211813da;color:inherit;border:1px solid #9f8054;border-radius:5px;cursor:pointer}
+        .tm-life-event:hover{background:#4b3020}
+        .tm-life-event strong{color:#ffda93}
       `),
-      h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: () => onOpenJournal(0) }, '展开纪年 · 查看原委'),
-      entries.slice(0, 8).map((entry, index) =>
-        h('button', { type: 'button', className: 'tm-life-event', key: entry.id || index, onClick: () => onOpenJournal(index) },
-          h('time', null, entry.eraLabel + (entry.week ? ' · 第' + entry.week + '周' : '')),
-          h('strong', null, entry.title + ' ›'), entry.title !== entry.text && entry.text.slice(0, 36))));
+      weeks.slice(0, 8).map((week, index) =>
+        h('button', { type: 'button', className: 'tm-life-event', key: week.key, onClick: () => onOpenJournal(index) },
+          h('strong', null, week.label + ' · ' + week.period + '　' + week.count + ' 事'),
+          week.groups.slice(0, 3).map(group => group.title).join('、'))));
   };
 }
 
 export function createReignBook(React, Modal) {
   const h = React.createElement;
-  return function ReignBook({ data, initialIndex, onClose, onNavigate }) {
-    const entries = lifeEvents(data);
-    const [index, setIndex] = React.useState(initialIndex);
-    const current = entries[index] || entries[0];
-    const visit = () => {
-      onClose();
-      onNavigate(current.screen || V4_SCREENS.STAGE_AUDIENCE, current.focus);
+  function detail(item, title, count) {
+    const seen = new Set([title, item.status, item.changes?.join(' · ')]);
+    const paragraph = (label, raw) => {
+      const text = String(raw || '').trim();
+      if (!text || seen.has(text)) return null;
+      seen.add(text);
+      return h('p', { key: label + text }, label && h('b', null, label + '　'), text);
     };
-    const section = (title, text) => text ? h('p', null, h('b', null, title), text) : null;
+    const question = paragraph('御前原话', item.question);
+    const replies = item.replies?.map(reply => paragraph(reply.speaker, reply.text));
+    const narrative = paragraph('', item.narrative);
+    const decision = paragraph('批复', item.decision);
+    return h('section', { key: item.id || item.order },
+      count > 1 && h('b', null, '以下每笔相同，共 ' + count + ' 笔'),
+      paragraph('', item.text), question, replies, narrative, decision,
+      item.changes?.length > 0 && h('p', { className: 'tm-change' }, item.changes.join('　·　')),
+      count > 1 && h('details', null, h('summary', null, '逐笔查账'),
+        Array.from({ length: count }, (_, i) => h('p', { key: i },
+          '第 ' + (i + 1) + ' 笔　' + (item.changes?.join(' · ') || item.status || item.title)))));
+  }
+  return function ReignBook({ data, initialIndex, onClose, onNavigate }) {
+    const weeks = React.useMemo(() => reignWeeks(data), [data]);
+    const [selection, select] = React.useState(weeks[initialIndex]?.key);
+    const page = weeks.find(week => week.key === selection) || weeks[0];
+    const visit = item => {
+      onClose();
+      onNavigate(item.screen || V4_SCREENS.STAGE_AUDIENCE, item.focus);
+    };
     return h(Modal, {
-      open: true, wide: true, title: '生平纪年', subtitle: '按时间倒序 · 选一条查看原话与结果',
+      open: true, wide: true, title: '生平纪年', subtitle: '按周查阅 · 展开一事可看原话、用度与回报',
       sealText: '起居注', primaryLabel: '合卷返回', onClose,
-      extraAction: current?.focus && h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: visit }, '召见' + current.name + ' ›'),
     }, h('style', null, `
-      .tm-reign-book {display:grid;grid-template-columns:30% 1fr;height:min(54vh,510px);gap:18px;color:#332417;}
-      .tm-reign-book nav, .tm-reign-book article {overflow:auto;min-width:0;scrollbar-width:thin;}
-      .tm-reign-book nav button {display:block;width:100%;padding:12px 9px;color:inherit;border:0;border-bottom:1px solid #b0946b;background:transparent;text-align:left;cursor:pointer;font-size:15px;}
-      .tm-reign-book nav small {display:block;margin-bottom:4px;}
-      .tm-reign-book nav button:hover {background:#b6905626;}
-      .tm-reign-book nav button.active, .tm-reign-book nav button.active:hover {background:#722921;color:#fff2cd;}
-      .tm-reign-book article {background:#fffcf055;border:1px solid #b89f73;padding:15px 20px;line-height:1.76;font-size:16px;overflow-wrap:anywhere;white-space:pre-line;}
-      .tm-reign-book article b {display:block;color:#752d21;}
-      .tm-reign-book article h3 {margin:0 0 8px;font-size:21px;}
-      .tm-reign-book article p {margin:10px 0;}
-      .tm-reign-book .tm-change {background:#174d4021;border-left:3px solid #256452;color:#173f35;padding:9px 12px;font-weight:600;}
-      @media(max-width:660px){.tm-reign-book{grid-template-columns:1fr;grid-template-rows:105px 1fr;gap:8px;}.tm-reign-book article{padding:10px;}}
-    `), current ? h('div', { className: 'tm-reign-book' },
-      h('nav', { 'aria-label': '纪年目录' }, entries.map((item, i) => h('button', {
-        type: 'button', key: item.id || i, className: i === index ? 'active' : '', onClick: () => setIndex(i),
-      }, h('small', null, item.eraLabel + (item.week ? ' · 第' + item.week + '周' : '')), item.title,
-        item.question && h('small', null, item.question.slice(0, 15))))),
-      h('article', { key: current.id || index },
-        h('h3', null, current.title),
-        current.status && h('b', null, current.status),
-        current.changes?.length > 0 && h('p', { className: 'tm-change' }, '实记变动　' + current.changes.join(' · ')),
-        current.text !== current.question && current.text !== current.title && h('p', null, current.text),
-        section('御前原话', current.question),
-        current.replies?.map(reply => section(reply.speaker, reply.text)),
-        section('当时情形', current.narrative),
-        section('批复与去向', current.decision)))
+      .tm-reign-book{display:grid;grid-template-columns:minmax(150px,25%) 1fr;height:min(55vh,550px);gap:16px;color:#332417}
+      .tm-reign-book nav,.tm-reign-book article{overflow:auto;min-width:0;scrollbar-width:thin;overscroll-behavior:contain}
+      .tm-reign-book button{font:inherit;cursor:pointer;color:#762a20;border:1px solid #aa8350;background:#fcf2d8;padding:5px 10px}
+      .tm-reign-book nav button{display:block;width:100%;padding:12px 9px;color:inherit;border:0;border-bottom:1px solid #b0946b;background:transparent;text-align:left;font-size:15px}
+      .tm-reign-book nav small{display:block;margin-bottom:5px}
+      .tm-reign-book nav button:hover,.tm-reign-book summary:hover{background:#b6905626}
+      .tm-reign-book nav button.active{background:#722921;color:#fff2cd}
+      .tm-reign-book article{background:#fffcf055;border:1px solid #b89f73;padding:0 14px 14px;line-height:1.65;font-size:15px;overflow-wrap:anywhere}
+      .tm-reign-book article h3{margin:0;padding:9px 0;color:#723d24;font-size:18px;position:sticky;top:0;background:#f5ebd6;border-bottom:1px solid #ba986c}
+      .tm-reign-book details{border-bottom:1px solid #ceb48e}
+      .tm-reign-book summary{padding:11px 3px;cursor:pointer;color:#372215;font-size:16px;font-weight:700}
+      .tm-reign-book details[open]>summary small.preview{display:none}
+      .tm-reign-book details>button{margin:0 0 12px}
+      .tm-reign-book summary small{font-size:13px;color:#7d3827;font-weight:500;margin-left:10px}
+      .tm-reign-book section{padding:1px 3px 10px}
+      .tm-reign-book section+section{border-top:1px dashed #be9a67}
+      .tm-reign-book p{margin:6px 0;white-space:pre-line}
+      .tm-reign-book b{color:#752d21}
+      .tm-reign-book .tm-change{background:#174d4015;border-left:3px solid #256452;color:#173f35;padding:5px 10px;font-weight:600}
+      @media(max-width:660px){.tm-reign-book{grid-template-columns:1fr;grid-template-rows:auto 1fr;gap:8px}.tm-reign-book nav{display:flex}.tm-reign-book nav button{flex:0 0 125px;padding:6px}}
+    `), page ? h('div', { className: 'tm-reign-book' },
+      h('nav', { 'aria-label': '纪年周次' }, weeks.map(week => h('button', {
+        type: 'button', key: week.key, className: week === page ? 'active' : '', onClick: () => select(week.key),
+      }, h('small', null, week.label), week.period + '　' + week.count + ' 事',
+        h('small', null, week.groups.slice(0, 2).map(g => g.title).join('、').slice(0, 20))))),
+      h('article', { key: page.key },
+        h('h3', null, page.label + ' · ' + page.period),
+        page.groups.map(({ title, entries }, index) => {
+          const latest = entries[0];
+          const lead = latest.question || latest.text || latest.status;
+          const note = entries.length > 1 ? '共 ' + entries.length + ' 次' :
+            lead && lead !== title ? lead.slice(0, 24) : latest.status;
+          const unique = new Map();
+          for (const item of entries) {
+            const key = JSON.stringify([item.text, item.question, item.replies, item.changes, item.decision, item.narrative, item.status]);
+            if (!unique.has(key)) unique.set(key, { item, count: 0 });
+            unique.get(key).count++;
+          }
+          return h('details', { key: latest.id || index, open: index === 0 },
+            h('summary', null, title, note && h('small', { className: entries.length > 1 ? '' : 'preview' }, note)),
+            latest.status && h('b', null, latest.status),
+            [...unique.values()].map(({ item, count }) => detail(item, title, count)),
+            latest.focus && h('button', { type: 'button', onClick: () => visit(latest) }, '召见' + latest.name + ' ›'));
+        })))
       : h('p', null, '尚无纪事。问策、批折或下令后可在这里回看。'));
   };
 }
