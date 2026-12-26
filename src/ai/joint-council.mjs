@@ -49,8 +49,8 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
   const replies = [];
   const responses = [];
   const { treasuryReported, arrearsReported, granaryReported } = view.fiscalView;
-  const frontier = Object.values(view.militaryView.garrisons).map(({ name, supplyDays, arrearsMonths }) =>
-    ({ name, supplyDays, arrearsMonths }));
+  const frontier = Object.values(view.militaryView.garrisons).map(({ name, supplyDays, arrearsMonths, enemyPressure, orders, lastReport }) =>
+    ({ name, supplyDays, arrearsMonths, enemyPressure, 军令: orders?.label, 上月军报: lastReport }));
   const publicRecord = history.slice(-2).map(turn => ({
     问: turn.emperorSpeech,
     答: turn.speeches.map(line => [line.speaker, line.text.slice(-160)]),
@@ -62,7 +62,7 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
       hostStoryPrefix,
       personName: minister.name,
       roleTitle: minister.officeTitle,
-      chapter: view.calendar.eraName + view.calendar.eraYear + '年 · ' + (view.meta.scenarioId === 'song_1140' ? '垂拱殿' : '奉天殿'),
+      chapter: view.calendar.eraName + view.calendar.eraYear + '年 · ' + (view.meta.scenarioId === 'song_1140' ? '垂拱殿' : view.meta.scenarioId === 'ming_1542_jiajing' ? '西苑无逸殿' : '奉天殿'),
       useConversation,
       aiConfig: config,
       system: '你是' + minister.name + '，正当廷奏对。用两三句明白的口语奏对，约80字，首句直接回答，次句说明谁受益、代价和若拖延会怎样。奏报数字未经实点。' +
@@ -71,7 +71,9 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
         官职: minister.officeTitle, 派系: minister.factionName,
         当朝: view.calendar, 本人所虑: minister.bio,
         御前待议: view.chapter?.due ? view.chapter.topic : undefined,
-        已颁前旨: view.chapter?.decisions.slice(-3).map(row => [row.label, row.result]),
+        已颁前旨: view.chapter?.decisions.slice(-3).map(row => [row.label, row.result, row.followUp?.ruling]),
+        本人御前主张: view.chapter?.exchanges.findLast(row => view.meta.scenarioId + '.' + row.person === minister.id)?.proposalLabel,
+        民力: view.chapter?.stats.find(stat => ['民力', '民望'].includes(stat.name))?.value,
         本职所虑: PORTFOLIOS[minister.officeId] || '只就自己分管的事，指出一个无人愿担的代价。',
         本月度支档位: view.fiscalView.levers,
         公开奏报: { 太仓报银两: treasuryReported, 欠饷两: arrearsReported, 京仓石: granaryReported, 边镇: frontier },

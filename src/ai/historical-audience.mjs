@@ -1,3 +1,4 @@
+import { previousAudience } from './reign-recall.mjs';
 import { reignIssue } from '../kernel/reign-calendar.mjs';
 import { consultBrief, sealCampaignOrder } from '../kernel/historical-campaigns.mjs';
 import { buildPersonaCallArgs, cleanPureProseText } from './agent-runtime.mjs';
@@ -11,10 +12,18 @@ const preferences = {
   hanshizhong: ['commandeer', 'flank', 'stall', 'river'],
   wushi: ['rescue', 'settle'],
   zhangjuzheng: ['quota', 'silver'],
-  qijiguang: ['retain', 'front', 'muster'],
+  qijiguang: ['retain', 'front', 'muster', 'coastal_muster', 'verify', 'coastal_mandate', 'raid', 'drill'],
   fengbao: ['inspect', 'depot', 'delegate', 'muster'],
   litaihou: ['stagger', 'retain', 'joint', 'audit', 'reprieve'],
-  panjixun: ['flood', 'levee', 'law'],
+  panjixun: ['flood', 'levee', 'law', 'dikes', 'returning'],
+  yansong: ['yan_power', 'measured_ritual', 'coastal_mandate', 'licensed_sea'],
+  xia_yan: ['xia_power'],
+  xujie: ['personal', 'stop_ritual', 'cabinet_limit'],
+  yudayou: ['licensed_sea', 'raid', 'canal'],
+  hai_rui: ['relief', 'amnesty', 'licensed_sea'],
+  taozhongwen: ['ritual', 'measured_ritual'],
+  huzongxian: ['canal'],
+  yansongjunior: ['sea_first'],
 };
 
 async function answerQuestion(context, person, text) {
@@ -22,20 +31,28 @@ async function answerQuestion(context, person, text) {
   const { chapter } = person;
   const history = chapter.exchanges.filter(row => row.person === person.id).slice(-5);
   const viable = chapter.choices.filter(item => !item.blocked || item.askPerson === person.id);
-  const preferred = preferences[person.id].map(id => viable.find(item => item.id === id)).find(Boolean) || viable[0];
+  const preferred = (preferences[person.id] || []).map(id => viable.find(item => item.id === id)).find(Boolean) || viable[0];
+  const colleague = chapter.exchanges.findLast(row => row.turn === chapter.serial && row.person !== person.id);
+  const otherPlan = chapter.choices.find(item => item.id === colleague?.proposal);
+  const prior = previousAudience(chapter, state.meta.scenarioId + '.' + person.id, text);
+  const colleagueClaim = colleague && { 姓名: colleague.name, 原话: colleague.reply, 建议: otherPlan?.label };
   if (agent) {
     const config = state.emperor.aiConfig;
     const args = buildPersonaCallArgs({
-      personId: state.meta.scenarioId + '.' + person.id, personName: person.name, roleTitle: person.title,
+      personId: 'public.' + state.meta.scenarioId + '.' + person.id, personName: person.name, roleTitle: person.title,
       chapter: chapter.title + ' · ' + chapter.date, aiConfig: config, useConversation, hostStoryPrefix: safeHostPrefix,
       system: person.voice + '玩家是天子。你只说自己会对天子说的两三句话，先直答，再说可执行的办法和代价。' +
         '不得替皇帝下旨，不预知后世。上谕与军报以随附记录为准。不要照读游戏指标或编造新的银数。' +
-        '若有合意办法，末行另写【请行1】这样的序号，序号只从可议办法取。可以不附。',
+        '若同僚已经发言，指出他的条件哪里站不住，或补一条如何验明的办法。若追问旧议，分清本人所请、御批及实收。' +
+        '只从可议办法里选。建议必须和正文一致，末行另写【请行1】这样的序号。单纯追忆旧事可以不附。',
       prompt: JSON.stringify({
-        时间: state.calendar.eraName + state.calendar.eraYear + '年' + chapter.date, 天子: state.emperor.name,
+        时间: state.calendar.eraName + state.calendar.eraYear + '年' + state.calendar.month + '月', 天子: state.emperor.name,
+        同席方才奏对: colleagueClaim, 本人前议与批复: prior || undefined,
+        现行海禁: state.diplomacy.seaBanPolicy === 'licensed_trade' ? '持照通商' : '禁海',
+        内帑余银两: state.fiscal.innerTreasury, 本季回报: chapter.lastReport,
         议题: chapter.topic, 奏报: chapter.brief, 本人原话: person.line,
         本朝军情: Object.values(state.military.garrisons).map(g => [g.name, g.morale, g.supplyDays, g.orders?.label, g.lastReport]),
-        已颁诏与回报: chapter.decisions.slice(-6).map(row => [row.date, row.label, row.rescript, row.result]),
+        已颁诏与回报: chapter.decisions.slice(-4).map(row => [row.date, row.label, row.rescript, row.result, row.followUp?.ruling]),
         本人此前奏对: history.map(row => [row.question, row.reply]), 御问: text,
         可议办法: viable.map((item, i) => [i + 1, item.label, item.effect, item.note]),
       }),
@@ -53,11 +70,15 @@ async function answerQuestion(context, person, text) {
       if (context.signal?.aborted || error.name === 'AbortError') throw error;
     }
   }
-  const prior = chapter.decisions.at(-1);
-  const recall = prior && /上回|先前|从前|上次|此前|记得|前旨|前次/.test(text) ? (prior.rescript ? '陛下曾批「' + prior.rescript + '」。' : '') + prior.result : '';
-  const intro = history.at(-1)?.turn === chapter.serial ? '方才说的利害，归根到底要看这笔账。' : person.line;
-  return { reply: recall + intro + (preferred ? '若行「' + preferred.label + '」，' + preferred.effect + '。' : ''),
-    proposal: preferred?.id || '' };
+  if (prior) return { reply: prior, proposal: '' };
+  const followUp = history.at(-1)?.turn === chapter.serial;
+  const counter = otherPlan && otherPlan.id !== preferred?.id
+    ? colleague.name + '请行「' + otherPlan.label + '」。' : '';
+  if (!preferred) return { reply: person.line + '眼下条件未齐，请先留中。', proposal: '' };
+  const opening = followUp ? '若怕底下办走了样，先让经手人逐笔具名。' : person.line;
+  const proposal = '臣请「' + preferred.label + '」。';
+  const impact = followUp ? [preferred.effect, preferred.note].filter(Boolean).join('。') + '。' : '';
+  return { reply: counter + opening + proposal + impact, proposal: preferred.id };
 }
 
 export async function handleCampaign(context) {
@@ -70,6 +91,7 @@ export async function handleCampaign(context) {
   const question = String(payload.text || '').trim().slice(0, 240) || '依你看，朕该如何定夺？谁要为此付代价？';
   const answer = await answerQuestion(context, person, question);
   const next = structuredClone(state);
-  next.campaign.exchanges.push({ turn: issue.serial, person: person.id, name: person.name, question, ...answer });
+  const proposalLabel = person.chapter.choices.find(item => item.id === answer.proposal)?.label;
+  next.campaign.exchanges.push({ turn: issue.serial, person: person.id, name: person.name, question, ...answer, proposalLabel });
   return { state: next, events: [], receipts: [], turnEnd: false };
 }

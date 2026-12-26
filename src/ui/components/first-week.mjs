@@ -13,15 +13,18 @@ const LESSONS = [
 
 export function createFirstWeek(React, Modal) {
   const h = React.createElement;
-  return function FirstWeek({ data, onClose, onNavigate, screen }) {
+  return function FirstWeek({ data, onClose, onNavigate, onCouncil, screen }) {
     const [index, setIndex] = React.useState(0);
     const lessons = [...LESSONS];
     if (data.chapter) {
       const town = data.militaryView.garrisons.liaodong;
-      lessons[0] = ['临朝问策', '既可自由治国，也可点御前急奏',
-        '御前急奏按时令送到。用印后仍可继续本周理政，银粮和军心与朝廷共用。过期会留中。史事之后每季都有新奏。退朝后本周不能再上朝。',
-        V4_SCREENS.COURT_DEBATE, '去问边粮'];
-      lessons[2] = ['查军情', town.name + ' · ' + town.front.name, '点' + town.front.posts[0] +
+      const actor = data.chapter.actors[0]?.name;
+      if (data.chapter.due && actor) {
+        lessons[0] = ['御前急奏', data.chapter.topic,
+          '点下方「听第一道急奏」，再点「问' + actor + '」。他的建议会标在批法上。点选批法，再点「核对用印」查看代价。确认颁诏才执行。问话和用印各花 1 点精力。',
+          null, '听第一道急奏'];
+      }
+      lessons[5] = ['查军情', town.name + ' · ' + town.front.name, '点' + town.front.posts[0] +
         '问主将。守城防袭，屯田增粮，探哨为下月出战做准备。同一战区每月共用一道军令。',
         V4_SCREENS.FRONTIER_WAR, '去看军图'];
     }
@@ -30,6 +33,7 @@ export function createFirstWeek(React, Modal) {
     const atCourt = screen === V4_SCREENS.COURT_DEBATE;
     const visit = () => {
       onClose();
+      if (!destination) return onCouncil();
       if (index === 0 && !ended) {
         onNavigate(destination, { question: '如今哪一镇最缺粮？若要救急，先往哪里送？', courtTab: 'throne' });
       } else if (index === 0) {
@@ -42,7 +46,7 @@ export function createFirstWeek(React, Modal) {
       open: true, title: '新手入门 · ' + title, badgeText: (index + 1) + ' / ' + LESSONS.length,
       primaryLabel: '回到游戏', onClose,
       extraAction: screen !== V4_SCREENS.AI_THEATER && !(atCourt && index >= 3) &&
-        h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: visit }, ended && index === 0 ? '退朝后去暖阁问话' : action),
+        h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: visit }, ended && index === 0 && destination ? '退朝后去暖阁问话' : action),
     },
     h('h3', { style: { color: '#7b271d' } }, heading),
     h('p', { style: { lineHeight: 1.85, fontSize: '17px' } }, text),

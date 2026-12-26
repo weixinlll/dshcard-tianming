@@ -1,3 +1,4 @@
+import { previousAudience } from './reign-recall.mjs';
 import { petitionContext, petitionAnswer } from './petition-dialogue.mjs';
 import { assignmentReply } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
@@ -126,7 +127,8 @@ export async function generateAudienceResponse({
     : assignmentFacts || (!askingAssignment && !petition && !isConsort && debtStatement(perceivedView, playerText));
   const family = isConsort && subject.familyNews;
   const askingFamily = family && /外家|娘家|外戚|家中|族人|家人|牵连|抄没/.test(playerText);
-  const suggestion = askingFamily || askingAssignment || petition ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
+  const recallOrder = !isConsort && !askingAssignment && !petition && previousAudience(perceivedView.chapter, subject.id, playerText);
+  const suggestion = askingFamily || askingAssignment || petition || recallOrder ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
 
   if (typeof agent === 'function') {
     try {
@@ -169,7 +171,8 @@ export async function generateAudienceResponse({
         system,
         prompt: JSON.stringify({
           scene: '暖阁独召',
-          近旨: perceivedView.chapter?.decisions.slice(-3).map(row => [row.label, row.rescript, row.result]),
+          本人所议与最后批复: recallOrder || undefined,
+          近旨: perceivedView.chapter?.decisions.slice(-3).map(row => [row.label, row.rescript, row.result, row.followUp?.ruling]),
           此前御前奏对: perceivedView.chapter?.exchanges.filter(row => perceivedView.meta.scenarioId + '.' + row.person === subject.id)
             .slice(-3).map(row => [row.question, row.reply]),
           currentConcern: memoryHint || undefined,
@@ -230,12 +233,7 @@ export async function generateAudienceResponse({
   if (petition) {
     return { speaker: subject.name, reply: petitionAnswer(petition), emotion: '陈情', suggestion };
   }
-  const previous = perceivedView.chapter?.decisions.at(-1);
-  if (!isConsort && previous && /上回|上次|此前|记得|前旨|前次|上道|上道旨意|从前/.test(playerText)) {
-    const quote = previous.rescript ? '，朱批写着「' + previous.rescript + '」' : '';
-    return { speaker: subject.name, reply: '前旨是「' + previous.label + '」' + quote + '。' + previous.result,
-      emotion: '郑重', suggestion: null };
-  }
+  if (recallOrder) return { speaker: subject.name, reply: recallOrder, emotion: '郑重', suggestion: null };
   let reply;
   let emotion = '恳切';
   if (isConsort) {
@@ -272,7 +270,7 @@ export async function generateAudienceResponse({
     const troops = Object.values(perceivedView.militaryView.garrisons);
     const front = troops.find(g => g.front.personaId === subject.id) || troops[0];
     reply = '臣' + subject.name + '奏，' + front.name + '尚有粮' + front.supplyDays + '日。' +
-      (front.front.block || (front.enemyPressure >= 75 ? '敌骑将至，请先守' + front.front.posts[0] + '。' : '请先探明敌情，再定进退。'));
+      (front.front.block || (front.enemyPressure >= 75 ? '敌情紧急，请先守' + front.front.posts[0] + '。' : '请先探明敌情，再定进退。'));
   } else if (/辽|边|军|兵|战|炮/.test(playerText)) {
     reply = `臣${subject.name}伏惟圣鉴：九边将士苦寒荷戈，军心全系粮道畅通与火器精良。当务之急在疏通京杭漕脉、星夜解粮关宁，辅以红夷巨炮凭城固守，切戒浪战。`;
     emotion = '忧虑';

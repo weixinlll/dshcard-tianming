@@ -31,7 +31,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
       .replaceAll('奉天殿', '垂拱殿').replaceAll('紫禁城', '临安行在').replaceAll('内阁', '都堂')
       .replaceAll('厂卫', '皇城司').replaceAll('九边', '江淮').replace('辽东可请朝鲜协防', '京西可请高丽牵制金军')) :
       data.meta.scenarioId === 'ming_1582' ? guide.map(text => text.replace('辽东可请朝鲜协防', '蓟镇可请朝鲜协防')) :
-      data.meta.scenarioId === 'ming_1542_jiajing' ? guide.map(text => text.replace('九边战事', '东南海防').replace('辽东可请朝鲜协防', '浙江可请商海互市')) : guide;
+      data.meta.scenarioId === 'ming_1542_jiajing' ? guide.map(text => text.replace('奉天殿', '无逸殿').replace('九边战事', '东南海防').replace('辽东可请朝鲜协防', '浙江可请朝鲜海哨通报倭踪')) : guide;
     const levels = audio.getState();
     const volume = (label, value, change) => h('label', { className: 'tm-guide-level' },
       label, h('input', {
@@ -90,7 +90,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         h(ProgressPanel, { busy, pendingKind, GameControls, revision, onExit, onSetup }),
         h('button', { type: 'button', onClick: () => setOpen(true), title: '玩法、AI 与音量' }, '指引')
       ),
-      (learning || welcome) && h(FirstWeek, { data, screen, onNavigate, onClose: () => { if (welcome) onWelcomeClose(); setLearning(false); setWelcome(false); }, firstOpen: welcome }),
+      (learning || welcome) && h(FirstWeek, { data, screen, onNavigate, onCouncil, onClose: () => { if (welcome) onWelcomeClose(); setLearning(false); setWelcome(false); }, firstOpen: welcome }),
       open && h(ImperialScrollModal, {
         open, title, subtitle: lead, badgeText: `第${week}周 · 待批${count}折`,
         primaryLabel: '继续', onClose: () => setOpen(false),

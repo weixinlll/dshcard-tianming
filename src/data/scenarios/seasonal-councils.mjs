@@ -81,10 +81,10 @@ export const SEASONAL_COUNCILS = {
   ],
   ming_1542_jiajing: [
     { title: '春汛后，海防与漕运先保哪一处？', brief: '东南塘报和漕河水情同时告急。你可以沿用上一季的政策，也可以改换钱粮去处。', voices: { qijiguang: '海口要看操练，不是只看船数。', yudayou: '漕船若断，沿海的盐粮也会跟着涨。' }, choices: [
-      { id: 'coastal_muster', label: '继续练兵，分港守望', delta: { funds: -8, defense: 9, hearts: -2 }, result: '东南水寨保持操练，海警压力下降。' },
+      { id: 'coastal_muster', label: '继续练兵，分港守望', delta: { funds: -8, defense: 9, hearts: -2 }, result: '浙江水寨继续操练，沿海军户须轮值。' },
       { id: 'canal', label: '拨银修河，保漕北运', delta: { funds: -10, hearts: 5, defense: -4 }, result: '漕船按期北上，沿海军饷延后一批。' },
     ] },
-    { title: '夏税入库，牌照互市要不要扩？', brief: '商税增长，但私盐和倭船也混入港口。', voices: { yansong: '商税可补内帑，只要牌照归内廷收发。', hai_rui: '牌照要让县里看得见，不能只在海关留一份。' }, choices: [
+    { title: '夏税入库，牌照互市要不要扩？', brief: '商人请船引出海，水寨担心私盐和倭船混入港口。', voices: { yansong: '商税可补太仓，只要牌照归内廷收发。', hai_rui: '牌照要让县里看得见，不能只在海关留一份。' }, choices: [
       { id: 'licensed_sea', label: '扩大牌照互市', delta: { funds: 7, hearts: 4, defense: -2 }, result: '商税增加，港口核验成本也随之上升。' },
       { id: 'strict_sea', label: '收紧海禁，清查船籍', delta: { defense: 6, hearts: -7, funds: -2 }, result: '短期少有海警，渔户转入内河谋生。' },
     ] },
@@ -93,8 +93,8 @@ export const SEASONAL_COUNCILS = {
       { id: 'amnesty', label: '先赈灾户，准限期归籍', delta: { funds: -8, hearts: 12, defense: -4 }, result: '沿海百姓得到粮银，部分海盗交船归籍。' },
     ] },
     { title: '岁末斋醮，内帑账要不要封存？', brief: '道门请续明年大醮，六部要求把供奉和军费分账。', voices: { taozhongwen: '礼不可骤废，愿以小醮代大醮。', xujie: '账目若不公开，明年仍会争同一笔银。' }, choices: [
-      { id: 'measured_ritual', label: '小醮定额，三重核销', delta: { funds: -4, reform: 8, hearts: 3 }, result: '斋醮保留，供奉账开始由三司互核。' },
-      { id: 'stop_ritual', label: '停醮一年，内帑赈海', delta: { funds: -7, hearts: 10, defense: 3, reform: -3 }, result: '沿海赈银增加，西苑近幸暂时失势。' },
+      { id: 'measured_ritual', label: '小醮定额，三重核销', innerCost: 4, delta: { reform: 8, hearts: 3 }, result: '斋醮保留，供奉账开始由三司互核。' },
+      { id: 'stop_ritual', label: '停醮一年，内帑赈海', innerCost: 7, delta: { hearts: 10, defense: 3, reform: -3 }, result: '沿海赈银增加，西苑近幸暂时失势。' },
     ] },
   ],
 };

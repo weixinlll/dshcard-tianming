@@ -1,3 +1,4 @@
+import { reignPetition } from './reign-petitions.mjs';
 import { assignmentReturnOps } from './assignment-returns.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { generateEmergentMonthlyMemorial, generateHistorianPolish } from './ports.mjs';
@@ -150,7 +151,9 @@ export async function runMonthlySettlementPipeline({
 
   if (emergent?.memorial) {
     const ops = [{ type: 'INJECT_EMERGENT_MEMORIAL', memorial: emergent.memorial }];
+    const followUp = dueForeshadow?.memorial ? reignPetition(settledPerceived, turnReport.events) : emergent;
     if (dueForeshadow?.memorial) {
+      if (followUp) ops.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: followUp.memorial });
       ops.push({ type: 'PLANT_FORESHADOW_THREAD', resolveThreadId: dueForeshadow.thread.id });
     }
     const memRes = engine.executeOperations(finalState, ops, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
@@ -158,6 +161,11 @@ export async function runMonthlySettlementPipeline({
       throw new Error(memRes.receipts.find(r => r.reason)?.reason || '月末急奏未能呈递');
     }
     finalState = memRes.state;
+    if (followUp?.source === 'reign_return') {
+      const order = finalState.campaign.decisions.find(row => row.turn === followUp.orderTurn);
+      const { id, title, authorId } = followUp.memorial;
+      if (order) order.followUp = { id, title, authorId };
+    }
     extraEvents.push(...memRes.events);
   }
 

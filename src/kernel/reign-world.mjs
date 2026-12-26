@@ -22,13 +22,13 @@ function initialMemorials(id, court) {
   }
   const lever = (key, value) => ({ type: 'ADJUST_FISCAL_LEVER', lever: key, value });
   if (id === JIAJING.id) return [
-    petition('ministry_war', '东南海防请练水陆兵', '浙江、福建塘报同日告急，请拨银练兵、修水寨，或先严禁海舶。', [
-      ['拨银练浙兵，分港守望', { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }],
-      ['暂严海禁，先核船籍'],
+    petition('ministry_war', '浙闽两路水寨请粮', '浙江正等米下锅，福建巡船也催粮。先给哪一路发粮？驿队抵达后，余粮才会增加。', [
+      ['发粮接济浙江海防', { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }],
+      ['发粮接济福建水寨', { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'xuanda' }],
     ]),
-    petition('ministry_revenue', '漕河淤塞请核灾田', '徐州河道淤塞，漕运与灾田复核争同一笔银。', [
-      ['雇工修堤，灾田另册', lever('reliefBudget', 30)],
-      ['按旧册催征，先保漕额', lever('landTaxRate', 55)],
+    petition('ministry_revenue', '徐州灾田请缓征', '漕河淤塞，灾户难以交粮。请定往后每月的田赋与赈济成数。', [
+      ['抚恤调至三成，接济灾户', lever('reliefBudget', 30)],
+      ['田赋调至五成五，先保漕额', lever('landTaxRate', 55)],
     ]),
   ];
   return [
@@ -83,7 +83,7 @@ export function buildReignPack(base, id) {
   court.pendingMemorials = initialMemorials(id, court);
   Object.assign(fiscal, { treasuryTrue: profile.treasury, innerTreasury: profile.inner, arrearsSilver: profile.arrears,
     granaryTrue: profile.granary, corruptionIndex: profile.corruption });
-  if (!song) fiscal.reforms.kaocheng = { unlocked: true, progress: 100 };
+  if (book === WANLI) fiscal.reforms.kaocheng = { unlocked: true, progress: 100 };
   pack.strata.groups.yeoman.satisfaction = book.initial.hearts;
   pack.strata.groups.vagrant.population = song ? 760 : 360;
   military.canalIntegrity = song ? 0.72 : 0.67;
@@ -100,7 +100,7 @@ export function buildReignPack(base, id) {
     const [name, hostility, truceMonths] = profile.rivals[index];
     Object.assign(polity, { name, hostility, truceMonths });
   });
-  diplomacy.seaBanPolicy = 'licensed_trade';
+  diplomacy.seaBanPolicy = book === JIAJING ? 'strict' : 'licensed_trade';
   harem.clanPopulation = song ? 6800 : 42000;
   harem.annualClanStipendLoad = song ? 95000 : 250000;
   harem.heirs = structuredClone(profile.heirs);

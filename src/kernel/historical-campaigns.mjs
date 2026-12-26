@@ -4,7 +4,7 @@ import { JIAJING } from '../data/scenarios/jiajing.mjs';
 
 import { courtPortrait } from './portraits.mjs';
 import { REIGN_BOOKS, applyReignStats, reignStats } from './reign-world.mjs';
-import { enactReignOrder, orderConsequence, reignIssue } from './reign-calendar.mjs';
+import { activeReignPolicy, enactReignOrder, orderConsequence, reignIssue } from './reign-calendar.mjs';
 
 function verdict(book, stats, chosen) {
   if (book === SHAOXING) {
@@ -18,7 +18,7 @@ function verdict(book, stats, chosen) {
     if (stats.hearts < 35) return ['海户离散', '海禁与征银叠在一起，沿岸百姓开始把生计寄托在私船上。下一年要先修复信任。'];
     if (stats.defense < 40) return ['海口失守', '军报仍称水寨在手，潮汛却已经替倭船打开了缺口。东南军政必须重整。'];
     if (chosen.has('cabinet_limit') && stats.reform >= 60) return ['西苑有制', '斋醮、内阁和海防都留下了可核的账。你仍亲裁，却没有让一人独吞朝局。'];
-    if (chosen.has('coastal_mandate') && stats.defense >= 65) return ['东南靖海', '三年军政权换来一支能在潮汛中行动的水军，也让地方将领拥有了更重的分量。'];
+    if (chosen.has('coastal_mandate') && stats.defense >= 65) return ['东南靖海', '军政专权换来一支能在潮汛中行动的水军，也让地方将领拥有了更重的分量。'];
     return ['海防相持', '河工、海防和内廷各得一半。沿海暂安，明年仍要在钱粮与权柄之间继续取舍。'];
   }
   if (stats.defense < 40) return ['蓟门空饷', '太仓结册时，蓟门已送来第三封缺额奏报。修补军镇，远比更换一纸任命艰难。'];
@@ -53,15 +53,26 @@ function forecast(book, state, option, chosen) {
       notes.push('民力低于 40，银仅收半数');
     }
   }
+  const innerCost = (option.innerCost || 0) * 10000;
+  if (innerCost > state.fiscal.innerTreasury) blocked = '内帑不足，余 ' + state.fiscal.innerTreasury + ' 两';
   if (book === JIAJING) {
-    if (chosen.has('licensed_sea') && option.id === 'coastal_muster') {
+    if (option.id === 'sea_first' && state.diplomacy.seaBanPolicy === 'licensed_trade') {
       delta.funds += 3;
-      notes.push('牌照互市提供海防商税 3 万两');
+      notes.push('持照通商，丝商多垫 3 万两');
     }
-    if (chosen.has('ritual') && option.id === 'measured_ritual') {
-      delta.hearts -= 3;
-      notes.push('大醮余波使减礼后的民望暂受影响');
+    if (option.id === 'sea_first' && chosen.has('yan_power')) {
+      delta.hearts -= 4;
+      notes.push('严家代办，逼签加重，民力再减 4');
     }
+    if (option.id === 'canal' && chosen.has('xia_power')) {
+      delta.funds += 3;
+      notes.push('军粮会签，省转运银 3 万两');
+    }
+    if (option.id === 'relief' && chosen.has('personal')) {
+      delta.funds += 4;
+      notes.push('已有御前底册，省誊册银 4 万两');
+    }
+    if (option.id === 'raid' && state.diplomacy.polities.later_jin.truceMonths) blocked = '休兵期内不能出击';
   }
   if (option.id === 'spring_seed' && chosen.has('relay')) {
     delta.grain += 4;
@@ -74,7 +85,7 @@ function forecast(book, state, option, chosen) {
   const consequence = orderConsequence(option.id);
   if (consequence) notes.push(consequence);
   const next = { ...stats };
-  const terms = [];
+  const terms = innerCost ? ['内帑 −' + option.innerCost + ' 万两'] : [];
   for (const [key, change] of Object.entries(delta)) {
     const value = stats[key] + change;
     if (key === 'funds' && value < 0) blocked = '实库不足，请先核账或补银';
@@ -90,13 +101,13 @@ function forecast(book, state, option, chosen) {
   const askPerson = !blocked && option.by && !exchanges.some(row => row.turn === turn && row.person === option.by)
     ? option.by : '';
   if (askPerson) blocked = '先问' + book.people[askPerson].name;
-  return { id: option.id, label: option.label, askPerson, blocked, next,
+  return { id: option.id, label: option.label, askPerson, blocked, next, innerCost,
     effect: terms.join(' · '), note: notes.join('，') };
 }
 
 export function campaignView(state, reportedSilver = 0) {
   const book = REIGN_BOOKS[state.meta.scenarioId];
-  const { decisions, exchanges, policy, lastReport, appraisal } = state.campaign;
+  const { decisions, exchanges, lastReport, appraisal } = state.campaign;
   const stats = reignStats(state);
   const chosen = new Set(decisions.map(row => row.id));
   const issue = reignIssue(state);
@@ -116,15 +127,17 @@ export function campaignView(state, reportedSilver = 0) {
   const goal = book === SHAOXING
     ? '军粮、军势取京西军的余粮与军心。民望看自耕农，库银从国库支取。'
     : book === JIAJING
-      ? '海防看东南军心，民力看沿海自耕农。斋醮、河工和海防共用太仓，互市政策会改变后续银粮。'
+      ? '海防看浙江军心，民力看自耕农。内帑是皇家私库，太仓是国库。'
       : '边备看蓟镇军心，民力看自耕农。考成与清丈逐月巩固新法，民力低于 40 征银减半。';
+  const visibleStats = Object.entries(stats).map(([key, value]) => key === 'funds'
+    ? { name: '报银', value: Math.round(reportedSilver / 1000) / 10, unit: '万两' }
+    : { name: book.measures[key], value, unit: book.units[key] || '' });
+  if (book === JIAJING) visibleStats.push({ name: '内帑', value: state.fiscal.innerTreasury / 10000, unit: '万两' });
   return structuredClone({
     title: book.title, seat: book.seat, goal, portrait: book.portrait, due: issue.due,
     serial: issue.serial, closes: issue.closes, date: issue.date, topic: session?.title || issue.hint,
-    brief, actors, choices, appraisal, lastReport, policy: policy?.description,
-    stats: Object.entries(stats).map(([key, value]) => key === 'funds'
-      ? { name: '报银', value: Math.round(reportedSilver / 1000) / 10, unit: '万两' }
-      : { name: book.measures[key], value, unit: book.units[key] || '' }),
+    brief, actors, choices, appraisal, lastReport, policy: activeReignPolicy(state)?.description,
+    stats: visibleStats,
     decisions, exchanges,
   });
 }
@@ -151,6 +164,7 @@ export function sealCampaignOrder(state, payload) {
     effect: selected.effect, note: selected.note, result, rescript: String(payload.rescript || '').trim().slice(0, 160),
   };
   applyReignStats(next, selected.next);
+  next.fiscal.innerTreasury -= selected.innerCost;
   enactReignOrder(next, selected.id);
   const campaign = next.campaign;
   campaign.decisions.push(record);

@@ -33,7 +33,7 @@ export function createCourtDebateScreen({
     const { data, busy, onIntent, onNavigate, onPreviewFreeform } = props;
     const song = data.meta.scenarioId === 'song_1140';
     const jiajing = data.meta.scenarioId === 'ming_1542_jiajing';
-    const hall = song ? '垂拱殿' : '奉天殿';
+    const hall = song ? '垂拱殿' : jiajing ? '西苑无逸殿' : '奉天殿';
     const chief = song ? '宰相' : '首辅';
     const privy = song ? '内侍省' : '司礼监';
     const topics = data?.debateTopics || [];

@@ -97,7 +97,7 @@ export function recordReignAction(before, result, kind, payload) {
   const replies = exchange ? [{ speaker: exchange.name, text: exchange.reply }] : scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
   const officialId = op?.targetMinisterId || op?.ministerId;
-  const subjectId = (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
+  const subjectId = (exchange && before.meta.scenarioId + '.' + exchange.person) || (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
     scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || officialId || payload.consortId || memorialSubjectId(memorial) ||
     memorial?.ministerId || recruited?.ministerId || recruited?.consortId || null;
   const asked = (court && court.mode !== 'decree' && !approval) ||
@@ -173,6 +173,13 @@ export function recordReignAction(before, result, kind, payload) {
       (option && option.label) || (counsel && counsel.suggestion.label) || '',
     lineIds: lines.map(line => line.id),
   };
+  if (memorial?.category === 'reign_return' && !after.court.pendingMemorials.some(row => row.id === memorial.id)) {
+    const order = after.campaign?.decisions.find(row => row.followUp?.id === memorial.id);
+    if (order) {
+      order.followUp.ruling = option?.label || payload.text;
+      order.followUp.receipt = changes.filter(change => !change.startsWith('精力')).join('，');
+    }
+  }
   const chronicle = { ...history, journalSeq: seq, journal: [...(history.journal || []), entry].slice(-100) };
   return { ...result, state: { ...after, chronicle } };
 }

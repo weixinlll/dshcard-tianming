@@ -324,7 +324,7 @@ export function createAfterCourtPalaceScreen({
       'section',
       {
         className: 'tm11-root',
-        'aria-label': `${dynastyName}紫禁皇城主界面`,
+        'aria-label': `${dynastyName}内廷主界面`,
         onClick: () => {
           if (sysMenuOpen) setSysMenuOpen(false);
         },
@@ -655,7 +655,7 @@ export function createAfterCourtPalaceScreen({
                     setHubTab('governance');
                   },
                 },
-                data.meta.scenarioId === 'song_1140' ? '🏛 行在理政' : '🏛 紫禁理政'
+                data.meta.scenarioId === 'song_1140' ? '🏛 行在理政' : data.meta.scenarioId === 'ming_1542_jiajing' ? '🏛 西苑理政' : '🏛 紫禁理政'
               ),
               h(
                 'button',

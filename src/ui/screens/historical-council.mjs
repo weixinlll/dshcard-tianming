@@ -1,4 +1,4 @@
-import { createPlayerIntent } from '../contracts.mjs';
+import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
 import { createProgressPanel } from '../components/first-week.mjs';
 
 const COUNCIL_CSS = `
@@ -18,7 +18,7 @@ const COUNCIL_CSS = `
 .hc-emperor small,.hc-stats span {color:#eed29b;font-size:14px}
 .hc-stats {gap:clamp(16px,3vw,52px)}
 .hc-stats b {font:600 24px/1.3 var(--tm-display);color:#fff3d4;margin-left:6px}
-.hc-layout {display:grid;grid-template-columns:minmax(195px,27%) minmax(0,1fr);gap:1vw;align-items:center;margin-top:clamp(12px,3vh,36px)}
+.hc-layout {display:grid;grid-template-columns:minmax(195px,25%) minmax(0,1fr);gap:1.6vw;align-items:center;margin-top:clamp(10px,2vh,26px)}
 .hc-person {text-align:center;align-self:stretch;display:flex;flex-direction:column;justify-content:flex-end;position:relative}
 .hc-person img {width:100%;max-height:62vh;object-fit:contain;object-position:bottom center;filter:drop-shadow(0 4px 25px #130904aa);mask-image:linear-gradient(black 80%,transparent)}
 .tm-hist .hc-person h2 {margin-top:-28px;font:600 34px var(--tm-display);letter-spacing:.23em;text-shadow:0 2px 8px #000;z-index:1}
@@ -35,10 +35,19 @@ const COUNCIL_CSS = `
 .hc-reply small {display:block;overflow-wrap:anywhere}
 .hc-form {margin:10px 0}
 .hc-form button {flex-shrink:0}
-.hc-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:8px}
-.hc-options button {text-align:left;line-height:1.55;padding:11px 13px;position:relative}.hc-options button[aria-pressed=true] {outline:3px solid #d69a3a;box-shadow:0 0 0 4px #fff3c444}.hc-step-help {margin:10px 0;padding:9px 12px;border-left:4px solid #a6462b;background:#fff3d266;color:#5d301b;font-weight:700}.hc-choice-action {display:block;margin-top:6px;color:#7b271d;font-size:13px;font-weight:700}
+.hc-options {display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin:8px 0}
+.hc-options .hc-suggest {background:#fdf4d1;border-color:#8d2317;box-shadow:inset 0 3px #922f22}
+.hc-check {scroll-margin:95px}
+.hc-paper .hc-receipt {margin:9px 0;padding:8px 12px;border-left:3px solid #426554;background:#4b795315;color:#2d4d39}
+.hc-receipt button {margin-left:8px}
+.hc-paper .hc-guidance {color:#732817;font-weight:bold}
+.hc-paper .hc-subject {margin:3px 0 7px}
+.hc-paper .hc-subject summary {font-size:14px;color:#755731;cursor:pointer}
+.hc-paper .hc-subject p {font-size:14px}
+.hc-options button {text-align:left;line-height:1.55;padding:10px;position:relative}
+.hc-options button[aria-pressed=true] {outline:2px solid #c99448;box-shadow:0 0 0 4px #fff3c444}
 .hc-options small {display:block;font-size:13px;line-height:1.6;color:inherit}
-.hc-options .hc-mark {color:#8d2317;font-weight:bold}
+.hc-options .hc-mark {color:#8d2317;font-weight:bold;font-size:14px}
 .hc-options button:hover .hc-mark,.hc-options button[aria-pressed=true] .hc-mark {color:inherit}
 .hc-options button:disabled {border-style:dashed}
 .hc-paper .hc-goal {display:block;margin:9px 0 0;font-size:13px}
@@ -46,6 +55,14 @@ const COUNCIL_CSS = `
 .hc-log summary {cursor:pointer;font-size:17px;font-weight:bold;color:#78291d}
 .hc-log p {margin:6px 0}
 .hc-log button {margin-top:10px}
+@media(max-height:800px) and (min-width:921px) {
+ .tm-hist {padding:14px 3vw 70px}
+ .hc-paper {padding:16px 20px}
+ .hc-tabs {margin:8px 0 6px;padding-top:7px}
+ .hc-emperor img {height:52px;width:46px}
+ .hc-form {margin:7px 0}
+ .hc-options button {padding:7px 10px}
+}
 @media(max-width:920px) {
  .tm-hist {padding:12px 14px 86px}
  .hc-layout {grid-template-columns:1fr;gap:0}
@@ -68,7 +85,9 @@ export function createHistoricalCouncil(React) {
   return function HistoricalCouncil(props) {
     const { data, busy, resolveAssetUrl, onIntent, onOpenSetup, onOpenAiDispatch } = props;
     const { chapter, calendar, emperorView, meta } = data;
-    const [speaker, setSpeaker] = React.useState('');
+    const [speaker, setSpeaker] = React.useState(() => chapter.exchanges.findLast(item => item.turn === chapter.serial)?.person || '');
+    const exhausted = emperorView.energy < 1;
+    const review = React.useRef(null);
     const [questions, setQuestions] = React.useState({});
     const [rescripts, setRescripts] = React.useState({});
     const [selection, setSelection] = React.useState('');
@@ -78,31 +97,44 @@ export function createHistoricalCouncil(React) {
     const selected = chapter.choices.find(item => item.id === selection && !item.blocked);
     const last = chapter.decisions.at(-1);
     const exchange = chapter.exchanges.findLast(item => item.turn === turn && item.person === person?.id);
+    const suggestion = chapter.choices.find(item => item.id === exchange?.proposal && !item.blocked);
     const archive = reading || !chapter.due;
+    React.useEffect(() => {
+      if (selection) review.current?.scrollIntoView({ block: 'nearest' });
+    }, [selection]);
     const figure = archive || !person ? 'sprite_' + chapter.portrait + '.webp' : person.spriteKey;
     const art = name => resolveAssetUrl(name);
     const seat = meta.scenarioId === 'song_1140' ? 'bg_03_court_palace.jpg' : 'bg_20_wenhua_study.jpg';
 
     async function ask(event) {
       event.preventDefault();
-      if (busy) return;
+      if (busy || exhausted) return;
+      setSelection('');
       const ok = await onIntent(createPlayerIntent('CONSULT_CAMPAIGN', {
         turn, person: person.id, text: questions[person.id] || '',
       }), { sfx: 'scroll' });
       if (ok !== false) setQuestions(old => ({ ...old, [person.id]: '' }));
     }
 
-    function choose(item) {
-      if (item.blocked) {
-        setSpeaker(item.askPerson);
-        setSelection('');
-        return;
-      }
-      setSelection(item.id);
+    function listen(id) {
+      setSpeaker(id);
+      setSelection('');
+    }
+    function followUp(entry) {
+      const report = entry?.followUp;
+      if (!report) return null;
+      const pending = data.courtView.pendingMemorials.some(m => m.id === report.id);
+      return h('div', { className: 'hc-receipt' },
+        h('b', null, '回折 · ' + report.title),
+        report.ruling && h('p', null, '已批「' + report.ruling + '」' + (report.receipt ? ' · ' + report.receipt : '')),
+        pending && h('button', { type: 'button', disabled: busy, onClick: () => {
+          props.onCloseCouncil();
+          props.onNavigate(V4_SCREENS.MEMORIAL_DESK, { memorialId: report.id });
+        } }, '去御案批这折'));
     }
 
     function seal() {
-      if (!selected || busy) return;
+      if (!selected || busy || exhausted) return;
       onIntent(createPlayerIntent('SEAL_CAMPAIGN_ORDER', {
         turn, choice: selected.id, rescript: rescripts[selected.id] || '',
       }), { sfx: 'seal', sealText: '御笔亲裁' });
@@ -127,49 +159,58 @@ export function createHistoricalCouncil(React) {
               h('p', null, item.name + ' · ' + item.reply))),
             entry.rescript && h('p', null, '朱批「' + entry.rescript + '」'),
             entry.result && h('p', { className: 'hc-prior' }, entry.result),
-            entry.effect && h('small', null, [entry.effect, entry.note].filter(Boolean).join(' · ')));
+            entry.effect && h('small', null, [entry.effect, entry.note].filter(Boolean).join(' · ')),
+            entry.lastSettlement && h('p', null, entry.lastSettlement),
+            followUp(entry));
         }),
         h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: chapter.due ? () => setReading(false) : props.onCloseCouncil },
           chapter.due ? '回到御前' : '继续理政'));
     }
 
     function deliberation() {
+      const hint = exhausted ? '本周精力已尽。回宫安寝后可再来，留意本议截止月份。'
+        : selected ? '已选「' + selected.label + '」。点「核对用印」，在确认页颁诏。'
+        : suggestion ? person.name + '建议「' + suggestion.label + '」。点选这道批法，或另择一项。'
+        : exchange ? '下方点选批法，再核对用印。也可以换人听听异议。'
+        : '先问一位，或直接选批法。确认颁诏才会生效。';
       return h(React.Fragment, null,
         h('small', null, chapter.date + ' · ' + chapter.closes + ' 月底前可批，逾期留中'),
         h('h1', null, chapter.topic),
-        h('div', { className: 'hc-step-help' }, selected ? '第 3 步 · 已选方案。先看下方代价，再点「采纳并核准」完成用印。' : '第 2 步 · 听完回答后，从下方方案中点一项。点中后会出现核对和用印按钮。'),
-        last && h('p', { className: 'hc-prior' }, '前旨回报 · ' + last.result),
         h('p', null, chapter.brief),
+        last && h('details', { className: 'hc-subject' },
+          h('summary', null, '前旨 · ' + last.label),
+          h('p', null, last.result)),
+        followUp(last),
         person && h(React.Fragment, null,
-        h('nav', { className: 'hc-tabs', 'aria-label': '听取奏报' },
-          chapter.actors.map(item => h('button', { key: item.id, type: 'button', disabled: busy,
-            'aria-pressed': item.id === person.id, onClick: () => setSpeaker(item.id) }, item.name)),
-          h('small', null, '余 ' + data.emperorView.energy + ' 精力 · 问话、用印各 1 点')),
-        h('div', { className: 'hc-reply', key: person.id + chapter.exchanges.length, 'aria-live': 'polite' },
-          exchange && h('small', null, '朕问 · ' + exchange.question),
-          h('p', null, exchange?.reply || person.line)),
-        h('div', { className: 'hc-step-help' }, exchange ? '第 1 步完成 · 你已经听到回答。还想追问就继续输入，否则直接选择下方方案。' : '第 1 步 · 先问一位大臣，问话不会执行任何政令。'),
-        h('form', { className: 'hc-form', onSubmit: ask },
-          h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy,
-            'aria-label': '御问', placeholder: '依你看，朕该如何定夺？谁要为此付代价？',
-            onChange: e => setQuestions({ ...questions, [person.id]: e.target.value }) }),
-          h('button', { type: 'submit', disabled: busy }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
-        h('h3', null, '第 2 步 · 选择你要采纳的方案'),
+          h('nav', { className: 'hc-tabs', 'aria-label': '听取奏报' },
+            chapter.actors.map(item => h('button', { key: item.id, type: 'button', disabled: busy,
+              'aria-pressed': item.id === person.id, onClick: () => listen(item.id) }, item.name)),
+            h('small', null, '余 ' + emperorView.energy + ' 精力 · 问话、用印各 1 点')),
+          h('div', { className: 'hc-reply', key: person.id + chapter.exchanges.length, 'aria-live': 'polite' },
+            exchange && h('small', null, '朕问 · ' + exchange.question),
+            h('p', null, exchange?.reply || person.line)),
+          h('form', { className: 'hc-form', onSubmit: ask },
+            h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy || exhausted,
+              'aria-label': '御问', placeholder: exchange ? '追问代价，或问他上回的主张' : '依你看，朕该如何定夺？谁要为此付代价？',
+              onChange: e => setQuestions({ ...questions, [person.id]: e.target.value }) }),
+            h('button', { type: 'submit', disabled: busy || exhausted }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
+        h('p', { className: 'hc-guidance', role: 'status' }, hint),
         h('div', { className: 'hc-options' }, chapter.choices.map(item => {
-          return h('button', { type: 'button', key: item.id, disabled: busy || (!!item.blocked && !item.askPerson),
-            'aria-pressed': item.id === selection, onClick: () => choose(item) },
+          const proposed = item === suggestion;
+          return h('button', { type: 'button', key: item.id, disabled: busy || exhausted || (!!item.blocked && !item.askPerson),
+            className: proposed ? 'hc-suggest' : '', 'aria-pressed': item === selected,
+            onClick: () => item.askPerson ? listen(item.askPerson) : setSelection(item.id) },
             h('b', null, item.label),
-            h('small', null, item.blocked || item.effect),
-            !item.blocked && h('span', { className: 'hc-choice-action' }, '点击选择此方案'),
+            h('small', null, item.effect),
             !item.blocked && item.note && h('small', null, item.note),
-            item.id === exchange?.proposal && h('small', { className: 'hc-mark' }, person.name + '请行此议'));
+            item.blocked && h('small', { className: 'hc-mark' }, item.blocked + (item.askPerson ? ' →' : '')),
+            proposed && h('small', { className: 'hc-mark' }, person.name + '请行此议'));
         })),
-        selected && h('div', { className: 'hc-form' },
-          h('input', { maxLength: 160, value: rescripts[selection] || '', disabled: busy, 'aria-label': '御笔附言',
+        selected && h('div', { ref: review, className: 'hc-form hc-check' },
+          h('input', { maxLength: 160, value: rescripts[selection] || '', disabled: busy || exhausted, 'aria-label': '御笔附言',
             placeholder: '可附一句朱批，留在御录供日后追问',
             onChange: e => setRescripts({ ...rescripts, [selection]: e.target.value }) }),
-          h('div', { className: 'hc-step-help' }, '第 4 步 · 点击后会弹出代价确认。确认后才扣钱、加粮或改变军心。'),
-          h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: seal }, '采纳并核准 · ' + selected.label)),
+          h('button', { type: 'button', className: 'hc-seal', disabled: busy || exhausted, onClick: seal }, '核对用印 · ' + selected.label)),
         h('small', { className: 'hc-goal' }, chapter.goal));
     }
 
@@ -195,7 +236,7 @@ export function createHistoricalCouncil(React) {
           } }, archive ? log() : deliberation())))),
       h('nav', { className: 'tm-guide-bar', 'aria-label': '御前急奏操作' },
         h('strong', null, chapter.seat),
-        h('span', null, chapter.due ? '用印后仍是本周，可先查账、调粮再来。' : '安寝或月结后查看新奏。'),
+        h('span', null, chapter.due ? '可先查账、调粮再来。' : '用印后仍是本周。安寝推进一周。'),
         h('button', { type: 'button', disabled: busy, onClick: props.onCloseCouncil }, '返回理政'),
         chapter.due && h('button', { type: 'button', onClick: () => setReading(!reading) }, reading ? '回到御前' : '查御录'),
         h('button', { type: 'button', onClick: onOpenAiDispatch }, '对话设置'),
