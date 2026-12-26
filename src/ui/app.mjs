@@ -37,7 +37,7 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   CONVENE_COURT_DEBATE: '皇极门鸣鞭开议，三方重臣已呈奏争鸣。',
   SPEAK_IN_MORNING_COURT: '',
   DELEGATE_COURT_GOVERNANCE: '朝政托付圣旨已颁，百司各遵新制。',
-  MORNING_COURT_ACTION: '奉天殿当廷裁断已下发六部遵办。',
+  MORNING_COURT_ACTION: '当廷裁断已下发六部遵办。',
   RECRUIT_GARRISON_TROOPS: '兵部已按旨募兵扩军。',
   TRAIN_EQUIP_GARRISON: '军镇整军列装，战力大增！',
   LAUNCH_GARRISON_OFFENSIVE: '',
@@ -316,6 +316,9 @@ export function createTianmingUi({
       onToggleOsFullscreen = null,
     } = props;
 
+    const inLinan = data?.meta?.scenarioId === 'song_1140';
+    const palaceLabel = inLinan ? '回临安行在' : '回紫禁城';
+    const courtLabel = inLinan ? '径赴垂拱殿早朝' : '径赴奉天殿早朝';
     const courtOpen = data?.emperorView?.courtOpen !== false;
     const [activeScreen, setActiveScreen] = React.useState(() =>
       data?.emperorView?.activeScene ? V4_SCREENS.AI_THEATER :
@@ -668,7 +671,7 @@ export function createTianmingUi({
       navContext: navFocus,
       screenFocus: navFocus,
       onReturnMap: handleReturnMap,
-      returnLabel: navFocus?.returnHarem ? '回后宫玉牒' : navFocus?.returnWar ? '回军图' : navFocus?.returnDesk ? '回阅原折' : returnCourt ? '回朝会' : returnGazette ? '回阅月报' : (data?.meta?.scenarioId === 'song_1140' ? '回临安行在' : '回紫禁城'),
+      returnLabel: navFocus?.returnHarem ? '回后宫玉牒' : navFocus?.returnWar ? '回军图' : navFocus?.returnDesk ? '回阅原折' : returnCourt ? '回朝会' : returnGazette ? '回阅月报' : palaceLabel,
       memorialDrafts,
       setMemorialDrafts,
       onPreviewFreeform: previewFn,
@@ -887,8 +890,8 @@ export function createTianmingUi({
           sealText: data?.meta?.sealText || '受命于天',
           primaryLabel:
             (data?.courtView?.governanceMode || 'personal') === 'personal'
-              ? '径赴奉天殿早朝'
-              : '回紫禁城',
+              ? courtLabel
+              : palaceLabel,
           extraAction:
             (data?.courtView?.governanceMode || 'personal') === 'personal'
               ? h(
@@ -902,7 +905,7 @@ export function createTianmingUi({
                       handleNavigate(V4_SCREENS.AFTER_COURT);
                     },
                   },
-                  '回紫禁城'
+                  palaceLabel
                 )
               : h(
                   'button',
@@ -915,7 +918,7 @@ export function createTianmingUi({
                       handleNavigate(V4_SCREENS.COURT_DEBATE);
                     },
                   },
-                  '径赴奉天殿早朝'
+                  courtLabel
                 ),
           onClose: () => {
             const isPersonalGov = (data?.courtView?.governanceMode || 'personal') === 'personal';
@@ -1071,14 +1074,14 @@ export function createTianmingUi({
         ImperialScrollModal,
         {
           open: Boolean(activeDreamModal),
-          title: activeDreamModal?.title || '乾清夜半梦兆 · 晨曦将至',
+          title: activeDreamModal?.title || '夜半梦兆 · 晨曦将至',
           subtitle: activeDreamModal?.omen || '枕边微梦 · 伏笔回响',
           badgeText: activeDreamModal?.aiTag || '天命梦兆',
           sealText: '夙夜匪懈',
           primaryLabel:
             (data?.courtView?.governanceMode || 'personal') === 'personal'
-              ? '晨起 · 径赴奉天殿早朝'
-              : '晨起回紫禁城',
+              ? '晨起 · ' + courtLabel
+              : '晨起' + palaceLabel,
           extraAction:
             (data?.courtView?.governanceMode || 'personal') === 'personal'
               ? h(
@@ -1092,7 +1095,7 @@ export function createTianmingUi({
                       handleNavigate(V4_SCREENS.AFTER_COURT);
                     },
                   },
-                  '回紫禁城'
+                  palaceLabel
                 )
               : null,
           onClose: () => {
