@@ -639,6 +639,23 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     f => f.visibility !== VISIBILITY_LEVELS.HIDDEN
   );
 
+  // Older saves also kept private character attributes in public appointment events.
+  const entries = structuredClone(latestOnly ? state.chronicle.entries.slice(-1) : state.chronicle.entries);
+  const publicFacts = structuredClone(visibleFacts);
+  function hidePrivateTraits(facts) {
+    for (const { type, payload } of facts || []) {
+      if (!payload) continue;
+      if (type === 'EXAM_MINISTER_RECRUITED') {
+        delete payload.loyalty;
+        delete payload.integrity;
+        delete payload.ambition;
+      }
+      if (type === 'CONSORT_INDUCTED') delete payload.scheming;
+    }
+  }
+  hidePrivateTraits(publicFacts);
+  for (const entry of entries) hidePrivateTraits(entry.highlights);
+
   const audienceLines = structuredClone(state.chronicle.audienceLines || []);
   const activeDebate = structuredClone(state.chronicle.activeDebate || null);
   const activeMinisters = Object.values(visibleMinisters).filter(m => m.officeId);
@@ -850,8 +867,8 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     diplomacyView: projectDiplomacyView(state),
     haremView: projectHaremView(state),
     chronicleView: {
-      entries: structuredClone(latestOnly ? state.chronicle.entries.slice(-1) : state.chronicle.entries),
-      visibleFacts: structuredClone(visibleFacts),
+      entries,
+      visibleFacts: publicFacts,
       audienceLines,
       latestDecreeOutcome,
       latestGazette,

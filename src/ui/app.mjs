@@ -471,7 +471,7 @@ export function createTianmingUi({
           : nextScreen === '12_ai_drama_theater'
             ? V4_SCREENS.AI_THEATER
             : nextScreen || V4_SCREENS.INK_MAP;
-      if (resolvedScreen === V4_SCREENS.STAGE_AUDIENCE && (focus?.returnDesk || focus?.courtQuote)) {
+      if (resolvedScreen === V4_SCREENS.STAGE_AUDIENCE && (focus?.returnDesk || focus?.courtQuote || focus?.question)) {
         setNavFocus(focus);
         setActiveScreen(resolvedScreen);
         return;

@@ -450,6 +450,9 @@ export const CalendarChronicleModule = Object.freeze({
         const line = {
           id: op.lineId || `line_${state.meta.seed}_t${state.meta.turn}_${seq}`,
           speaker: op.speaker || null,
+          eraLabel: state.calendar.eraName + state.calendar.eraYear + '年' + state.calendar.month + '月',
+          turn: state.meta.turn,
+          factIndex: state.chronicle.turnFacts.length,
           ...(op.subjectId ? {
             subjectId: op.subjectId,
             dialogueRole: op.dialogueRole,

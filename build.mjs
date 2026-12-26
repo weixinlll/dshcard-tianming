@@ -56,6 +56,8 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/theme/theater-style.mjs',
   'src/ui/screens/emperor-life-theater-data.mjs',
   'src/ui/components/emperor-life-timeline.mjs',
+  'src/ui/screens/emperor-panel.mjs',
+  'src/ui/screens/palace-destinations.mjs',
   'src/ui/screens/palace-hub.mjs',
   'src/ui/screens/ai-theater.mjs',
   'src/ui/screens/emperor-life-theater.mjs',

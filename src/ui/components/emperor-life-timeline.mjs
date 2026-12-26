@@ -1,3 +1,69 @@
+import { V4_SCREENS } from '../contracts.mjs';
+
+function lifeEvents(data) {
+  const chronicle = data.chronicleView || {};
+  const ministers = data.courtView?.ministers || {};
+  const consorts = data.haremView?.consorts || {};
+  const seen = new Set();
+  const people = data.emperorView?.npcMemories || {};
+  const byCandidate = new Map();
+  for (const roster of [ministers, consorts]) {
+    for (const person of Object.values(roster)) {
+      byCandidate.set(person.id, person.id);
+      if (person.personaId) byCandidate.set(person.personaId, person.id);
+    }
+  }
+  const events = [];
+  const addFact = (fact, eraLabel, turn) => {
+    const { id, type, payload: p = {} } = fact;
+    if (id && seen.has(id)) return;
+    if (id) seen.add(id);
+    const firstPost = p.memorialId?.startsWith('first_') ? p.memorialId.slice(6) : null;
+    const subjectId = p.ministerId || p.consortId || firstPost;
+    const labels = {
+      EMPEROR_ACCESSION: ['登极', p.summary],
+      EXAM_MINISTER_RECRUITED: ['金榜题名', (p.ministerName || '新臣') + '入朝，授' + (p.officeTitle || '新职')],
+      CONSORT_INDUCTED: ['册封入宫', '册' + (p.consortName || '秀女') + '为' + (p.rankTitle || '才人')],
+      MINISTER_APPOINTED: ['授官', p.summary || (p.ministerName || '新臣') + '出任' + (p.officeTitle || '新职')],
+      MEMORIAL_RESCRIPTED: ['御笔朱批', [p.title, p.rescriptText].filter(Boolean).join(' · ')],
+      EDICT_QUEUED: ['颁旨', p.title],
+      GARRISON_OFFENSIVE_RESOLVED: ['边报', p.summary || [p.garrisonName, p.tier].filter(Boolean).join(' · ')],
+      TEMPLE_VERDICT_COMPILED: ['定谥', p.fullTitle || p.summary],
+    };
+    if (!labels[type]) return;
+    const [title, text] = labels[type];
+    const order = Number(id?.match(/_(\d+)$/)?.[1] || 0);
+    if (text) events.push({ id, eraLabel, title, text, subjectId, turn, order });
+  };
+  for (const record of (chronicle.entries || []).slice(-12)) {
+    const turn = data.meta.turn - (data.calendar.year - record.year) * 12 - data.calendar.month + record.month;
+    for (const fact of record.highlights || []) addFact(fact, record.eraLabel, turn);
+    if (record.literaryProse) events.push({
+      eraLabel: record.eraLabel, turn, order: -1, title: '本纪', text: record.literaryProse,
+    });
+  }
+  const today = data.calendar.eraName + data.calendar.eraYear + '年' + data.calendar.month + '月';
+  for (const fact of chronicle.visibleFacts || []) addFact(fact, today, data.meta.turn);
+  for (const line of chronicle.audienceLines || []) {
+    if (line.turn == null || !line.text || !line.speaker || line.dialogueRole === 'question') continue;
+    const subjectId = byCandidate.get(line.subjectId);
+    events.push({
+      ...line, subjectId, order: (line.factIndex ?? 0) - 0.5,
+      title: line.speaker + (line.subjectId?.startsWith('trial_') ? ' · 面询' : ''),
+    });
+  }
+  return events.sort((a, b) => a.turn - b.turn || a.order - b.order).slice(-20).reverse().map(event => {
+    const id = event.subjectId;
+    const person = ministers[id] || consorts[id];
+    if (!person) return event;
+    const task = people[id]?.assignment;
+    return { ...event, name: person.name, focus: {
+      subjectId: id, subjectKind: ministers[id] ? 'minister' : 'consort',
+      question: task ? task.title + '这件差事，眼下你准备怎么办？' : '上回一别，近来可有话要同朕说？',
+    } };
+  });
+}
+
 export function createEmperorLifeTimeline(React) {
   const h = React.createElement;
 
@@ -8,37 +74,10 @@ export function createEmperorLifeTimeline(React) {
     return `${era}${year}年 · ${month}月`;
   };
 
-  const entryText = entry => String(
-    entry?.summary || entry?.payload?.summary || entry?.title || entry?.literaryProse || entry?.text || ''
-  ).replace(/\s+/g, ' ').trim().slice(0, 150);
-
-  const eventTitle = entry => {
-    const labels = {
-      EMPEROR_ACCESSION: '登极',
-      DECREE_OUTCOME_RECORDED: '诏令落地',
-      NPC_MEMORY_UPDATED: '人物记忆',
-      CONSORT_INDUCTED: '册封入宫',
-      MINISTER_RECRUITED: '新臣入朝',
-    };
-    return entry?.title || labels[entry?.type] || labels[entry?.payload?.type] || '本纪';
-  };
-
-  return function EmperorLifeTimeline({ data }) {
-    const calendar = data?.calendar || {};
-    const emperor = data?.emperorView || {};
-    const chronicle = data?.chronicleView || {};
-    const rawEntries = Array.isArray(chronicle.entries) ? chronicle.entries : [];
-    const entries = rawEntries.flatMap(record => {
-      const highlights = Array.isArray(record?.highlights) && record.highlights.length
-        ? record.highlights : [record];
-      return highlights.map(item => ({
-        ...item,
-        eraLabel: item?.eraLabel || record?.eraLabel,
-        year: item?.year || record?.year,
-        month: item?.month || record?.month,
-      }));
-    }).slice(-12).reverse();
-    const lines = Array.isArray(chronicle.audienceLines) ? chronicle.audienceLines.slice(-4).reverse() : [];
+  return function EmperorLifeTimeline({ data, onNavigate }) {
+    const calendar = data.calendar;
+    const emperor = data.emperorView;
+    const entries = lifeEvents(data);
     const goals = Array.isArray(data?.dynastyGoals) ? data.dynastyGoals : [];
     const remembered = emperor.rememberedNpcList?.length || Object.keys(emperor.npcMemories || {}).length || 0;
     const milestones = [
@@ -61,6 +100,9 @@ export function createEmperorLifeTimeline(React) {
         .tm-life-milestone span { color:#e7d9c5; line-height:1.5; }
         .tm-life-goals { display:flex; flex-wrap:wrap; gap:6px; }
         .tm-life-goal { flex:1 1 145px; padding:7px 8px; border:1px solid rgba(184,149,79,.45); background:rgba(32,25,19,.52); }
+        .tm-life-goal, .tm-life-event button { font:inherit; cursor:pointer; text-align:left; color:#eed298; }
+        .tm-life-event button { display:block; padding:3px 0; background:transparent; border:0; text-decoration:underline; }
+        .tm-life-goal:hover, .tm-life-event button:hover { color:#fff; border-color:#f1d08d; }
         .tm-life-goal b { color:#f1d08d; }
         .tm-life-goal small { display:block; color:#c6b49c; margin-top:2px; }
         .tm-life-goal i { display:block; height:3px; background:#4b3d31; margin-top:5px; }
@@ -82,7 +124,7 @@ export function createEmperorLifeTimeline(React) {
           h('b', null, item.label), h('span', null, item.text))
       )),
       h('div', { className: 'tm-life-goals' }, goals.map(goal =>
-        h('div', { key: goal.id, className: 'tm-life-goal' },
+        h('button', { key: goal.id, type: 'button', className: 'tm-life-goal', onClick: () => onNavigate?.(goal.targetScreen) },
           h('b', null, `${goal.done ? '✓ ' : ''}${goal.title}`),
           h('small', null, goal.progressText || goal.status || '待定'),
           h('i', { style: { '--progress': `${Math.max(0, Math.min(100, Number(goal.progress || 0)))}%` } })
@@ -90,15 +132,13 @@ export function createEmperorLifeTimeline(React) {
       )),
       h('div', { className: 'tm-life-stream' },
         entries.map((entry, index) => h('div', { key: entry.id || index, className: 'tm-life-event' },
-          h('time', null, entry.eraLabel || (entry.month ? `${entry.year || ''}年${entry.month}月` : `第${Number(entry.turn || 0) + 1}月`)),
-          h('article', null, h('strong', null, eventTitle(entry)), entryText(entry) || '史官尚未落笔。')
+          h('time', null, entry.eraLabel),
+          h('article', null, h('strong', null, entry.title), entry.text.slice(0, 150),
+            entry.focus && h('button', { type: 'button',
+              onClick: () => onNavigate?.(V4_SCREENS.STAGE_AUDIENCE, entry.focus),
+            }, '召见' + entry.name + ' ›'))
         )),
-        lines.map((line, index) => h('div', { key: line.id || `line_${index}`, className: 'tm-life-event' },
-          h('time', null, '奏对'), h('article', null,
-            h('strong', null, line.speaker || '廷臣'),
-            String(line.text || '').replace(/\s+/g, ' ').slice(0, 150))
-        )),
-        entries.length === 0 && lines.length === 0
+        entries.length === 0
           ? h('div', { className: 'tm-life-empty' }, '这卷史册还没有写下第一笔。去奉天殿问一句、批一折或召见一人，您的生平便从此开始。')
           : null
       )

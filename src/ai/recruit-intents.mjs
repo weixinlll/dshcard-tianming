@@ -61,7 +61,7 @@ export async function holdExam({ engine, workingState, kind, payload, gameId, ag
           outcomeTier: '金榜题名',
           headline: `钦点今科状元「${hiredName}」入朝侍读！`,
           narrative: `【对策精华】${cand.statement || cand.examEssay} ${cand.otherRanksNote || ''} 下月起可在御案审阅初任请示。`,
-          effectsSummary: `专长「${cand.specialty}」 · 治政 ${cand.governance} · 忠诚 ${cand.loyalty} · 清廉 ${cand.integrity}`,
+          effectsSummary: `专长「${cand.specialty}」 · 治政 ${cand.governance} · 次月呈上首任请示`,
           courtReaction: {
             speaker: hiredName,
             title: '新科状元',
