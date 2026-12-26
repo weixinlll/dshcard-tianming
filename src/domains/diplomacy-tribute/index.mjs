@@ -486,6 +486,15 @@ export const DiplomacyTributeModule = Object.freeze({
       const events = [];
       const dipCfg = balanceConfig.diplomacy;
       // Reset last turn's arrived expedition profit bucket before accumulating this turn's arrivals
+      if (diplomacy.pendingExpeditionSilver > 0) {
+        for (const entry of Object.values(diplomacy.worldNodes)) {
+          const arrival = entry.lastReturn;
+          if (!arrival?.summary?.endsWith('下期入账')) continue;
+          const settled = arrival.summary.replace(/下期入账$/, '已入账');
+          if (entry.lastActionSummary === arrival.summary) entry.lastActionSummary = settled;
+          arrival.summary = settled;
+        }
+      }
       diplomacy.pendingExpeditionSilver = 0;
       const joseon = diplomacy.worldNodes.joseon;
       if (joseon?.pactMonths > 0) joseon.pactMonths -= 1;

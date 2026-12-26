@@ -1,6 +1,6 @@
 import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
 import { MISSION_META } from '../data/mission-terms.mjs';
-import { frontStatus } from './frontier.mjs';
+import { frontStatus, previewPositions } from './frontier.mjs';
 import {
   MING_FRAMEWORK,
   MING_MACRO_MAP,
@@ -854,6 +854,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
         g.enemyPressure = clamp100(
           Math.round(Number(g.enemyPressure ?? defaultPressureMap[gid] ?? 55))
         );
+        g.front.plans = previewPositions(g, mil.courierQueue || []);
       }
       mil.garrisons = garrisons;
       return mil;

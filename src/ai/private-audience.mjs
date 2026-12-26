@@ -1,6 +1,6 @@
 import { assignmentReply } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
-import { fiscalAnswer, fiscalCounsel, fiscalTopic } from './fiscal-dialogue.mjs';
+import { fiscalAnswer, fiscalCounsel, fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
 import { buildCharacterRecall } from './context-builder.mjs';
 import {
   resolveProseLength,
@@ -36,7 +36,7 @@ function audienceCounsel(subject, isConsort, perceivedView, text) {
           };
     case 'ministry_war': {
       if (!/粮|军需/.test(text)) return null;
-      const g = Object.values(perceivedView.militaryView.garrisons || {})[0];
+      const g = supplyTarget(perceivedView, text);
       return g
         ? {
             label: `准其密策：八百里加急调拨军粮赴${g.name}`,

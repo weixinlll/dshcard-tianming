@@ -1,3 +1,4 @@
+import { commandOptions, envoyOptions, parseProposal, proposalInstruction } from './dispatch-proposals.mjs';
 import { WORLD_POLITY_PROFILES } from '../data/envoy-profiles.mjs';
 import { MISSION_META } from '../data/mission-terms.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
@@ -19,14 +20,15 @@ function commandBrief(view, id) {
     front.allyMonths && '朝鲜协防余' + front.allyMonths + '月',
     g.lastReport,
   ].filter(Boolean).join('。');
-  const advice = front.disposition ? '军令已下，月底再看得失。'
-    : g.supplyDays < 20 ? '请先屯田，暂缓出击。屯兵下地，城上便要少一班人。'
-    : front.truce ? '休兵期内正好屯田积粮。若敌骑毁约，田里的兵一时难收。'
-    : g.enemyPressure >= 75 ? '请先据城。再拨三日粮给城头，能免一场劫营。'
-    : '臣请遣哨，耗粮三日，下月摸清敌营再出兵。';
+  const options = commandOptions(g, view.meta.turn);
+  const preferred = g.enemyPressure >= 75 ? 'guard' : front.truce || g.supplyDays < 20 ? 'farm' : 'scout';
+  const suggestion = options.find(option => option.ops[0].kind === preferred) || options[0];
+  const advice = suggestion ? '请在' + suggestion.label + '，' + suggestion.cost + '。'
+    : '本月已调兵，须等军报再作打算。';
   return {
+    options, suggestion, scene: 'frontier',
     id: 'front.' + id, name: front.name, title: front.title,
-    role: front.voice + '你只管' + g.name + '，不得替别镇许诺。问到旧战，先核实战损。军令尚待天子亲自颁下。',
+    role: front.voice + '全镇各堡共用兵粮，月耗粮五日；敌压达75且未休兵，月末不守城有折兵风险。你只管' + g.name + '，不得替别镇许诺。问到旧战，先核实战损。军令尚待天子亲自颁下。',
     status, fallback: '臣' + front.name + '奏，' + status + '。' + advice,
   };
 }
@@ -48,9 +50,10 @@ function envoyBrief(view, id, expedition) {
     : id === 'japan' ? '若许商船入港，须先交船籍和货单。只谈生丝与白银，传教一事恕难开口。'
     : '请贵朝先写明入港货色与抽税之例，敝国才好议价。';
   return {
+    scene: 'envoy', options: envoyOptions(node, trip),
     id: 'envoy.' + id, name: profile.name + '使臣', title: profile.rulerTitle,
     role: profile.persona + '。你代表本国争取利益，称外臣。只知道外交往来，不知道大明内库军报。可以开条件、拒绝或还价。已发国书只是送出，抵达前不能声称办成。',
-    status, fallback: status + '。' + (trip ? '待使团抵达，再凭两国文书复议。' : demand),
+    status, fallback: status + '。' + (trip ? '待使团抵达，再凭两国文书复议。' : node.tradeActive ? '续市之事，还请明定下次船期。' : demand),
   };
 }
 
@@ -58,21 +61,24 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
   const cfg = view.emperorView.aiConfig;
   const history = view.chronicleView.audienceLines.filter(l => l.subjectId === person.id).slice(-6);
   if (agent) {
+    const memory = view.emperorView.npcMemories?.[person.id];
     const args = buildPersonaCallArgs({
       personId: person.id, personName: person.name, roleTitle: person.title, chapter: person.title + ' · 御前问答',
       aiConfig: cfg, useConversation, hostStoryPrefix,
-      system: person.role + '只以本人身份用中文直答七十至一百二十字。先回应原问，再点明一项代价。以当前回报为准，勿编造已执行的命令。',
+      system: person.role + '只以本人身份用中文直答七十至一百二十字。先回应原问，再点明一项代价。以当前回报为准，勿编造已执行的命令。' + proposalInstruction(person.options),
       prompt: JSON.stringify({
         当前回报: person.status, 时间: view.calendar.eraYear + '年' + view.calendar.month + '月',
-        交谈: history.map(l => [l.speaker, l.text]), 御问: text,
+        本人记得的原话: memory?.rememberedQuotes || [],
+        上次答复: history.length ? '' : memory?.lastReply || '',
+        交谈: history.map(l => [l.speaker, l.text, l.adopted ? '已采纳' : '']), 御问: text,
       }),
     });
     try {
-      const response = await writeScene(agent, args, { scene: 'audience', config: cfg, timeout: 35000 });
-      const reply = cleanPureProseText(response?.text, 500);
+      const response = await writeScene(agent, args, { scene: person.scene, config: cfg, timeout: 35000 });
+      const { reply, suggestion } = parseProposal(cleanPureProseText(response?.text, 500), person.options);
       if (reply.length >= 8 && !/^[{[]/.test(reply)) {
         acceptAgent?.(response);
-        return { reply, source: 'llm' };
+        return { reply, suggestion, source: 'llm' };
       }
     } catch (error) {
       if (agent.__abortSignal?.aborted || error.name === 'AbortError') throw error;
@@ -80,13 +86,17 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
   }
   const prior = history.at(-2)?.text;
   const lead = prior && /前|上回|记得/.test(text) ? '上回问的是「' + prior.slice(0, 38) + '」。' : '';
-  return { reply: lead + person.fallback, source: 'offline' };
+  return { reply: lead + person.fallback, suggestion: person.suggestion, source: 'offline' };
 }
 
 function record(person, question, answer) {
   return [
+    {
+      type: 'UPDATE_NPC_MEMORY', personId: person.id, name: person.name, kind: person.scene,
+      title: person.title, lastTopic: question, rememberedQuote: question, lastReply: answer.reply,
+    },
     { type: 'RECORD_AUDIENCE_LINE', subjectId: person.id, speaker: '天子', dialogueRole: 'question', text: question },
-    { type: 'RECORD_AUDIENCE_LINE', subjectId: person.id, speaker: person.name, dialogueRole: 'reply', text: answer.reply, source: answer.source },
+    { type: 'RECORD_AUDIENCE_LINE', subjectId: person.id, speaker: person.name, dialogueRole: 'reply', text: answer.reply, suggestion: answer.suggestion || null, source: answer.source },
   ];
 }
 

@@ -8,6 +8,9 @@ export async function applyOrders({ engine, workingState, payload }) {
     const lines = workingState.chronicle.audienceLines;
     const line = lines.find(item => item.id === payload.counselLineId);
     if (!line?.suggestion?.ops?.length || line.adopted) throw new Error('此议已办或已失效');
+    if (line.subjectId?.startsWith('front.') && line.turn !== workingState.meta.turn) {
+      throw new Error('边情已变，请再问主将');
+    }
     if (line.subjectId && lines.findLast(item => item.subjectId === line.subjectId) !== line) {
       throw new Error('此人已有新奏对，请查看最新建议');
     }

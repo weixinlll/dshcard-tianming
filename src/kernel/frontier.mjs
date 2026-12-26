@@ -1,3 +1,5 @@
+import { clamp100 } from './invariants.mjs';
+
 // Each of the three commands covers three historical defence sectors.
 // A campaign allocates the command's existing manpower, never three copies of it.
 export const SECTORS = {
@@ -33,6 +35,50 @@ export function frontStatus(state, id) {
     : g.morale < 20 ? '军心不足二十，请先犒军' : '';
   return {
     ...sector, allyMonths, truce, opponent: opponent?.name || '', block,
+    pressureDrift: (truce ? -3 : opponent?.hostility >= 85 ? 4 : 2) - (allyMonths > 0 ? 5 : 0),
     disposition,
   };
+}
+
+export function resolvePosition(g, front, post, kind) {
+  const position = front.posts.indexOf(post);
+  const guard = kind === 'guard';
+  const farm = kind === 'farm';
+  const threatened = !front.truce && g.enemyPressure >= 75;
+  const loss = threatened && !guard ? Math.min(Math.max(0, g.troops - 10000), Math.round(g.troops * 0.01)) : 0;
+  const supplyChange = farm ? (position === 1 ? 18 : 15) : kind ? -3 : 0;
+  const pressureChange = guard ? -12 : farm ? 6 : 0;
+  return {
+    enemyPressure: clamp100(g.enemyPressure + front.pressureDrift + pressureChange),
+    supplyDays: Math.max(0, g.supplyDays - 5 + supplyChange),
+    moraleBonus: guard && position === 0 ? 3 : 0,
+    scoutPower: kind === 'scout' ? (position === 2 ? 24 : 18) : 0,
+    loss, threatened,
+  };
+}
+
+// Use the settlement calculation so the emperor, the adviser and the report see the same trade-off.
+export function previewPositions(g, queue) {
+  const arriving = queue.filter(item => item.garrisonId === g.id && item.kind === 'grain_relief' && item.monthsRemaining <= 1)
+    .reduce((total, item) => total + (item.supplyDaysGain || 20), 0);
+  const supplied = { ...g, supplyDays: g.supplyDays + arriving };
+  const plans = [];
+  for (const [index, post] of g.front.posts.entries()) {
+    for (const [specialty, [kind, label]] of [['guard', '守城'], ['farm', '屯田'], ['scout', '探哨']].entries()) {
+      const result = resolvePosition(supplied, g.front, post, kind);
+      const effects = [
+        '敌压' + result.enemyPressure, '余粮' + result.supplyDays + '日',
+        result.loss && '料折兵' + result.loss + '人',
+        result.threatened && !result.loss && '免袭',
+        result.moraleBonus && '军心+' + result.moraleBonus,
+        result.scoutPower && '下月战力+' + result.scoutPower,
+      ].filter(Boolean);
+      plans.push({
+        post, kind, label, preferred: specialty === index,
+        available: kind === 'farm' || g.supplyDays >= 8,
+        cost: '月末预计' + effects.join(' · '),
+      });
+    }
+  }
+  return plans;
 }

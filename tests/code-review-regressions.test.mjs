@@ -928,12 +928,27 @@ test('军令互斥，休兵禁战，守城与探哨在次月回报', async () =>
   const attack = { type: 'LAUNCH_GARRISON_OFFENSIVE', garrisonId: 'liaodong' };
   const order = { type: 'SET_FRONTIER_ORDERS', garrisonId: 'liaodong', post: '宁远', kind: 'guard' };
   assert.equal(issue(start, { ...attack, garrisonId: 'xuanda' }).committed, false);
-  const guard = issue(start, order);
-  assert.ok(guard.committed);
+  const asked = await dispatchPlayerIntent({
+    engine, state: start,
+    intent: { kind: INTENT_KINDS.CONSULT_FRONTIER, payload: { garrisonId: 'liaodong', text: '先守还是先打？' } },
+  });
+  const last = asked.state.chronicle.audienceLines.at(-1);
+  assert.deepEqual(last.suggestion.ops, [order]);
+  assert.equal(asked.state.military.garrisons.liaodong.orders, undefined);
+  const guard = await dispatchPlayerIntent({
+    engine, state: asked.state,
+    intent: { kind: INTENT_KINDS.EXECUTE_OPS, payload: { counselLineId: last.id } },
+  });
+  assert.equal(guard.state.military.garrisons.liaodong.orders.kind, 'guard');
+  assert.ok(guard.state.chronicle.audienceLines.at(-1).adopted);
   assert.equal(issue(guard.state, attack).committed, false);
   const next = state => dispatchPlayerIntent({ engine, state, intent: { kind: INTENT_KINDS.END_MONTH } });
   const guarded = await next(guard.state);
-  assert.match(guarded.state.military.garrisons.liaodong.lastReport, /宁远守城.*折兵0人/);
+  const post = guarded.state.military.garrisons.liaodong;
+  assert.match(post.lastReport, /宁远守城.*折兵0人/);
+  assert.ok(last.suggestion.cost.includes('敌压' + post.enemyPressure));
+  assert.ok(last.suggestion.cost.includes('余粮' + post.supplyDays + '日'));
+  assert.equal(guarded.state.chronicle.latestGazette.dispatches[0].garrisonId, 'liaodong');
   const scout = issue(guarded.state, { ...order, post: '山海关', kind: 'scout' });
   const report = await next(scout.state);
   const g = report.state.military.garrisons.liaodong;

@@ -20,7 +20,7 @@ const DISPATCH_STYLE = `
 
 export function createDispatchCouncil(React) {
   const h = React.createElement;
-  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait }) {
+  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait, onDraft }) {
     const front = garrison?.front;
     const id = front ? 'front.' + garrison.id : 'envoy.' + region.id;
     const lines = data.chronicleView.audienceLines.filter(line => line.subjectId === id);
@@ -45,6 +45,11 @@ export function createDispatchCouncil(React) {
     };
     const engaged = front && (front.disposition || garrison.lastBattle?.turn === data.meta.turn);
     const trip = region && data.diplomacyView.expeditions.find(item => item.regionId === region.id);
+    const proposal = last?.turn === data.meta.turn && !last.adopted && !engaged && !trip ? last?.suggestion : null;
+    const adopt = async () => {
+      const ok = await onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: last.id }), { sfx: 'drum' });
+      if (ok !== false) onClose();
+    };
     return h('div', { className: 'tm-dispatch', 'data-war-no-drag': 'true', role: 'dialog', 'aria-modal': true,
       onPointerDown: e => e.stopPropagation(), onWheel: e => e.stopPropagation(),
       onKeyDown: e => { if (e.key === 'Escape' && !busy) onClose(); } },
@@ -62,7 +67,12 @@ export function createDispatchCouncil(React) {
         last && h('section', { className: 'tm-dispatch-answer', 'aria-live': 'polite' },
           h('small', null, (last.eraLabel || '') + ' · ' + lines.at(-2)?.text),
           h('p', null, last.speaker + '「' + last.text + '」'),
-          h('small', null, last.source === 'llm' ? '实时答话' : '本地演绎')),
+          h('small', null, last.source === 'llm' ? '实时答话' : '本地演绎'),
+          proposal?.ops && h('button', { type: 'button', disabled: busy, onClick: adopt },
+            '依议下令 · ' + proposal.label, h('small', null, proposal.cost)),
+          proposal?.draft && onDraft && h('button', { type: 'button', disabled: busy, onClick: () => onDraft(proposal) },
+            '拟入国书 · ' + proposal.label + ' · ' + proposal.cost,
+            h('small', null, proposal.draft))),
         h('form', { onSubmit: ask },
           h('input', { value: text, disabled: busy, onChange: e => setText(e.target.value), maxLength: 320,
             placeholder: suggestion, 'aria-label': '御前问策' }),
@@ -73,14 +83,11 @@ export function createDispatchCouncil(React) {
             type: 'button', disabled: busy || !!engaged, onClick: () => setPost(place), 'aria-pressed': place === post }, place + [' · 宜守', ' · 宜屯', ' · 宜探'][index]))),
           engaged ? h('p', null, front.disposition ? garrison.orders.post + ' · 已令' + garrison.orders.label + '，月底回报。' : '本月已出击，下月可再调兵。')
           : h(React.Fragment, null,
-              h('p', null, '每镇每月择一令，或回军图出击。每月例耗五日粮，以下另计。'),
-              h('div', { className: 'tm-plans' }, [
-                ['guard', '守城', '耗粮 3 日 · 敌压 −12，免受袭' + (post === front.posts[0] ? ' · 军心 +3' : '')],
-                ['farm', '屯田', '增粮 ' + (post === front.posts[1] ? 18 : 15) + ' 日 · 敌压 +6'],
-                ['scout', '探哨', '耗粮 3 日 · 下月战力 +' + (post === front.posts[2] ? 24 : 18)],
-              ].map(([kind, label, note]) => h('button', { key: kind, type: 'button',
-                disabled: busy || (kind !== 'farm' && garrison.supplyDays < 8), onClick: () => issue(kind) },
-                h('b', null, '下令 · ' + label), h('small', null, note)))))),
+              h('p', null, '每镇每月择一令，或回军图出击。预估已计入例耗、在途到粮和协防。'),
+              h('div', { className: 'tm-plans' }, front.plans.filter(plan => plan.post === post)
+                .map(({ kind, label, cost, available }) => h('button', { key: kind, type: 'button',
+                disabled: busy || !available, onClick: () => issue(kind) },
+                h('b', null, '下令 · ' + label), h('small', null, available ? cost : '不足八日粮，请先屯田')))))),
       )
     );
   };

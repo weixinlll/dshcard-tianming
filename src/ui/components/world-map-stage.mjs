@@ -2287,6 +2287,11 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       selectedRegion && audienceOpen && h(DispatchCouncil, {
         key: selectedRegion.id, data, busy, onIntent, region: selectedRegion,
         portrait: resolveAssetUrl?.(data?.diplomacyView.worldNodes[selectedRegion.id]?.sprite || 'sprite_revenue_scholar.webp'),
+        onDraft: freeformText.trim() ? null : proposal => {
+          setMission(proposal.mission);
+          setFreeformText(proposal.draft);
+          setAudienceOpen(false);
+        },
         onClose: () => setAudienceOpen(false),
       }),
       selectedRegion

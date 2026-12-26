@@ -20,9 +20,9 @@ export function courtReliefAmount(reserve) {
   return reserve < 50000 ? 0 : Math.min(200000, reserve);
 }
 
-function supplyTarget(view, text) {
+export function supplyTarget(view, text) {
   const towns = Object.values(view.militaryView?.garrisons || {});
-  const named = towns.find(g => g.name && (text.includes(g.name) || text.includes(g.name.slice(0, 2))));
+  const named = towns.find(g => g.name && (text.includes(g.name) || text.includes(g.name.slice(0, 2)) || g.front?.posts.some(post => text.includes(post))));
   return named || towns.sort((a, b) => a.supplyDays - b.supplyDays)[0];
 }
 

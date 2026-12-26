@@ -1,4 +1,4 @@
-import { frontStatus, SECTORS } from '../../kernel/frontier.mjs';
+import { frontStatus, resolvePosition, SECTORS } from '../../kernel/frontier.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
@@ -447,28 +447,21 @@ export const MilitaryLogisticsModule = Object.freeze({
         const front = frontStatus(state, g.id);
         const previousPressure = g.enemyPressure;
         const previousSupply = g.supplyDays;
-        const hostile = state.diplomacy?.polities?.[front.polityId]?.hostility >= 85;
-        const pressure = (front.truce ? -3 : hostile ? 4 : 2) - (front.allyMonths > 0 ? 5 : 0);
         const kind = front.disposition;
-        const guard = kind === 'guard';
-        const postIndex = front.posts?.indexOf(g.orders?.post);
-        const farmLand = kind === 'farm' && postIndex === 1;
-        const forwardScout = kind === 'scout' && postIndex === 2;
-        const threatened = !front.truce && g.enemyPressure >= 75;
-        const extraGrain = kind === 'farm' ? (farmLand ? 18 : 15) : kind ? -3 : 0;
-        g.enemyPressure = clamp100(g.enemyPressure + pressure + (guard ? -12 : kind === 'farm' ? 6 : 0));
-        g.supplyDays = Math.max(0, g.supplyDays - 5 + extraGrain);
-        if (kind === 'scout') {
+        const result = resolvePosition(g, front, g.orders?.post, kind);
+        const { loss, threatened } = result;
+        g.enemyPressure = result.enemyPressure;
+        g.supplyDays = result.supplyDays;
+        if (result.scoutPower) {
           g.scoutedTurn = state.meta.turn + 1;
-          g.scoutPower = forwardScout ? 24 : 18;
+          g.scoutPower = result.scoutPower;
         }
-        if (guard && postIndex === 0) g.morale = clamp100(g.morale + 3);
-        const loss = threatened && !guard ? Math.min(Math.max(0, g.troops - 10000), Math.round(g.troops * 0.01)) : 0;
+        g.morale = clamp100(g.morale + result.moraleBonus);
         g.troops -= loss;
         if (loss) g.morale = clamp100(g.morale - 3);
         if (kind || threatened || front.truce || front.allyMonths) {
           const lead = kind ? g.orders.post + g.orders.label : front.truce ? '两军休兵' : threatened ? '敌骑袭边' : '边关巡防';
-          const detail = loss ? '，折兵' + loss + '人' : guard && threatened ? '，击退敌骑，折兵0人' : '，折兵0人';
+          const detail = loss ? '，折兵' + loss + '人' : kind === 'guard' && threatened ? '，击退敌骑，折兵0人' : '，折兵0人';
           g.lastReport = lead + '，敌压' + previousPressure + '→' + g.enemyPressure +
             '，存粮' + previousSupply + '→' + g.supplyDays + '日' + detail +
             (front.allyMonths ? '，朝鲜协防减敌压5' : '') +

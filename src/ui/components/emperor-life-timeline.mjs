@@ -1,5 +1,15 @@
 import { V4_SCREENS } from '../contracts.mjs';
 
+export function councilDestination(personId) {
+  if (personId?.startsWith('front.')) {
+    return { screen: V4_SCREENS.FRONTIER_WAR, focus: { garrisonId: personId.slice(6), openCouncil: true } };
+  }
+  if (personId?.startsWith('envoy.')) {
+    return { screen: V4_SCREENS.INK_MAP, focus: { regionId: personId.slice(6), mapMode: 'world', openCouncil: true } };
+  }
+  return null;
+}
+
 function lifeEvents(data) {
   const chronicle = data.chronicleView || {};
   const ministers = data.courtView?.ministers || {};
@@ -19,7 +29,8 @@ function lifeEvents(data) {
     if (id && seen.has(id)) return;
     if (id) seen.add(id);
     const firstPost = p.memorialId?.startsWith('first_') ? p.memorialId.slice(6) : null;
-    const subjectId = p.ministerId || p.consortId || firstPost;
+    const subjectId = p.garrisonId ? 'front.' + p.garrisonId : p.expeditionId ? 'envoy.' + p.regionId
+      : p.ministerId || p.consortId || firstPost;
     const labels = {
       EMPEROR_ACCESSION: ['登极', p.summary],
       EXAM_MINISTER_RECRUITED: ['金榜题名', (p.ministerName || '新臣') + '入朝，授' + (p.officeTitle || '新职')],
@@ -27,6 +38,8 @@ function lifeEvents(data) {
       MINISTER_APPOINTED: ['授官', p.summary || (p.ministerName || '新臣') + '出任' + (p.officeTitle || '新职')],
       MEMORIAL_RESCRIPTED: ['御笔朱批', [p.title, p.rescriptText].filter(Boolean).join(' · ')],
       EDICT_QUEUED: ['颁旨', p.title],
+      FRONTIER_DISPATCH_REPORTED: ['九边军报', p.needsReview && p.summary],
+      WORLD_TRADE_PROFIT: ['使团回报', p.expeditionId && p.summary],
       GARRISON_OFFENSIVE_RESOLVED: ['边报', p.summary || [p.garrisonName, p.tier].filter(Boolean).join(' · ')],
       TEMPLE_VERDICT_COMPILED: ['定谥', p.fullTitle || p.summary],
     };
@@ -46,7 +59,7 @@ function lifeEvents(data) {
   for (const fact of chronicle.visibleFacts || []) addFact(fact, today, data.meta.turn);
   for (const line of chronicle.audienceLines || []) {
     if (line.turn == null || !line.text || !line.speaker || line.dialogueRole === 'question') continue;
-    const subjectId = byCandidate.get(line.subjectId);
+    const subjectId = byCandidate.get(line.subjectId) || line.subjectId;
     events.push({
       ...line, subjectId, order: (line.factIndex ?? 0) - 0.5,
       title: line.speaker + (line.subjectId?.startsWith('trial_') ? ' · 面询' : ''),
@@ -54,6 +67,11 @@ function lifeEvents(data) {
   }
   return events.sort((a, b) => a.turn - b.turn || a.order - b.order).slice(-20).reverse().map(event => {
     const id = event.subjectId;
+    const destination = councilDestination(id);
+    if (destination) {
+      const name = people[id]?.name || data.militaryView?.garrisons?.[destination.focus.garrisonId]?.front?.name || event.speaker || '使臣';
+      return { ...event, ...destination, name };
+    }
     const person = ministers[id] || consorts[id];
     if (!person) return event;
     const task = people[id]?.assignment;
@@ -135,7 +153,7 @@ export function createEmperorLifeTimeline(React) {
           h('time', null, entry.eraLabel),
           h('article', null, h('strong', null, entry.title), entry.text.slice(0, 150),
             entry.focus && h('button', { type: 'button',
-              onClick: () => onNavigate?.(V4_SCREENS.STAGE_AUDIENCE, entry.focus),
+              onClick: () => onNavigate?.(entry.screen || V4_SCREENS.STAGE_AUDIENCE, entry.focus),
             }, '召见' + entry.name + ' ›'))
         )),
         entries.length === 0

@@ -1,6 +1,6 @@
 import { V4_SCREENS, formatSilverWan } from '../contracts.mjs';
 import { EMPEROR_LIFE_TALENT_META } from './emperor-life-theater-data.mjs';
-import { createEmperorLifeTimeline } from '../components/emperor-life-timeline.mjs';
+import { councilDestination, createEmperorLifeTimeline } from '../components/emperor-life-timeline.mjs';
 
 export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fireSfx, goToScreen, renderFrameCorners }) {
   const EmperorLifeTimeline = createEmperorLifeTimeline(React);
@@ -444,6 +444,11 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                               className: 'tm11-mini-chat-btn',
                               disabled: busy,
                               onClick: () => {
+                                const target = councilDestination(mem.personId);
+                                if (target) {
+                                  props.onNavigate(target.screen, target.focus);
+                                  return;
+                                }
                                 const venueByPerson = {
                                   imperial_physician: 'imperial_clinic', astrologer_chief: 'royal_temple',
                                   foreign_envoy: 'foreign_embassy', folk_merchant: 'capital_market',
@@ -459,7 +464,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                                 });
                               },
                             },
-                            '密召'
+                            councilDestination(mem.personId) ? '再问' : '密召'
                           )
                         )
                       ),
