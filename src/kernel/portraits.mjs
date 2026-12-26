@@ -43,14 +43,26 @@ export function palacePortraits(state) {
 }
 
 export function selectionPortraits(state, exam) {
-  const used = new Set(exam ? [] : Object.values(palacePortraits(state)));
+  const assigned = exam ? [] : Object.values(palacePortraits(state));
+  const used = new Set(assigned);
+  const slate = new Set();
   const rng = new SeededRng(state.meta.seed).fork('portraits:' + state.meta.turn + ':' + used.size);
   return track => {
     if (exam) {
       const fields = ['military', 'fiscal', 'integrity'];
       return sprite('exam_' + (fields.includes(track) ? track : rng.pick(fields)));
     }
+    // After exhausting the gallery, rotate the least-used faces without duplicating a finalist.
+    if (ALL_LADIES.every(file => used.has(file))) {
+      const remaining = ALL_LADIES.filter(file => !slate.has(file));
+      const counts = remaining.map(file => assigned.filter(current => current === file).length);
+      const minimum = Math.min(...counts);
+      remaining.forEach((file, index) => {
+        if (counts[index] === minimum) used.delete(file);
+      });
+    }
     const file = chooseLady(rng, track, used);
+    slate.add(file);
     used.add(file);
     return file;
   };
