@@ -194,7 +194,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
               role: 'tab',
               'aria-selected': leftTab === 'life' ? 'true' : 'false',
               className: 'tm11-left-tab' + (leftTab === 'life' ? ' active' : ''),
-              onClick: () => setLeftTab('life'),
+              onClick: () => { setLeftTab('life'); props.onOpenJournal(0); },
             },
             '生平纪年'
           )
@@ -481,7 +481,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                       )
                     : null
                 )
-                : h(EmperorLifeTimeline, { data, onNavigate: props.onNavigate })
+                : h(EmperorLifeTimeline, { data, onOpenJournal: props.onOpenJournal })
         )
       )
     );

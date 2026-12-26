@@ -866,6 +866,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     diplomacyView: projectDiplomacyView(state),
     haremView: projectHaremView(state),
     chronicleView: {
+      ...(!latestOnly && { journal: structuredClone(state.chronicle.journal || []) }),
       entries,
       visibleFacts: publicFacts,
       audienceLines,

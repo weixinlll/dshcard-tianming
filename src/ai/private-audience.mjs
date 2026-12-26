@@ -157,12 +157,14 @@ export async function generateAudienceResponse({
           report: !isConsort && fiscalTopic(playerText) ? fiscalAnswer(perceivedView, playerText) : undefined,
           digest,
           recall: buildCharacterRecall(perceivedView, subject.id),
+          可呈请的办法: suggestion?.label,
+          核验: '先对照上次的裁决和今日奏报。已准行的毋须再次申请，相同的办法若需追加请说明。',
           emperorWords: playerText,
         }),
         useConversation,
         aiConfig: cfg,
       });
-      const response = await writeScene(agent, callArgs, { scene: isConsort ? 'palace' : 'audience', config: cfg, timeout: lengthSpec.timeoutMs });
+      const response = await writeScene(agent, callArgs, { scene: isConsort ? 'palace' : 'audience', config: cfg, timeout: Math.min(lengthSpec.timeoutMs, 24000) });
       const legacy = tryExtractLegacyJson(response?.text);
       if (typeof legacy?.reply === 'string' && legacy.reply.trim()) {
         acceptAgent?.(response);

@@ -1,3 +1,4 @@
+import { recordReignAction } from './reign-journal.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
 import { consultFrontier } from './diplomatic-envoy.mjs';
 import { buildScenarioWorldState } from '../kernel/state-factory.mjs';
@@ -129,5 +130,6 @@ export async function dispatchPlayerIntent({
 
   const handler = HANDLERS[kind];
   if (!Object.hasOwn(HANDLERS, kind)) throw new Error(`未知的行动意图类型: ${String(kind)}`);
-  return handler({ engine, workingState, kind, payload, gameId, signal, agent, acceptAgent, useConversation, safeHostPrefix });
+  const result = await handler({ engine, workingState, kind, payload, gameId, signal, agent, acceptAgent, useConversation, safeHostPrefix });
+  return recordReignAction(workingState, result, kind, payload);
 }

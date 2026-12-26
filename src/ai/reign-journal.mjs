@@ -1,0 +1,105 @@
+// Only public changes belong here. Keep unverified treasury totals and private traits out of the journal.
+function publicChanges(before, after, monthly) {
+  const changes = [];
+  function delta(label, from, to, unit = '') {
+    const n = to - from;
+    if (Number.isFinite(n) && n !== 0) changes.push(label + (n > 0 ? ' +' : ' ') + n + unit);
+  }
+  if (!monthly) {
+    delta('太仓', before.fiscal.treasuryTrue, after.fiscal.treasuryTrue, ' 两');
+    delta('京仓', before.fiscal.granaryTrue, after.fiscal.granaryTrue, ' 石');
+    delta('积欠', before.fiscal.arrearsSilver, after.fiscal.arrearsSilver, ' 两');
+  }
+  delta('内帑', before.fiscal.innerTreasury, after.fiscal.innerTreasury, ' 两');
+  delta('核账覆盖', Math.round(before.espionage.auditCoverage * 100), Math.round(after.espionage.auditCoverage * 100), ' 个百分点');
+  for (const [key, label] of Object.entries({ prestige: '威望', dread: '天威', energy: '精力', health: '健康', stress: '劳心' })) {
+    delta(label, before.emperor[key], after.emperor[key]);
+  }
+  for (const [key, label] of Object.entries({ statecraft: '心术', learning: '圣学', martial: '武略', mysticism: '玄修' })) {
+    delta(label, before.emperor.talents?.[key], after.emperor.talents?.[key]);
+  }
+  if (!monthly) {
+    for (const [id, town] of Object.entries(after.military.garrisons)) {
+      const old = before.military.garrisons[id];
+      if (!old) continue;
+      for (const [key, label] of Object.entries({ troops: '兵力', training: '操练', morale: '军心', supplyDays: '余粮天数' })) {
+        delta(town.name + label, old[key], town[key]);
+      }
+    }
+  }
+  return changes;
+}
+
+const JOURNAL_TITLES = {
+  AUDIENCE_SPEAK: '暖阁召对', CONSULT_FRONTIER: '召见问策', INTERVIEW_CANDIDATE: '御前面询',
+  CONVENE_COURT_DEBATE: '百官廷议', SPEAK_IN_MORNING_COURT: '早朝问策', MORNING_COURT_ACTION: '当廷裁决',
+  RESOLVE_MEMORIAL_OPTION: '御笔朱批', SLEEP_END_DAY: '安寝', END_MONTH: '月终结算',
+  SET_DAY_PHASE: '移驾', ADVANCE_SHICHEN: '时辰更替', START_AFTER_COURT_SCENE: '移驾', SCENE_INTERACT: '宫中问答',
+  CONCLUDE_SCENE: '离席', TRAIN_EQUIP_GARRISON: '练兵列装', RECRUIT_GARRISON_TROOPS: '招募新军',
+  EXECUTE_OPS: '施行政令', FREEFORM_EDICT: '亲拟手旨', SKIP_COURT_INDULGE: '罢朝',
+  LAUNCH_GARRISON_OFFENSIVE: '挥师出击', WORLD_REGION_ACTION: '遣使', DELEGATE_COURT_GOVERNANCE: '委政',
+  HOLD_IMPERIAL_EXAM: '殿试授官', HOLD_HAREM_SELECTION: '选秀册封', HAREM_CHAMBER_INTIMATE: '内廷起居',
+  SPROUT_AI_REFORM: '新政', TRIGGER_RANDOM_ENCOUNTER: '微服出巡', COMPILE_TEMPLE_VERDICT: '史官拟谥',
+};
+
+export function recordReignAction(before, result, kind, payload) {
+  if (!JOURNAL_TITLES[kind] || !result.state) return result;
+  const after = result.state;
+  const history = after.chronicle;
+  const calendar = before.calendar;
+  const monthEnd = before.meta.turn !== after.meta.turn;
+  const latest = history.latestDecreeOutcome;
+  const outcome = latest?.id !== before.chronicle.latestDecreeOutcome?.id ? latest : null;
+  const oldLines = before.chronicle.audienceLines || [];
+  const previousIds = new Set(oldLines.map(line => line.id));
+  const lines = (history.audienceLines || []).filter(line => !previousIds.has(line.id));
+  const counsel = payload.counselLineId && oldLines.find(line => line.id === payload.counselLineId);
+  const op = (counsel?.suggestion?.ops || payload.ops)?.[0];
+  const garrisonId = op?.garrisonId || payload.garrisonId;
+  const town = after.military.garrisons[garrisonId];
+  const approval = payload.debateId ? history.activeDebate?.history?.at(-1) : null;
+  const court = approval || result.morningCourtTurn;
+  const memorial = before.court.pendingMemorials.find(item => item.id === payload.memorialId);
+  const option = memorial?.options?.find(item => item.id === payload.optionId);
+  const scene = ['START_AFTER_COURT_SCENE', 'SCENE_INTERACT'].includes(kind) && after.emperor.activeScene;
+  if (scene && kind === 'SCENE_INTERACT' && scene.turnCount === before.emperor.activeScene?.turnCount) return result;
+  const question = scene?.lastPlayerInput || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
+    payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
+  const replies = scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
+  const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
+  const subjectId = (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
+    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || memorial?.ministerId || recruited?.ministerId || recruited?.consortId ||
+    (memorial?.id.startsWith('first_') ? memorial.id.slice(6) : null);
+  const asked = (court && court.mode !== 'decree' && !approval) ||
+    ['AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'INTERVIEW_CANDIDATE', 'CONVENE_COURT_DEBATE'].includes(kind);
+  const changes = publicChanges(before, after, monthEnd);
+  let title = JOURNAL_TITLES[kind];
+  let text = scene?.venueTitle || outcome?.headline || memorial?.title || counsel?.suggestion?.label || question || town?.name;
+  let status = scene ? '已记入起居注' : asked ? '已听取 · 当时尚未下旨' : outcome?.outcomeTier || '已办理';
+  if (payload.retire) {
+    title = '退朝';
+    text = '本周朝会已散，奏折仍可在御案续批。';
+  } else if (op?.type === 'SET_FRONTIER_ORDERS') {
+    title = '九边军令';
+    text = town.orders.post + ' · ' + town.orders.label;
+    status = '已传令 · 月底回报';
+  } else if (kind === 'WORLD_REGION_ACTION' || op?.type === 'ALLOCATE_EMERGENCY_SUPPLY' || payload.action?.startsWith?.('grain_')) {
+    status = '已启程 · 待回报';
+  } else if (monthEnd) {
+    text = history.latestGazette?.headline || '本月钱粮与边情已结算';
+  }
+  if (approval) title = '准行 · ' + (approval.outcomeSummary || '').replace(/^已准行 · /, '');
+  const seq = (history.journalSeq || 0) + 1;
+  const entry = {
+    id: 'reign_' + seq, title, text: String(text || changes.join(' · ') || title).slice(0, 300),
+    turn: before.meta.turn, eraLabel: calendar.eraName + calendar.eraYear + '年' + calendar.month + '月',
+    week: before.emperor.weekOfMonth || Math.floor(((before.emperor.dayNumber || 1) - 1) / 7) % 4 + 1,
+    subjectId, status, changes, question: String(question || '').slice(0, 800),
+    replies: replies.slice(0, 4).map(item => ({ speaker: item.speaker || '廷臣', text: String(item.text).slice(0, 1200) })),
+    narrative: outcome?.narrative || '', decision: scene?.worldEffectsSummary?.join(' · ') || outcome?.effectsSummary || court?.effectsSummary?.join(' · ') ||
+      (option && option.label) || (counsel && counsel.suggestion.label) || '',
+    lineIds: lines.map(line => line.id),
+  };
+  const chronicle = { ...history, journalSeq: seq, journal: [...(history.journal || []), entry].slice(-100) };
+  return { ...result, state: { ...after, chronicle } };
+}

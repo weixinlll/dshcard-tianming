@@ -1,3 +1,4 @@
+import { createReignBook } from './components/emperor-life-timeline.mjs';
 import { orderConfirmation, createOrderReview } from './components/confirm-order.mjs';
 import {
   V4_SCREENS,
@@ -285,6 +286,7 @@ export function createTianmingUi({
 
   const { ChronicleSvgDefs, CinnabarSeal, ImperialScrollModal } = primitives;
   const SelectionCeremony = createSelectionCeremony(React);
+  const ReignBook = createReignBook(React, ImperialScrollModal);
   const OrderReview = createOrderReview(React, ImperialScrollModal);
   const AiSettings = createAiSettings(React, ImperialScrollModal);
   const PlayGuide = createPlayGuide(React, ImperialScrollModal, audioEngine);
@@ -333,6 +335,7 @@ export function createTianmingUi({
     const [audioMuted, setAudioMuted] = React.useState(() => Boolean(audioEngine?.isMuted?.()));
     const [sealFx, setSealFx] = React.useState({ key: 0, text: '御览之宝' });
 
+    const [journalIndex, setJournalIndex] = React.useState(null);
     const [review, setReview] = React.useState(null);
     const [activeOutcomeModal, setActiveOutcomeModal] = React.useState(null);
     const [activeGazetteModal, setActiveGazetteModal] = React.useState(null);
@@ -428,7 +431,8 @@ export function createTianmingUi({
         lastOutcomeIdRef.current = oid;
         if (expectOutcomeRef.current) {
           expectOutcomeRef.current = false;
-          setActiveOutcomeModal(outcome);
+          const entry = data.chronicleView?.journal?.at(-1);
+          setActiveOutcomeModal({ ...outcome, changes: entry?.changes });
         }
       }
     }, [props.revision, data?.latestDecreeOutcome?.id, data?.latestDecreeOutcome?.headline]);
@@ -643,6 +647,7 @@ export function createTianmingUi({
       data,
       busy,
       onOpenSelection: setSelection,
+      onOpenJournal: setJournalIndex,
       onIntent: sendIntent,
       dispatchIntent: sendIntent,
       onNavigate: handleNavigate,
@@ -780,6 +785,10 @@ export function createTianmingUi({
             )
           : null,
 
+      journalIndex !== null && h(ReignBook, {
+        data, initialIndex: journalIndex, onClose: () => setJournalIndex(null), onNavigate: handleNavigate,
+      }),
+
       review && h(OrderReview, { request: review, onFinish: approved => {
         setReview(null);
         review.resolve(approved);
@@ -824,7 +833,10 @@ export function createTianmingUi({
               activeOutcomeModal.effectsSummary
                 ? h('div', { className: 'tm-rescript-quote', style: { margin: 0 } }, activeOutcomeModal.effectsSummary)
                 : null,
-              activeOutcomeModal.courtReaction
+              activeOutcomeModal.changes?.length > 0
+            ? h('div', { style: { color: '#174e40', fontWeight: 700 } }, '实记变动　' + activeOutcomeModal.changes.join(' · '))
+            : null,
+          activeOutcomeModal.courtReaction
                 ? h(
                     'div',
                     { className: 'tm-whisper-slip', style: { margin: 0 } },

@@ -393,10 +393,11 @@ export function buildCharacterRecall(view, personId) {
   const dialogue = (view.chronicleView?.audienceLines || [])
     .filter(line => line.subjectId === personId)
     .slice(-6)
-    .map(line => ({ speaker: line.speaker, text: line.text.slice(-240) }));
+    .map(line => ({ speaker: line.speaker, text: line.text.slice(-240),
+      ruling: line.adopted ? '已准行 · ' + line.suggestion.label : line.suggestion ? '当时仅提议' : undefined }));
   const court = (view.courtView?.morningCourtLog || []).flatMap(turn =>
     (turn.speeches || []).filter(s => s.speakerId === personId)
-      .map(s => ({ question: turn.emperorSpeech, reply: s.text.slice(-320) }))
+      .map(s => ({ question: turn.emperorSpeech, reply: s.text.slice(-320), ruling: turn.effectsSummary }))
   ).slice(-2);
   if (!memory && !dialogue.length && !court.length) return null;
   return {
