@@ -6,7 +6,7 @@ export const STRATEGIES = ['direct', 'character', 'ensemble', 'actor'];
 const DIRECTION = {
   court: '先点名要选谁、先给哪边或具体取舍，再陈利害。一人报实数，一人质疑前提。后一位点出前一位具体哪句话欠妥。立场由分管事务决定。问策时不可宣称奉旨办妥。',
   audience: '第一句就回答天子问的那件事。若旧诺尚无凭据，明说卡在哪里。交代自己愿担的差事和一个不肯承诺的条件。',
-  theater: '接住天子最后一个动作或称呼。人物有自己的打算，可以反问、迟疑或拒绝。让话里一个具体细节改变两人的关系，停在天子可以插话之处。',
+  theater: '接住对方最后一个动作或称呼。人物有自己的打算，可以反问、迟疑或拒绝。让话里一个具体细节改变两人的关系，停在对方可以插话之处。',
   palace: '未应允不等于已经回绝，勿杜撰家书内容。写出此人的习惯、顾虑和一个当下的具体愿望。让细节回应旧事。不要预设天子的动作和感情。',
   exam: '用贡士亲历的小事解释施政难处，明确谁出钱、谁承担风险。未获录取，不得自称奉旨上任。',
   selection: '答出自己的志趣与取舍，用一件日常旧事展现处世分寸。仍在候选，不得自称已册封。',
@@ -35,7 +35,7 @@ export async function writeScene(agent, request, { scene, config, strategy, time
     const adviser = buildLogicCallArgs({
       id: 'adviser.' + scene,
       system: actor
-        ? '你扮演当事人，先决定怎样面对天子的最后一句话。只返回 JSON，格式为 {"move":"答允|举证|议价|拒绝|试探|请托","quote":"从本场资料逐字摘引一段依据，至多40字","aim":"自己要争取的结果和可以让的那一步，限60字"}。不得声称愿望已实现。梦境则取梦中人的立场。'
+        ? '你扮演当事人，先决定怎样面对对方的最后一句话。只返回 JSON，格式为 {"move":"答允|举证|议价|拒绝|试探|请托","quote":"从本场资料逐字摘引一段依据，至多40字","aim":"自己要争取的结果和可以让的那一步，限60字"}。不得声称愿望已实现。梦境则取梦中人的立场。'
         : '你是幕后场记。提取必须遵守的事实、人物自己的利益或顾虑，以及下一处矛盾。只给三句短提示，限120字。不要续写正文、虚构事实或下达指令。',
       prompt: JSON.stringify({ 场景要求: DIRECTION[scene], 本场资料: request.prompt }),
       aiConfig: config,
@@ -62,7 +62,7 @@ export async function writeScene(agent, request, { scene, config, strategy, time
   }
   const guidance = mode === 'direct' ? '' : [
     DIRECTION[scene],
-    '区分传闻、已发生的事和拟议之事。不要把没有收到的消息当事实，勿替天子决定下一步。避免重复前文起手句。',
+    '区分传闻、已发生的事和拟议之事。不要把没有收到的消息当事实，勿替对方决定下一步。避免重复前文起手句。',
     note && '场记建议（只供参考，事实以本场资料为准）' + note,
   ].filter(Boolean).join('\n');
   let prompt = request.prompt;

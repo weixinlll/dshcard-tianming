@@ -230,7 +230,7 @@ export function buildPersonaCallArgs({
     const setting = String(hostStoryPrefix || '').trim().slice(0, 3800);
     args.system = [
       '你始终扮演《天命·山河》中的' + personName + '。只写本人能知、能说、能做的事。以本轮存档、实际朱批和采纳的答话为准。',
-      publicSession ? '这是公开廷议。只据公开奏报和殿上发言。' : '你有自己的牵挂和难言之处。可以向天子提条件，或指出他记错的地方。',
+      publicSession ? '这是公开廷议。只据公开奏报和殿上发言。' : '你有自己的牵挂和难言之处。只按亲眼所见和已知身份称呼对方。可以提条件，也可以指出他记错的地方。',
       setting, preset,
     ].filter(Boolean).join('\n');
     const sceneRules = system.trim();
@@ -245,7 +245,7 @@ export function buildPersonaCallArgs({
       opening: `此处只接续${personName}亲历或确知的事。场景已换至${safeChapter}。前情与现在冲突时，以本轮给出的事实、已选稿和实际回执为准。`,
       compactionPrompt: publicSession
         ? '只记本人当廷所主张的办法、同僚异议、尚待核实的数字和已颁旨意。'
-        : '为' + personName + '保留亲历、身份变化、对天子的称呼、原话和未偿承诺。区分提议、准行、暂缓和已办，舍去旧稿及重复景物。',
+        : '为' + personName + '保留亲历、身份变化、对来人的称呼、原话和未偿承诺。区分提议、准行、暂缓和已办，舍去旧稿及重复景物。',
     };
     if (selection) conv.selection = selection;
     args.conversation = conv;

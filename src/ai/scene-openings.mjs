@@ -172,56 +172,6 @@ export function buildOpeningOfflineDrama(venueId, partner, snap, perceivedView) 
     };
   }
 
-  if (venueId === 'incognito_beijing') {
-    const isMerchant = partner.archetype === 'salt_merchant';
-    return {
-      title: isMerchant ? `正阳夜灯 · 暗听盐商露马脚` : `前门醉楼 · 微服奇遇落魄才`,
-      stageDirection: `前门外花灯如昼，雪风裹着烤肉与烧酒香气扑面而来。你一身青缎员外常服坐于茶楼隔间，屏风那侧，${partner.title}·${partner.name}正压低声音拍着一只紫檀算盘匣。`,
-      npcSpeech: isMerchant
-        ? `“这位京城来的公子哥儿，你是不知道门道！如今太仓空虚、盐引紧俏，咱家给城里几家大衙门打点三成冰敬，两淮盐船夜夜照发不误！公子若想入伙，今晚便带你见识见识真财路……”`
-        : `“这位兄台也是读书人？哼，满朝公卿只知在奉天殿上吵架，却不知京师粮价暗涨、${snap.worstGarrison.name}士卒寒衣未足！若让我见着当今天子，三策便可解太仓与辽东之困！”`,
-      partnerMood: isMerchant ? '得意忘形' : '激昂醉语',
-      innerThought: isMerchant
-        ? `（看这年轻公子通身贵气、手戴羊脂玉扳指，定是哪家豪门纨绔，正可拉他入股共分私盐暴利！）`
-        : `（这青衫公子气度非凡、眉宇隐有威严，莫非是哪位内阁大人微服出来采风？我须把平生奇策说透！）`,
-      trust: 44,
-      fear: 18,
-      tension: 56,
-      choices: [
-        {
-          id: 'i_bait',
-          stanceTag: '权术',
-          tone: '笑里藏刀',
-          label: isMerchant
-            ? `假作心动端杯凑近：「哦？三成冰敬都送进了哪几座府邸？说来听听我便入股！」`
-            : `含笑续酒：「兄台好大口气！且细说这三策妙处，若有真才我便引荐达官」`,
-          previewHint: '稳住对方，深挖惊天内幕',
-        },
-        {
-          id: 'i_pendant',
-          stanceTag: '亮出龙佩',
-          tone: '拍案震怒',
-          label: `骤然拍出腰间盘龙御玉佩，冷喝：「睁开眼看清楚，朕就是当今天子！」`,
-          previewHint: '全场震骇跪伏，立刻雷霆查办',
-        },
-        {
-          id: 'i_warm',
-          stanceTag: '温言',
-          tone: '温言抚慰',
-          label: `轻声相询：「民间米价与州县催科究竟苦到何等地步？只管实言相告」`,
-          previewHint: '体察真民情，大涨民心圣望',
-        },
-        {
-          id: 'i_jest',
-          stanceTag: '戏谑',
-          tone: '随性戏谑',
-          label: `摇扇轻笑：「听说今上最爱抄家肃贪，阁下就不怕锦衣卫此刻就在楼下喝茶？」`,
-          previewHint: '借机敲打，观察对方惊惶破绽',
-        },
-      ],
-    };
-  }
-
   if (venueId === 'leopard_house') {
     return {
       title: `西苑校场 · 与${partner.name}弯弓论边`,

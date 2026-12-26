@@ -1,3 +1,4 @@
+import { inDisguise, streetEncounter } from './incognito.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { asksForContribution, fiscalAnswer, fiscalQuestions, fiscalTopic } from './fiscal-dialogue.mjs';
 import { clamp, clamp100 } from '../kernel/invariants.mjs';
@@ -19,6 +20,14 @@ function classifyPlayerSpeechIntent(text, tone) {
   if (tone === '笑里藏刀') return 'probe_secret';
   if (tone === '随性戏谑') return 'jokes_banter';
   return 'bestow_warmth';
+}
+
+export function streetMemorial(scene, text, perceivedView) {
+  if (scene.partner.archetype !== 'salt_merchant') return null;
+  const questions = [...(scene.history || []).map(line => line.playerAction?.text), text];
+  if (!questions.some(question => /盐引|船号|这几船|盐船|盐栈|私盐/.test(question))) return null;
+  const raw = buildTheaterFollowUpMemorial(scene.venueId, scene.partner);
+  return validateAndSanitizeMemorial(raw, perceivedView, 'theater_chain');
 }
 
 function buildTheaterFollowUpMemorial(venueId, partner, snap) {
@@ -44,8 +53,8 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
         },
         {
           id: 'th_recruit_talent',
-          label: '朱批：网开一面收为眼线，令其岁贡番盐羡余并探东南情报',
-          rescriptText: '水至清则无鱼，准其戴罪效命，每季暗解商税九万两入内帑！',
+          label: '朱批：网开一面收为眼线，令其补缴商税九万两入内帑',
+          rescriptText: '水至清则无鱼，准其戴罪效命，着即补缴商税九万两入内帑！',
           ops: [
             { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 90000, reason: '收编夜行商线报效内帑' },
             { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 7 },
@@ -614,6 +623,13 @@ export function advanceOfflineTheaterTurn(activeScene, { playerText, tone, perce
   const venueId = activeScene.venueId;
   const partner = activeScene.partner;
   const isConsort = partner?.kind === 'consort' || venueId === 'harem_night';
+  if (inDisguise(venueId, partner)) {
+    return {
+      ...streetEncounter(partner, playerText, nextTurn, partner.knowsIdentity),
+      concluded: nextTurn >= maxTurns,
+      safeOps: [], worldEffectsSummary: [], source: 'offline_director',
+    };
+  }
   const seed = perceivedView?.meta?.seed ?? 20261225;
   const rng = new SeededRng(seed).fork(
     `theater:${activeScene.id}:act${nextTurn}:${tone}:${String(playerText).slice(0, 24)}`

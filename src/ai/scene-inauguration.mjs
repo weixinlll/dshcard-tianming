@@ -1,3 +1,4 @@
+import { inDisguise, streetEncounter } from './incognito.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { fiscalAnswer, fiscalQuestions, fiscalTopic } from './fiscal-dialogue.mjs';
 import { buildAiWorldContext, buildLifestyleDramaHint, buildAiImperialCounsel } from './context-builder.mjs';
@@ -71,6 +72,8 @@ export async function openAfterCourtScene({
   const npcMemories = perceivedView?.emperorView?.npcMemories || perceivedView?.emperor?.npcMemories || {};
   const partnerKey = partner.id || partner.name;
   const existingMem = partnerKey ? npcMemories[partnerKey] || null : null;
+  const street = inDisguise(spec.id, partner);
+  if (street && existingMem?.knowsIdentity) partner.knowsIdentity = true;
   const rememberedQuotes = Array.isArray(existingMem?.rememberedQuotes)
     ? existingMem.rememberedQuotes
     : [];
@@ -131,19 +134,24 @@ export async function openAfterCourtScene({
     worldEffectsSummary = opening.worldEffectsSummary || [];
   } else {
     aiFallbackReason = resolveAiFallbackReason(agent);
-    const offline = buildOpeningOfflineDrama(spec.id, partner, snap, perceivedView);
+    const offline = street
+      ? streetEncounter(partner, cleanTopic, 1, partner.knowsIdentity)
+      : buildOpeningOfflineDrama(spec.id, partner, snap, perceivedView);
     title = offline.title;
     trust = memTrust !== null ? Math.round(memTrust * 0.65 + offline.trust * 0.35) : offline.trust;
     fear = memFear !== null ? Math.round(memFear * 0.65 + offline.fear * 0.35) : offline.fear;
     tension = offline.tension;
     let openingSpeech = offline.npcSpeech;
-    const openingTopic = partner.kind !== 'consort' && fiscalTopic(cleanTopic);
+    const openingTopic = !street && partner.kind !== 'consort' && fiscalTopic(cleanTopic);
     if (openingTopic) {
       openingSpeech = fiscalAnswer(perceivedView, cleanTopic);
-    } else if (cleanTopic) {
+    } else if (cleanTopic && !street) {
       openingSpeech = `（天子此番特为「${cleanTopic}」召晤。）${openingSpeech}`;
     }
-    if (recalledMemoryQuote) {
+    if (street && recalledMemoryQuote) {
+      openingSpeech = '「' + (partner.knowsIdentity ? '陛下' : '客官') + '，上回那句『' +
+        recalledMemoryQuote.slice(0, 26) + '』，我还记着。」' + openingSpeech;
+    } else if (recalledMemoryQuote) {
       openingSpeech = `「陛下……${partner.kind === 'consort' ? '妾身' : '臣'}至今还记得前回陛下亲口说过『${recalledMemoryQuote.slice(0, 26)}』，故而今日绝不敢相欺。」${openingSpeech}`;
     } else if (lifestyleHint && (spec.id === 'harem_night' || spec.id === 'private_banquet')) {
       openingSpeech = `${
@@ -156,7 +164,7 @@ export async function openAfterCourtScene({
       npcSpeech: openingSpeech,
       stageDirection: offline.stageDirection,
       partnerMood: memFear !== null && memFear >= 68 ? '余悸未消' : offline.partnerMood,
-      innerThought: recalledMemoryQuote
+      innerThought: !street && recalledMemoryQuote
         ? `（天子连前回那句『${recalledMemoryQuote.slice(0, 18)}』都记在心上，此番对答更须斟酌分寸！）${offline.innerThought}`
         : offline.innerThought,
       choices: openingTopic ? fiscalQuestions(openingTopic) : offline.choices,

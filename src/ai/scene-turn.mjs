@@ -1,10 +1,10 @@
+import { inDisguise, revealsIdentity, streetEncounter } from './incognito.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 import { asksForContribution, fiscalAnswer, fiscalTopic } from './fiscal-dialogue.mjs';
-import { buildAiWorldContext, buildLifestyleDramaHint } from './context-builder.mjs';
 import { clamp100 } from '../kernel/invariants.mjs';
 import { directAiTheaterTurn } from './ports.mjs';
 import { resolveAiFallbackReason, EMPEROR_TONES, THEATER_VENUE_SPECS, getWorldCrisisSnapshot } from './scene-cast.mjs';
-import { advanceOfflineTheaterTurn } from './scene-replies.mjs';
+import { advanceOfflineTheaterTurn, streetMemorial } from './scene-replies.mjs';
 
 /**
  * Advances an active Multi-Turn AI Theater Scene (`SCENE_INTERACT`)
@@ -152,12 +152,15 @@ export async function advanceAfterCourtScene({
 
     const isConsort = activeScene.partner?.kind === 'consort' || activeScene.venueId === 'harem_night';
     const partnerName = activeScene.partner?.name || '对方';
-    const offlineCont = isConsort
+    const street = inDisguise(activeScene.venueId, activeScene.partner);
+    const offlineCont = street
+      ? streetEncounter(activeScene.partner, '', 4, activeScene.partner.knowsIdentity).npcSpeech
+      : isConsort
       ? `红烛悄然滴下一串烛泪，暖香在罗帐间愈发缱绻。${partnerName}微微抬眸望向天子，指尖轻轻摩挲着帝王温热的掌心，低声呢喃道：「外头雪深风紧，陛下今夜便多留片刻……莫急着去想六部那些烦心事，可好？」`
       : `殿内炉火噼啪轻响，茶烟袅袅散开。${partnerName}略一沉吟，复又趋前半步压低嗓音道：「陛下圣明洞鉴，方才臣尚有一句紧要隐情未敢直言——此事牵涉盘根错节，若圣上真欲雷霆一击，臣愿暗中先行查清脉络，再呈密折御览。」`;
 
     const previousQuestion = activeScene.lastPlayerInput || '';
-    const topic = !isConsort && !asksForContribution(previousQuestion) && fiscalTopic(previousQuestion);
+    const topic = !street && !isConsort && !asksForContribution(previousQuestion) && fiscalTopic(previousQuestion);
     const addedText = (llmCont?.npcSpeech || (topic
       ? `${partnerName}又补了一句：「${fiscalAnswer(perceivedView, topic === 'grain' ? '欠饷' : '哪一镇存粮最少')}」`
       : offlineCont)).trim();
@@ -279,6 +282,12 @@ export async function advanceAfterCourtScene({
           choices: activeScene.choices?.length ? activeScene.choices : [],
           source: 'offline_romance',
           label: `第${altCount}稿`,
+        };
+      } else if (inDisguise(activeScene.venueId, activeScene.partner)) {
+        const beat = streetEncounter(activeScene.partner, lastInput, activeScene.turnCount, activeScene.partner.knowsIdentity, true);
+        newVersion = {
+          ...beat, id: 'v_' + activeScene.turnCount + '_' + versions.length,
+          choices: activeScene.choices, source: 'offline_director', label: '第' + altCount + '稿',
         };
       } else {
         const offlineAlt = advanceOfflineTheaterTurn(
@@ -412,6 +421,17 @@ export async function advanceAfterCourtScene({
     });
   }
 
+  const street = inDisguise(activeScene.venueId, activeScene.partner);
+  const knowsIdentity = street && (activeScene.partner.knowsIdentity || revealsIdentity(playerText));
+  if (street && turnResult.concluded) {
+    turnResult.followUpMemorial = streetMemorial(activeScene, playerText, perceivedView);
+    turnResult.conclusionSummary = '前门散席，' + activeScene.partner.name +
+      (knowsIdentity ? '已经知晓圣驾来访。' : '仍只当您是寻常茶客。');
+    if (turnResult.followUpMemorial) {
+      turnResult.worldEffectsSummary = ['盐船账簿已呈御案，候旨处置'];
+    }
+  }
+
   // A request for figures never authorizes an operation inferred by the writing model.
   if (fiscalTopic(playerText) && !asksForContribution(playerText) &&
       /[?？]|多少|如何|几日|几月|何处|能否|可否|奏明|查问/.test(playerText)) {
@@ -459,31 +479,18 @@ export async function advanceAfterCourtScene({
   // Plant a living AI foreshadow thread when a dramatic pivot or climax occurs!
   let plantedForeshadow = activeScene.plantedForeshadow || null;
   const shouldPlantForeshadow =
-    !plantedForeshadow &&
+    !street && !plantedForeshadow &&
     !fiscalTopic(playerText) &&
     (nextTurnCount >= 2 && (Math.abs(turnResult.tensionDelta || 0) >= 10 || /密|账|盐|辽东|龙佩|把柄|外家|隐田|星/.test(playerText)));
   if (shouldPlantForeshadow) {
-    const ctx = buildAiWorldContext(perceivedView);
-  const snap = getWorldCrisisSnapshot(perceivedView);
-  const lifestyleHint = buildLifestyleDramaHint(ctx.emperor);
+    const snap = getWorldCrisisSnapshot(perceivedView);
     const fsRng = new SeededRng(perceivedView?.meta?.seed ?? 20261225).fork(
       `foreshadow:${activeScene.id}:t${nextTurnCount}`
     );
     const dayNum = perceivedView?.emperorView?.dayNumber || perceivedView?.emperor?.dayNumber || 1;
     const dueDays = fsRng.nextInt(1, 2);
     const partnerName = activeScene.partner?.name || '近臣';
-    if (activeScene.venueId === 'incognito_beijing') {
-      plantedForeshadow = {
-        id: `fs_t${perceivedView?.meta?.turn || 1}_${activeScene.venueId}_${dayNum}`,
-        title: `${partnerName}背后盐船暗账`,
-        sourceVenue: activeScene.venueTitle,
-        seedSummary: `前门灯市夜行中，「${partnerName}」漏口提及京城几家大府暗收盐引冰敬，不日恐有大案发酵。`,
-        ownerName: partnerName,
-        dueInDays: dueDays,
-        severity: 'urgent',
-        resolved: false,
-      };
-    } else if (activeScene.venueId === 'harem_night') {
+    if (activeScene.venueId === 'harem_night') {
       plantedForeshadow = {
         id: `fs_t${perceivedView?.meta?.turn || 1}_${activeScene.venueId}_${dayNum}`,
         title: `${partnerName}外家深夜密车`,
@@ -522,6 +529,7 @@ export async function advanceAfterCourtScene({
   const memoryUpdateOp = {
     type: 'UPDATE_NPC_MEMORY',
     personId: partnerKey,
+    ...(knowsIdentity ? { knowsIdentity: true } : {}),
     name: activeScene.partner?.name || '近臣',
     kind: activeScene.partner?.kind || 'minister',
     impression: impressionLabel,
@@ -551,6 +559,7 @@ export async function advanceAfterCourtScene({
 
   const nextScene = {
     ...structuredClone(activeScene),
+    ...(knowsIdentity ? { partner: { ...activeScene.partner, knowsIdentity: true } } : {}),
     title: turnResult.title || activeScene.title,
     turnCount: nextTurnCount,
     narrativeStyle: effStyle,

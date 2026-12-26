@@ -1026,6 +1026,7 @@ export const EmperorPersonaModule = Object.freeze({
           bond: clamp100(Math.round(bondBase + bondDelta)),
           lastTopic: op.lastTopic ? String(op.lastTopic).trim().slice(0, 64) : existing.lastTopic,
           rememberedQuotes: trimmedQuotes,
+          ...(op.knowsIdentity ? { knowsIdentity: true } : {}),
           ...(op.assignment ? { assignment: structuredClone(op.assignment) } : {}),
           lastReply: String(op.lastReply || existing.lastReply || '').slice(-240),
           secretKnown: op.secretKnown

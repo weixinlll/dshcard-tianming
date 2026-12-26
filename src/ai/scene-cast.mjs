@@ -550,7 +550,7 @@ export function resolveTheaterPartner({ venueId, partnerId, partnerKind, perceiv
         bio: '醉卧灯市酒肆，胸藏九边火器与漕运实学奇策。',
       },
     ];
-    return rng.pick(citizenArchetypes);
+    return citizenArchetypes.find(c => c.name === partnerId) || rng.pick(citizenArchetypes);
   }
 
   if (spec.partnerKindDefault === 'eunuch') {

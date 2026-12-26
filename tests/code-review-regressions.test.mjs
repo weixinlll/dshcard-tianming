@@ -837,3 +837,39 @@ test('面询、委政、首任批复与跨场复召沿用本人会话，太仓�
     await step('CONCLUDE_SCENE', {});
   }
 });
+
+test('微服按人记住身份，书生不知库底，亮佩不直接收银', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical' });
+  const calls = [];
+  const agent = async args => {
+    if (args.conversation) calls.push(args);
+    return { text: '客官，这几日米铺门前可排了好长的队。' };
+  };
+  const step = async (kind, payload, online = false) => {
+    const res = await dispatchPlayerIntent({
+      engine, state, useConversation: true, agent: online ? agent : null, intent: { kind, payload },
+    });
+    state = res.state;
+    return state.emperor.activeScene;
+  };
+  const meet = (partnerId, online) => step('START_AFTER_COURT_SCENE', {
+    venueId: 'incognito_beijing', partnerKind: 'citizen', partnerId, customTopic: '太仓有多少银两？',
+  }, online);
+  const balance = state.fiscal.treasuryTrue;
+  const first = await meet('顾清渊', true);
+  assert.equal(first.partner.name, '顾清渊');
+  assert.doesNotMatch(calls.at(-1).prompt, /【户部奏报】|【圣躬】/);
+  const reply = await step('SCENE_INTERACT', { speech: '太仓有多少银两？' });
+  assert.doesNotMatch(reply.npcSpeech, /陛下|[0-9]/);
+  await step('SCENE_INTERACT', { choiceId: 'street_reveal' });
+  assert.equal(state.fiscal.treasuryTrue, balance);
+  await step('CONCLUDE_SCENE', {});
+  const second = await meet('沈万川', true);
+  assert.notEqual(calls[0].id, calls.at(-1).id);
+  assert.ok(!second.partner.knowsIdentity);
+  await step('CONCLUDE_SCENE', {});
+  const revisit = await meet('顾清渊', false);
+  assert.match(revisit.npcSpeech, /陛下/);
+  assert.equal(revisit.partner.knowsIdentity, true);
+});
