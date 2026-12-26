@@ -1,5 +1,5 @@
 export const HUB_SCREEN_STYLE = `
-/* Compact 3-Tab Panel (今日要务 | 帝王属性 | 故人记忆) */
+/* Emperor's dashboard */
 .tm11-left-tabs-box {
   flex: 1;
   min-height: 0;
@@ -13,13 +13,13 @@ export const HUB_SCREEN_STYLE = `
 .tm11-left-tabs {
   flex: none;
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   background: rgba(28, 21, 15, 0.9);
   border-bottom: 1px solid rgba(206, 170, 98, 0.32);
 }
 .tm11-left-tab {
   font-family: inherit;
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
   padding: 7px 4px;
   border: 0;
@@ -153,6 +153,7 @@ export const HUB_SCREEN_STYLE = `
   font-size: 12px;
   color: #D2C1A2;
 }
+.tm11-benefit-note {display:block;color:#efdfbc;font-size:13.5px;line-height:1.6;}
 .tm11-talents-list {
   display: flex;
   flex-direction: column;

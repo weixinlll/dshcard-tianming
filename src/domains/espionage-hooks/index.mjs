@@ -1,3 +1,4 @@
+import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp01 } from '../../kernel/invariants.mjs';
 
@@ -58,7 +59,7 @@ export const EspionageHooksModule = Object.freeze({
         const espionage = structuredClone(state.espionage);
         espionage.agentsActive += 1;
         espionage.sweepAgentsThisTurn = (Number(espionage.sweepAgentsThisTurn) || 0) + 1;
-        espionage.auditCoverage = clamp01(Number((espionage.auditCoverage + 0.22).toFixed(2)));
+        espionage.auditCoverage = clamp01(Number((espionage.auditCoverage + imperialBenefits(state.emperor).auditPoints / 100).toFixed(2)));
         return {
           slicePatches: { espionage },
           summary: `厂卫突击清查太仓账册，监察覆盖率升至 ${Math.round(espionage.auditCoverage * 100)}%`,

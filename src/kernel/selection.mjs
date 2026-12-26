@@ -1,3 +1,4 @@
+import { imperialExamScore } from './imperial-benefits.mjs';
 import { selectionPortraits } from './portraits.mjs';
 import { SeededRng } from './rng.mjs';
 import { EXAM_CANDIDATE_POOL, HAREM_CANDIDATE_POOL } from '../data/candidates.mjs';
@@ -51,7 +52,7 @@ export function selectionRoster(state, kind) {
       id, name, skill, question, answer, halfQuestion, halfAsked, spriteKey: candidate.spriteKey,
       title: exam ? candidate.specialty : candidate.personality,
       origin: exam ? candidate.examEssay : candidate.clanName + ' · 拟封' + candidate.rankTitle,
-      traits: exam ? { 治政: candidate.governance, 声望: candidate.prestige }
+      traits: exam ? { 治政: imperialExamScore(state.emperor, candidate.governance), 声望: candidate.prestige }
         : { 初始恩宠: candidate.favor, 健康: candidate.health },
     };
     return { candidate, publicProfile, track };

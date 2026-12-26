@@ -86,13 +86,14 @@ export function createSelectionCeremony(React) {
         ) : h('article', { key: person.id, className: 'tm-rite-paper' },
           h('h3', null, person.name, h('small', null, exam ? '策论摘录' : person.origin)),
           exam && h('p', null, person.origin),
+          exam && h('small', null, '治政已计圣学 +' + data.emperorView.benefits.scholarBonus + '，最高 95'),
           h('div', { className: 'tm-rite-stats' }, Object.entries(person.traits).map(([key, value]) =>
             h('span', { key }, key, h('b', null, value))
           )),
           h('div', { key: current?.id || person.id, className: 'tm-rite-reply', 'aria-live': 'polite' },
             current && h('small', null, '御问 · ' + lines.at(-2)?.text),
             h('blockquote', null, '「' + (current?.text || person.answer) + '」'),
-            current && h('small', null, current.source === 'llm' ? '实时奏对' : '本地演绎'),
+            current && h('small', null, '面询已录 · 用印后才定人选'),
           ),
           !confirm && (person.halfAsked
             ? h('small', { className: 'tm-rite-plan' }, '已议半额 · 获选后可在首任请示中批复')

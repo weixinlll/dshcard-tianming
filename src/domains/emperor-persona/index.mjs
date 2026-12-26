@@ -1,3 +1,4 @@
+import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
 import { courtIsOpen } from '../../kernel/court-session.mjs';
 import { AFTER_COURT_SCENES } from '../../data/index.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
@@ -1229,11 +1230,11 @@ export const EmperorPersonaModule = Object.freeze({
           dueThreadTitles: dueThreads.map(t => t.title).slice(0, 3),
         };
 
-        // 3. Weekly sleep restores full energy (6/6), recovers health +5, reduces stress -22
+        // 3. Weekly sleep restores full energy (6/6), recovers health and reduces stress according to cultivation
         const prevEnergy = emperor.energy;
         emperor.energy = emperor.maxEnergy;
         const energyGain = Math.max(0, emperor.energy - prevEnergy);
-        emperor.stress = clamp100(emperor.stress - 22);
+        emperor.stress = clamp100(emperor.stress - imperialBenefits(emperor).restRelief);
         emperor.health = clamp100(emperor.health + 5);
 
         // 3.5 Track consecutive absent-court stretches naturally without double-counting days already marked skipCourtToday

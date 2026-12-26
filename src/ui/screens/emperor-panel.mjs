@@ -8,6 +8,13 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
     setDreamModalOpen, setHubTab, handleTriggerEncounter, handleStartVenue }) {
     const { data, busy } = props;
     const [leftTab, setLeftTab] = React.useState('todo');
+    const benefits = data.emperorView.benefits;
+    const talentNotes = {
+      statecraft: '查账覆盖 +' + benefits.auditPoints + ' 个百分点。议政、谈邦交可修习。',
+      learning: '新科进士治政 +' + benefits.scholarBonus + '。可赴文华书房研习。',
+      martial: '每次练兵训练 +' + (12 + benefits.drillBonus) + '。出击、骑射可精进。',
+      mysticism: '安寝减劳心 ' + benefits.restRelief + '。可赴丹房观星。',
+    };
     const todayActionCount = Math.max(ev.dailyLog.length, ev.doneVenueIds.length);
 
     const activeThreads = ev.foreshadowThreads.filter(t => !t.resolved);
@@ -365,7 +372,9 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                         h('div', { className: 'tm11-vital-fill cinnabar', style: { width: `${ev.dread}%` } })
                       ),
                       h('span', { className: 'tm11-vital-val' }, ev.dread)
-                    )
+                    ),
+                    h('small', { className: 'tm11-benefit-note' },
+                      '威望达 66 且众人信任均值达 58，可得「爱民如子」。天威越高，臣子执行诏令越坚决。')
                   ),
                   h(
                     'div',
@@ -392,11 +401,15 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                               className: 'tm11-talent-bar-fill',
                               style: { width: `${val}%`, background: tm.tone },
                             })
-                          )
+                          ),
+                          h('small', { className: 'tm11-benefit-note' }, talentNotes[tm.key],
+                            val < 100 ? ' ' + (Math.floor(val / 20) + 1) * 20 + ' 点再提升。' : ' 已满。')
                         )
                       );
                     })
                   ),
+                  h('small', { className: 'tm11-benefit-note' },
+                    '安寝回满精力、龙体 +5。月末劳心达 70 损龙体 2，达 85 损 3。龙体低于 75 或劳心达 50，下月精力会减少。'),
                   ev.reputationTraits.length > 0
                     ? h(
                         'div',

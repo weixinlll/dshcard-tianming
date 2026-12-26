@@ -1,3 +1,4 @@
+import { imperialBenefits } from './imperial-benefits.mjs';
 // Public terms for the same orders available at the six ministries.
 export function courtReliefAmount(reserve) {
   return reserve < 50000 ? 0 : Math.min(200000, reserve);
@@ -14,7 +15,10 @@ export function courtPlans(state, balance) {
     inner_fund: { label: '开内帑补饷', effect: silver
       ? '动用皇室私银 ' + silver + ' 两，先偿欠饷 ' + repay + ' 两，余 ' + (silver - repay) + ' 两入太仓'
       : '内帑至少要有 5 万两', blocked: silver ? '' : '内帑不足' },
-    audit: { label: '派人查账', effect: '本月占用一名缇骑，核账覆盖率 +22 个百分点，最高 100%' },
+    audit: { label: '派人查账',
+      effect: '本月占用一名缇骑，核账覆盖率 +' + imperialBenefits(state.emperor).auditPoints + ' 个百分点，最高 100%',
+      blocked: state.espionage.auditCoverage >= 0.95 ? '账册已查清' :
+        state.espionage.agentsActive >= state.espionage.agentsTotal ? '缇骑已出勤' : '' },
   };
   const policy = balance.military;
   const days = Math.round(policy.emergencySupplyDaysGain * Math.max(0.5, Math.min(1, state.military.canalIntegrity)));

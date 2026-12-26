@@ -1,3 +1,4 @@
+import { imperialBenefits } from './imperial-benefits.mjs';
 import { courtPlans } from './court-plans.mjs';
 import { courtIsOpen } from './court-session.mjs';
 import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
@@ -332,6 +333,7 @@ function projectEmperorView(state) {
     dayPhaseBackdropKey: dayPhaseMeta.backdropKey || 'bg_01_ink_map.jpg',
     dayPhases,
     talents,
+    benefits: imperialBenefits(emp),
     talentEntries,
     personaTitle: String(emp.personaTitle || '勤政新君'),
     personaTagline: String(emp.personaTagline || '初登大宝，励精图治'),

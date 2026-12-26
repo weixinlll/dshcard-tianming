@@ -23,7 +23,7 @@ function publicChanges(before, after, monthly) {
       const old = before.military.garrisons[id];
       if (!old) continue;
       for (const [key, label] of Object.entries({ troops: '兵力', training: '操练', morale: '军心', supplyDays: '余粮天数' })) {
-        delta(town.name + label, old[key], town[key]);
+        delta(town.name + label, key === 'training' ? old.training ?? 55 : old[key], town[key]);
       }
     }
   }

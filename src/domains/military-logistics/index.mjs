@@ -1,3 +1,4 @@
+import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
 import { frontStatus, resolvePosition, SECTORS } from '../../kernel/frontier.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
@@ -224,7 +225,7 @@ export const MilitaryLogisticsModule = Object.freeze({
       apply(state, op) {
         const military = structuredClone(state.military);
         const garrison = military.garrisons[op.garrisonId];
-        const trainingGain = clamp(Math.round(Number(op.trainingGain) || 12), 1, 40);
+        const trainingGain = clamp(Math.round(Number(op.trainingGain) || 12) + imperialBenefits(state.emperor).drillBonus, 1, 40);
         garrison.training = clamp100(Math.round((garrison.training ?? 55) + trainingGain));
 
         const prevLevel = milResolveEquipLevel(garrison);

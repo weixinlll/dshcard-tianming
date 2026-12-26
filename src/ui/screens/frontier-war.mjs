@@ -232,6 +232,7 @@ export function createFrontierWarScreen({
       }
       return true;
     });
+    const trainingTarget = Math.min(100, (selected?.training ?? 55) + 12 + data.emperorView.benefits.drillBonus);
     const canLaunchOffensive = Boolean(
       selected && !front?.block &&
         selected.troops >= 15000 &&
@@ -1009,7 +1010,7 @@ export function createFrontierWarScreen({
                 type: 'button',
                 className: 'tm09-cmd-btn build',
                 disabled: busy || !selected,
-                title: '花8万两，升级火器营伍并提升训练+12、军心+7',
+                title: '花 8 万两，训练升至 ' + trainingTarget + '，军心 +7，火器最高四级',
                 onClick: () => {
                   onIntent(
                     createPlayerIntent('TRAIN_EQUIP_GARRISON', { garrisonId: selected.id }),
@@ -1018,7 +1019,7 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🔥 练兵列装'),
-              h('span', { className: 'tm09-cmd-sub' }, '花8万两 · 升火器+练兵12')
+              h('span', { className: 'tm09-cmd-sub' }, '8 万两 · 训练 ' + selected.training + ' → ' + trainingTarget)
             )
           )
         ),

@@ -1,3 +1,4 @@
+import { imperialExamScore } from '../kernel/imperial-benefits.mjs';
 import { selectionPortraits } from '../kernel/portraits.mjs';
 import { resolveNominee } from './candidate-interview.mjs';
 import { firstAssignment } from './first-assignment.mjs';
@@ -20,6 +21,7 @@ export async function holdExam({ engine, workingState, kind, payload, gameId, ag
     agent,
     acceptAgent
   );
+  cand.governance = imperialExamScore(workingState.emperor, cand.governance);
   cand.spriteKey ||= selectionPortraits(workingState, true)(payload.focus);
   const recruitRes = engine.executeOperations(
     workingState,
