@@ -40,6 +40,14 @@ const SAFE_EMERGENT_OPTION_OPS = new Set([
   'APPLY_HAREM_TWIST',
 ]);
 
+function makeRoomForMemorial(court, index) {
+  const [removed] = court.pendingMemorials.splice(index, 1);
+  if (removed?.category === 'first_assignment') {
+    court.scheduledMemorials ??= [];
+    court.scheduledMemorials.unshift(removed);
+  }
+}
+
 function sanitizeEmergentMemorialInput(raw, state, seq) {
   if (!raw || typeof raw !== 'object') return null;
   const title = String(raw.title || '').trim().slice(0, 96);
@@ -524,6 +532,12 @@ export const CourtBureaucracyModule = Object.freeze({
         const seq = (court.pendingMemorials?.length || 0) + 1;
         const cleanMem = sanitizeEmergentMemorialInput(op.memorial, state, seq);
 
+        if (op.nextMonth) {
+          court.scheduledMemorials ??= [];
+          court.scheduledMemorials.push(cleanMem);
+          return { slicePatches: { court }, summary: '下月呈递' + cleanMem.title, events: [] };
+        }
+
         // Deduplicate by templateId or title
         const existingIdx = court.pendingMemorials.findIndex(
           m => (cleanMem.templateId && m.templateId === cleanMem.templateId) || m.title === cleanMem.title
@@ -537,20 +551,20 @@ export const CourtBureaucracyModule = Object.freeze({
           let dropIdx = -1;
           for (let i = court.pendingMemorials.length - 1; i >= 0; i--) {
             const m = court.pendingMemorials[i];
-            if (m.templateId !== 'tpl_hook_confiscation' && m.urgency !== 'urgent') {
+            if (m.templateId !== 'tpl_hook_confiscation' && m.urgency !== 'urgent' && m.category !== 'first_assignment') {
               dropIdx = i;
               break;
             }
           }
           if (dropIdx < 0) {
             for (let i = court.pendingMemorials.length - 1; i >= 0; i--) {
-              if (court.pendingMemorials[i].templateId !== 'tpl_hook_confiscation') {
+              if (court.pendingMemorials[i].templateId !== 'tpl_hook_confiscation' && court.pendingMemorials[i].category !== 'first_assignment') {
                 dropIdx = i;
                 break;
               }
             }
           }
-          court.pendingMemorials.splice(dropIdx >= 0 ? dropIdx : court.pendingMemorials.length - 1, 1);
+          makeRoomForMemorial(court, dropIdx >= 0 ? dropIdx : court.pendingMemorials.length - 1);
         }
 
         court.pendingMemorials.unshift(cleanMem);
@@ -738,6 +752,7 @@ export const CourtBureaucracyModule = Object.freeze({
         const minister = {
           id,
           name,
+          spriteKey: op.spriteKey || undefined,
           courtesy: '新科进士',
           officeId: assignedOfficeId,
           reserveTitle: assignedOfficeId ? null : '侍读学士·候补清流',
@@ -751,6 +766,7 @@ export const CourtBureaucracyModule = Object.freeze({
           specialty,
           examEssay,
           examRecruited: true,
+          personaId: String(op.personaId || id).trim().slice(0, 64) || id,
           examTurn: state.meta.turn,
           bio: examEssay
             ? `${eraPrefix}殿试钦点，擅${specialty}：「${examEssay.slice(0, 90)}」`
@@ -1020,7 +1036,7 @@ export const CourtBureaucracyModule = Object.freeze({
         const [urgentHookTpl] = pool.splice(hookIdx, 1);
         if (court.pendingMemorials.length >= maxCap) {
           const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent');
-          court.pendingMemorials.splice(dropIdx >= 0 ? dropIdx : 0, 1);
+          makeRoomForMemorial(court, dropIdx >= 0 ? dropIdx : 0);
         }
         const mem = instantiateDynamicMemorial(urgentHookTpl, state, turn + 1);
         court.pendingMemorials.unshift(mem);
@@ -1029,6 +1045,17 @@ export const CourtBureaucracyModule = Object.freeze({
           type: 'DYNAMIC_MEMORIAL_SUBMITTED',
           visibility: VISIBILITY_LEVELS.COURT,
           payload: { memorialId: mem.id, title: mem.title, category: mem.category },
+        });
+      }
+
+      // New appointments receive a first assignment before routine paperwork.
+      while (court.scheduledMemorials?.length && court.pendingMemorials.length < maxCap) {
+        const memorial = court.scheduledMemorials.shift();
+        court.pendingMemorials.unshift(memorial);
+        events.push({
+          type: 'DYNAMIC_MEMORIAL_SUBMITTED',
+          visibility: VISIBILITY_LEVELS.COURT,
+          payload: { memorialId: memorial.id, title: memorial.title, category: memorial.category },
         });
       }
 

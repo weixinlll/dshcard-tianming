@@ -478,6 +478,7 @@ export const HaremClanModule = Object.freeze({
           inColdPalace: false,
           personality,
           secretNote,
+          personaId: String(op.personaId || id).trim().slice(0, 64) || id,
           selectedByExam: true,
           inductedTurn: state.meta.turn,
           bio: `${clanName}出身，性情${personality}，${eraPrefix}钦选入宫册为${rankTitle}。`,

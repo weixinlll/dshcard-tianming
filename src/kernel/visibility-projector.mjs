@@ -5,6 +5,7 @@ import {
   AFTER_COURT_SCENES,
   KUNYU_WORLD_MAP,
 } from '../data/index.mjs';
+import { selectionRoster } from './selection.mjs';
 import { SeededRng } from './rng.mjs';
 import { clamp01, clamp100 } from './invariants.mjs';
 import { VISIBILITY_LEVELS } from './contracts.mjs';
@@ -504,6 +505,7 @@ function projectHaremView(state) {
     // Intentionally omit private/secret internal fields (e.g. secretPlot, hiddenAgenda) if present
     consorts[id] = {
       id: c.id || id,
+      personaId: c.personaId || c.id || id,
       name: String(c.name || id),
       title: String(c.title || '嫔御'),
       rankId,
@@ -538,7 +540,7 @@ function projectHaremView(state) {
   };
 }
 
-export function projectPlayerView(state, balanceConfig) {
+export function projectPlayerView(state, balanceConfig, { latestOnly = false } = {}) {
   const fiscalCfg = balanceConfig.fiscal;
   const whisperThreshold = balanceConfig.court?.secretWhisperAuditThreshold ?? 0.38;
   const seed = state.meta.seed;
@@ -561,6 +563,7 @@ export function projectPlayerView(state, balanceConfig) {
     const investigated = Boolean(hooks[id]?.investigated);
     visibleMinisters[id] = {
       id: m.id,
+      personaId: m.personaId || m.id || id,
       name: m.name,
       officeId: m.officeId || null,
       officeTitle: m.officeId ? officeTitleMap[m.officeId] || m.officeId : (m.reserveTitle || '闲住勋戚'),
@@ -571,6 +574,7 @@ export function projectPlayerView(state, balanceConfig) {
       prestige: m.prestige,
       blackmailed: Boolean(m.blackmailed),
       bio: m.bio || '',
+      spriteKey: m.spriteKey,
       integrityPerceived: investigated
         ? m.integrity
         : projectRumorRange(m.integrity, {
@@ -766,6 +770,10 @@ export function projectPlayerView(state, balanceConfig) {
     emperorView: projectEmperorView(state),
     frameworkMeta: MING_FRAMEWORK,
     debateTopics: MEMORIAL_CATALOG.debateTopics,
+    ...(!latestOnly && { shortlists: {
+      exam: selectionRoster(state, 'exam').map(item => item.publicProfile),
+      palace: selectionRoster(state, 'palace').map(item => item.publicProfile),
+    } }),
     mapView: {
       viewBox: MING_MACRO_MAP.viewBox,
       rivers: MING_MACRO_MAP.rivers,
@@ -841,7 +849,7 @@ export function projectPlayerView(state, balanceConfig) {
     diplomacyView: projectDiplomacyView(state),
     haremView: projectHaremView(state),
     chronicleView: {
-      entries: structuredClone(state.chronicle.entries),
+      entries: structuredClone(latestOnly ? state.chronicle.entries.slice(-1) : state.chronicle.entries),
       visibleFacts: structuredClone(visibleFacts),
       audienceLines,
       latestDecreeOutcome,

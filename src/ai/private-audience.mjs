@@ -1,0 +1,222 @@
+import { writeScene } from './writing-strategies.mjs';
+import { fiscalAnswer, fiscalCounsel, fiscalTopic } from './fiscal-dialogue.mjs';
+import { buildCharacterRecall } from './context-builder.mjs';
+import {
+  resolveProseLength,
+  buildStylePromptSuffix,
+  buildPersonaCallArgs,
+  tryExtractLegacyJson,
+  cleanPureProseText,
+ } from './agent-runtime.mjs';
+import { inferMoodFromProse } from './prose-metadata.mjs';
+import { buildScopedStateDigest } from './state-digest.mjs';
+
+function audienceCounsel(subject, isConsort, perceivedView, text) {
+  if (/暂缓|不必|不要|不准|不可|不得|无须|且慢/.test(text)) return null;
+  if (!isConsort && fiscalTopic(text)) return fiscalCounsel(perceivedView, text);
+  if (isConsort && !/宫中|皇嗣|储君|皇子|读书|教习|东宫/.test(text)) return null;
+  if (isConsort) {
+    return {
+      label: '准奏：开文华殿经筵教习东宫皇嗣',
+      ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }],
+    };
+  }
+  switch (subject.officeId) {
+    case 'ministry_revenue':
+      if (!/饷|银|宗禄|筹款|税/.test(text)) return null;
+      return perceivedView.fiscalView.innerTreasury >= 100000
+        ? {
+            label: '准其密策：发内帑十万两贴补太仓急饷',
+            ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: 100000 }],
+          }
+        : {
+            label: '准其密策：核减宗藩勋戚冗禄二成',
+            ops: [{ type: 'CURB_CLAN_STIPEND' }],
+          };
+    case 'ministry_war': {
+      if (!/粮|军需/.test(text)) return null;
+      const g = Object.values(perceivedView.militaryView.garrisons || {})[0];
+      return g
+        ? {
+            label: `准其密策：八百里加急调拨军粮赴${g.name}`,
+            ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: g.id }],
+          }
+        : null;
+    }
+    case 'ministry_rites':
+      if (!/开海|海禁|通商/.test(text)) return null;
+      return {
+        label: '准其密策：弛月港海禁通商引器',
+        ops: [{ type: 'SET_SEA_BAN_POLICY', policy: 'licensed_trade' }],
+      };
+    case 'ministry_works':
+      if (!/漕|运河|疏浚/.test(text)) return null;
+      return {
+        label: '准其密策：募饥民挑浚京杭漕运水道',
+        ops: [{ type: 'DREDGE_GRAND_CANAL' }],
+      };
+    case 'jinyiwei_commander':
+      if (!/核查|贪腐|查账/.test(text)) return null;
+      return {
+        label: '准其密策：厂卫突击核查太仓实银黄册',
+        ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }],
+      };
+    default:
+      if (!/考成|流民|政务|国策/.test(text)) return null;
+      return !perceivedView.fiscalView.reforms?.kaocheng?.unlocked &&
+        (perceivedView.fiscalView.reforms?.kaocheng?.progress ?? 0) === 0
+        ? {
+            label: '准其密策：颁诏重开《考成法》整肃百司',
+            ops: [{ type: 'START_REFORM', reformId: 'kaocheng' }],
+          }
+        : {
+            label: '准其密策：开仓招抚四境流民归农',
+            ops: [{ type: 'RESETTLE_VAGRANTS' }],
+          };
+  }
+}
+
+/**
+ * Warm Pavilion / Kunning Palace Audience Dialogue Generator (with Clan Memory & Actionable Counsel!)
+ */
+export async function generateAudienceResponse({
+  subjectKind = 'minister',
+  subjectId,
+  playerText,
+  perceivedView,
+  gameId = 'local',
+  agent,
+  acceptAgent,
+  useConversation = false,
+  aiConfig = null,
+  hostStoryPrefix = '',
+} = {}) {
+  const isConsort = subjectKind === 'consort';
+  const subject = isConsort
+    ? perceivedView.haremView.consorts?.[subjectId] || Object.values(perceivedView.haremView.consorts || {})[0]
+    : perceivedView.courtView.ministers?.[subjectId] || Object.values(perceivedView.courtView.ministers || {})[0];
+
+  if (!subject) {
+    return {
+      speaker: '司礼监秉笔',
+      reply: '启奏皇爷，传召之人目下不在宫禁之内。',
+      emotion: '平静',
+      suggestion: null,
+    };
+  }
+
+  const digest = buildScopedStateDigest(perceivedView, {
+    viewerRole: isConsort ? 'consort' : 'minister',
+    ministerId: isConsort ? null : subject.id,
+    consortId: isConsort ? subject.id : null,
+  });
+
+  const suggestion = audienceCounsel(subject, isConsort, perceivedView, playerText);
+
+  if (typeof agent === 'function') {
+    try {
+      const cfg = aiConfig || perceivedView?.emperorView?.aiConfig || {};
+      const lengthSpec = resolveProseLength(cfg.proseLength || 'concise');
+      const roleTitle = isConsort ? subject.title || '宫妃' : subject.officeTitle || '朝臣';
+      const memoryHint = isConsort && digest.clanKinDisgraced
+        ? '注意：你的前朝外戚族人近期已被皇帝惩处革职，你心中惶恐悲戚。'
+        : !isConsort && digest.isUnderSecretBlackmail
+          ? '注意：皇帝手中握有锦衣卫查实的你的贪墨黑档且留中未发，你对皇上既畏惧又极力表忠。'
+          : '';
+      const styleDirective = buildStylePromptSuffix({
+        narrativeStyle: cfg.narrativeStyle || (isConsort ? 'palace_romance' : 'chronicle'),
+        proseLength: cfg.proseLength || 'concise',
+        writerPreset: cfg.writerPreset || '',
+        customAuthorNote: cfg.customAuthorNote || '',
+        hostStoryPrefix,
+      });
+      const system = [
+        `你是${perceivedView.calendar.dynastyName}${roleTitle}「${subject.name}」（${subject.bio || '朝廷重臣'}）。`,
+        '先回答眼下的问话。若在追问前议，接续你本人的答话与承诺，说明缘由和可行的下一步，勿替皇帝作决定。',
+        styleDirective,
+        '请直接以角色第一/第三人称古风奏对正文作答（不要输出 JSON 或 Markdown 代码块，严禁出现英文术语）。',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const callArgs = buildPersonaCallArgs({
+        gameId,
+        seed: perceivedView.meta.seed,
+        personId: subject.personaId || subject.id,
+        personName: subject.name,
+        roleTitle,
+        chapter: `${perceivedView.calendar.eraName}${perceivedView.calendar.eraYear}年 · 暖阁召对`,
+        system,
+        prompt: JSON.stringify({
+          scene: '暖阁独召',
+          currentConcern: memoryHint || undefined,
+          report: !isConsort && fiscalTopic(playerText) ? fiscalAnswer(perceivedView, playerText) : undefined,
+          digest,
+          recall: buildCharacterRecall(perceivedView, subject.id),
+          emperorWords: playerText,
+        }),
+        useConversation,
+        aiConfig: cfg,
+      });
+      const response = await writeScene(agent, callArgs, { scene: isConsort ? 'palace' : 'audience', config: cfg, timeout: lengthSpec.timeoutMs });
+      const legacy = tryExtractLegacyJson(response?.text);
+      if (typeof legacy?.reply === 'string' && legacy.reply.trim()) {
+        acceptAgent?.(response);
+        return {
+          speaker: subject.name,
+          reply: legacy.reply.trim().slice(0, lengthSpec.maxChars),
+          emotion: String(legacy.emotion || '平静').slice(0, 24),
+          suggestion,
+          source: 'llm',
+        };
+      }
+      const pureProse = cleanPureProseText(response?.text, lengthSpec.maxChars);
+      if (pureProse.length >= 10) {
+        acceptAgent?.(response);
+        return {
+          speaker: subject.name,
+          reply: pureProse,
+          emotion: inferMoodFromProse(pureProse, '温言抚慰', isConsort),
+          suggestion,
+          source: 'llm',
+        };
+      }
+    } catch {
+      // Fall through cleanly to offline classical response
+    }
+  }
+
+  let reply;
+  let emotion = '恳切';
+  if (isConsort) {
+    if (digest.clanKinDisgraced) {
+      reply = `妾身叩见陛下……外家${digest.clanKinNames.join('、')}不肖，上负圣恩获罪前朝，妾身日夜惶悚泣涕，不敢乞陛下枉祖宗之法，唯愿陛下念结发微情，稍宽其残年，妾身在佛前日夜为圣躬祈福。`;
+      emotion = '惶恐';
+    } else {
+      reply = `妾身叩见陛下。今岁六宫脂粉用度已遵旨俭省三成，听闻前朝军国浩繁，陛下宵衣旰食，万望保重龙体。${
+        subject.favor >= 75 ? '东宫皇嗣近日习字大进，妾身已备参汤候驾。' : '宫闱静谧，惟仰圣裁。'
+      }`;
+      emotion = subject.favor >= 75 ? '欣慰' : '平静';
+    }
+  } else if (digest.isUnderSecretBlackmail) {
+    reply = `罪臣${subject.name}叩首流涕！蒙陛下天高地厚之恩，将北镇抚司黑档留中不发，臣肝脑涂地亦难报万一！陛下但有所命，纵刀山火海、得罪满朝清议，臣亦万死奉行，断不敢有半分欺隐！`;
+    emotion = '惶恐';
+  } else if (fiscalTopic(playerText)) {
+    reply = `臣${subject.name}谨奏，${fiscalAnswer(perceivedView, playerText)}`;
+    emotion = '沉稳';
+  } else if (/饷|银|税|太仓|内帑|宗禄/.test(playerText)) {
+    reply = `臣${subject.name}顿首谨奏：目下户部奏报太仓银约 ${(digest.treasuryReported / 10000).toFixed(1)} 万两，积欠边饷 ${(digest.arrearsReported / 10000).toFixed(1)} 万两。依臣愚见，徒加田赋恐驱良民为盗，不若清查账目、裁抑冗禄并暂发内帑以固根本。`;
+    emotion = '忧虑';
+  } else if (/辽|边|军|兵|战|炮/.test(playerText)) {
+    reply = `臣${subject.name}伏惟圣鉴：九边将士苦寒荷戈，军心全系粮道畅通与火器精良。当务之急在疏通京杭漕脉、星夜解粮关宁，辅以红夷巨炮凭城固守，切戒浪战。`;
+    emotion = '忧虑';
+  } else {
+    reply = `臣${subject.name}恭聆圣谕。方今${digest.era}，${digest.recentCourtAnnals || '百司庶务千头万绪'}臣敢不竭股肱之力，谨献一策以佐圣明裁夺！`;
+  }
+
+  return {
+    speaker: subject.name,
+    reply,
+    emotion,
+    suggestion,
+  };
+}
