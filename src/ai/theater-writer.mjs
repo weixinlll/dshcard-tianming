@@ -1,4 +1,4 @@
-import { inDisguise, revealsIdentity, streetEncounter } from './incognito.mjs';
+import { inDisguise, revealsIdentity, streetEncounter, witnessBackground } from './incognito.mjs';
 import { writeScene } from './writing-strategies.mjs';
 import { clamp } from '../kernel/invariants.mjs';
 import { buildCharacterRecall } from './context-builder.mjs';
@@ -104,6 +104,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
     const isRegenerate = mode === 'regenerate';
 
     const promptLines = [
+      incognito ? witnessBackground(partner) : '',
       incognito ? streetRole : `【圣躬】${emp.name || '皇上'} · ${emp.personaTitle || '勤政新君'} · ${emp.mood || '沉稳'}`,
       `【当下场景】${venue?.title || '禁苑燕居'}（${venue?.subtitle || ''}） · ${cal.eraName || '崇祯'}${cal.eraYear || 1}年${cal.month || 1}月（${cal.season || '冬'}）`,
       `【人物当前心绪】对${visitor}信任 ${trust}/100 · 戒心/畏惧 ${fear}/100 · 当前场势张力 ${tension}/100 · 第 ${turnCount} 幕`,
@@ -120,7 +121,7 @@ export async function directAiTheaterTurn(context, agent, acceptAgent = null) {
       } else {
         promptLines.push(
           `【本轮任务：开场起戏】请立刻拉开本场戏幕，生动铺陈「${venue?.title || '宫苑'}」的光影氛围、${partnerName}见驾时的神态举止与开场对白，并自然带出一条与当前朝局或深宫情愫相关的暗流。` +
-          (cleanTopic ? `\n【天子本次亲定议题】本场密晤围绕「${cleanTopic}」展开。` : '')
+            (cleanTopic ? `\n【天子本次亲定议题】本场密晤围绕「${cleanTopic}」展开。` : '')
         );
       }
     } else if (isContinue) {

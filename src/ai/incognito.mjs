@@ -9,6 +9,7 @@ const leads = {
     clue: '看这张盐引，背面那朵梅花是栈里的暗记。正账上只有一船，明儿您去数数，有几船挂这个号。',
     check: '明早在哪儿能数清这几船？',
     proof: '通州北栈，卯正开闸。您站在桥上记船号，回头拿关簿一对。千万别提我的名字。',
+    risk: '查封一处，用不着半日。可若连干净的船也扣下，明儿盐价一涨，骂人的还是百姓。',
     thought: '只给看半张引，先看看这人敢不敢去。',
   },
   prodigy_scholar: {
@@ -19,6 +20,7 @@ const leads = {
     clue: '那几船米都入了牙行的私仓。铺门上挂着售罄的木牌，后巷里头却还在倒袋。',
     check: '去哪儿能查出粮食的下落？',
     proof: '到东便门找脚夫。搬一袋，领一根竹筹。把筹上的仓号跟铺头的进簿对一对，谁在囤粮便清楚了。',
+    risk: '只怕脚夫作了证，明日整条河都没人敢雇他。若要取供，先替他们寻条活路。',
     thought: '若有人肯查，替脚夫抄下的那份底册便有了用处。',
   },
   storyteller: {
@@ -29,9 +31,15 @@ const leads = {
     clue: '那人袖头一圈米糠，手上却是点名册的朱砂。他说再讲下去，明日便有人来收棚子。',
     check: '明日在哪儿能找到证人？',
     proof: '天亮去广宁门外粥棚，先数灶，再看领柴的单子。那两口灶的柴钱，至今有人照领。',
+    risk: '一个棚子停了柴，领粥的人便挤去别处。要查柴单，可得先留够明早烧火的那一份。',
     thought: '说书能藏人名，若真要作证，得先护住那婆子。',
   },
 };
+
+export function witnessBackground(partner) {
+  const lead = leads[partner.archetype];
+  return lead ? '【亲历】' + lead.clue + '【可以追问的下落】' + lead.proof + '按本轮问题作答，线索可以有所保留。' : '';
+}
 
 export function inDisguise(venueId, partner) {
   return venueId === 'incognito_beijing' && partner?.kind === 'citizen';
@@ -48,8 +56,12 @@ export function streetEncounter(partner, text, turn, known, alternate = false) {
   const addressed = known || reveal;
   const askingPrice = fiscalTopic(text);
   const investigating = text.includes(lead.check) || /查证|证人|凭据|何时|哪里查|在哪儿/.test(text);
-  const detail = investigating || turn >= 4 ? lead.proof : lead.clue;
-  const answer = alternate ? lead.proof : askingPrice ? lead.price : opening ? lead.start : detail;
+  const askRisk = /牵连|受累|担心|最怕|怕什么/.test(text);
+  let answer = opening ? lead.start : lead.clue;
+  if (investigating) answer = lead.proof;
+  if (askRisk || (turn >= 4 && !investigating)) answer = lead.risk;
+  if (askingPrice) answer = lead.price;
+  if (alternate) answer = lead.proof;
   const prefix = reveal ? '草民眼拙，竟是陛下！' : known ? '陛下，' : opening ? '' : '客官，';
   const choices = [
     { id: 'street_lead', stanceTag: '细问', tone: '温言抚慰',
@@ -57,6 +69,10 @@ export function streetEncounter(partner, text, turn, known, alternate = false) {
     { id: 'street_price', stanceTag: '问价', tone: '随性戏谑',
       label: '街上都说太仓缺银，你亲眼见着什么了？', previewHint: '分清传闻和见闻' },
   ];
+  if (investigating || turn === 3) choices[0] = {
+    id: 'street_risk', stanceTag: '权衡', tone: '温言抚慰',
+    label: '若真查起此事，你最怕谁受牵连？', previewHint: '问清利害，散席后可取折',
+  };
   if (askingPrice) choices[1] = { id: 'street_check', stanceTag: '查证', tone: '笑里藏刀',
     label: lead.check, previewHint: '打听查证的去处' };
   if (!addressed) choices.push({ id: 'street_reveal', stanceTag: '亮明身份', tone: '拍案震怒',

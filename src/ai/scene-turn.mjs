@@ -4,7 +4,8 @@ import { asksForContribution, fiscalAnswer, fiscalTopic } from './fiscal-dialogu
 import { clamp100 } from '../kernel/invariants.mjs';
 import { directAiTheaterTurn } from './ports.mjs';
 import { resolveAiFallbackReason, EMPEROR_TONES, THEATER_VENUE_SPECS, getWorldCrisisSnapshot } from './scene-cast.mjs';
-import { advanceOfflineTheaterTurn, streetMemorial } from './scene-replies.mjs';
+import { streetMemorial } from './street-petitions.mjs';
+import { advanceOfflineTheaterTurn } from './scene-replies.mjs';
 
 /**
  * Advances an active Multi-Turn AI Theater Scene (`SCENE_INTERACT`)
@@ -424,16 +425,16 @@ export async function advanceAfterCourtScene({
   const street = inDisguise(activeScene.venueId, activeScene.partner);
   const knowsIdentity = street && (activeScene.partner.knowsIdentity || revealsIdentity(playerText));
   if (street && turnResult.concluded) {
-    turnResult.followUpMemorial = streetMemorial(activeScene, playerText, perceivedView);
+    turnResult.followUpMemorial = streetMemorial(activeScene, turnResult.npcSpeech, perceivedView);
     turnResult.conclusionSummary = '前门散席，' + activeScene.partner.name +
       (knowsIdentity ? '已经知晓圣驾来访。' : '仍只当您是寻常茶客。');
     if (turnResult.followUpMemorial) {
-      turnResult.worldEffectsSummary = ['盐船账簿已呈御案，候旨处置'];
+      turnResult.worldEffectsSummary = [turnResult.followUpMemorial.title + '已呈御案，候旨处置'];
     }
   }
 
   // A request for figures never authorizes an operation inferred by the writing model.
-  if (fiscalTopic(playerText) && !asksForContribution(playerText) &&
+  if (!street && fiscalTopic(playerText) && !asksForContribution(playerText) &&
       /[?？]|多少|如何|几日|几月|何处|能否|可否|奏明|查问/.test(playerText)) {
     turnResult.safeOps = [];
     turnResult.worldEffectsSummary = [];
@@ -530,6 +531,7 @@ export async function advanceAfterCourtScene({
     type: 'UPDATE_NPC_MEMORY',
     personId: partnerKey,
     ...(knowsIdentity ? { knowsIdentity: true } : {}),
+    ...(street && followUpMemorial ? { petitionTurn: perceivedView.meta.turn } : {}),
     name: activeScene.partner?.name || '近臣',
     kind: activeScene.partner?.kind || 'minister',
     impression: impressionLabel,

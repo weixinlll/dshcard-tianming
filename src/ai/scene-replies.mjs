@@ -22,47 +22,7 @@ function classifyPlayerSpeechIntent(text, tone) {
   return 'bestow_warmth';
 }
 
-export function streetMemorial(scene, text, perceivedView) {
-  if (scene.partner.archetype !== 'salt_merchant') return null;
-  const questions = [...(scene.history || []).map(line => line.playerAction?.text), text];
-  if (!questions.some(question => /盐引|船号|这几船|盐船|盐栈|私盐/.test(question))) return null;
-  const raw = buildTheaterFollowUpMemorial(scene.venueId, scene.partner);
-  return validateAndSanitizeMemorial(raw, perceivedView, 'theater_chain');
-}
-
 function buildTheaterFollowUpMemorial(venueId, partner, snap) {
-  if (venueId === 'incognito_beijing') {
-    return {
-      title: `《夜行奇获：微服查获两淮私盐与京畿黑账急奏》`,
-      excerpt: `昨夜圣驾微服夜游前门灯市，亲手从「${partner.name}」口中套出京畿暗通盐引、偷漏商税的铁证线索！今晨司礼监已连夜整理成折，请陛下决断究系雷霆抄没抑或放长线钓大鱼。`,
-      cabinetDraft: `内阁票拟：陛下微服暗访竟获如此实据，宜密令北镇抚司顺藤摸瓜追缴巨银！`,
-      secretWhisper: `厂卫密夹签：此案牵涉两淮大商与京城数家府邸，立即查封可得现银十五万两！`,
-      urgency: 'urgent',
-      authorName: `北镇抚司急递`,
-      category: 'theater_chain',
-      source: 'theater_chain',
-      options: [
-        {
-          id: 'th_raid_salt',
-          label: '朱批：雷霆收网！查抄私盐黑栈充实太仓十五万两',
-          rescriptText: '朕亲耳所闻岂容抵赖！着即封栈抄没赃银十五万两充饷，钦此！',
-          ops: [
-            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 150000, corruptionDelta: -5, reason: '依微服夜行密账查抄私盐' },
-            { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 6 },
-          ],
-        },
-        {
-          id: 'th_recruit_talent',
-          label: '朱批：网开一面收为眼线，令其补缴商税九万两入内帑',
-          rescriptText: '水至清则无鱼，准其戴罪效命，着即补缴商税九万两入内帑！',
-          ops: [
-            { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 90000, reason: '收编夜行商线报效内帑' },
-            { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 7 },
-          ],
-        },
-      ],
-    };
-  }
   if (venueId === 'morning_toilette') {
     return {
       title: `《晨间密奏余波：${partner.name}核实午门风闻呈报六部滞案疏》`,
