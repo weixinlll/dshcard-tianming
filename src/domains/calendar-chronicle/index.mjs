@@ -638,6 +638,8 @@ export const CalendarChronicleModule = Object.freeze({
                   effectText: String(raw.realmPulse.effectText || '').slice(0, 120),
                 }
               : null,
+          caseReports: (raw.caseReports || []).map(r => ({ ministerId: r.ministerId, summary: r.summary })),
+          familyReports: (raw.familyReports || []).map(r => ({ consortId: r.consortId, summary: r.summary })),
           dispatches: Array.isArray(raw.dispatches)
             ? raw.dispatches.map(report => ({
                 garrisonId: report.garrisonId || null,

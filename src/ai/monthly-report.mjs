@@ -380,12 +380,15 @@ export function buildMonthlyGazette(
 
   // 4. Court Bureaucracy & Jinyiwei Shadow Web Section
   const courtItems = [];
+  const caseReports = [];
+  const familyReports = [];
   for (const evt of turnEvents) {
     const p = evt.payload || {};
     if (evt.type === 'MINISTER_INTRIGUE_ERUPTED') {
       courtItems.push(`【朝堂暗流】${p.ministerName || '重臣'}暗结${p.factionName || '党羽'}串联攻讦，党争升温！`);
     } else if (evt.type === 'HOOK_ACQUIRED') {
-      courtItems.push(`【锦衣卫密报】北镇抚司查获${p.targetMinisterName || '官员'}私弊实据，秘档已呈！`);
+      caseReports.push({ ministerId: p.targetMinisterId, summary: (p.targetMinisterName || '官员') +
+        (p.strength === 'strong' ? '私庄账册已查实' : '收受馈赠的凭据已到') });
     } else if (evt.type === 'EDICT_EXECUTED') {
       courtItems.push(`【政令落实】前月颁行圣旨已由六科督办落案`);
     } else if (evt.type === 'DELEGATE_GOVERNANCE_REPORT') {
@@ -421,8 +424,8 @@ export function buildMonthlyGazette(
       palaceItems.push(`【天家大喜】后宫喜诞皇嗣${p.heirName ? `「${p.heirName}」` : ''}，六宫同庆！`);
     } else if (evt.type === 'HAREM_RIVALRY_EVENT') {
       palaceItems.push(`【六宫风波】${p.summary || '后宫妃嫔争宠生隙，内廷传言微起'}`);
-    } else if (evt.type === 'HAREM_CLAN_RESENTMENT') {
-      palaceItems.push(`【外戚动向】${p.summary || '外戚宗族因后宫位分变动心生怨望'}`);
+    } else if (evt.type === 'HAREM_CLAN_RESENTMENT' || evt.type === 'HAREM_CLAN_NEWS') {
+      if (p.summary) familyReports.push({ consortId: p.consortId, summary: p.summary });
     }
   }
   const consorts = Object.values(settledPerceivedView.haremView?.consorts || {});
@@ -521,7 +524,7 @@ export function buildMonthlyGazette(
         }
       : null,
     sections,
-    dispatches,
+    dispatches, caseReports, familyReports,
     mandateStatus,
     emergentTitle: emergentMemorial?.title || null,
     source,

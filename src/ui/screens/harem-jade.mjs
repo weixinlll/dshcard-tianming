@@ -399,32 +399,13 @@ export function createHaremJadeScreen({
                     )
                   : null,
 
-                h(
-                  'div',
-                  { className: 'tm08-tavern-hint', style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '6px' } },
-                  h('span', null, '※ 侍寝/赐浴/微醺/密语直入红帐长文剧场，支持续写重写'),
-                  typeof props.onOpenAiDispatch === 'function'
-                    ? h(
-                        'button',
-                        {
-                          type: 'button',
-                          style: {
-                            background: 'none',
-                            border: '1px solid rgba(158, 34, 27, 0.35)',
-                            color: '#8E2019',
-                            borderRadius: '2px',
-                            padding: '1px 6px',
-                            fontSize: '10.5px',
-                            fontFamily: 'inherit',
-                            cursor: 'pointer',
-                            flexShrink: 0,
-                          },
-                          onClick: () => props.onOpenAiDispatch(),
-                        },
-                        'AI设置'
-                      )
-                    : null
-                )
+                h('div', { className: 'tm08-tavern-hint' },
+                  selected.familyNews && h('div', null, selected.familyNews.eraLabel + ' · ' + selected.familyNews.cause),
+                  h('button', { type: 'button', className: 'tm08-curb-seal', disabled: busy, onClick: () =>
+                    onNavigate(V4_SCREENS.STAGE_AUDIENCE, {
+                      subjectKind: 'consort', subjectId: selected.id, returnHarem: selected.id,
+                      question: selected.familyNews ? '外家这件事，你有什么话想同朕说？' : '今日若由你自己拿主意，最想办哪件事？',
+                    }) }, selected.familyNews ? '问问外家的事' : '去暖阁说话'))
               )
             : null
         ),

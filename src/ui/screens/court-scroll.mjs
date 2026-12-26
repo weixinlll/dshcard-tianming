@@ -322,7 +322,7 @@ export function createCourtScrollScreen({
                             onChange: e => setTargetOffice(e.target.value),
                             style: { flex: 1, padding: '5px', background: '#EFE5D1', border: '1px solid #6E5838', fontFamily: 'inherit' },
                           },
-                          offices.map(o => h('option', { key: o.id, value: o.id }, o.title))
+                          offices.map(o => h('option', { key: o.id, value: o.id }, o.title + ' · ' + (ministersMap[officesMap[o.id]]?.name || '空缺')))
                         ),
                         h(
                           'button',
@@ -330,15 +330,15 @@ export function createCourtScrollScreen({
                             type: 'button',
                             className: 'tm03-wood-btn',
                             style: { padding: '5px 10px', fontSize: '12px' },
-                            disabled: busy,
+                            disabled: busy || selected.officeId === targetOffice,
                             onClick: async () => {
-                              await onIntent(
+                              const ok = await onIntent(
                                 createPlayerIntent('EXECUTE_OPS', {
                                   ops: [{ type: 'APPOINT_OFFICE', ministerId: selected.id, officeId: targetOffice }],
                                 }),
                                 { sfx: 'seal', sealText: '诏授官职' }
                               );
-                              setActivePopover('none');
+                              if (ok !== false) setActivePopover('none');
                             },
                           },
                           '诏授'
@@ -367,13 +367,13 @@ export function createCourtScrollScreen({
                               style: { flex: 1, padding: '5px 6px', fontSize: '12px' },
                               disabled: busy,
                               onClick: async () => {
-                                await onIntent(
+                                const ok = await onIntent(
                                   createPlayerIntent('EXECUTE_OPS', {
                                     ops: [{ type: 'PUNISH_MINISTER', ministerId: selected.id, severity: 'dismissed' }],
                                   }),
                                   { sfx: 'seal', sealText: '削籍革职' }
                                 );
-                                setActivePopover('none');
+                                if (ok !== false) setActivePopover('none');
                               },
                             },
                             '削籍革职'
@@ -386,13 +386,13 @@ export function createCourtScrollScreen({
                               style: { flex: 1, padding: '5px 6px', fontSize: '12px' },
                               disabled: busy,
                               onClick: async () => {
-                                await onIntent(
+                                const ok = await onIntent(
                                   createPlayerIntent('EXECUTE_OPS', {
                                     ops: [{ type: 'PUNISH_MINISTER', ministerId: selected.id, severity: 'imprisoned' }],
                                   }),
                                   { sfx: 'drum', sealText: '拿送诏狱' }
                                 );
-                                setActivePopover('none');
+                                if (ok !== false) setActivePopover('none');
                               },
                             },
                             '拿送诏狱'
@@ -439,7 +439,7 @@ export function createCourtScrollScreen({
                         type: 'button',
                         className: 'tm03-wood-btn banquet',
                         disabled: busy,
-                        title: `邀 ${selected.name} 赴乾清宫夜宴赐酒，直启多轮 AI 对手戏剧场`,
+                        title: `邀 ${selected.name} 赴乾清宫夜宴赐酒，私下问话`,
                         onClick: async () => {
                           if (data?.emperorView) {
                             const ok = await onIntent(
@@ -490,7 +490,7 @@ export function createCourtScrollScreen({
                       {
                         type: 'button',
                         className: 'tm03-wood-btn',
-                        disabled: busy || (!hasActiveHook && (isSpyingSelected || esp.agentsActive >= esp.agentsTotal)),
+                        disabled: busy || selected.hookConsumed || (!hasActiveHook && (isSpyingSelected || esp.agentsActive >= esp.agentsTotal)),
                         onClick: async () => {
                           if (hasActiveHook) {
                             await onIntent(
@@ -512,7 +512,7 @@ export function createCourtScrollScreen({
                           }
                         },
                       },
-                      hasActiveHook ? '以柄施压' : isSpyingSelected ? '暗查在途' : '密遣暗查'
+                      selected.hookConsumed ? '密案已结' : hasActiveHook ? '以柄施压' : isSpyingSelected ? '暗查在途' : '密遣暗查'
                     ),
                     h(
                       'button',

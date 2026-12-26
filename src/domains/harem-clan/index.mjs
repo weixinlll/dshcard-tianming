@@ -708,41 +708,44 @@ export const HaremClanModule = Object.freeze({
         ensureConsortDefaults(consort);
       }
 
-      // 1. React to outer-court clan punishments, confiscations, and promotions without sibling imports!
-      for (const evt of turnEvents) {
-        if (evt.type === 'MINISTER_PUNISHED' && evt.payload?.clanId) {
-          const drop = cfg.clanPunishmentFavorDrop[evt.payload.severity] ?? -10;
-          for (const consort of Object.values(harem.consorts)) {
-            if (consort.clanId === evt.payload.clanId) {
-              consort.favor = clamp100(consort.favor + drop);
-              events.push({
-                type: 'HAREM_CLAN_RESENTMENT',
-                visibility: VISIBILITY_LEVELS.SECRET,
-                payload: {
-                  consortId: consort.id,
-                  consortName: consort.name,
-                  clanId: consort.clanId,
-                  favorDelta: drop,
-                },
-              });
-            }
-          }
-        } else if (evt.type === 'ESTATE_CONFISCATED') {
-          const minister = state.court.ministers[evt.payload?.ministerId];
-          if (minister?.clanId) {
-            for (const consort of Object.values(harem.consorts)) {
-              if (consort.clanId === minister.clanId) {
-                consort.favor = clamp100(consort.favor - 25);
-              }
-            }
-          }
-        } else if (evt.type === 'MINISTER_APPOINTED' && evt.payload?.clanId) {
-          for (const consort of Object.values(harem.consorts)) {
-            if (consort.clanId === evt.payload.clanId) {
-              consort.favor = clamp100(consort.favor + cfg.clanPromotionFavorGain);
-            }
-          }
+      // Save the public cause alongside the consort's actual (capped) change, including combined sentences.
+      const reactions = new Map();
+      for (const { type, payload } of turnEvents) {
+        if (!['MINISTER_PUNISHED', 'ESTATE_CONFISCATED', 'MINISTER_APPOINTED'].includes(type)) continue;
+        const minister = state.court.ministers[payload?.ministerId];
+        const clanId = payload?.clanId || minister?.clanId;
+        if (!clanId) continue;
+        const name = payload.ministerName || minister?.name || '族人';
+        const discipline = { imprisoned: '下狱', dismissed: '革职', reprimanded: '申斥' };
+        let reason, amount;
+        if (type === 'ESTATE_CONFISCATED') {
+          reason = name + '被抄没私庄';
+          amount = -25;
+        } else if (type === 'MINISTER_APPOINTED') {
+          reason = name + '获任' + payload.officeTitle;
+          amount = cfg.clanPromotionFavorGain;
+        } else {
+          reason = name + '被' + (discipline[payload.severity] || '惩处');
+          amount = cfg.clanPunishmentFavorDrop[payload.severity] ?? -10;
         }
+        for (const c of Object.values(harem.consorts)) {
+          if (c.clanId !== clanId) continue;
+          if (!reactions.has(c.id)) reactions.set(c.id, { initial: c.favor, reasons: [] });
+          c.favor = clamp100(c.favor + amount);
+          reactions.get(c.id).reasons.push(reason);
+        }
+      }
+      for (const [id, { initial, reasons }] of reactions) {
+        const c = harem.consorts[id];
+        const favorDelta = c.favor - initial;
+        const cause = reasons.join('、');
+        c.familyNews = { turn, cause, favorDelta, eraLabel };
+        const summary = cause + '，' + c.name + '恩宠 ' + (favorDelta > 0 ? '+' : '') + favorDelta;
+        events.push({
+          type: favorDelta < 0 ? 'HAREM_CLAN_RESENTMENT' : 'HAREM_CLAN_NEWS',
+          visibility: VISIBILITY_LEVELS.SECRET,
+          payload: { consortId: id, consortName: c.name, clanId: c.clanId, favorDelta, summary },
+        });
       }
 
       // 2. Deterministic pregnancy progression -> automatic HEIR_BORN at 10 months

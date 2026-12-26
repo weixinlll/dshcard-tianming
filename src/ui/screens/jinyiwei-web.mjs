@@ -1,3 +1,5 @@
+import { investigationProgress } from '../../kernel/monthly-budget.mjs';
+import { orderTerms } from '../../kernel/order-terms.mjs';
 import { createPlayerIntent } from '../contracts.mjs';
 import { SHADOW_WEB_SLOTS } from './fiscal-and-shadow-data.mjs';
 
@@ -50,12 +52,15 @@ export function createJinyiweiWebScreen({
       }
     }
 
-    const [pageOffset, setPageOffset] = React.useState(0);
-    const maxOffset = Math.max(0, orderedPool.length - 5);
-    const safeOffset = Math.min(Math.max(0, Number(pageOffset) || 0), maxOffset);
-    const visibleTargets = orderedPool.slice(safeOffset, safeOffset + 5);
+    const urgent = orderedPool.find(m => esp.hooks[m.id]?.investigated && !esp.hooks[m.id].consumed);
+    const target = ministersMap[props.navContext?.subjectId] || urgent || orderedPool[0];
+    const [selectedTargetId, setSelectedTargetId] = React.useState(target?.id);
+    const selectedIndex = Math.max(0, orderedPool.findIndex(m => m.id === selectedTargetId));
+    const pageSize = 5;
+    const page = Math.floor(selectedIndex / pageSize);
+    const pageCount = Math.ceil(orderedPool.length / pageSize);
+    const visibleTargets = orderedPool.slice(page * pageSize, (page + 1) * pageSize);
 
-    const [selectedTargetId, setSelectedTargetId] = React.useState(visibleTargets[0]?.id || '');
     const selected = ministersMap[selectedTargetId] || visibleTargets[0] || allMinisters[0] || null;
 
     const bgUrl = assetUrl('bg_06_beijing_rubbing.jpg', props.resolveAssetUrl);
@@ -84,17 +89,16 @@ export function createJinyiweiWebScreen({
           ? `风闻 ${selected.integrityPerceived.low}~${selected.integrityPerceived.high}`
           : '未详';
 
-    const dossierNarrative = !selected
-      ? ''
-      : hasUsableHook
-        ? selectedHook.strength === 'strong'
-          ? `北镇抚司缇骑查实：${selected.name}暗通门户、侵欺钱粮私庄甚巨。若诏狱抄家可追银二十八万两充饷；若留中敲打则必效死奉旨！`
-          : `北镇抚司密报：查获${selected.name}私受炭敬冰敬实据。可籍没私产十一万两充饷，或留柄暖阁敲打以逼推新法。`
-        : selected.blackmailed
-          ? `${selected.name}旧档留中御前，畏威效死，今后承办圣旨执行度大幅跃升。`
-          : selectedMission
-            ? `在京暗桩已潜入${selected.name}府邸外围日夜盯梢，当前搜证进度 ${selectedMission.progress}%，月终将续呈密折。`
-            : `目下尚无${selected.name}确凿阴私铁证。可密遣余闲缇骑立案暗查，待获把柄后再行要挟或抄家。`;
+    const gain = investigationProgress(data.fiscalView.levers.espionageBudget, data.fiscalView.budgetInputs.investigationGain);
+    const months = Math.ceil((100 - (selectedMission?.progress || 0)) / gain);
+    const seizure = { type: 'CONFISCATE_ILLICIT_ESTATE', ministerId: selected?.id };
+    const kin = selected?.clanId && Object.values(data.haremView.consorts).find(c => c.clanId === selected.clanId);
+    const dossierNarrative = hasUsableHook
+      ? '若抄没，' + orderTerms(data, [seizure]).effect + '。' + (kin ? '此案也会牵动' + kin.name + '。' : '') +
+        '若留中示警，可让此人更尽力办差。证据只能用一次。'
+      : selectedHook?.consumed ? '此案已结，原档封存。' + (selected?.blackmailed ? '此人畏威，奉旨办事更尽力。' : '')
+      : (selectedMission ? '已派缇骑。' : '暗查占用一名缇骑。') +
+        '照当前密费，每月查 ' + gain + '%，约 ' + months + ' 个月后呈报。';
 
     return h(
       'section',
@@ -238,7 +242,7 @@ export function createJinyiweiWebScreen({
             );
           }),
 
-          orderedPool.length > 5
+          pageCount > 1
             ? h(
                 'div',
                 { className: 'tm06-swap-bar' },
@@ -249,10 +253,10 @@ export function createJinyiweiWebScreen({
                     className: 'tm06-swap-btn',
                     onClick: () => {
                       sound('scroll', props.playSfx);
-                      setPageOffset(safeOffset === 0 ? maxOffset : 0);
+                      setSelectedTargetId(orderedPool[((page + 1) % pageCount) * pageSize].id);
                     },
                   },
-                  safeOffset === 0 ? '换察其余京官 ›' : '‹ 返回核心五臣'
+                  '换察京官 · ' + (page + 1) + '/' + pageCount + ' ›'
                 )
               )
             : null
@@ -304,7 +308,7 @@ export function createJinyiweiWebScreen({
                   h(
                     'div',
                     { className: 'tm06-action-stack' },
-                    h(
+                    hasUsableHook && h(
                       'button',
                       {
                         type: 'button',
@@ -322,9 +326,9 @@ export function createJinyiweiWebScreen({
                           );
                         },
                       },
-                      '留柄要挟 · 逼推新法'
+                      '留中示警 · 收为己用'
                     ),
-                    h(
+                    hasUsableHook && h(
                       'button',
                       {
                         type: 'button',
@@ -342,10 +346,10 @@ export function createJinyiweiWebScreen({
                           );
                         },
                       },
-                      '诏狱抄家 · 充盈内帑'
+                      '抄没私庄 · 先偿积欠'
                     ),
                     hasUsableHook
-                      ? h(
+                      ? !selected.disgraced && h(
                           'button',
                           {
                             type: 'button',
@@ -363,7 +367,7 @@ export function createJinyiweiWebScreen({
                               );
                             },
                           },
-                          '密折示众 · 革职拿问'
+                          '公开问责 · 革职'
                         )
                       : h(
                           'button',

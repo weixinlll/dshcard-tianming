@@ -19,6 +19,12 @@ export const EspionageHooksModule = Object.freeze({
         if (!state.court.ministers[op.targetMinisterId]) {
           return { ok: false, code: 'TARGET_NOT_FOUND', reason: '密查目标不在朝册' };
         }
+        if (state.espionage.missions.some(m => m.targetMinisterId === op.targetMinisterId)) {
+          return { ok: false, code: 'ALREADY_INVESTIGATING', reason: '此案已派缇骑，等候回报' };
+        }
+        if (state.espionage.hooks[op.targetMinisterId]?.investigated) {
+          return { ok: false, code: 'CASE_ON_FILE', reason: '此人已有案卷，不能重复搜证' };
+        }
         if (state.espionage.agentsActive >= state.espionage.agentsTotal) {
           return { ok: false, code: 'NO_IDLE_AGENTS', reason: '北镇抚司在京暗桩已全数派出' };
         }
@@ -78,7 +84,7 @@ export const EspionageHooksModule = Object.freeze({
     CONSUME_MINISTER_HOOK: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
       validate(state, op) {
-        if (!state.espionage.hooks[op.ministerId]) {
+        if (!state.espionage.hooks[op.ministerId]?.investigated || state.espionage.hooks[op.ministerId].consumed) {
           return { ok: false, code: 'HOOK_NOT_FOUND', reason: '无对应把柄记录' };
         }
         return { ok: true, summary: '北镇抚司黑档结案封存' };

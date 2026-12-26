@@ -512,6 +512,7 @@ function projectHaremView(state) {
       clanId: c.clanId || null,
       clanName: c.clanName || null,
       linkedToExistingClan: Boolean(c.linkedToExistingClan),
+      ...(c.familyNews && { familyNews: { ...c.familyNews } }),
       favor: clamp100(Math.round(Number(c.favor ?? 60))),
       intimacy: clamp100(Math.round(Number(c.intimacy ?? 40))),
       jealousy: clamp100(Math.round(Number(c.jealousy ?? 15))),
@@ -573,6 +574,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       prestige: m.prestige,
       blackmailed: Boolean(m.blackmailed),
       disgraced: Boolean(m.disgraced),
+      imprisoned: Boolean(m.imprisoned),
       bio: m.bio || '',
       spriteKey: m.spriteKey || courtPortrait(id),
       integrityPerceived: investigated
@@ -848,6 +850,10 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       auditCoverage,
       missions: structuredClone(state.espionage.missions),
       hooks: structuredClone(hooks),
+      seizure: {
+        strong: fiscalCfg.confiscateStrongHookSilver, weak: fiscalCfg.confiscateWeakHookSilver,
+        corruptionDrop: fiscalCfg.confiscateCorruptionDrop,
+      },
     },
     militaryView: (() => {
       const mil = structuredClone(state.military || {});

@@ -522,6 +522,10 @@ export function createTianmingUi({
         handleNavigate(V4_SCREENS.FRONTIER_WAR, navFocus.returnWar);
         return;
       }
+      if (navFocus?.returnHarem) {
+        handleNavigate(V4_SCREENS.HAREM_JADE, { subjectId: navFocus.returnHarem });
+        return;
+      }
       if (navFocus?.returnDesk) {
         handleNavigate(V4_SCREENS.MEMORIAL_DESK, navFocus.returnDesk);
         return;
@@ -660,7 +664,7 @@ export function createTianmingUi({
       navContext: navFocus,
       screenFocus: navFocus,
       onReturnMap: handleReturnMap,
-      returnLabel: navFocus?.returnWar ? '回九边军图' : navFocus?.returnDesk ? '回阅原折' : returnCourt ? '回奉天殿' : returnGazette ? '回阅月报' : '回紫禁城',
+      returnLabel: navFocus?.returnHarem ? '回后宫玉牒' : navFocus?.returnWar ? '回九边军图' : navFocus?.returnDesk ? '回阅原折' : returnCourt ? '回奉天殿' : returnGazette ? '回阅月报' : '回紫禁城',
       memorialDrafts,
       setMemorialDrafts,
       onPreviewFreeform: previewFn,
@@ -701,7 +705,7 @@ export function createTianmingUi({
             '司礼监正展卷奉呈千里山河舆图…'
           )
         : data.meta?.turnPhase === 'setup' ? null
-        : h('div', { key: 'play_' + sessionKey, style: { display: showSetupModal ? 'none' : 'contents' } },
+        : h('div', { key: 'play_' + sessionKey, inert: activeGazetteModal || activeOutcomeModal || activeDreamModal || selection ? true : undefined, style: { display: showSetupModal ? 'none' : 'contents' } },
             isMapScreen ? h(InkEmpireMap, sharedScreenProps) : h(ActiveWorkspaceComponent, sharedScreenProps)),
 
       data && isSetupPhase && h(SetupLobbyScreen, {
@@ -732,7 +736,7 @@ export function createTianmingUi({
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      !isSetupPhase && data && !activeGazetteModal && !activeOutcomeModal
+      !isSetupPhase && data && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
         ? h(PlayGuide, {
             key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,
@@ -1003,6 +1007,21 @@ export function createTianmingUi({
                         h(
                           'ul',
                           null,
+                          sec.id === 'court' && activeGazetteModal.caseReports?.map(({ ministerId, summary }) =>
+                            h('li', { key: ministerId }, summary,
+                              h('button', { type: 'button', className: 'tm-gazette-link',
+                                onClick: () => {
+                                  setActiveGazetteModal(null);
+                                  handleNavigate(V4_SCREENS.JINYIWEI_WEB, { subjectId: ministerId, returnGazette: data.meta.turn });
+                                } }, '查密档 ›'))),
+                          sec.id === 'palace' && activeGazetteModal.familyReports?.map(({ consortId, summary }) =>
+                            h('li', { key: consortId }, summary,
+                              h('button', { type: 'button', className: 'tm-gazette-link',
+                                onClick: () => {
+                                  setActiveGazetteModal(null);
+                                  handleNavigate(V4_SCREENS.STAGE_AUDIENCE, { subjectKind: 'consort', subjectId: consortId,
+                                    question: '外家这件事，你最担心什么？私下同朕说句实话。', returnGazette: data.meta.turn });
+                                } }, '问' + (data.haremView?.consorts?.[consortId]?.name || '本人') + ' ›'))),
                           sec.id === 'military' && activeGazetteModal.dispatches?.map(report => {
                             const { garrisonId, regionId } = report;
                             const destination = garrisonId ? V4_SCREENS.FRONTIER_WAR : V4_SCREENS.INK_MAP;

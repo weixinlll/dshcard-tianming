@@ -57,6 +57,29 @@ export function orderConfirmation({ kind, payload = {} }, data) {
       const plan = military.garrisons[op.garrisonId].front.plans.find(p => p.post === op.post && p.kind === op.kind);
       if (plan) return [op.post + ' · ' + plan.label, plan.cost + '。下令后本月本战区不能改令或出击。', '确认军令'];
     }
+    const personnel = ops.find(item => ['CONFISCATE_ILLICIT_ESTATE', 'BLACKMAIL_MINISTER', 'APPOINT_OFFICE', 'PUNISH_MINISTER'].includes(item.type));
+    if (personnel) {
+      const { ministerId, type, officeId, severity } = personnel;
+      const minister = data.courtView.ministers[ministerId];
+      const kin = minister.clanId && Object.values(data.haremView.consorts).find(c => c.clanId === minister.clanId);
+      const tie = kin ? '此事会牵动' + kin.name + '。' : '';
+      if (type === 'APPOINT_OFFICE') {
+        const name = data.frameworkMeta.offices.find(item => item.id === officeId)?.title || '新职';
+        const former = data.courtView.ministers[data.courtView.offices[officeId]];
+        return ['授' + minister.name + '为' + name,
+          (minister.officeId ? minister.officeTitle + '将空缺。' : '') +
+          (former ? former.name + '将卸任' + name + '。' : '到任后主持该衙门政务。') + tie, '确认授官'];
+      }
+      if (type === 'CONFISCATE_ILLICIT_ESTATE') {
+        return ['抄没' + minister.name + '私庄', orderTerms(data, ops).effect + '。核销此案。' + tie, '确认抄没'];
+      }
+      if (type === 'BLACKMAIL_MINISTER') {
+        return ['留中示警 · ' + minister.name, '以密档换取效力，今后奉诏更尽力。此案随即核销，无法再凭此案抄没。', '确认示警'];
+      }
+      const penalty = severity === 'imprisoned' ? '下狱' : severity === 'dismissed' ? '革职' : '申斥';
+      return [penalty + ' · ' + minister.name, (minister.officeId && severity !== 'reprimanded' ? minister.officeTitle + '将空缺。' : '') +
+        minister.factionName + '势力将受挫。' + tie, '确认' + penalty];
+    }
     const transaction = ops.find(item => item.type === 'TRANSFER_INNER_TREASURY' || item.type === 'START_REFORM');
     if (!offered && transaction) {
       const terms = orderTerms(data, ops);

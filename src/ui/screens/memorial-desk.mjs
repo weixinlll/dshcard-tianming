@@ -68,7 +68,7 @@ export function createMemorialDeskScreen({
     const bg = assetUrl('bg_02_imperial_desk.jpg', props.resolveAssetUrl);
     const esp = data.espionageView;
     const investigating = current?.authorId && esp.missions?.some(m => m.targetMinisterId === current.authorId);
-    const canInvestigate = minister && !investigating && esp.agentsActive < esp.agentsTotal;
+    const canInvestigate = minister && !investigating && !esp.hooks?.[minister.id]?.investigated && esp.agentsActive < esp.agentsTotal;
     const fiscal = data.fiscalView;
     const last = data.chronicleView.journal?.at(-1);
 

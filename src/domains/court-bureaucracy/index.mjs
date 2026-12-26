@@ -234,11 +234,14 @@ function evaluateMemorialTrigger(trigger, state) {
   }
 }
 
+const PENALTY_LABEL = { reprimanded: '申斥', dismissed: '革职', imprisoned: '下狱' };
+
 function instantiateDynamicMemorial(tpl, state, turn) {
   const holderId = state.court.offices[tpl.authorOffice];
   const author = holderId ? state.court.ministers[holderId] : Object.values(state.court.ministers)[0];
   const officeTitle = OFFICE_TITLE_MAP[tpl.authorOffice] || tpl.fallbackAuthorName;
   const hookedId = findEligibleHookedMinisterId(state);
+  const removed = state.court.ministers[hookedId]?.disgraced;
   const topConsort = Object.values(state.harem.consorts || {})[0];
   const cannonReady =
     Boolean(state.fiscal.reforms?.maritime_trade?.unlocked) &&
@@ -251,8 +254,8 @@ function instantiateDynamicMemorial(tpl, state, turn) {
       ops = [
         { type: 'CONFISCATE_ILLICIT_ESTATE', ministerId: hookedId },
         { type: 'CONSUME_MINISTER_HOOK', ministerId: hookedId },
-        { type: 'PUNISH_MINISTER', ministerId: hookedId, severity: 'dismissed' },
       ];
+      if (!removed) ops.push({ type: 'PUNISH_MINISTER', ministerId: hookedId, severity: 'dismissed' });
     } else if (opt.opsTemplate === 'BLACKMAIL_HOOKED_MINISTER' && hookedId) {
       ops = [
         { type: 'BLACKMAIL_MINISTER', ministerId: hookedId },
@@ -267,8 +270,8 @@ function instantiateDynamicMemorial(tpl, state, turn) {
     }
     return {
       id: opt.id,
-      label: opt.label,
-      rescriptText: opt.rescriptText,
+      label: opt.id === 'confiscate_estate' ? (removed ? '抄没私庄' : '抄没私庄并革职') : opt.label,
+      rescriptText: opt.id === 'confiscate_estate' ? '着追缴私庄窖银，先偿积欠，余银解入太仓。' : opt.rescriptText,
       ops,
     };
   });
@@ -287,7 +290,8 @@ function instantiateDynamicMemorial(tpl, state, turn) {
     authorName: author ? `${officeTitle}·${author.name}` : officeTitle,
     urgency: tpl.urgency,
     title: dynamicTitle,
-    excerpt: tpl.excerpt,
+    excerpt: tpl.id === 'tpl_hook_confiscation' && state.espionage.hooks[hookedId]?.strength === 'weak'
+      ? '缇骑查获私受馈赠的凭据。可追还私产，或留中示警，使其戴罪办事。' : tpl.excerpt,
     cabinetDraft: tpl.cabinetDraft,
     secretWhisper: tpl.secretWhisper || null,
     options,
@@ -298,12 +302,27 @@ export const CourtBureaucracyModule = Object.freeze({
   id: 'court-bureaucracy',
   ownedSlices: ['court'],
 
+  // Closing the case at the bureau or in audience also retires its outstanding request for a ruling.
+  charges: {
+    CONSUME_MINISTER_HOOK: {
+      validate: () => ({ ok: true }),
+      apply(state, op) {
+        const court = state.court;
+        const pendingMemorials = court.pendingMemorials.filter(item =>
+          item.templateId !== 'tpl_hook_confiscation' || !item.options.some(option =>
+            option.ops.some(order => order.type === 'CONSUME_MINISTER_HOOK' && order.ministerId === op.ministerId)));
+        return { slicePatches: { court: { ...court, pendingMemorials } } };
+      },
+    },
+  },
+
   operations: {
     APPOINT_OFFICE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
       validate(state, op) {
         const minister = state.court.ministers[op.ministerId];
         if (!minister) return { ok: false, code: 'MINISTER_NOT_FOUND', reason: '查无此臣' };
+        if (minister.officeId === op.officeId) return { ok: false, reason: minister.name + '已任此职' };
         if (!(op.officeId in state.court.offices)) return { ok: false, code: 'OFFICE_NOT_FOUND', reason: '查无此官职' };
         const title = OFFICE_TITLE_MAP[op.officeId] || op.officeId;
         return { ok: true, summary: `拟授 ${minister.name} 任 ${title}` };
@@ -321,6 +340,7 @@ export const CourtBureaucracyModule = Object.freeze({
         court.offices[op.officeId] = op.ministerId;
         targetMinister.officeId = op.officeId;
         targetMinister.disgraced = false;
+        targetMinister.imprisoned = false;
         targetMinister.loyalty = clamp100(targetMinister.loyalty + 5);
         const title = OFFICE_TITLE_MAP[op.officeId] || op.officeId;
 
@@ -349,11 +369,12 @@ export const CourtBureaucracyModule = Object.freeze({
       validate(state, op) {
         const minister = state.court.ministers[op.ministerId];
         if (!minister) return { ok: false, code: 'MINISTER_NOT_FOUND', reason: '查无此臣' };
+        if (minister.disgraced && (op.severity === 'dismissed' || minister.imprisoned)) return { ok: false, reason: minister.name + '已被处置' };
         const validSeverities = ['reprimanded', 'dismissed', 'imprisoned'];
         if (!validSeverities.includes(op.severity)) {
           return { ok: false, code: 'INVALID_SEVERITY', reason: '未知惩处等级' };
         }
-        return { ok: true, summary: `拟对 ${minister.name} 施以 ${op.severity}` };
+        return { ok: true, summary: `拟将${minister.name}${PENALTY_LABEL[op.severity]}` };
       },
       apply(state, op, { balanceConfig }) {
         const court = structuredClone(state.court);
@@ -363,7 +384,19 @@ export const CourtBureaucracyModule = Object.freeze({
         const factionPower = court.factions[minister.factionId]?.power ?? 30;
         const backlash = Math.round(factionPower * (minister.prestige / 100) * (1 - suppression));
 
-        if (op.severity !== 'reprimanded') minister.disgraced = true;
+        if (op.severity !== 'reprimanded') {
+          minister.disgraced = true;
+          // The minister can be removed while the separate estate petition is still awaiting a ruling.
+          for (const memorial of court.pendingMemorials) {
+            if (memorial.templateId !== 'tpl_hook_confiscation') continue;
+            const ruling = memorial.options.find(option => option.id === 'confiscate_estate');
+            if (ruling?.ops.some(order => order.type === 'PUNISH_MINISTER' && order.ministerId === minister.id)) {
+              ruling.ops = ruling.ops.filter(order => order.type !== 'PUNISH_MINISTER');
+              ruling.label = '抄没私庄';
+            }
+          }
+        }
+        if (op.severity === 'imprisoned') minister.imprisoned = true;
         if (op.severity !== 'reprimanded' && minister.officeId) {
           if (court.offices[minister.officeId] === minister.id) {
             court.offices[minister.officeId] = null;
@@ -378,7 +411,7 @@ export const CourtBureaucracyModule = Object.freeze({
 
         return {
           slicePatches: { court },
-          summary: `处置 ${minister.name} (${op.severity})，朝堂反弹冲击 ${backlash}`,
+          summary: `${minister.name}被${PENALTY_LABEL[op.severity]}，朝堂反弹 ${backlash}`,
           previewImpact: { courtBacklash: backlash, hookUsed: hookStrength },
           events: [
             {
@@ -403,7 +436,7 @@ export const CourtBureaucracyModule = Object.freeze({
       validate(state, op) {
         const minister = state.court.ministers[op.ministerId];
         if (!minister) return { ok: false, code: 'MINISTER_NOT_FOUND', reason: '查无此臣' };
-        if (!state.espionage.hooks[op.ministerId]?.investigated) {
+        if (!state.espionage.hooks[op.ministerId]?.investigated || state.espionage.hooks[op.ministerId].consumed) {
           return { ok: false, code: 'HOOK_REQUIRED', reason: '须先由锦衣卫查获该臣阴私把柄方可留中敲打' };
         }
         return { ok: true, summary: `暖阁独召 ${minister.name} 示以黑档留中不发，收其死力` };

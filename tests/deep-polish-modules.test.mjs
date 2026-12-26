@@ -35,6 +35,10 @@ test('Deep Polish 1: Jinyiwei Hook unlocks Estate Confiscation (抄家充饷) OR
     { type: 'CONSUME_MINISTER_HOOK', ministerId: 'm_zhou_kui' },
   ]);
   assert.equal(branchA.committed, true);
+  assert.equal(branchA.state.court.pendingMemorials.some(m => m.id === hookMemorial.id), false);
+  assert.equal(engine.executeOperations(branchA.state, [
+    { type: 'BLACKMAIL_MINISTER', ministerId: 'm_zhou_kui' },
+  ]).committed, false);
   assert.ok(
     branchA.state.fiscal.arrearsSilver < beforeArrears || branchA.state.fiscal.treasuryTrue > state.fiscal.treasuryTrue,
     'Confiscating strong hook estate must inject 280,000 silver into Taicang / arrears repayment'
@@ -44,6 +48,10 @@ test('Deep Polish 1: Jinyiwei Hook unlocks Estate Confiscation (抄家充饷) OR
     settledA.harem.consorts.c_empress_zhou.favor < beforeEmpressFavor,
     'Empress Zhou must react to her father Zhou Kui estate confiscation via FactEvent bus'
   );
+
+  const news = settledA.harem.consorts.c_empress_zhou.familyNews;
+  assert.match(news.cause, /周奎.*抄没/);
+  assert.equal(news.favorDelta, -25);
 
   // Branch B: Secret Blackmail -> boosts loyalty to >= 88 and raises edict execution rate by +16%
   const baseExec = computeEdictExecutionRate(

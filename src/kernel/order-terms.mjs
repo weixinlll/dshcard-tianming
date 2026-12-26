@@ -40,8 +40,25 @@ export function orderTerms(data, ops) {
       case 'ALLOCATE_EMERGENCY_SUPPLY':
         effects.push(plans['grain_' + op.garrisonId]?.effect);
         break;
+      case 'CONFISCATE_ILLICIT_ESTATE': {
+        const hook = data.espionageView.hooks[op.ministerId];
+        const seizure = data.espionageView.seizure;
+        if (!seizure) {
+          effects.push('抄没私庄，先偿积欠，余银入太仓');
+          break;
+        }
+        if (!hook?.investigated || hook.consumed) blocked = '此案已结或尚无凭据';
+        const seized = seizure[hook?.strength] || 0;
+        const paid = Math.min(seized, debt);
+        effects.push('追银 ' + seized + ' 两，偿欠 ' + paid + ' 两，余 ' + (seized - paid) +
+          ' 两入太仓', '贪腐 −' + seizure.corruptionDrop);
+        debt -= paid;
+        break;
+      }
       case 'DISPATCH_JINYIWEI_INVESTIGATION':
         if (agentBusy) blocked = '缇骑已全部出勤';
+        if (data.espionageView.missions.some(m => m.targetMinisterId === op.targetMinisterId)) blocked = '已派缇骑';
+        if (data.espionageView.hooks[op.targetMinisterId]?.investigated) blocked = '已有密档';
         effects.push('派一名缇骑密查' + (data.courtView.ministers[op.targetMinisterId]?.name || '涉事官员') + '，等候回报');
         break;
       case 'TIGHTEN_AUDIT_SWEEP':
@@ -89,7 +106,6 @@ export function orderTerms(data, ops) {
           CURB_CLAN_STIPEND: '削减宗室岁禄，各宫恩宠 −5',
           BESTOW_HAREM_FAVOR: '增加后宫恩宠',
           COLLECT_MARITIME_CUSTOMS: '关税收入内帑',
-          CONFISCATE_ILLICIT_ESTATE: '抄没家产，银归太仓',
           BLACKMAIL_MINISTER: '以把柄胁迫效力',
           PUNISH_MINISTER: op.severity === 'dismissed' ? '革职' : '惩处涉事官员',
           SHIFT_COURT_FACTION: '改变朝中党势',

@@ -241,7 +241,7 @@ export const FiscalReformsModule = Object.freeze({
 
         return {
           slicePatches: { fiscal },
-          summary: `锦衣卫抄没 ${minister.name} 私庄窖银 ${seized} 两解入太仓，百官震栗！`,
+          summary: `锦衣卫抄没 ${minister.name} 私庄窖银 ${seized} 两，偿欠 ${debtPaid} 两，余 ${seized - debtPaid} 两入太仓`,
           previewImpact: { seizedSilver: seized, debtPaid },
           events: [
             {

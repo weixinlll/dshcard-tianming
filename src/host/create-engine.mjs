@@ -1,4 +1,5 @@
 import { CORE_BALANCE, MING_FRAMEWORK } from '../data/index.mjs';
+import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { CommandBus } from '../kernel/command-bus.mjs';
 import { TurnPipeline } from '../kernel/turn-pipeline.mjs';
 import { projectPlayerView } from '../kernel/visibility-projector.mjs';
@@ -23,6 +24,23 @@ import { CalendarChronicleModule } from '../domains/calendar-chronicle/index.mjs
  * The ONLY place where all 9 orthogonal domain modules are assembled into the Kernel.
  * Ready to mount directly onto DSH Tavern's `ctx.tavern.gameMode({ create, advance, project })`.
  */
+
+// Keep hand-written orders and older callers consistent with the paired operations from the bureau.
+function sealCaseFiles(ops, role) {
+  if (role === ACTOR_ROLES.SYSTEM) return ops;
+  if (!ops.some(op => ['CONFISCATE_ILLICIT_ESTATE', 'BLACKMAIL_MINISTER'].includes(op?.type))) return ops;
+  const sealed = new Set();
+  const orders = [];
+  for (const op of ops) {
+    if (op?.type === 'CONSUME_MINISTER_HOOK' && sealed.has(op.ministerId)) continue;
+    orders.push(op);
+    if (op?.type === 'CONFISCATE_ILLICIT_ESTATE' || op?.type === 'BLACKMAIL_MINISTER') {
+      orders.push({ type: 'CONSUME_MINISTER_HOOK', ministerId: op.ministerId });
+      sealed.add(op.ministerId);
+    }
+  }
+  return orders;
+}
 
 export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
   const commandBus = new CommandBus();
@@ -58,11 +76,11 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
     },
 
     previewOperations(state, ops, options = {}) {
-      return commandBus.previewOps(state, ops, { ...options, balanceConfig });
+      return commandBus.previewOps(state, sealCaseFiles(ops, options.actorRole), { ...options, balanceConfig });
     },
 
     executeOperations(state, ops, options = {}) {
-      return commandBus.confirmOps(state, ops, { ...options, balanceConfig });
+      return commandBus.confirmOps(state, sealCaseFiles(ops, options.actorRole), { ...options, balanceConfig });
     },
 
     endMonthlyTurn(state) {

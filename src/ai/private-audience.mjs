@@ -124,7 +124,9 @@ export async function generateAudienceResponse({
   const assignmentFacts = askingAssignment && assignment.report ? assignmentReply(assignment, playerText) : '';
   const statement = alternative ? assignment.report.payment + '。' + (/凭据|作证|证据|验明/.test(playerText) ? assignment.report.evidence : '')
     : assignmentFacts || (!askingAssignment && !petition && !isConsort && debtStatement(perceivedView, playerText));
-  const suggestion = askingAssignment || petition ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
+  const family = isConsort && subject.familyNews;
+  const askingFamily = family && /外家|娘家|外戚|家中|族人|家人|牵连|抄没/.test(playerText);
+  const suggestion = askingFamily || askingAssignment || petition ? null : audienceCounsel(subject, isConsort, perceivedView, playerText);
 
   if (typeof agent === 'function') {
     try {
@@ -168,6 +170,7 @@ export async function generateAudienceResponse({
         prompt: JSON.stringify({
           scene: '暖阁独召',
           currentConcern: memoryHint || undefined,
+          家中近况: family ? family.eraLabel + '，' + family.cause : undefined,
           本人补议: alternative?.pledge,
           已核实复命: assignmentFacts || undefined,
           report: !askingAssignment && !isConsort && fiscalTopic(playerText) ? fiscalAnswer(perceivedView, playerText) : undefined,
@@ -227,7 +230,12 @@ export async function generateAudienceResponse({
   let reply;
   let emotion = '恳切';
   if (isConsort) {
-    if (digest.clanKinDisgraced) {
+    if (askingFamily) {
+      reply = family.cause + '的事，我已经听说了。' + (family.favorDelta < 0
+        ? '家里若有错，我不敢求情。只怕旁人借着办案，连没经手的族人也一道算进去。能不能只问署过名、领过银的人？'
+        : '我最怕家里人以为有了靠山，日后来我这里走门路。陛下若要考他的实绩，先从经手的头一笔钱粮问起。');
+      emotion = family.favorDelta < 0 ? '不安' : '郑重';
+    } else if (digest.clanKinDisgraced) {
       reply = `妾身叩见陛下……外家${digest.clanKinNames.join('、')}不肖，上负圣恩获罪前朝，妾身日夜惶悚泣涕，不敢乞陛下枉祖宗之法，唯愿陛下念结发微情，稍宽其残年，妾身在佛前日夜为圣躬祈福。`;
       emotion = '惶恐';
     } else {

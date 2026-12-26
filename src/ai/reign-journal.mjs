@@ -88,8 +88,9 @@ export function recordReignAction(before, result, kind, payload) {
     payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
   const replies = scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
+  const officialId = op?.targetMinisterId || op?.ministerId;
   const subjectId = (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
-    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || memorialSubjectId(memorial) ||
+    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || officialId || payload.consortId || memorialSubjectId(memorial) ||
     memorial?.ministerId || recruited?.ministerId || recruited?.consortId || null;
   const asked = (court && court.mode !== 'decree' && !approval) ||
     ['AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'INTERVIEW_CANDIDATE', 'CONVENE_COURT_DEBATE'].includes(kind);
@@ -98,7 +99,18 @@ export function recordReignAction(before, result, kind, payload) {
   let title = JOURNAL_TITLES[kind];
   let text = scene?.venueTitle || outcome?.headline || memorial?.title || counsel?.suggestion?.label || question || town?.name;
   let status = scene ? '已记入起居注' : asked ? '已听取 · 当时尚未下旨' : outcome?.outcomeTier || '已办理';
-  if (supplement) {
+  if (officialId && before.court.ministers[officialId]) {
+    const labels = {
+      DISPATCH_JINYIWEI_INVESTIGATION: '缇骑暗查', CONFISCATE_ILLICIT_ESTATE: '抄没私庄',
+      APPOINT_OFFICE: '授官', BLACKMAIL_MINISTER: '留中示警', PUNISH_MINISTER: '问责',
+    };
+    title = labels[op.type] || title;
+    text = result.receipts?.[0]?.summary || before.court.ministers[officialId].name + ' · ' + title;
+    if (op.type === 'DISPATCH_JINYIWEI_INVESTIGATION') status = '已派人 · 等候密报';
+  } else if (op?.type === 'ADJUST_FISCAL_LEVER') {
+    title = '户部度支';
+    status = '已改档 · 月末按新例结算';
+  } else if (supplement) {
     status = '已听取 · 原折添议「' + supplement.op.option.label + '」，仍待批红';
   } else if (payload.retire) {
     title = '退朝';
