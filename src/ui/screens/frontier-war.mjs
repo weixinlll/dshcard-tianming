@@ -25,7 +25,7 @@ export function createFrontierWarScreen({
   return function FrontierWarScreen(props) {
     const { data, busy, onIntent } = props;
     const focus = props.navContext || props.screenFocus || null;
-    const [chosenPost, setChosenPost] = React.useState(null);
+    const [chosenPost, setChosenPost] = React.useState(focus?.post || null);
     const [councilOpen, setCouncilOpen] = React.useState(Boolean(focus?.openCouncil));
     const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
@@ -35,8 +35,8 @@ export function createFrontierWarScreen({
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
       focus?.garrisonId || garrisons[0]?.id || 'liaodong'
     );
-    const [overseasDrawerOpen, setOverseasDrawerOpen] = React.useState(false);
-    const [overseasFilter, setOverseasFilter] = React.useState('all');
+    const [overseasDrawerOpen, setOverseasDrawerOpen] = React.useState(Boolean(focus?.overseasFilter));
+    const [overseasFilter, setOverseasFilter] = React.useState(focus?.overseasFilter || 'all');
 
     // Smooth Pan & Zoom state + refs for the War Map
     const warViewportRef = React.useRef(null);
@@ -232,6 +232,7 @@ export function createFrontierWarScreen({
       }
       return true;
     });
+    const trained = selected?.training >= 100 && selected?.equipmentLevel >= 4 && selected?.morale >= 100;
     const trainingTarget = Math.min(100, (selected?.training ?? 55) + 12 + data.emperorView.benefits.drillBonus);
     const canLaunchOffensive = Boolean(
       selected && !front?.block &&
@@ -249,26 +250,18 @@ export function createFrontierWarScreen({
             ? '士气不足20，请先犒赏或练兵'
             : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}）`);
 
-    const dispatchOverseasAction = (reg, missionKind) => {
-      if (!reg || busy) return;
-      const sealMap = {
-        explore: '遣舰探索',
-        invade: '跨海出征',
-        vassalize: '招抚册封',
-        annex: '设都护府',
-      };
-      onIntent(
-        createPlayerIntent('WORLD_REGION_ACTION', {
-          regionId: reg.id,
-          regionName: reg.name,
-          missionKind,
-        }),
-        {
-          sfx: missionKind === 'invade' || missionKind === 'annex' ? 'drum' : missionKind === 'vassalize' ? 'seal' : 'scroll',
-          sealText: sealMap[missionKind] || '海外出征',
-        }
-      );
-    };
+    const returnWar = { garrisonId: selected?.id, post: chosenPost, returnGazette: focus?.returnGazette,
+      overseasFilter: overseasDrawerOpen ? overseasFilter : null };
+    function openEmbassy(regionId, mission, openCouncil = false) {
+      sound('scroll', props.playSfx);
+      props.onNavigate(V4_SCREENS.INK_MAP, { mapMode: 'world', regionId, mission, openCouncil, returnWar });
+    }
+    const deliveries = (mil.courierQueue || []).filter(item => item.kind === 'grain_relief' && item.garrisonId === selected?.id);
+    const joseon = dip.worldNodes?.joseon;
+    const embassy = dip.expeditions?.find(trip => trip.regionId === 'joseon');
+    const aid = joseon?.warState === 'at_war' ? '先议停战'
+      : embassy ? '使团在途 · 余 ' + embassy.monthsRemaining + ' 月'
+      : front?.allyMonths ? '协防余 ' + front.allyMonths + ' 月 · 每月敌压 −5' : '问急援或半年盟约';
 
     function WoodChessSvg({ active }) {
       return h(
@@ -560,7 +553,7 @@ export function createFrontierWarScreen({
               'div',
               { className: 'tm09-header-sub' },
               `战事 · ${selected.name}${selected.equippedCannons ? '（红夷火炮列装）' : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
-                (mil.courierQueue || []).length > 0 ? ` ｜ 在途军粮 ${mil.courierQueue.length} 批` : ''
+                deliveries.length > 0 ? ` ｜ 本镇在途军粮 ${deliveries.length} 批` : ''
               }`
             )
           )
@@ -644,6 +637,12 @@ export function createFrontierWarScreen({
               type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, style: { width: '100%', marginBottom: '7px' },
               onClick: () => setCouncilOpen(true),
             }, h('strong', null, '召将问策 · 下军令'), h('small', null, front?.disposition ? selected.orders.post + '已令' + selected.orders.label : '守城 · 屯田 · 探哨')),
+            selected.id === 'liaodong' && joseon && h('button', {
+              type: 'button', className: 'tm09-region-btn explore', disabled: busy,
+              style: { width: '100%', fontSize: '13px', marginBottom: '6px', padding: '7px 0' },
+              onClick: () => openEmbassy('joseon', embassy?.missionKind ||
+                (joseon.warState === 'at_war' || front?.allyMonths ? 'ally' : 'urgent_aid'), true),
+            }, '朝鲜使臣 · ' + aid + ' ›'),
             (selected.lastReport || front?.block) && h('p', { style: { color: '#ffe0a4', lineHeight: 1.5, margin: '3px 0 8px', fontSize: 13 } },
               [front?.block, selected.lastReport].filter(Boolean).join(' · ')),
             h(
@@ -670,11 +669,12 @@ export function createFrontierWarScreen({
                   h('span', null, '对峙 · ' + front?.opponent),
                   h('span', null, `忠诚 ${selected.generalLoyalty}`)
                 ),
-                h(
-                  'span',
-                  { className: 'tm09-intel-badge' + (selected.arrearsMonths > 0 ? ' warn' : '') },
-                  selected.arrearsMonths > 0 ? `欠饷 ${selected.arrearsMonths} 月 · 谨防哗变` : '军饷齐备 · 军心稳固'
-                )
+                selected.arrearsMonths > 0 ? h('button', {
+                  type: 'button', className: 'tm09-intel-badge warn', disabled: busy,
+                  style: { cursor: 'pointer', padding: '4px 6px', fontSize: '12px' },
+                  onClick: () => props.onNavigate(V4_SCREENS.PLUM_REFORM, { returnWar }),
+                }, '欠饷 ' + selected.arrearsMonths + ' 月 · 赴户部 ›')
+                  : h('span', { className: 'tm09-intel-badge' }, '本镇无欠饷')
               )
             ),
 
@@ -699,7 +699,9 @@ export function createFrontierWarScreen({
                       (selected.supplyDays < 15 ? ' danger' : selected.supplyDays < 30 ? ' warn' : ''),
                   },
                   `${selected.supplyDays} 日`
-                )
+                ),
+                deliveries.length > 0 && h('small', { style: { color: '#ffdf97' } },
+                  deliveries.map(item => item.monthsRemaining + ' 月后增 ' + item.supplyDaysGain + ' 日').join('、'))
               )
             ),
 
@@ -822,10 +824,7 @@ export function createFrontierWarScreen({
                   {
                     type: 'button',
                     className: 'tm09-overseas-maplink',
-                    onClick: () => {
-                      sound('scroll', props.playSfx);
-                      props.onNavigate?.(V4_SCREENS.INK_MAP, { mapMode: 'world' });
-                    },
+                    onClick: () => openEmbassy(),
                   },
                   '🗺 世界全图 ▸'
                 )
@@ -858,9 +857,8 @@ export function createFrontierWarScreen({
                               ? '🌫 风闻未勘'
                               : `⚓ 已探明 · 守备${reg.defenseStrength}`;
                     const statusCls = isWar ? ' war' : isProt || isVassal ? ' vassal' : '';
-                    const underway = dip.expeditions?.some(exp => exp.regionId === reg.id);
-                    const price = kind => underway ? ' · 在途' : ' · ' + dip.missionTerms[kind].defaultCost / 10000 + ' 万两';
-                    const vassalMission = isVassal || reg.campaignProgress >= 75 ? 'annex' : 'vassalize';
+                    const underway = dip.expeditions?.find(exp => exp.regionId === reg.id);
+                    const mission = isFog || isRumored ? 'explore' : isWar ? 'invade' : isVassal ? 'annex' : 'trade';
                     return h(
                       'div',
                       { key: reg.id, className: 'tm09-region-card' + (isWar ? ' at-war' : '') },
@@ -882,40 +880,15 @@ export function createFrontierWarScreen({
                       h(
                         'div',
                         { className: 'tm09-region-actions' },
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm09-region-btn explore',
-                            disabled: busy || underway,
-                            onClick: () => dispatchOverseasAction(reg, 'explore'),
-                          },
-                          '🧭 遣舰队探索' + price('explore')
-                        ),
-                        !isProt
-                          ? h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'tm09-region-btn invade',
-                                disabled: busy || underway,
-                                onClick: () => dispatchOverseasAction(reg, 'invade'),
-                              },
-                              (isWar ? '⚔ 大军推进' : '⛵ 跨海出征') + price('invade')
-                            )
-                          : null,
-                        !isProt
-                          ? h(
-                              'button',
-                              {
-                                type: 'button',
-                                className: 'tm09-region-btn vassal',
-                                disabled: busy || underway,
-                                onClick: () => dispatchOverseasAction(reg, vassalMission),
-                              },
-                              (vassalMission === 'annex' ? '👑 设都护府' : '📜 招抚册封') + price(vassalMission)
-                            )
-                          : null
+                        h('button', {
+                          type: 'button', className: 'tm09-region-btn explore', disabled: busy,
+                          onClick: () => openEmbassy(reg.id, underway?.missionKind || mission),
+                        }, underway ? '查使团 · 余 ' + underway.monthsRemaining + ' 月'
+                          : isFog || isRumored ? '拟派人探查' : isWar ? '查看战局' : '商议方略'),
+                        !isFog && !isRumored && h('button', {
+                          type: 'button', className: 'tm09-region-btn vassal', disabled: busy,
+                          onClick: () => openEmbassy(reg.id, isWar ? 'ally' : 'trade', true),
+                        }, isWar ? '召使议和' : '召见使臣')
                       )
                     );
                   })
@@ -970,7 +943,7 @@ export function createFrontierWarScreen({
         ),
         ['china', 'world'].map(mode => h('button', { key: mode, type: 'button', className: 'tm09-zoom-hint',
           style: { cursor: 'pointer' }, onClick: () => props.onNavigate(V4_SCREENS.INK_MAP, {
-            mapMode: mode, returnWar: { garrisonId: selected.id },
+            mapMode: mode, returnWar,
           }),
         }, mode === 'china' ? '大明全境' : '万国舆图'))
       ),
@@ -1002,14 +975,14 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🪖 招兵扩军'),
-              h('span', { className: 'tm09-cmd-sub' }, '花6万两·5万石 · 增兵+1.5万')
+              h('span', { className: 'tm09-cmd-sub' }, selected.troops >= 300000 ? '已满编' : '6万两·5万石 · 增兵' + Math.min(15000, 300000 - selected.troops))
             ),
             h(
               'button',
               {
                 type: 'button',
                 className: 'tm09-cmd-btn build',
-                disabled: busy || !selected,
+                disabled: busy || !selected || trained,
                 title: '花 8 万两，训练升至 ' + trainingTarget + '，军心 +7，火器最高四级',
                 onClick: () => {
                   onIntent(
@@ -1019,7 +992,7 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🔥 练兵列装'),
-              h('span', { className: 'tm09-cmd-sub' }, '8 万两 · 训练 ' + selected.training + ' → ' + trainingTarget)
+              h('span', { className: 'tm09-cmd-sub' }, trained ? '已练成' : '8 万两 · 训练 ' + selected.training + ' → ' + trainingTarget)
             )
           )
         ),
@@ -1056,7 +1029,7 @@ export function createFrontierWarScreen({
               {
                 type: 'button',
                 className: 'tm09-cmd-btn',
-                disabled: busy || !selected,
+                disabled: busy || !selected || selected.morale >= 100,
                 title: '花4万两传旨犒赏当前军镇将士，提振军心+8',
                 onClick: () => {
                   onIntent(
@@ -1071,7 +1044,7 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🥁 犒赏三军'),
-              h('span', { className: 'tm09-cmd-sub' }, '花4万两 · 军心+8')
+              h('span', { className: 'tm09-cmd-sub' }, selected.morale >= 100 ? '军心已满' : '花4万两 · 军心+' + Math.min(8, 100 - selected.morale))
             ),
             h(
               'button',
@@ -1145,14 +1118,14 @@ export function createFrontierWarScreen({
                 type: 'button',
                 className: 'tm09-cmd-btn world' + (overseasDrawerOpen ? ' open' : ''),
                 disabled: busy,
-                title: '展开海外万国战局抽屉，遣舰探索、跨海出征或招抚册封',
+                title: '查看海外战局，挑选出使地点',
                 onClick: () => {
                   sound('scroll', props.playSfx);
                   setOverseasDrawerOpen(v => !v);
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '⛵ 海外出征'),
-              h('span', { className: 'tm09-cmd-sub' }, overseasDrawerOpen ? '收起万国抽屉' : `万国战局 (${overseasRegions.length}域)`)
+              h('span', { className: 'tm09-cmd-sub' }, overseasDrawerOpen ? '收起海外战局' : `万国战局 (${overseasRegions.length}域)`)
             )
           )
         )

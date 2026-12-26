@@ -220,6 +220,10 @@ export const MilitaryLogisticsModule = Object.freeze({
       validate(state, op) {
         const garrison = state.military?.garrisons?.[op?.garrisonId];
         if (!garrison) return { ok: false, code: 'GARRISON_NOT_FOUND', reason: '九边兵册无此军镇' };
+        const canUpgrade = op.upgradeEquipment !== false && milResolveEquipLevel(garrison) < 4;
+        if (!canUpgrade && garrison.training >= 100 && garrison.morale >= 100) {
+          return { ok: false, reason: garrison.name + '已练成，军心与操练均已满' };
+        }
         return { ok: true, summary: `督令${garrison.name}操演战阵并换装新式火器` };
       },
       apply(state, op) {

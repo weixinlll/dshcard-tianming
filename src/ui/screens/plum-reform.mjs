@@ -109,6 +109,8 @@ export function createPlumReformScreen({
       if (lever === 'frontierStipendRate') {
         if (bill.newDebt) return '少拨 ' + bill.newDebt + ' 两，各镇军心 −4';
         if (bill.repayment) return '足饷后，余银最多补欠 ' + bill.repayment + ' 两';
+        const town = data.militaryView?.garrisons?.[props.navContext?.returnWar?.garrisonId];
+        if (town?.arrearsMonths) return '足额实发，' + town.name + '欠饷减一月，军心 +3';
         return '足饷需 ' + bill.fullPay + ' 两，超过六成可补旧欠';
       }
       if (lever === 'espionageBudget') {
@@ -244,7 +246,7 @@ export function createPlumReformScreen({
               h(
                 'span',
                 null,
-                `：${PLUM_V4_COORDS[activeReform.id]?.desc || '兴利除弊，重振纲纪'} · 开局耗太仓银 ${formatSilverWan(fis.reformPrices?.[activeReform.id] ?? fis.reformLaunchCost)}`
+                `：${PLUM_V4_COORDS[activeReform.id]?.desc || '兴利除弊，重振纲纪'} · 开办需太仓银 ${formatSilverWan(fis.reformPrices?.[activeReform.id] ?? fis.reformLaunchCost)}`
               )
             )
           ),

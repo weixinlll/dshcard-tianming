@@ -100,13 +100,6 @@ export function createAfterCourtPalaceScreen({
     const pendingMemCount = Array.isArray(data?.courtView?.pendingMemorials)
       ? data.courtView.pendingMemorials.length
       : 0;
-    const garrisonArr = Object.values(data?.militaryView?.garrisons || {});
-    const crisisCount = garrisonArr.filter(
-      g =>
-        Number(g?.arrearsMonths || 0) >= 3 ||
-        Number(g?.supplyDays ?? 45) < 20 ||
-        Number(g?.morale ?? 60) < 40
-    ).length;
     const pregnantConsort = consorts.find(c => Number(c?.pregnancyMonths || 0) > 0) || null;
     const jealousConsort =
       consorts
@@ -243,8 +236,8 @@ export function createAfterCourtPalaceScreen({
       }
     }
 
-    const { governanceHalls, todoItems } = palaceDestinations({
-      props, pendingMemCount, treasuryReported, crisisCount, armyMorale, pregnantConsort, jealousConsort,
+    const { governanceHalls, todoItems, urgentTown } = palaceDestinations({
+      props, pendingMemCount, treasuryReported, armyMorale, pregnantConsort, jealousConsort,
       consorts, ministerList, agentsTotal, vassalCount, dynastyName, popularMorale, fireSfx, goToScreen, handleOpenWorldMap,
     });
     const innerVenues = ev.venues.filter(v => v.hubGroup !== 'roam');
@@ -475,11 +468,11 @@ export function createAfterCourtPalaceScreen({
             'button',
             {
               type: 'button',
-              className: 'tm11-stat-pill' + (armyMorale < 45 || crisisCount > 0 ? ' alert' : ''),
-              title: '点击前往兵部查看天下战事与军镇',
+              className: 'tm11-stat-pill' + (armyMorale < 45 || urgentTown ? ' alert' : ''),
+              title: urgentTown ? '前往' + urgentTown.name + '查看军情' : '点击前往兵部查看天下战事与军镇',
               onClick: () => {
                 fireSfx('drum', props);
-                goToScreen(V4_SCREENS.FRONTIER_WAR || '09_nine_garrisons_war_scroll', props);
+                goToScreen(V4_SCREENS.FRONTIER_WAR, props, { garrisonId: urgentTown?.id });
               },
             },
             h('span', { className: 'tm11-stat-pill-k' }, '军心'),

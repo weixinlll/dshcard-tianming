@@ -1732,6 +1732,8 @@ export const CHRONICLE_CSS = `
   color: #2E2014;
 }
 .tm-gazette-link {
+  margin-inline-start: 0.45em;
+  white-space: nowrap;
   cursor: pointer;
   color: #8c231a;
   font: inherit;

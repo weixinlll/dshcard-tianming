@@ -679,7 +679,8 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
 
   // Compute crisp zero-English urgent briefing for 01 Ink Map bottom banner
   const garrisonsList = Object.values(state.military.garrisons || {});
-  const criticalGarrisons = garrisonsList.filter(g => g.arrearsMonths >= 3 || g.supplyDays < 20);
+  const criticalGarrisons = garrisonsList.filter(g => g.arrearsMonths >= 3 || g.supplyDays < 20)
+    .sort((a, b) => a.supplyDays - b.supplyDays);
   const urgentEmergent = visibleMemorials.find(m => m.emergent && m.urgency === 'urgent');
   const vagrantPop = state.strata.groups?.vagrant?.population ?? 0;
   const arrears = state.fiscal.arrearsSilver ?? 0;

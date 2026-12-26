@@ -39,6 +39,19 @@ export function orderConfirmation({ kind, payload = {} }, data) {
     if (plan) return [plan.label, plan.effect, '确认用印'];
   }
   if (kind === 'FREEFORM_EDICT') return ['颁行手旨', payload.text + '。用印后按朝廷核办结果入账，可能只获部分执行。', '确认颁旨'];
+  if (kind === 'RECRUIT_GARRISON_TROOPS') {
+    const town = military.garrisons[payload.garrisonId];
+    const gain = Math.min(15000, 300000 - town.troops);
+    return [town.name + ' · 招兵扩军', '花 6 万两、5 万石，募兵 ' + gain + ' 人。新兵入营后操练降至 ' +
+      Math.max(30, town.training - 2) + '，每月军饷随兵额增加。', '确认招募'];
+  }
+  if (kind === 'TRAIN_EQUIP_GARRISON') {
+    const town = military.garrisons[payload.garrisonId];
+    const training = Math.min(100, town.training + 12 + emperor.benefits.drillBonus);
+    const gear = town.equipmentLevel < 4 ? '，装备升至 ' + (town.equipmentLevel + 1) + ' 级' : '';
+    return [town.name + ' · 练兵列装', '花 8 万两，操练升至 ' + training + gear +
+      '，军心升至 ' + Math.min(100, town.morale + 7) + '。', '确认练兵'];
+  }
   if (kind === 'LAUNCH_GARRISON_OFFENSIVE') {
     const town = military.garrisons[payload.garrisonId];
     return [town.name + ' · 挥师出击', '消耗 10 日军粮，战斗会有伤亡。本月本战区不能再下驻防令。', '确认出兵'];
@@ -60,6 +73,18 @@ export function orderConfirmation({ kind, payload = {} }, data) {
     if (op) {
       const plan = military.garrisons[op.garrisonId].front.plans.find(p => p.post === op.post && p.kind === op.kind);
       if (plan) return [op.post + ' · ' + plan.label, plan.cost + '。下令后本月本战区不能改令或出击。', '确认军令'];
+    }
+    const direct = !offered && ops.length === 1 && ops[0];
+    if (direct?.type === 'ALLOCATE_EMERGENCY_SUPPLY') {
+      const town = military.garrisons[direct.garrisonId];
+      const inFlight = military.courierQueue.filter(item => item.garrisonId === town.id && item.kind === 'grain_relief');
+      const prior = inFlight.length ? '已有 ' + inFlight.length + ' 批在途。本次另从' : '';
+      return ['运粮赴' + town.name, prior + orderTerms(data, ops).effect + '。', '确认运粮'];
+    }
+    if (direct?.type === 'SIGN_FRONTIER_TRUCE') {
+      const towns = Object.values(military.garrisons).filter(g => g.front.polityId === direct.polityId);
+      const names = towns.map(g => g.name).join('、');
+      return ['与' + foreign.polities[direct.polityId].name + '议和', names + (towns.length > 1 ? '一同' : '') + '休兵半年，期间可驻防，不能出击。', '确认议和'];
     }
     const personnel = ops.find(item => ['CONFISCATE_ILLICIT_ESTATE', 'BLACKMAIL_MINISTER', 'APPOINT_OFFICE', 'PUNISH_MINISTER'].includes(item.type));
     if (personnel) {

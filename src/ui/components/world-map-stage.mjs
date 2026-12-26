@@ -1333,7 +1333,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     const [audienceOpen, setAudienceOpen] = React.useState(Boolean(props.openCouncil));
     const [drafts, setDrafts] = React.useState(() => activeRegionId && props.initialMission
       ? { [activeRegionId]: { mission: props.initialMission } } : {});
-    const [moreActions, setMoreActions] = React.useState(false);
+    const [moreActions, setMoreActions] = React.useState(['invade', 'annex'].includes(props.initialMission));
     const [worldBgFailed, setWorldBgFailed] = React.useState(false);
     const [chinaBgFailed, setChinaBgFailed] = React.useState(false);
     const [modeAnimKey, setModeAnimKey] = React.useState(0);

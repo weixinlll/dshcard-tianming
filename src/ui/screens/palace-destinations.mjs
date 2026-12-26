@@ -2,10 +2,29 @@ import { personalMemorial } from '../../kernel/order-terms.mjs';
 import { V4_SCREENS, formatSilverWan } from '../contracts.mjs';
 import { emperorLifeToCnNum } from './emperor-life-theater-data.mjs';
 
-export function palaceDestinations({ props, pendingMemCount, treasuryReported, crisisCount, armyMorale,
+function urgentGarrison(town, turn) {
+  if (town.supplyDays < 20) return '存粮仅余 ' + town.supplyDays + ' 日';
+  if (town.enemyPressure >= 75 && !town.front?.truce && !town.front?.disposition && town.lastBattle?.turn !== turn) {
+    return '敌压 ' + town.enemyPressure + '，谨防袭营';
+  }
+  if (town.arrearsMonths >= 3) return '欠饷 ' + town.arrearsMonths + ' 月';
+  if (town.morale < 40) return '军心仅余 ' + town.morale;
+  return '';
+}
+
+export function palaceDestinations({ props, pendingMemCount, treasuryReported, armyMorale,
   pregnantConsort, jealousConsort, consorts, ministerList, agentsTotal, vassalCount, dynastyName,
   popularMorale, fireSfx, goToScreen, handleOpenWorldMap }) {
   const { data } = props;
+  const distressed = Object.values(data?.militaryView?.garrisons || {})
+    .map(town => ({ ...town, reason: urgentGarrison(town, data.meta.turn) }))
+    .filter(town => town.reason)
+    .sort((a, b) => a.supplyDays - b.supplyDays || b.enemyPressure - a.enemyPressure);
+  const urgentTown = distressed[0];
+  const crisisCount = distressed.length;
+  const activeCases = Object.values(data?.espionageView?.hooks || {}).filter(hook => hook.investigated && !hook.consumed);
+  const missions = data?.espionageView?.missions?.length || 0;
+  const trips = data?.diplomacyView?.expeditions?.length || 0;
   const ended = data?.emperorView?.courtOpen === false;
   const govMode = data?.courtView?.governanceMode || 'personal';
   const govBadge =
@@ -103,11 +122,11 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
     {
       id: 'hall_jinyiwei',
       title: '锦衣卫 · 厂卫密探',
-      desc: '派密探查贪腐、抄家充库、监听权臣',
+      desc: '密查官员，抄没偿欠或留中示警',
       seal: '卫',
       art: 'bg_06_beijing_rubbing.jpg',
-      badge: agentsTotal > 0 ? `密探 ${agentsTotal} 员` : '北镇抚司',
-      badgeTone: 'normal',
+      badge: activeCases.length ? activeCases.length + ' 案待裁' : missions ? missions + ' 案在查' : '缇骑 ' + agentsTotal + ' 人',
+      badgeTone: activeCases.length ? 'alert' : 'normal',
       onClick: () => {
         fireSfx('whisper', props);
         goToScreen(V4_SCREENS.JINYIWEI_WEB || '06_jinyiwei_beijing_web', props);
@@ -116,11 +135,11 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
     {
       id: 'hall_diplomacy',
       title: '鸿胪寺 · 万国邦交',
-      desc: '展开坤舆世界图、遣使通商、册封附庸或跨海出征',
+      desc: '问使臣、议援兵、开市通商',
       seal: '邦',
       sealTone: 'jade',
       art: 'bg_18_kunyu_world_map.jpg',
-      badge: vassalCount > 0 ? `藩属 ${vassalCount} 国` : '坤舆万国',
+      badge: trips ? trips + ' 支使团在途' : vassalCount > 0 ? `藩属 ${vassalCount} 国` : '坤舆万国',
       badgeTone: 'jade',
       onClick: () => handleOpenWorldMap('world'),
     },
@@ -162,14 +181,14 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
       },
     });
   }
-  if (crisisCount > 0) {
+  if (urgentTown) {
     todoItems.push({
       id: 'todo_war',
       tone: 'urgent',
-      text: `⚔ 战事告急：${crisisCount} 处军镇缺粮欠饷`,
+      text: urgentTown.name + ' · ' + urgentTown.reason,
       onClick: () => {
         fireSfx('drum', props);
-        goToScreen(V4_SCREENS.FRONTIER_WAR || '09_nine_garrisons_war_scroll', props);
+        goToScreen(V4_SCREENS.FRONTIER_WAR, props, { garrisonId: urgentTown.id });
       },
     });
   }
@@ -217,5 +236,5 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
     });
   }
 
-  return { governanceHalls, todoItems };
+  return { governanceHalls, todoItems, urgentTown };
 }

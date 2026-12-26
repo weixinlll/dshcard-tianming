@@ -52,6 +52,10 @@ export function createDispatchCouncil(React) {
       if (ok !== false) onClose();
     };
     const engaged = front && (front.disposition || garrison.lastBattle?.turn === data.meta.turn);
+    const previous = last && last.turn !== data.meta.turn;
+    const result = previous ? '前次问答 · 可据新报追问'
+      : front ? (engaged || last?.adopted ? '本月军令已定' : '仅问策 · 尚未下令')
+      : trip ? '使团已启程，抵达后回报' : '仅交涉 · 尚未派遣';
     const proposal = last?.turn === data.meta.turn && !last.adopted && !engaged && !trip ? last?.suggestion : null;
     const adopt = async () => {
       const ok = await onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: last.id }), { sfx: 'drum' });
@@ -74,7 +78,7 @@ export function createDispatchCouncil(React) {
         last && h('section', { className: 'tm-dispatch-answer', 'aria-live': 'polite' },
           h('small', null, (last.eraLabel || '') + ' · ' + lines.at(-2)?.text),
           h('p', null, last.speaker + '「' + last.text + '」'),
-          h('small', null, last.adopted || engaged ? '本月军令已定' : trip ? '使团已启程，抵达后回报' : front ? '仅问策 · 尚未下令' : '仅交涉 · 尚未派遣'),
+          h('small', null, result),
           proposal?.ops && h('button', { type: 'button', disabled: busy, onClick: adopt },
             '依议下令 · ' + proposal.label, h('small', null, proposal.cost)),
           proposal?.draft && onDraft && h('button', { type: 'button', disabled: busy, onClick: () => onDraft(proposal) },
