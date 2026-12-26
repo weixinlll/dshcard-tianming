@@ -24,6 +24,10 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
   return function PlayGuide({ onCouncil, pendingKind, GameControls, revision, onExit, onSetup, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
     const [open, setOpen] = React.useState(false);
     const [learning, setLearning] = React.useState(false);
+    const [welcome, setWelcome] = React.useState(false);
+    React.useEffect(() => {
+      if (data?.meta?.turn === 1 && data?.emperorView?.dayNumber <= 1 && !data?.emperorView?.morningCourtLog?.length) setWelcome(true);
+    }, [data?.meta?.turn, data?.emperorView?.dayNumber, data?.emperorView?.morningCourtLog?.length]);
     const guide = SCREEN_GUIDES[screen];
     if (!guide) return null;
     const [title, lead, first, next] = data.meta.scenarioId === 'song_1140' ? guide.map(text => text
@@ -80,7 +84,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         h(ProgressPanel, { busy, pendingKind, GameControls, revision, onExit, onSetup }),
         h('button', { type: 'button', onClick: () => setOpen(true), title: '玩法、AI 与音量' }, '指引')
       ),
-      learning && h(FirstWeek, { data, screen, onNavigate, onClose: () => setLearning(false) }),
+      (learning || welcome) && h(FirstWeek, { data, screen, onNavigate, onClose: () => { setLearning(false); setWelcome(false); }, firstOpen: welcome }),
       open && h(ImperialScrollModal, {
         open, title, subtitle: lead, badgeText: `第${week}周 · 待批${count}折`,
         primaryLabel: '继续', onClose: () => setOpen(false),

@@ -747,7 +747,7 @@ export function createTianmingUi({
         ? h(DayPhaseTintOverlay, { dayPhase: currentDayPhase, intensity: isMapScreen ? 0.65 : 0.45 })
         : null,
 
-      !isSetupPhase && data && !inCouncil && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
+      !isSetupPhase && data && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
         ? h(PlayGuide, {
             key: activeScreen, screen: activeScreen, data, onCouncil: sharedScreenProps.onOpenCouncil, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,

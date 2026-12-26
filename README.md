@@ -2,7 +2,7 @@
 
 **在 DSH Tavern 里，做一回可以自己拿主意的皇帝。** 当赵构收到岳飞的捷报，你可以先查军粮、派船接运，也可以把捷报搁在一边，先批减税、开科取士。到了下月，船户也许会捧着修船的账单来找你。
 
-[下载 v0.4.1 程序卡](https://github.com/weixinlll/dshcard-tianming/releases/download/v0.4.1/tianming-shanhe.dshcard) ｜ [所有版本](https://github.com/weixinlll/dshcard-tianming/releases) ｜ [本地运行与构建](#本地运行与构建)
+[下载 v0.4.2 程序卡](https://github.com/weixinlll/dshcard-tianming/releases/download/v0.4.2/tianming-shanhe.dshcard) ｜ [所有版本](https://github.com/weixinlll/dshcard-tianming/releases) ｜ [本地运行与构建](#本地运行与构建)
 
 ![选择赵构、朱翊钧、朱由检或另立新朝](docs/images/choose.jpg)
 
