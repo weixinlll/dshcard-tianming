@@ -1652,19 +1652,24 @@ export const CHRONICLE_CSS = `
 }
 .tm-gazette-kpis {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fit, minmax(85px, 1fr));
+  gap: 5px;
 }
-@media (max-width: 760px) {
-  .tm-gazette-kpis {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+@media (max-width: 900px) {
+  .tm-gazette-kpis { grid-template-columns:repeat(4,minmax(0,1fr)); }
 }
+@media (max-width: 480px) {
+  .tm-gazette-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .tm-gazette-kpi { padding:5px; }
+}
+.tm05-collection { margin:4px 0; color:#633a20; font-size:13px; line-height:1.55; }
+.tm05-collection summary { cursor:pointer; font-weight:bold; }
+.tm05-collection p { margin:3px 0; }
 .tm-gazette-kpi {
   background: rgba(255, 250, 240, 0.76);
   border: 1px solid rgba(124, 96, 58, 0.34);
   border-radius: 5px;
-  padding: 8px 9px;
+  padding: 7px 5px;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1674,7 +1679,8 @@ export const CHRONICLE_CSS = `
   color: #6B563E;
 }
 .tm-gazette-kpi-val {
-  font-size: 15px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
   font-weight: 700;
   color: #211810;
 }

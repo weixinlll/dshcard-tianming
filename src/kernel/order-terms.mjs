@@ -36,6 +36,9 @@ export function orderTerms(data, ops) {
       }
       case 'ADJUST_FISCAL_LEVER':
         effects.push((LEVER_LABELS[op.lever] || '度支') + '档位 ' + fiscal.levers[op.lever] + ' → ' + op.value + '，月末结算');
+        if (op.lever === 'landTaxRate' && op.value > fiscal.budgetInputs?.collection?.landLimit) {
+          effects.push('征收上限 ' + fiscal.budgetInputs.collection.landLimit + ' 档，多派部分收不上来');
+        }
         break;
       case 'ALLOCATE_EMERGENCY_SUPPLY':
         effects.push(plans['grain_' + op.garrisonId]?.effect);
@@ -74,13 +77,21 @@ export function orderTerms(data, ops) {
       }
       case 'APPLY_FISCAL_OUTCOME':
         if (op.requireFunds && -op.innerTreasuryDelta > fiscal.innerTreasury) blocked = '内帑仅余 ' + fiscal.innerTreasury + ' 两';
-        effects.push(orderChange(op.payArrearsFirst ? '先抵欠饷' : '太仓', op.treasuryDelta, ' 两'),
+        if (op.payArrearsFirst && op.treasuryDelta > 0) {
+          const paid = Math.min(debt, op.treasuryDelta);
+          effects.push('先抵欠饷 ' + paid + ' 两，余 ' + (op.treasuryDelta - paid) + ' 两入太仓');
+          debt -= paid;
+        } else effects.push(orderChange('太仓', op.treasuryDelta, ' 两'));
+        effects.push(
           orderChange('内帑', op.innerTreasuryDelta, ' 两'), orderChange('京仓', op.granaryDelta, ' 石'),
           orderChange('积欠', op.arrearsDelta, ' 两'), orderChange('贪腐', op.corruptionDelta));
         break;
       case 'APPLY_HAREM_TWIST':
         effects.push(orderChange('恩宠', op.favorDelta), orderChange('健康', op.healthDelta),
           orderChange('宗室岁禄', op.clanStipendDelta, ' 两'), orderChange('皇嗣器识', op.heirTalentDelta));
+        break;
+      case 'SHIFT_COURT_FACTION':
+        if (op.powerDelta) effects.push(orderChange((data.courtView.factions[op.factionId]?.name || '该派') + '权势', op.powerDelta));
         break;
       case 'APPLY_STRATA_SHOCK': {
         const name = STRATUM_LABELS[op.groupId] || '各阶层';

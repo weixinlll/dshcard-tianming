@@ -671,10 +671,41 @@ export function buildScenarioWorldState(input = null) {
   });
 }
 
-// v0.3.0 saved only the audience. Restore its choices into a playable realm on first read.
+// Upgrade the roster in older full-world saves without undoing appointments or dismissals.
+function restoreCourt(state, id) {
+  const { court } = state;
+  const lateMing = id === SCENARIO_CHONGZHEN_1627.id;
+  const profile = REIGN_PROFILES[id];
+  if (lateMing && court.factions.wei_remnant && court.factions.jin_merchants) return state;
+  if (!lateMing && (!profile || Object.entries(profile.factions).every(([key, name]) => court.factions[key]?.name === name))) return state;
+  const factions = { ...court.factions };
+  if (lateMing) {
+    for (const key of ['wei_remnant', 'jin_merchants']) {
+      factions[key] ??= { ...SCENARIO_CHONGZHEN_1627.court.factions[key] };
+    }
+    return { ...state, court: { ...court, factions } };
+  }
+  const roster = buildReignPack(SCENARIO_CHONGZHEN_1627, id).court;
+  for (const [key, faction] of Object.entries(roster.factions)) {
+    factions[key] = { ...faction, power: factions[key]?.power ?? faction.power };
+  }
+  const ministers = { ...court.ministers };
+  for (const [key, person] of Object.entries(roster.ministers)) {
+    if (ministers[key]) ministers[key] = { ...ministers[key], factionId: person.factionId };
+  }
+  if (ministers['ming_1542_jiajing.shiwenbin']) {
+    const hu = 'ming_1542_jiajing.huzongxian';
+    ministers[hu] ??= roster.ministers[hu];
+  }
+  return { ...state, court: { ...court, factions, ministers } };
+}
+
 export function resumeReign(state) {
-  if (!state.campaign || state.court) return state;
   const id = state.meta.scenarioId;
+  if (state.court) return restoreCourt(state, id);
+  if (!state.campaign) return state;
+
+  // v0.3.0 saved only the audience. Restore its choices into a playable realm on first read.
   const book = REIGN_BOOKS[id];
   const world = buildScenarioWorldState(state.meta);
   const old = state.campaign;

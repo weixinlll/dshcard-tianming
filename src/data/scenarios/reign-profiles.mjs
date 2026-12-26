@@ -4,7 +4,11 @@ export const REIGN_PROFILES = {
     age: 34, style: '南渡中兴', title: '高宗', capital: '临安行在', season: '秋',
     opening: '临安行在，郾城捷书已到。先听宰执奏事，或点「御前急奏」定接应之策。',
     whisper: '淮上粮船与避乱的乡民挤在一处，沿江诸将等候御笔。',
-    factions: ['台谏清议', '内侍省', '中兴诸军', '外戚宗亲', '御前近臣'],
+    factions: { qingliu: '台谏清议', eunuch: '内侍省', military_nobles: '中兴诸军', consort_kin: '外戚宗亲', imperial_loyalist: '和议宰执' },
+    affiliations: {
+      qingliu: ['zhangjun', 'hubu', 'lichunnian'], eunuch: ['langui'], military_nobles: ['yuefei', 'hanshizhong', 'liuqi'],
+      consort_kin: ['wuyi'], imperial_loyalist: ['qinhui', 'fan', 'wanzhuo', 'huang'],
+    },
     officials: [
       ['grand_secretary', 'qinhui', '秦桧', '尚书右仆射', 86, 51, 39],
       ['ceremonial_eunuch', 'langui', '蓝珪', '内侍省押班', 61, 75, 48],
@@ -37,7 +41,11 @@ export const REIGN_PROFILES = {
     age: 19, style: '亲裁万机', title: '神宗', capital: '北京', season: '夏',
     opening: '文华殿，首辅告病。清丈田册、蓟门军饷与河工都要你亲裁。点「御前急奏」听各方陈情。',
     whisper: '慈圣太后遣人来问张先生的病势，通政司已送来各省丈册。',
-    factions: ['言官清议', '司礼内廷', '蓟辽将门', '外戚宗室', '新政旧臣'],
+    factions: { qingliu: '言官清议', eunuch: '司礼内廷', military_nobles: '蓟辽将门', consort_kin: '外戚宗亲', imperial_loyalist: '新政旧臣', jin_merchants: '晋党乡绅' },
+    affiliations: {
+      qingliu: ['xuji', 'shixing'], eunuch: ['fengbao', 'zhangcheng', 'liushouyou'], military_nobles: ['qijiguang', 'lishengliang', 'zhengluo'],
+      consort_kin: ['wangwei'], imperial_loyalist: ['zhangjuzheng', 'wangguoguang', 'zhangxueyan', 'panjixun'], jin_merchants: ['zhangsiwei'],
+    },
     officials: [
       ['grand_secretary', 'zhangjuzheng', '张居正', '内阁首辅', 96, 81, 71],
       ['ceremonial_eunuch', 'fengbao', '冯保', '司礼监掌印', 83, 62, 41],
@@ -72,7 +80,12 @@ export const REIGN_PROFILES = {
     age: 36, style: '西苑亲裁', title: '世宗', capital: '北京 · 西苑', season: '春',
     opening: '西苑斋宫，海警与漕书同日入奏。先问内阁，再看东南军报，斋醮、河工和海防都要从同一笔银里取。',
     whisper: '无逸殿外香烟未散，浙江塘报已在通政司候批。',
-    factions: ['清议言官', '内廷近幸', '东南海防', '勋贵外戚', '西苑道门'],
+    factions: { qingliu: '清议言官', eunuch: '司礼内廷', military_nobles: '东南军门', consort_kin: '严氏门生', imperial_loyalist: '西苑道门' },
+    affiliations: {
+      qingliu: ['xujie', 'xia_yan', 'hai_rui', 'panjixun'], eunuch: ['huangjin', 'luobang'],
+      military_nobles: ['qijiguang', 'huzongxian', 'yudayou'], consort_kin: ['yansong', 'yansongjunior', 'gaoya'],
+      imperial_loyalist: ['taozhongwen'],
+    },
     officials: [
       ['grand_secretary', 'yansong', '严嵩', '内阁首辅', 88, 79, 42], ['ceremonial_eunuch', 'huangjin', '黄锦', '司礼监秉笔', 68, 73, 48],
       ['ministry_personnel', 'xujie', '徐阶', '吏部侍郎', 84, 72, 78], ['ministry_revenue', 'gaoya', '高耀', '户部尚书', 80, 68, 70],

@@ -39,9 +39,11 @@
     "factions": {
       "qingliu": { "id": "qingliu", "name": "东林清流", "power": 52 },
       "eunuch": { "id": "eunuch", "name": "司礼内廷", "power": 30 },
-      "military_nobles": { "id": "military_nobles", "name": "九边勋贵", "power": 36 },
-      "consort_kin": { "id": "consort_kin", "name": "外戚宗室", "power": 28 },
-      "imperial_loyalist": { "id": "imperial_loyalist", "name": "天子孤臣", "power": 32 }
+      "military_nobles": { "id": "military_nobles", "name": "边镇将门", "power": 36 },
+      "consort_kin": { "id": "consort_kin", "name": "勋贵外戚", "power": 28 },
+      "imperial_loyalist": { "id": "imperial_loyalist", "name": "天子孤臣", "power": 32 },
+      "wei_remnant": { "id": "wei_remnant", "name": "阉党余脉", "power": 41 },
+      "jin_merchants": { "id": "jin_merchants", "name": "晋商乡党", "power": 39 }
     },
     "ministers": {
       "m_han_kuang": {
@@ -78,7 +80,7 @@
         "courtesy": "有孚",
         "officeId": "ministry_personnel",
         "clanId": "clan_wang",
-        "factionId": "consort_kin",
+        "factionId": "wei_remnant",
         "governance": 71,
         "loyalty": 62,
         "integrity": 49,
@@ -191,24 +193,27 @@
         "authorId": "m_bi_ziyan",
         "authorName": "户部尚书·毕自严",
         "urgency": "urgent",
-        "title": "《题为辽镇缺饷已逾三月恳发内帑以安军心疏》",
-        "excerpt": "臣查太仓见在银不足支应九边一季之饷，宁锦士卒冬衣未给，伏乞皇上暂发御用内帑二十万两济急，或严旨催征江南积欠。",
-        "cabinetDraft": "内阁票拟：拟准户部所请，由内帑拨银二十万两解往辽东，免致哗变。",
+        "title": "《九边积欠，请发内帑还是借商银》",
+        "excerpt": "宁锦士卒冬衣未给。东林言官请发内帑，内廷主张再催田赋。晋商愿垫饷，条件是优先领盐引。陕西来报，灾户已卖尽种粮。",
+        "cabinetDraft": "拟发内帑二十万两，先还各镇旧欠。加派要等月末，地方未必收得上来。",
         "options": [
           {
             "id": "approve_inner_silver",
-            "label": "朱批：准奏，发内帑二十万两驰援九边",
-            "rescriptText": "知道了。着即发内帑银二十万两并太仓银交兵部星夜解赴辽东，钦此。",
+            "label": "朱批：发内帑二十万，先清旧欠",
+            "rescriptText": "准发内帑二十万两，先偿各镇旧欠，余银解入太仓。",
             "ops": [
-              { "type": "TRANSFER_INNER_TREASURY", "amount": 200000 }
+              { "type": "TRANSFER_INNER_TREASURY", "amount": 200000 },
+              { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 4 }
             ]
           },
           {
             "id": "levy_surcharge",
-            "label": "朱批：内帑匮乏，着加派田赋催科筹饷",
+            "label": "朱批：照内廷所请，田赋加至六成",
             "rescriptText": "内帑亦供典礼急需，着户部上调田赋算珠一成，严限各省布政使完粮，钦此。",
             "ops": [
-              { "type": "ADJUST_FISCAL_LEVER", "lever": "landTaxRate", "value": 60 }
+              { "type": "ADJUST_FISCAL_LEVER", "lever": "landTaxRate", "value": 60 },
+              { "type": "APPLY_STRATA_SHOCK", "groupId": "yeoman", "satisfactionDelta": -5 },
+              { "type": "SHIFT_COURT_FACTION", "factionId": "eunuch", "powerDelta": 5 }
             ]
           },
           {
@@ -216,7 +221,18 @@
             "label": "朱批：留中，密令锦衣卫先核外戚隐田侵欺",
             "rescriptText": "留中不发。密谕骆养性遣缇骑暗查嘉定伯等勋戚隐匿江南皇庄钱粮实数。",
             "ops": [
-              { "type": "DISPATCH_JINYIWEI_INVESTIGATION", "targetMinisterId": "m_zhou_kui" }
+              { "type": "DISPATCH_JINYIWEI_INVESTIGATION", "targetMinisterId": "m_zhou_kui" },
+              { "type": "SHIFT_COURT_FACTION", "factionId": "consort_kin", "powerDelta": -4 }
+            ]
+          },
+          {
+            "id": "merchant_advance",
+            "label": "朱批：晋商垫饷六万，优给盐引",
+            "rescriptText": "准晋商代垫六万两，先清欠饷。优给盐引，钞关须另录抵扣之数。",
+            "ops": [
+              { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 60000, "payArrearsFirst": true, "reason": "晋商代垫" },
+              { "type": "SHIFT_COURT_FACTION", "factionId": "jin_merchants", "powerDelta": 8 },
+              { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 5 }
             ]
           }
         ]
@@ -255,7 +271,7 @@
         "authorName": "内阁首辅·韩爌",
         "urgency": "normal",
         "title": "《题为申明六科考成旧制以振刷百司积弊疏》",
-        "excerpt": "江陵柄国时立考成之法，立限销号，事无留滞。今章奏沉阁、政令不行，宜否重开考成变法？",
+        "excerpt": "各省旧案堆积，阉党余脉仍把着文书。重立期限逐案核销，能多收到田赋，也得先付一笔清册银。书院士子请把旧案一并公开。",
         "cabinetDraft": "内阁票拟：重申考成，虽触士绅清议，实乃整饬纪纲之本。",
         "options": [
           {
@@ -263,14 +279,15 @@
             "label": "朱批：毅然重开《考成法》国策变法",
             "rescriptText": "法立贵在必行！着内阁会同六科重立考成账册，按月稽核销号，钦此。",
             "ops": [
-              { "type": "START_REFORM", "reformId": "kaocheng" }
+              { "type": "START_REFORM", "reformId": "kaocheng" },
+              { "type": "SHIFT_COURT_FACTION", "factionId": "wei_remnant", "powerDelta": -6 }
             ]
           },
           {
             "id": "defer_kaocheng",
             "label": "朱批：新政伊始宜稳朝局，暂缓施行",
             "rescriptText": "知道了。待各部堂官铨补齐备再议，钦此。",
-            "ops": []
+            "ops": [{ "type": "SHIFT_COURT_FACTION", "factionId": "wei_remnant", "powerDelta": 4 }]
           }
         ]
       }

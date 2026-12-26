@@ -62,7 +62,10 @@ export function buildReignPack(base, id) {
       breakfastNote: song ? '行在进粥与时蔬。' : '尚膳监进春饼与清茶。', servantWhisper: profile.whisper, moodHint: profile.opening },
   });
   const { court, military, fiscal, diplomacy, harem } = pack;
-  Object.values(court.factions).forEach((faction, i) => { faction.name = profile.factions[i]; });
+  court.factions = Object.fromEntries(Object.entries(profile.factions).map(([key, name]) =>
+    [key, { id: key, name, power: court.factions[key]?.power ?? 35 }]));
+  const affiliations = new Map(Object.entries(profile.affiliations).flatMap(([group, people]) =>
+    people.map(key => [key, group])));
   const original = Object.values(court.ministers);
   court.offices = {};
   court.ministers = {};
@@ -73,7 +76,7 @@ export function buildReignPack(base, id) {
     const ministerId = id + '.' + key;
     court.ministers[ministerId] = {
       id: ministerId, name, officeId, originalOffice: officeId, postTitle: title, reserveTitle: title,
-      factionId: role.factionId, clanId: 'family_' + key, governance, loyalty, integrity,
+      factionId: affiliations.get(key) || role.factionId, clanId: 'family_' + key, governance, loyalty, integrity,
       ambition: role.ambition, prestige: role.prestige, bio: actor?.voice || title + '，奉诏入对。',
       spriteKey: courtPortrait(ministerId) || 'sprite_' + (actor ? key : role === original[1] ? 'court_eunuch' : i === 8 ? 'guard_chief' :
         i === 9 ? 'nobleman' : i >= 11 ? 'war_general' : 'civil_minister') + '.webp',

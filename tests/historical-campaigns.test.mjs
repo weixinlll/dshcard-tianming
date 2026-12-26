@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { simulateMonthlyRealmPulse } from '../src/ai/monthly-report.mjs';
 import { createGameModeController } from '../src/host/game-mode-controller.mjs';
 
 const { gameModeSpec: game } = createGameModeController();
@@ -10,6 +11,27 @@ async function play(state, kind, payload = {}) {
 }
 const ask = (state, person) => play(state, 'CONSULT_CAMPAIGN', { turn: project(state).chapter.serial, person });
 const seal = (state, choice) => play(state, 'SEAL_CAMPAIGN_ORDER', { turn: project(state).chapter.serial, choice });
+
+test('崇祯丝市兴旺不必然增税，内帑和晋商垫饷各自入账', async () => {
+  const { state } = await game.create({ input: { mode: 'historical', scenarioId: 'ming_1627_chongzhen' } });
+  const view = project(state);
+  const silk = simulateMonthlyRealmPulse(view, { ...view, meta: { ...view.meta, seed: 14 } });
+  assert.equal(silk.id, 'pulse_jiangnan_silk');
+  assert.deepEqual(silk.ops, [{ type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 4 }]);
+  const approve = optionId => play(state, 'RESOLVE_MEMORIAL_OPTION', { memorialId: 'mem_1627_liaodong_arrears', optionId });
+  const advance = await approve('merchant_advance');
+  assert.equal(advance.fiscal.arrearsSilver, state.fiscal.arrearsSilver - 60000);
+  assert.equal(advance.fiscal.treasuryTrue, state.fiscal.treasuryTrue);
+  assert.match(project(advance).fiscalView.budgetInputs.collection.problem, /晋商/);
+  const paid = await approve('approve_inner_silver');
+  const month = await game.advance({ state: paid, input: { kind: 'END_MONTH', payload: {} } });
+  const { kpis } = month.state.chronicle.latestGazette;
+  assert.equal(kpis.find(row => row.label === '皇帝内帑').delta, '-20.00万两');
+  assert.equal(kpis.find(row => row.label === '积欠军饷').delta, '-20.0万两');
+  const income = month.events.find(row => row.type === 'MONTHLY_REVENUE_COLLECTED').payload;
+  const spending = month.events.find(row => row.type === 'MONTHLY_EXPENDITURE_SETTLED').payload;
+  assert.ok(income.landUncollected > 0 && income.netSilver < spending.totalBill);
+});
 
 test('绍兴可先调军再听奏，军粮与兵部共用，退朝后批旨不会重新上朝', async () => {
   let { state } = await game.create({ input: { mode: 'historical', scenarioId: 'song_1140' } });

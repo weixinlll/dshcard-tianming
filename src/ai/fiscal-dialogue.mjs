@@ -9,6 +9,7 @@ export function asksForContribution(words) {
 
 export function fiscalTopic(text) {
   if (/存粮|粮草|军粮|运粮|京仓|粮道|粮仓/.test(text)) return 'grain';
+  if (/商税|丝课|海税|田赋|税银|收不上|征不上|实征|钞关|加派|榷场/.test(text)) return 'tax';
   if (/欠饷|边饷|军饷|积欠|内帑|发帑|筹饷/.test(text)) return 'arrears';
   if (/库银|太仓|银两|钱粮|私蓄|银子|存银|现银|国库/.test(text)) return 'silver';
   return null;
@@ -74,6 +75,12 @@ export function fiscalAnswer(view, text) {
   const debt = fiscal.arrearsReported ?? 0;
   const reserve = fiscal.innerTreasury ?? 0;
   const topic = fiscalTopic(text);
+  if (topic === 'tax' && fiscal.budgetInputs?.collection) {
+    const terms = fiscal.budgetInputs.collection;
+    const levy = fiscal.levers.landTaxRate;
+    const cap = levy >= terms.landLimit ? '再加派也收不上来。' : '仍须扣除沿途损耗。';
+    return terms.problem + '田赋定在' + levy + '档，眼下至多征到' + terms.landLimit + '档。' + cap + terms.remedy;
+  }
   if (topic === 'grain') {
     const town = supplyTarget(view, text);
     const border = town ? `${town.name}报存粮 ${town.supplyDays} 日，欠饷 ${town.arrearsMonths} 月。` : '';

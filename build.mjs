@@ -21,6 +21,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/components/world-map-stage.mjs',
   'src/ui/components/primitives.mjs',
   'src/kernel/action-cost.mjs',
+  'src/kernel/reign-finance.mjs',
   'src/kernel/monthly-budget.mjs',
   'src/kernel/order-terms.mjs',
   'src/ui/components/confirm-order.mjs',

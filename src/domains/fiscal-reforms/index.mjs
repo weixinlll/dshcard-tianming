@@ -1,3 +1,4 @@
+import { collectShare } from '../../kernel/reign-finance.mjs';
 import { budgetInputs, monthlyBudget } from '../../kernel/monthly-budget.mjs';
 import { MISSION_META } from '../../data/mission-terms.mjs';
 import {
@@ -299,11 +300,12 @@ export const FiscalReformsModule = Object.freeze({
         const arrearsDelta = clamp(Math.round(Number(op.arrearsDelta) || 0), -200000, 200000);
         const corrDelta = clamp(Math.round(Number(op.corruptionDelta) || 0), -12, 12);
 
+        let debtPaid = 0;
         if (treasuryDelta > 0) {
           if (op.payArrearsFirst && fiscal.arrearsSilver > 0) {
-            const paid = Math.min(fiscal.arrearsSilver, treasuryDelta);
-            fiscal.arrearsSilver -= paid;
-            fiscal.treasuryTrue += treasuryDelta - paid;
+            debtPaid = Math.min(fiscal.arrearsSilver, treasuryDelta);
+            fiscal.arrearsSilver -= debtPaid;
+            fiscal.treasuryTrue += treasuryDelta - debtPaid;
           } else {
             fiscal.treasuryTrue += treasuryDelta;
           }
@@ -324,7 +326,9 @@ export const FiscalReformsModule = Object.freeze({
         fiscal.corruptionIndex = clamp100(fiscal.corruptionIndex + corrDelta);
 
         const parts = [];
-        if (treasuryDelta) parts.push(`太仓银 ${treasuryDelta > 0 ? '+' : ''}${(treasuryDelta / 10000).toFixed(1)}万两`);
+        if (debtPaid) parts.push('偿还欠饷 ' + debtPaid + ' 两');
+        const netTreasury = treasuryDelta - debtPaid;
+        if (netTreasury) parts.push(`太仓银 ${netTreasury > 0 ? '+' : ''}${(netTreasury / 10000).toFixed(1)}万两`);
         if (innerDelta) parts.push(`内帑 ${innerDelta > 0 ? '+' : ''}${(innerDelta / 10000).toFixed(1)}万两`);
         if (granaryDelta) parts.push(`仓粮 ${granaryDelta > 0 ? '+' : ''}${(granaryDelta / 10000).toFixed(1)}万石`);
         if (arrearsDelta) parts.push(`积欠 ${arrearsDelta > 0 ? '+' : ''}${(arrearsDelta / 10000).toFixed(1)}万两`);
@@ -585,20 +589,23 @@ export const FiscalReformsModule = Object.freeze({
         (fiscal.corruptionIndex / 100) * cfg.gentryExemptionLeakageFactor - surveyBonus - extraTaxEfficiency
       );
 
-      const { grossTax: grossSilver } = monthlyBudget(budgetInputs(state, balanceConfig), fiscal.levers, fiscal.arrearsSilver);
+      const inputs = budgetInputs(state, balanceConfig);
+      const { assessed, grossTax } = monthlyBudget(inputs, fiscal.levers, fiscal.arrearsSilver);
+      const landPaid = Math.round(grossTax * (1 - corruptionLeak));
       const maritimeUnlocked = getReformStatus(fiscal.reforms, 'maritime_opening').unlocked;
-      const maritimeBonus =
+      const maritimeDue =
         (state.diplomacy.seaBanPolicy === 'licensed_trade'
           ? balanceConfig.diplomacy.licensedTradeMonthlySilver
           : 0) +
         (maritimeUnlocked ? balanceConfig.diplomacy.maritimeReformExtraSilver || 0 : 0);
+      const maritimeBonus = collectShare(maritimeDue, inputs.collection?.seaPercent);
       const overseasTributeBonus = Math.max(0, Math.round(Number(state.diplomacy?.overseasTributeMonthly) || 0));
       const expeditionProfitBonus = Math.max(0, Math.round(Number(state.diplomacy?.pendingExpeditionSilver) || 0));
 
       const netSilver = Math.max(
         0,
         Math.round(
-          grossSilver * (1 - corruptionLeak) +
+          landPaid +
             maritimeBonus +
             overseasTributeBonus +
             expeditionProfitBonus +
@@ -615,6 +622,10 @@ export const FiscalReformsModule = Object.freeze({
             visibility: VISIBILITY_LEVELS.COURT,
             payload: {
               netSilver,
+              landDue: Math.round(assessed),
+              landUncollected: Math.round(assessed) - Math.round(grossTax),
+              landPaid,
+              maritimeDue,
               maritimeBonus,
               overseasTributeBonus,
               expeditionProfitBonus,

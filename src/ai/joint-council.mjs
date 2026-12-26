@@ -1,4 +1,4 @@
-import { debtStatement, reportWithAdvice, fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
+import { debtStatement, reportWithAdvice, fiscalAnswer, fiscalTopic, supplyTarget } from './fiscal-dialogue.mjs';
 import { buildPersonaCallArgs, cleanPureProseText, invokeAgentWithTimeout } from './agent-runtime.mjs';
 
 const PORTFOLIOS = {
@@ -14,6 +14,7 @@ function courtOptions(question, view, previous) {
     return previous.adopted ? [] : previous.options;
   }
   const topic = fiscalTopic(question);
+  if (topic === 'tax') return ['audit', 'farm_relief'];
   if (topic === 'grain' || /缺粮|断粮|救哪|救谁|先救/.test(question)) {
     const town = supplyTarget(view, question);
     return town ? ['grain_' + town.id, 'military_aid'] : [];
@@ -43,7 +44,8 @@ function preparedReply(index, choices, view, previous) {
 
 // Public sessions are isolated from private audiences, including in DSH conversation history.
 export async function conveneCouncil({ agent, acceptAgent, useConversation, config, speakers, hostStoryPrefix, question, view, history, count = 2 }) {
-  const statement = debtStatement(view, question);
+  const taxQuestion = fiscalTopic(question) === 'tax';
+  const statement = taxQuestion ? '' : debtStatement(view, question);
   const options = statement ? [] : courtOptions(question, view, history.at(-1)).filter(key => view.courtView.plans[key]);
   const choices = options.map(key => view.courtView.plans[key]);
   const replies = [];
@@ -75,7 +77,10 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
         本人御前主张: view.chapter?.exchanges.findLast(row => view.meta.scenarioId + '.' + row.person === minister.id)?.proposalLabel,
         民力: view.chapter?.stats.find(stat => ['民力', '民望'].includes(stat.name))?.value,
         本职所虑: PORTFOLIOS[minister.officeId] || '只就自己分管的事，指出一个无人愿担的代价。',
-        本月度支档位: view.fiscalView.levers,
+        本月度支档位: view.fiscalView.levers, 内帑两: view.fiscalView.innerTreasury,
+        本朝征收实情: view.fiscalView.budgetInputs?.collection,
+        彼此牵制: Object.values(view.courtView.factions || {}).map(group => [group.name, group.power]),
+        本朝征解: taxQuestion ? fiscalAnswer(view, question) : undefined,
         公开奏报: { 太仓报银两: treasuryReported, 欠饷两: arrearsReported, 京仓石: granaryReported, 边镇: frontier },
         已由户部当面读出的账簿: statement ? statement + '只议后果，不复述数字或再扣减。' : undefined,
         可当殿办理的备选方案: choices,
@@ -102,7 +107,10 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
       }
     }
     const prepared = !text;
-    if (prepared) text = statement ? '臣请核查各镇签收的凭据。' : preparedReply(replies.length, choices, view, history.at(-1));
+    if (prepared) {
+      text = statement ? '臣请核查各镇签收的凭据。' : preparedReply(replies.length, choices, view, history.at(-1));
+      if (taxQuestion && !replies.length) text = fiscalAnswer(view, question) + (choices[0]?.blocked ? '' : '臣请先核账。');
+    }
     text = reportWithAdvice(statement, text);
     replies.push({
       speakerId: minister.id, speaker: minister.name, officeTitle: minister.officeTitle,

@@ -2,6 +2,14 @@ import { V4_SCREENS, createPlayerIntent, formatSilverWan, computePopularMorale }
 
 function courtSubjects(data) {
   const fiscal = data.fiscalView;
+  const terms = fiscal.budgetInputs?.collection;
+  const cabinet = data.meta.scenarioId === 'song_1140' ? '都堂' : '内阁';
+  const fiscalQuestion = {
+    song_1140: '军船和商船挤在一处，沿淮的税银还能解来多少？',
+    ming_1542_jiajing: '织造说丝价涨了，为什么县里还在催田赋？',
+    ming_1582: '先生留下的考成簿，究竟能让州县多交多少田赋？',
+    ming_1627_chongzhen: '江南丝行有钱，钞关商税为何收不上来？再加派有用吗？',
+  }[data.meta.scenarioId];
   const shortPay = fiscal.levers.frontierStipendRate < 60;
   const weak = Object.values(data.militaryView.garrisons).sort((a, b) => a.supplyDays - b.supplyDays)[0];
   return [
@@ -11,8 +19,9 @@ function courtSubjects(data) {
       '户部、兵部，边军欠饷，先发内帑还是先查实账？各有什么代价？'],
     ['兵部 · 军粮', weak ? weak.name + '余粮 ' + weak.supplyDays + ' 日，军心 ' + weak.morale : '各镇兵粮待核',
       '兵部、户部，' + (weak?.name || '边镇') + '军粮能否撑到援粮抵达？现在要怎么救？'],
-    [data.meta.scenarioId === 'song_1140' ? '都堂 · 民生' : '内阁 · 民生', '民心 ' + computePopularMorale(data.strataView.psiEstimate) + '，太仓报银 ' + formatSilverWan(fiscal.treasuryReported),
-      (data.meta.scenarioId === 'song_1140' ? '都堂' : '内阁') + '、户部，让流民归农，改田赋与拨银急赈各要什么代价？'],
+    terms && fiscalQuestion ? [cabinet + ' · ' + terms.title, terms.problem, cabinet + '、户部，' + fiscalQuestion] :
+    [cabinet + ' · 民生', '民心 ' + computePopularMorale(data.strataView.psiEstimate) + '，太仓报银 ' + formatSilverWan(fiscal.treasuryReported),
+      cabinet + '、户部，让流民归农，改田赋与拨银急赈各要什么代价？'],
   ];
 }
 

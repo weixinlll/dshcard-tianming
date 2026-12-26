@@ -118,8 +118,9 @@ export function createPlumReformScreen({
         return '月支 ' + bill.spyBill + ' 两，每案每月推进 ' + progress + '%';
       }
       if (lever === 'landTaxRate') {
-        return '田赋应收 ' + Math.round(bill.grossTax) + ' 两' +
-          (farms < 0 ? '，预计流失 ' + -farms + ' 户' : '，实收需扣损耗');
+        const shortfall = Math.round(bill.assessed) - Math.round(bill.grossTax);
+        const hint = shortfall > 0 ? '，征不上 ' + shortfall + ' 两' : '，另扣损耗';
+        return '应征 ' + Math.round(bill.assessed) + ' 两' + hint + (farms < 0 ? '，流失 ' + -farms + ' 户' : '');
       }
       return '月支 ' + bill.reliefBill + ' 两，' + (farms > 0 ? '预计 ' + farms + ' 户归农'
         : '田赋 ≤ ' + inputs.lowTax + '、赈灾 ≥ 30 可归农');
@@ -331,6 +332,10 @@ export function createPlumReformScreen({
               title: reliefPlan.effect,
               onClick: () => setLevers(reliefPlan.levers),
             }, reliefPlan.blocked ? '已减赋赈灾' : reliefPlan.label)),
+          inputs?.collection && h('details', { className: 'tm05-collection' },
+            h('summary', null, inputs.collection.title + ' · 田赋征收到 ' + inputs.collection.landLimit + ' 档封顶'),
+            h('p', null, inputs.collection.problem + inputs.collection.remedy),
+            h('p', null, '超出上限仍会催科，超过 ' + inputs.highTax + ' 档还会逼人弃田。')),
           h('div', { className: 'tm05-abacus-stack' },
             renderAbacusRow('landTaxRate', '田赋'),
             renderAbacusRow('frontierStipendRate', '军饷'),

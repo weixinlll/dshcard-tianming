@@ -1,7 +1,10 @@
+import { collectionTerms } from './reign-finance.mjs';
+
 // The abacus uses only public quantities. The true balance and collection losses stay in the treasury.
 export function budgetInputs(state, balance) {
   const troops = Object.values(state.military.garrisons).reduce((count, town) => count + town.troops, 0);
   return {
+    collection: collectionTerms(state),
     fullPay: troops * balance.military.monthlySilverPerSoldier,
     taxBase: (state.strata.groups.yeoman?.population || 0) * balance.fiscal.baseSilverPerPeasantUnit * 20,
     clanBill: Math.round((state.harem.annualClanStipendLoad || 0) / 12),
@@ -30,7 +33,9 @@ export function farmMigration({ landTaxRate, reliefBudget }, inputs) {
 }
 
 export function monthlyBudget(inputs, levers, arrears) {
-  const grossTax = inputs.taxBase * (levers.landTaxRate / 50);
+  const assessed = inputs.taxBase * levers.landTaxRate / 50;
+  const landLimit = inputs.collection?.landLimit ?? 100;
+  const grossTax = inputs.taxBase * Math.min(landLimit, levers.landTaxRate) / 50;
   const fullPay = Math.round(inputs.fullPay);
   const militaryBill = Math.round(inputs.fullPay * (levers.frontierStipendRate / 60));
   const newDebt = Math.max(0, fullPay - militaryBill);
@@ -38,5 +43,5 @@ export function monthlyBudget(inputs, levers, arrears) {
   const reliefBill = Math.round(levers.reliefBudget * 600);
   const spyBill = Math.round(levers.espionageBudget * inputs.spyLimit / 100);
   const totalBill = fullPay - newDebt + inputs.clanBill + reliefBill + spyBill;
-  return { grossTax, totalBill, newDebt, repayment, reliefBill, spyBill, fullPay };
+  return { assessed, grossTax, totalBill, newDebt, repayment, reliefBill, spyBill, fullPay };
 }

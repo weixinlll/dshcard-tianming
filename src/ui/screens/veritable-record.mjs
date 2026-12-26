@@ -32,10 +32,9 @@ export function createVeritableRecordScreen({
 
     const bgUrl = assetUrl('bg_10_chronicle_desk.jpg', props.resolveAssetUrl);
 
+    const influence = Object.values(factions).sort((a, b) => b.power - a.power);
     const qingliuPow = factions.qingliu?.power ?? 50;
     const eunuchPow = factions.eunuch?.power ?? 30;
-    const milPow = factions.military_nobles?.power ?? 36;
-    const kinPow = factions.consort_kin?.power ?? 28;
     const ringTilt = Math.max(-18, Math.min(18, (qingliuPow - eunuchPow) * 0.35));
 
     const rawProseText = currentEntry?.literaryProse
@@ -211,7 +210,7 @@ export function createVeritableRecordScreen({
           h(
             'div',
             { className: 'tm10-right-half' },
-            h('div', { className: 'tm10-diagram-title' }, '天命仪轨 · 朝堂四维制衡'),
+            h('div', { className: 'tm10-diagram-title' }, '天命仪轨 · 当朝权势'),
             h(
               'svg',
               {
@@ -257,15 +256,13 @@ export function createVeritableRecordScreen({
                 { x: 130, y: 100, textAnchor: 'middle', fill: '#4E3E2B', fontSize: '10', fontWeight: '600' },
                 `民心 ${moraleScore}`
               ),
-              // 4 Cardinal Court Faction Readouts tucked comfortably inward from spine & outer border
-              h('text', { x: 38, y: 38, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '内阁清流'),
-              h('text', { x: 38, y: 54, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(qingliuPow)),
-              h('text', { x: 222, y: 38, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '司礼内廷'),
-              h('text', { x: 222, y: 54, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(eunuchPow)),
-              h('text', { x: 38, y: 132, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '边镇勋贵'),
-              h('text', { x: 38, y: 148, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(milPow)),
-              h('text', { x: 222, y: 132, textAnchor: 'middle', fill: '#241C14', fontSize: '11.5', fontWeight: '700' }, '外戚宗室'),
-              h('text', { x: 222, y: 148, textAnchor: 'middle', fill: '#6D542A', fontSize: '11', fontWeight: '700' }, String(kinPow))
+              influence.map((group, index) => {
+                const x = index % 2 === 0 ? 36 : 224;
+                const y = 22 + Math.floor(index / 2) * 41;
+                return h('g', { key: group.id },
+                  h('text', { x, y, textAnchor: 'middle', fill: '#241C14', fontSize: '10.5', fontWeight: '700' }, group.name),
+                  h('text', { x, y: y + 13, textAnchor: 'middle', fill: '#774225', fontSize: '11', fontWeight: '700' }, String(group.power)));
+              })
             )
           ),
 

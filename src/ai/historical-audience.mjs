@@ -31,7 +31,8 @@ async function answerQuestion(context, person, text) {
   const { chapter } = person;
   const history = chapter.exchanges.filter(row => row.person === person.id).slice(-5);
   const viable = chapter.choices.filter(item => !item.blocked || item.askPerson === person.id);
-  const preferred = (preferences[person.id] || []).map(id => viable.find(item => item.id === id)).find(Boolean) || viable[0];
+  const position = (preferences[person.id] || []).map(id => viable.find(item => item.id === id)).find(Boolean);
+  const preferred = position || viable[0];
   const colleague = chapter.exchanges.findLast(row => row.turn === chapter.serial && row.person !== person.id);
   const otherPlan = chapter.choices.find(item => item.id === colleague?.proposal);
   const prior = previousAudience(chapter, state.meta.scenarioId + '.' + person.id, text);
@@ -43,10 +44,12 @@ async function answerQuestion(context, person, text) {
       chapter: chapter.title + ' · ' + chapter.date, aiConfig: config, useConversation, hostStoryPrefix: safeHostPrefix,
       system: person.voice + '玩家是天子。你只说自己会对天子说的两三句话，先直答，再说可执行的办法和代价。' +
         '不得替皇帝下旨，不预知后世。上谕与军报以随附记录为准。不要照读游戏指标或编造新的银数。' +
+        '坚持本人原奏的利害。天子质疑代价时要直认受损的人、说明为何仍主张此策。只有天子另定前提或条件已变才改口。' +
         '若同僚已经发言，指出他的条件哪里站不住，或补一条如何验明的办法。若追问旧议，分清本人所请、御批及实收。' +
         '只从可议办法里选。建议必须和正文一致，末行另写【请行1】这样的序号。单纯追忆旧事可以不附。',
       prompt: JSON.stringify({
         时间: state.calendar.eraName + state.calendar.eraYear + '年' + state.calendar.month + '月', 天子: state.emperor.name,
+        本人原拟办法: position ? [viable.indexOf(position) + 1, position.label] : undefined,
         同席方才奏对: colleagueClaim, 本人前议与批复: prior || undefined,
         现行海禁: state.diplomacy.seaBanPolicy === 'licensed_trade' ? '持照通商' : '禁海',
         内帑余银两: state.fiscal.innerTreasury, 本季回报: chapter.lastReport,
@@ -76,7 +79,7 @@ async function answerQuestion(context, person, text) {
     ? colleague.name + '请行「' + otherPlan.label + '」。' : '';
   if (!preferred) return { reply: person.line + '眼下条件未齐，请先留中。', proposal: '' };
   const opening = followUp ? '若怕底下办走了样，先让经手人逐笔具名。' : person.line;
-  const proposal = '臣请「' + preferred.label + '」。';
+  const proposal = (person.id === 'wushi' ? '妾请' : person.id === 'litaihou' ? '我看可行' : '臣请') + '「' + preferred.label + '」。';
   const impact = followUp ? [preferred.effect, preferred.note].filter(Boolean).join('。') + '。' : '';
   return { reply: counter + opening + proposal + impact, proposal: preferred.id };
 }

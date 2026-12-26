@@ -1,4 +1,5 @@
 import { eraTemplate } from '../data/scenarios/reign-language.mjs';
+import { collectShare } from '../kernel/reign-finance.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 
 /**
@@ -18,16 +19,33 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
   const garrisons = Object.values(settledPerceivedView?.militaryView?.garrisons || {});
   const worstG = garrisons.sort((a, b) => (a.morale ?? 50) - (b.morale ?? 50))[0] || null;
 
+  const scenario = settledPerceivedView.meta?.scenarioId;
+  const lateMing = scenario === 'ming_1627_chongzhen';
+  const song = scenario === 'song_1140';
+  const coastal = scenario === 'ming_1542_jiajing';
+  const finance = beforePerceivedView?.fiscalView?.budgetInputs?.collection;
+  const silk = collectShare(55000, finance?.silkPercent);
+  const market = collectShare(35000, finance?.silkPercent);
+  const port = collectShare(seaOpen ? 75000 : 50000, finance?.seaPercent);
+  const academyDispute = lateMing && (settledPerceivedView.fiscalView.arrearsReported > 0 ||
+    settledPerceivedView.fiscalView.levers.landTaxRate > finance?.landLimit);
+  const silkTitle = {
+    song_1140: '临安丝行出货，转运司核收住税',
+    ming_1542_jiajing: '织造局先抵旧契，再解丝课',
+    ming_1582: '苏松丝行交货，户部核对商税底册',
+    ming_1627_chongzhen: silk ? '江南丝价看涨，查册追回少量漏税' : '苏杭丝市兴旺，钞关仍按旧额解银',
+  }[scenario] || '苏杭机户交丝，商船陆续过关';
   const pool = [
     {
       id: 'pulse_jiangnan_silk',
       category: '江南商贸',
       seasons: ['春', '夏', '秋', '冬'],
-      title: '苏杭机户丝绸大销，钞关商税骤增',
-      summary: `本月苏松杭嘉湖织造兴旺，商船络绎北上通州，沿途钞关实征商税较常月大增，东南商帮市气一振。`,
-      effectText: '太仓库银 +5.5万两 · 商帮民意 +4',
+      title: silkTitle,
+      summary: (finance?.problem || '苏杭商船北上，关吏照册抽分。') +
+        (silk ? '本次另解库银' + silk + '两。' : '这回多卖的丝，赚头留在商人手里，户部没有增收。'),
+      effectText: (silk ? '库银 +' + silk + ' 两' : '库银无增收') + ' · 商户满意 +4',
       ops: [
-        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 55000, reason: '苏杭丝绸旺销增收钞关税银' },
+        ...(silk ? [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: silk, reason: '丝行商税实解' }] : []),
         { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 4 },
       ],
     },
@@ -61,11 +79,11 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
       id: 'pulse_frontier_horse_market',
       category: '边关互市',
       seasons: ['春', '秋', '冬'],
-      title: '宣大边关茶马互市通畅，军屯稍见起色',
-      summary: `本月边镇哨探未见大股敌骑南下，茶马互市与沿边军屯运转如常，${worstG ? worstG.name : '各边镇'}士卒领得冬夏衣料与加菜钱，军心微振。`,
-      effectText: '太仓库银 +3.5万两 · 三军军心 +4 · 军户 +3',
+      title: song ? '沿淮集市复开，军户领到冬衣' : '边地粮行运货，军屯领到衣料',
+      summary: '商人把衣料送到军屯，沿途先抵运费，剩下的银才解入官库。',
+      effectText: (market ? '库银 +' + market + ' 两' : '运费抵尽，库银无增收') + ' · 军心 +4 · 军户 +3',
       ops: [
-        { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 35000, reason: '边关茶马互市抽分银两' },
+        ...(market ? [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: market, reason: '边地商税实解' }] : []),
         { type: 'BOOST_GARRISON_MORALE', bonus: 4 },
         { type: 'APPLY_STRATA_SHOCK', groupId: 'military_household', satisfactionDelta: 3 },
       ],
@@ -87,22 +105,28 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
       id: 'pulse_maritime_silver',
       category: seaOpen ? '海外商舶' : '海禁缉私',
       seasons: ['春', '夏', '秋', '冬'],
-      title: seaOpen
-        ? '月港洋船满载番银抵岸，市舶关税丰盈'
-        : '东南海防查获私贩番货，充入内帑库藏',
+      title: seaOpen ? '商舶抵港，市舶司按册抽分' : '海防查获私货，扣除缉私用度',
       summary: seaOpen
-        ? `本月南洋与吕宋商船趁季风入港，以生丝瓷器换回大批美洲白银，市舶司按例抽分，国库与商民皆受其利。`
-        : `海禁之下东南沿海仍有豪强私通番舶，水师本月截获两艘走私货船，查没白银与香料悉数折银解京。`,
-      effectText: seaOpen ? '太仓库银 +7.5万两 · 商帮 +4' : '内帑私银 +5.0万两 · 贪腐 -1',
+        ? '商船载丝瓷出港，返航报货。市舶司验过引票，按本地征解成数另收商税。'
+        : '水寨截获私船，货物变价后先付巡船工食，余款解送内廷。',
+      effectText: seaOpen ? '库银 +' + port + ' 两 · 商户 +4' : '内帑 +' + port + ' 两 · 贪腐 −1',
       ops: seaOpen
         ? [
-            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 75000, reason: '市舶司征收海外商舶白银关税' },
+            { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: port, reason: '市舶司抽分实解' },
             { type: 'APPLY_STRATA_SHOCK', groupId: 'merchant', satisfactionDelta: 4 },
           ]
-        : [
-            { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: 50000, corruptionDelta: -1, reason: '东南缉私充实内帑' },
-          ],
+        : [{ type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: port, corruptionDelta: -1, reason: '缉私余银入内帑' }],
     },
+    academyDispute ? {
+      id: 'pulse_academy_remonstrance', category: '士林清议', seasons: ['春', '秋', '冬'],
+      title: '书院联名问辽饷，灾户何以再加派',
+      summary: '江南生员将各县完粮串票抄在一处，追问既收过税，边兵为何还在等饷。东林言官请核各省解册。',
+      effectText: '东林权势 +3 · 士绅满意 −3',
+      ops: [
+        { type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: 3 },
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'gentry', satisfactionDelta: -3 },
+      ],
+    } :
     {
       id: 'pulse_academy_shuyuan',
       category: '文教士林',
@@ -132,8 +156,8 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
       id: 'pulse_frontier_skirmish',
       category: '边塞风云',
       seasons: ['春', '秋', '冬'],
-      title: '塞外游骑小股袭扰屯堡，边军凭坚击退',
-      summary: `本月${worstG ? worstG.name : '北疆边镇'}外围遭遇小股敌骑掠马，幸赖墩台烽火及时示警、守军以火铳击退，然粮械耗费颇多。`,
+      title: coastal ? '水寨灯火误报，军士连夜出哨' : '屯堡夜警，守军增派巡哨',
+      summary: (worstG?.name || '前军') + '连夜增派巡哨，朝廷补发赏钱与器械。',
       effectText: '太仓库银 -3.0万两 · 三军军心 +3 · 军户 +2',
       ops: [
         { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -30000, reason: '补发边镇迎击游骑赏银药弹' },
@@ -141,7 +165,16 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
         { type: 'APPLY_STRATA_SHOCK', groupId: 'military_household', satisfactionDelta: 2 },
       ],
     },
-    {
+    lateMing ? {
+      id: 'pulse_clan_arrears', category: '宗藩禄米', seasons: ['春', '夏', '秋', '冬'],
+      title: '宗藩催领旧禄，勋戚不肯先输家财',
+      summary: '亲藩说本府也在等禄米，勋戚只肯交一纸认捐文书。内廷以未见实银为由，暂不入账。',
+      effectText: '内帑无进项 · 宗室满意 −3 · 勋戚权势 +2',
+      ops: [
+        { type: 'APPLY_STRATA_SHOCK', groupId: 'royal_clan', satisfactionDelta: -3 },
+        { type: 'SHIFT_COURT_FACTION', factionId: 'consort_kin', powerDelta: 2 },
+      ],
+    } : {
       id: 'pulse_clan_donation',
       category: '宗室动向',
       seasons: ['春', '夏', '秋', '冬'],
@@ -168,13 +201,21 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
   };
 }
 
+// Capture the same accounts the player sees, before the first action of each month.
+export function openingFundsOf({ fiscalView }) {
+  return {
+    reported: fiscalView.treasuryReported, granary: fiscalView.granaryReported,
+    inner: fiscalView.innerTreasury, arrears: fiscalView.arrearsReported,
+  };
+}
+
 /**
  * Builds the Comprehensive Month-End《大明月度大朝结报》Gazette Summary (100% Chinese, zero English jargon)
  */
 export function buildMonthlyGazette(
   settledPerceivedView,
   turnEvents = [],
-  { beforePerceivedView = null, emergentMemorial = null, realmPulse = null, source = 'offline_deck' } = {}
+  { beforePerceivedView = null, openingFunds = null, emergentMemorial = null, realmPulse = null, source = 'offline_deck' } = {}
 ) {
   const cal = settledPerceivedView.calendar || {};
   const lastEntry = settledPerceivedView.chronicleView?.entries?.at(-1);
@@ -195,18 +236,20 @@ export function buildMonthlyGazette(
   const moraleDiff = realmMorale - prevMorale;
 
   const treasuryNow = settledPerceivedView.fiscalView?.treasuryReported ?? 0;
-  const treasuryPrev = beforePerceivedView?.fiscalView?.treasuryReported ?? treasuryNow;
+  const treasuryPrev = openingFunds?.reported ?? beforePerceivedView?.fiscalView?.treasuryReported ?? treasuryNow;
   const treasuryDiff = treasuryNow - treasuryPrev;
 
   const granaryNow = settledPerceivedView.fiscalView?.granaryReported ?? 0;
-  const granaryPrev = beforePerceivedView?.fiscalView?.granaryReported ?? granaryNow;
+  const granaryPrev = openingFunds?.granary ?? beforePerceivedView?.fiscalView?.granaryReported ?? granaryNow;
   const granaryDiff = granaryNow - granaryPrev;
 
   const innerNow = settledPerceivedView.fiscalView?.innerTreasury ?? 0;
-  const innerPrev = beforePerceivedView?.fiscalView?.innerTreasury ?? innerNow;
+  const innerPrev = openingFunds?.inner ?? beforePerceivedView?.fiscalView?.innerTreasury ?? innerNow;
   const innerDiff = innerNow - innerPrev;
 
   const arrears = settledPerceivedView.fiscalView?.arrearsReported ?? 0;
+  const debtChange = arrears - (openingFunds?.arrears ?? beforePerceivedView?.fiscalView?.arrearsReported ?? arrears);
+  const song = settledPerceivedView.meta?.scenarioId === 'song_1140';
 
   const armyAvg = calcArmyAvg(settledPerceivedView);
   const prevArmyAvg = beforePerceivedView ? calcArmyAvg(beforePerceivedView) : armyAvg;
@@ -220,8 +263,8 @@ export function buildMonthlyGazette(
   const maxEnergyNow = empNow.maxEnergy ?? 6;
 
   const pendingNow = settledPerceivedView.courtView?.pendingMemorials?.length ?? 0;
-  const pendingPrev = beforePerceivedView?.courtView?.pendingMemorials?.length ?? 0;
-  const newMemorialCount = Math.max(0, pendingNow - pendingPrev);
+  const previousIds = new Set(beforePerceivedView?.courtView?.pendingMemorials?.map(m => m.id));
+  const newMemorialCount = (settledPerceivedView.courtView?.pendingMemorials || []).filter(m => !previousIds.has(m.id)).length;
 
   const fmtSigned = (n, unit = '', decimals = 0) => {
     const val = decimals > 0 ? Number(n).toFixed(decimals) : Math.round(n);
@@ -232,10 +275,22 @@ export function buildMonthlyGazette(
 
   const kpis = [
     {
-      label: '太仓库银',
+      label: song ? '户部报银' : '太仓报银',
       value: `${(treasuryNow / 10000).toFixed(1)}万两`,
       delta: fmtSigned(treasuryDiff / 10000, '万两', 1),
       tone: treasuryDiff > 0 ? 'good' : treasuryDiff < -50000 ? 'bad' : treasuryDiff < 0 ? 'warn' : 'neutral',
+    },
+    {
+      label: song ? '内藏库' : '皇帝内帑',
+      value: (innerNow / 10000).toFixed(1) + '万两',
+      delta: fmtSigned(innerDiff / 10000, '万两', 2),
+      tone: innerDiff < 0 ? 'warn' : innerDiff > 0 ? 'good' : 'neutral',
+    },
+    {
+      label: '积欠军饷',
+      value: (arrears / 10000).toFixed(1) + '万两',
+      delta: fmtSigned(debtChange / 10000, '万两', 1),
+      tone: debtChange < 0 ? 'good' : debtChange > 0 ? 'bad' : arrears ? 'warn' : 'neutral',
     },
     {
       label: '官仓存粮',
@@ -280,14 +335,18 @@ export function buildMonthlyGazette(
     const { repaid = 0, withheld = 0, spyBill = 0 } = expEvt?.payload || {};
     const result = unpaid ? '新增欠饷 ' + unpaid + ' 两' : repaid ? '其中偿还旧饷 ' + repaid + ' 两' : '本月军饷足额';
     fiscalItems.push('本月实收 ' + netIn + ' 万两，实支 ' + totalOut + ' 万两，' + result + '。');
+    const tax = revEvt?.payload;
+    if (tax?.landDue != null) {
+      const sea = tax.maritimeDue ? '。海贸应解 ' + tax.maritimeDue + '，实解 ' + tax.maritimeBonus + ' 两' : '';
+      fiscalItems.push('田赋应征 ' + tax.landDue + '，征不上 ' + tax.landUncollected + '，扣损后实收 ' + tax.landPaid + ' 两' + sea + '。');
+    }
     if (withheld) fiscalItems.push('军饷定额少拨 ' + withheld + ' 两，各镇积欠加深，军心 −4。');
     else if (spyBill) fiscalItems.push('密查列支 ' + spyBill + ' 两，累计欠饷 ' + arrears + ' 两。');
   } else {
     fiscalItems.push(`太仓库银 ${(treasuryNow / 10000).toFixed(1)}万两 · 累计欠饷 ${(arrears / 10000).toFixed(1)}万两`);
   }
-  if (Math.abs(innerDiff) >= 1000) {
-    fiscalItems.push(`皇帝内帑本月变动 ${fmtSigned(innerDiff / 10000, '万两', 1)}，现存 ${(innerNow / 10000).toFixed(1)}万两`);
-  }
+  const terms = beforePerceivedView?.fiscalView?.budgetInputs?.collection;
+  if (terms) fiscalItems.push(terms.title + ' · ' + terms.problem + terms.remedy);
   // Arrival confirms the outcome. Silver is collected in the next fiscal settlement.
   const dispatches = [];
   for (const { type, payload } of turnEvents) {
@@ -320,9 +379,6 @@ export function buildMonthlyGazette(
   if (farms) {
     realmItems.push(farms.migration > 0 ? '田赋 ' + farms.tax + '、赈灾 ' + farms.relief + '，' + farms.migration + ' 户流民归农。'
       : '田赋 ' + farms.tax + '，' + -farms.migration + ' 户弃田流亡。');
-  }
-  if (realmPulse) {
-    realmItems.push(`【${realmPulse.category}】${realmPulse.title}（${realmPulse.effectText}）`);
   }
   const STRATA_LABELS = {
     gentry: '乡绅士林',
@@ -450,7 +506,7 @@ export function buildMonthlyGazette(
       icon: '💰',
       title: '户部钱粮与新政',
       badge: treasuryDiff >= 0 ? '收支稳健' : '国库吃紧',
-      items: fiscalItems.slice(0, 4),
+      items: fiscalItems.slice(0, 5),
     },
     {
       id: 'realm',

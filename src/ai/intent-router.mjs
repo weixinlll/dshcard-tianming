@@ -1,4 +1,5 @@
 import { actionEnergyCost, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
+import { openingFundsOf } from './monthly-report.mjs';
 import { handleCampaign } from './historical-audience.mjs';
 import { recordReignAction } from './reign-journal.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
@@ -118,6 +119,11 @@ export async function dispatchPlayerIntent({
       receipts: [],
       turnEnd: false,
     };
+  }
+
+  if (!state.chronicle.openingFunds) {
+    const openingFunds = openingFundsOf(engine.project(state, { latestOnly: true }));
+    state = { ...state, chronicle: { ...state.chronicle, openingFunds } };
   }
 
   const cost = actionEnergyCost(intent);

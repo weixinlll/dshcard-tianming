@@ -28,6 +28,16 @@ function verdict(book, stats, chosen) {
   return ['亲裁万机', '账册、河道、边镇都有人管。你留下了几条旧法，也让六部第一次照着你的办法办事。'];
 }
 
+// Whose influence the decree strengthens is part of the quote, not inferred from its prose.
+const supporters = {
+  advance: 'military_nobles', north: 'military_nobles', hold: 'military_nobles',
+  consolidate: 'imperial_loyalist', summon: 'imperial_loyalist', peace: 'imperial_loyalist',
+  retain: 'imperial_loyalist', law: 'imperial_loyalist', abolish: 'jin_merchants', delegate: 'eunuch',
+  front: 'military_nobles', purge: 'qingliu', audit: 'qingliu',
+  yan_power: 'consort_kin', sea_first: 'consort_kin', xia_power: 'qingliu', relief: 'qingliu',
+  ritual: 'imperial_loyalist', stop_ritual: 'qingliu', coastal_mandate: 'military_nobles',
+};
+
 // A single forecast drives the visible quote, the sealed order and the record.
 function forecast(book, state, option, chosen) {
   const stats = reignStats(state);
@@ -86,6 +96,9 @@ function forecast(book, state, option, chosen) {
   if (consequence) notes.push(consequence);
   const next = { ...stats };
   const terms = innerCost ? ['内帑 −' + option.innerCost + ' 万两'] : [];
+  const supporter = state.court.factions[supporters[option.id]];
+  const influence = supporter && { id: supporter.id, power: Math.min(100, supporter.power + (option.id === 'yan_power' ? 14 : 6)) };
+  if (influence && influence.power !== supporter.power) notes.push(supporter.name + '权势 ' + supporter.power + '→' + influence.power);
   for (const [key, change] of Object.entries(delta)) {
     const value = stats[key] + change;
     if (key === 'funds' && value < 0) blocked = '实库不足，请先核账或补银';
@@ -101,7 +114,7 @@ function forecast(book, state, option, chosen) {
   const askPerson = !blocked && option.by && !exchanges.some(row => row.turn === turn && row.person === option.by)
     ? option.by : '';
   if (askPerson) blocked = '先问' + book.people[askPerson].name;
-  return { id: option.id, label: option.label, askPerson, blocked, next, innerCost,
+  return { id: option.id, label: option.label, askPerson, blocked, next, innerCost, influence,
     effect: terms.join(' · '), note: notes.join('，') };
 }
 
@@ -165,6 +178,7 @@ export function sealCampaignOrder(state, payload) {
   };
   applyReignStats(next, selected.next);
   next.fiscal.innerTreasury -= selected.innerCost;
+  if (selected.influence) next.court.factions[selected.influence.id].power = selected.influence.power;
   enactReignOrder(next, selected.id);
   const campaign = next.campaign;
   campaign.decisions.push(record);
