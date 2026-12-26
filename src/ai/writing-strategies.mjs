@@ -13,7 +13,7 @@ const DIRECTION = {
 };
 
 const DEFAULT_SCENE_STRATEGIES = Object.freeze({
-  court: 'direct', audience: 'direct', theater: 'direct', palace: 'actor',
+  court: 'direct', audience: 'direct', theater: 'direct', palace: 'character',
   exam: 'character', selection: 'actor', dream: 'character',
 });
 
