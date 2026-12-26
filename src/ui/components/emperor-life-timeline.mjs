@@ -122,6 +122,15 @@ export function reignWeeks(data) {
     else page.groups.push({ title, subjectId: entry.subjectId, entries: [entry] });
     page.count++;
   }
+  const current = data.emperorView?.weekOfMonth || 1;
+  const key = data.meta.turn + '/' + current;
+  if (!weeks.has(key)) {
+    const { eraName, eraYear, month } = data.calendar;
+    weeks.set(key, {
+      key, turn: data.meta.turn, week: current, label: eraName + eraYear + '年' + month + '月',
+      period: '第' + current + '周', groups: [], count: 0,
+    });
+  }
   return [...weeks.values()].sort((a, b) => b.turn - a.turn || (b.week || 0) - (a.week || 0));
 }
 
@@ -143,6 +152,12 @@ export function createEmperorLifeTimeline(React) {
   };
 }
 
+function repeatedChanges(changes, count) {
+  if (count === 1) return changes.join('　·　');
+  return changes.map(change => change.replace(/ ([+-])(\d+)(?= |$)/, (_, sign, value) =>
+    ' ' + sign + (Number(value) * count).toLocaleString('zh-CN'))).join('　·　');
+}
+
 export function createReignBook(React, Modal) {
   const h = React.createElement;
   function detail(item, title, count) {
@@ -156,11 +171,12 @@ export function createReignBook(React, Modal) {
     const question = paragraph('御前原话', item.question);
     const replies = item.replies?.map(reply => paragraph(reply.speaker, reply.text));
     const narrative = paragraph('', item.narrative);
-    const decision = paragraph('批复', item.decision);
+    const decision = paragraph('批复', item.decision?.split(' · ')
+      .filter(line => !seen.has(line) && !item.changes?.includes(line)).join(' · '));
     return h('section', { key: item.id || item.order },
-      count > 1 && h('b', null, '以下每笔相同，共 ' + count + ' 笔'),
-      paragraph('', item.text), question, replies, narrative, decision,
-      item.changes?.length > 0 && h('p', { className: 'tm-change' }, item.changes.join('　·　')),
+      item.status && h('b', null, item.status),
+      paragraph(count > 1 ? '每笔' : '', item.text), question, replies, narrative, decision,
+      item.changes?.length > 0 && h('p', { className: 'tm-change' }, count > 1 && '合计　', repeatedChanges(item.changes, count)),
       count > 1 && h('details', null, h('summary', null, '逐笔查账'),
         Array.from({ length: count }, (_, i) => h('p', { key: i },
           '第 ' + (i + 1) + ' 笔　' + (item.changes?.join(' · ') || item.status || item.title)))));
@@ -204,6 +220,7 @@ export function createReignBook(React, Modal) {
         h('small', null, week.groups.slice(0, 2).map(g => g.title).join('、').slice(0, 20))))),
       h('article', { key: page.key },
         h('h3', null, page.label + ' · ' + page.period),
+        !page.count && h('p', null, '本周刚开始。问策、批折或下令后，原话和用度会记在这里。'),
         page.groups.map(({ title, entries }, index) => {
           const latest = entries[0];
           const lead = latest.question || latest.text || latest.status;
@@ -217,7 +234,6 @@ export function createReignBook(React, Modal) {
           }
           return h('details', { key: latest.id || index, open: index === 0 },
             h('summary', null, title, note && h('small', { className: entries.length > 1 ? '' : 'preview' }, note)),
-            latest.status && h('b', null, latest.status),
             [...unique.values()].map(({ item, count }) => detail(item, title, count)),
             latest.focus && h('button', { type: 'button', onClick: () => visit(latest) }, '召见' + latest.name + ' ›'));
         })))

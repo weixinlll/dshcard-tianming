@@ -799,7 +799,7 @@ export function createTianmingUi({
               data.meta.turn === 1 && data.emperorView?.dayNumber <= 1 && !data.courtView?.morningCourtLog?.length,
             onWelcomeClose: () => { welcomedSession.current = sessionKey; },
             key: activeScreen, screen: activeScreen, data, onCouncil: sharedScreenProps.onOpenCouncil, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
-            muted: audioMuted, onMute: handleToggleAudio,
+            muted: audioMuted, onMute: handleToggleAudio, onOpenJournal: setJournalIndex,
           })
         : null,
 

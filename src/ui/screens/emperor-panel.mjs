@@ -5,7 +5,7 @@ import { councilDestination, createEmperorLifeTimeline } from '../components/emp
 export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fireSfx, goToScreen, renderFrameCorners }) {
   const EmperorLifeTimeline = createEmperorLifeTimeline(React);
   return function EmperorPanel({ props, ev, todoItems, treasuryReported, consorts, encounterRemaining,
-    setDreamModalOpen, setHubTab, handleTriggerEncounter, handleStartVenue }) {
+    setDreamModalOpen, handleTriggerEncounter, handleStartVenue }) {
     const { data, busy } = props;
     const [leftTab, setLeftTab] = React.useState('todo');
     const benefits = data.emperorView.benefits;
@@ -15,7 +15,8 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
       martial: '每次练兵训练 +' + (12 + benefits.drillBonus) + '。出击、骑射可精进。',
       mysticism: '安寝减劳心 ' + benefits.restRelief + '。可赴丹房观星。',
     };
-    const todayActionCount = Math.max(ev.dailyLog.length, ev.doneVenueIds.length);
+    const weekActions = (data.chronicleView?.journal || []).filter(item =>
+      item.turn === data.meta.turn && item.week === ev.weekOfMonth);
 
     const activeThreads = ev.foreshadowThreads.filter(t => !t.resolved);
     const memoryEntries =
@@ -293,10 +294,10 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                     {
                       type: 'button',
                       className: 'tm11-summary-tile',
-                      onClick: () => setHubTab('inner'),
+                      onClick: () => props.onOpenJournal(0),
                     },
-                    h('span', { className: 'tm11-summary-k' }, '今日行程'),
-                    h('span', { className: 'tm11-summary-v' }, `已行 ${todayActionCount} 事`)
+                    h('span', { className: 'tm11-summary-k' }, '本周行程'),
+                    h('span', { className: 'tm11-summary-v' }, '已办 ' + weekActions.length + ' 事 ›')
                   ),
                   h(
                     'button',

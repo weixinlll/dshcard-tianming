@@ -628,7 +628,7 @@ export function createAfterCourtPalaceScreen({
 
         h(EmperorPanel, {
           props, ev, todoItems, treasuryReported, consorts, encounterRemaining,
-          setDreamModalOpen, setHubTab, handleTriggerEncounter, handleStartVenue,
+          setDreamModalOpen, handleTriggerEncounter, handleStartVenue,
         }),
 
         // RIGHT COLUMN: 3-TAB EMPEROR GROWTH PLAN PALACE HUB
