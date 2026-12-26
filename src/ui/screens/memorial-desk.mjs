@@ -21,12 +21,14 @@ export function createMemorialDeskScreen({
     const [rawMemIdx, setMemIdx] = React.useState(() =>
       Math.max(0, memorials.findIndex(m => m.id === props.navContext?.memorialId))
     );
-    const [rawOptIdx, setOptIdx] = React.useState(0);
 
     const safeMemIdx = memorials.length > 0 ? Math.min(Math.max(0, Number(rawMemIdx) || 0), memorials.length - 1) : 0;
     const currentMem = memorials[safeMemIdx] || null;
     const [decreeText, setDecreeText] = useMemorialDraft(props, currentMem);
     const options = currentMem?.options || [];
+    const [rawOptIdx, setOptIdx] = React.useState(() =>
+      Math.max(0, options.findIndex(opt => opt.id === props.navContext?.optionId))
+    );
     const safeOptIdx = options.length > 0 ? Math.min(Math.max(0, Number(rawOptIdx) || 0), options.length - 1) : 0;
     const activeOpt = options[safeOptIdx] || null;
 
@@ -69,6 +71,67 @@ export function createMemorialDeskScreen({
     const [preview, setPreview] = React.useState(null);
     const decreePreview = preview?.id === currentMem?.id && preview?.text === decreeText ? preview?.note : '';
     const setDecreePreview = note => setPreview({ id: currentMem?.id, text: decreeText, note });
+
+    const optionPanel = options.length > 0
+      ? h(
+          'div',
+          { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+          h(
+            'div',
+            { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+            h('strong', { style: { fontSize: '13px', color: '#4B3A26' } }, firstAssignment ? '初任请示 · 择一批复' : '采纳内阁方案'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm02-lacquer-btn',
+                style: { padding: '5px 12px', fontSize: '12.5px', letterSpacing: '0.06em' },
+                disabled: busy || !activeOpt,
+                onClick: async () => {
+                  if (!currentMem || !activeOpt) return;
+                  const ok = await onIntent(
+                    createPlayerIntent('RESOLVE_MEMORIAL_OPTION', {
+                      memorialId: currentMem.id,
+                      optionId: activeOpt.id,
+                    }),
+                    { sfx: 'seal', sealText: firstAssignment ? activeOpt.label.split(' · ')[0] : '御笔朱批' }
+                  );
+                  if (ok !== false) {
+                    setDecreeText('');
+                    setOptIdx(0);
+                    setMemIdx(0);
+                  }
+                },
+              },
+              firstAssignment ? '批红 · ' + activeOpt.label.split(' · ')[0] : '采纳所选方案批红'
+            )
+          ),
+          h(
+            'div',
+            { className: 'tm02-opt-list' },
+            options.map((opt, idx) =>
+              h(
+                'button',
+                {
+                  key: opt.id,
+                  'aria-pressed': idx === safeOptIdx,
+                  disabled: busy,
+                  type: 'button',
+                  className: 'tm02-opt-card' + (idx === safeOptIdx ? ' active' : ''),
+                  onClick: () => {
+                    sound('brush', props.playSfx);
+                    setOptIdx(idx);
+                  },
+                },
+                h('div', { className: 'tm02-opt-card-title' }, `${['方案一', '方案二', '方案三'][idx] || `方案${idx + 1}`}：${String(opt.label || '').replace(/^朱批[:：]\s*/, '')}`),
+                opt.rescriptText
+                  ? h('div', { className: 'tm02-opt-card-sub' }, `拟旨：「${opt.rescriptText}」`)
+                  : null
+              )
+            )
+          )
+        )
+      : null;
 
     const handleHandwriteSubmit = async () => {
       if (busy || !decreeText.trim()) return;
@@ -248,7 +311,7 @@ export function createMemorialDeskScreen({
                                 subjectKind: authorId ? 'minister' : 'consort',
                                 subjectId,
                                 question: firstAssignment ? '这份' + currentMem.title + '，你准备如何验明成效？' : '',
-                                returnDesk: { ...props.navContext, memorialId: currentMem.id },
+                                returnDesk: { ...props.navContext, memorialId: currentMem.id, optionId: activeOpt?.id },
                               });
                             },
                           },
@@ -309,10 +372,11 @@ export function createMemorialDeskScreen({
               )
         ),
 
-        // Right Page: AI Hand-Written Rescript / Freeform Imperial Decree FIRST + Optional Preset Cards
+        // Keep the quoted amounts next to the decision on a first assignment.
         h(
           'div',
-          { className: 'tm02-page' },
+          { className: 'tm02-page', key: currentMem?.id || 'edict' },
+          firstAssignment && optionPanel,
           h(
             'div',
             { className: 'tm02-ai-box' },
@@ -322,7 +386,7 @@ export function createMemorialDeskScreen({
               h(
                 'strong',
                 { style: { fontSize: '15px', color: '#8A1A13' } },
-                currentMem ? '✍ 御笔手写朱批（AI 自由裁决此折）' : '✍ 御笔亲拟圣旨（AI 自由颁诏）'
+                currentMem ? '另拟朱批' : '亲拟圣旨'
               ),
               CinnabarSeal ? h(CinnabarSeal, { text: '御览之宝', size: 38 }) : null
             ),
@@ -331,8 +395,9 @@ export function createMemorialDeskScreen({
               value: decreeText,
               maxLength: 320,
               disabled: busy,
-              placeholder: currentMem
-                ? '在此直接手写你的朱批圣旨，AI 将按你所写的内容真实推演朝野与数值变化！例：准奏但减半拨银，另命锦衣卫彻查克扣军饷之徒；或：驳回！朕决意轻徭薄赋…'
+              placeholder: firstAssignment
+                ? '另写批示可在此落笔。按折中金额拨银，请选上方方案批红。'
+                : currentMem ? '写下要办的事、银两和期限，可先点六科预核。'
                 : '在此自由手写任何圣旨，如：发内帑赈济陕北灾民、微服出宫察访盐商、遣使通商南洋…',
               'aria-label': '御笔手写朱批或圣旨',
               onChange: e => {
@@ -340,7 +405,7 @@ export function createMemorialDeskScreen({
                 setDecreePreview('');
               },
             }),
-            h(
+            !firstAssignment && h(
               'div',
               { className: 'tm02-chip-row' },
               [
@@ -420,64 +485,7 @@ export function createMemorialDeskScreen({
             )
           ),
 
-          options.length > 0
-            ? h(
-                'div',
-                { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
-                h(
-                  'div',
-                  { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
-                  h('strong', { style: { fontSize: '13px', color: '#4B3A26' } }, '或直接采纳内阁预设方案（快捷批红）'),
-                  h(
-                    'button',
-                    {
-                      type: 'button',
-                      className: 'tm02-lacquer-btn',
-                      style: { padding: '5px 12px', fontSize: '12.5px', letterSpacing: '0.06em' },
-                      disabled: busy || !activeOpt,
-                      onClick: async () => {
-                        if (!currentMem || !activeOpt) return;
-                        const ok = await onIntent(
-                          createPlayerIntent('RESOLVE_MEMORIAL_OPTION', {
-                            memorialId: currentMem.id,
-                            optionId: activeOpt.id,
-                          }),
-                          { sfx: 'seal', sealText: '御览准奏' }
-                        );
-                        if (ok !== false) {
-                          setDecreeText('');
-                          setOptIdx(0);
-                          setMemIdx(0);
-                        }
-                      },
-                    },
-                    '采纳所选方案批红'
-                  )
-                ),
-                h(
-                  'div',
-                  { className: 'tm02-opt-list' },
-                  options.map((opt, idx) =>
-                    h(
-                      'button',
-                      {
-                        key: opt.id,
-                        type: 'button',
-                        className: 'tm02-opt-card' + (idx === safeOptIdx ? ' active' : ''),
-                        onClick: () => {
-                          sound('brush', props.playSfx);
-                          setOptIdx(idx);
-                        },
-                      },
-                      h('div', { className: 'tm02-opt-card-title' }, `${['方案一', '方案二', '方案三'][idx] || `方案${idx + 1}`}：${String(opt.label || '').replace(/^朱批[:：]\s*/, '')}`),
-                      opt.rescriptText
-                        ? h('div', { className: 'tm02-opt-card-sub' }, `拟旨：「${opt.rescriptText}」`)
-                        : null
-                    )
-                  )
-                )
-              )
-            : null
+          !firstAssignment && optionPanel
         )
       ),
 
