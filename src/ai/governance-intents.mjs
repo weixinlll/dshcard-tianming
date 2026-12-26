@@ -1,3 +1,4 @@
+import { personalMemorial } from '../kernel/order-terms.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { resolveMorningCourtAction } from './court-actions.mjs';
 
@@ -37,7 +38,7 @@ export async function delegateCourt({ engine, workingState, payload }) {
     const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
     const holderName = holder?.name || (isEunuch ? '司礼监掌印' : '内阁首辅');
     const roleTitle = isEunuch ? '司礼监掌印' : '内阁首辅';
-    const pendingCount = (court.pendingMemorials || []).filter(m => m.category !== 'first_assignment').length;
+    const pendingCount = (court.pendingMemorials || []).filter(m => !personalMemorial(m)).length;
 
     if (permanent) {
       ops.push({ type: 'SET_GOVERNANCE_MODE', mode });

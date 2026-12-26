@@ -52,9 +52,13 @@ export function createStageAudienceScreen({
     const latestLine = lines.at(-1)?.dialogueRole === 'question' ? null : lines.at(-1);
     const question = lines.at(-2)?.dialogueRole === 'question' ? lines.at(-2).text : '';
     const assignment = data.emperorView?.npcMemories?.[activeSubject?.id]?.assignment;
-    const followUp = assignment ? assignment.title + (assignment.status === '待裁'
-      ? '还在候旨。若银子不够，先办哪一项？'
-      : '一事，朕当初如何批的？到时候拿什么凭据来验明成效？')
+    const taskQuestion = {
+      待裁: '还在候旨。若银子不够，先办哪一项？',
+      待验收: '复命时，你带了什么凭据？两条路你更倾向哪一条？',
+      已结案: '一事，朕最后怎么批的？可又拨了银子？',
+      暂缓: '一事可曾动银？若局势好转，你想怎么做？',
+    };
+    const followUp = assignment ? assignment.title + (taskQuestion[assignment.status] || '一事，朕当初如何批的？拿什么凭据来验明成效？')
       : subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
       : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
       : '此事若交给你，几时可有回音？谁会从中阻挠？';
@@ -81,8 +85,9 @@ export function createStageAudienceScreen({
         createPlayerIntent('AUDIENCE_SPEAK', {
           subjectKind,
           subjectId: activeSubject.id,
-          petition: focus?.returnDesk && focus.subjectId === activeSubject.id
-            ? { id: focus.returnDesk.memorialId, optionId: focus.returnDesk.optionId } : undefined,
+          ...(focus?.returnDesk && focus.subjectId === activeSubject.id && {
+            petition: { id: focus.returnDesk.memorialId, optionId: focus.returnDesk.optionId || null },
+          }),
           text: clean,
         }),
         { sfx: 'brush' }

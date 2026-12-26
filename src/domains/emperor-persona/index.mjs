@@ -1049,8 +1049,10 @@ export const EmperorPersonaModule = Object.freeze({
         // Keep memory table bounded deterministically
         const keys = Object.keys(emperor.npcMemories);
         if (keys.length > MAX_NPC_MEMORIES) {
+          const inProgress = key => ['待裁', '半额试办', '准行', '待验收'].includes(emperor.npcMemories[key].assignment?.status);
           const sorted = keys.sort(
             (a, b) =>
+              Number(inProgress(a)) - Number(inProgress(b)) ||
               (emperor.npcMemories[a].lastTurn || 0) - (emperor.npcMemories[b].lastTurn || 0) ||
               (emperor.npcMemories[a].lastDay || 0) - (emperor.npcMemories[b].lastDay || 0) ||
               a.localeCompare(b)

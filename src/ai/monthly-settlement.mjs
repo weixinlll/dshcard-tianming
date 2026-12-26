@@ -1,3 +1,4 @@
+import { assignmentReturnOps } from './assignment-returns.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { generateEmergentMonthlyMemorial, generateHistorianPolish } from './ports.mjs';
 import { simulateMonthlyRealmPulse, buildMonthlyGazette } from './monthly-report.mjs';
@@ -158,6 +159,14 @@ export async function runMonthlySettlementPipeline({
     }
     finalState = memRes.state;
     extraEvents.push(...memRes.events);
+  }
+
+  const returns = assignmentReturnOps(finalState);
+  if (returns.length) {
+    const result = engine.executeOperations(finalState, returns, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+    if (!result.committed) throw new Error(result.receipts.find(r => r.reason)?.reason || '复命折未能呈递');
+    finalState = result.state;
+    extraEvents.push(...result.events);
   }
 
   const postMemoPerceived = engine.project(finalState, { latestOnly: true });

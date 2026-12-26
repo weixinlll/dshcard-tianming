@@ -1,3 +1,4 @@
+import { personalMemorial } from '../kernel/order-terms.mjs';
 import { createReignBook } from './components/emperor-life-timeline.mjs';
 import { orderConfirmation, createOrderReview } from './components/confirm-order.mjs';
 import {
@@ -496,7 +497,7 @@ export function createTianmingUi({
           : nextScreen === '12_ai_drama_theater'
             ? V4_SCREENS.AI_THEATER
             : nextScreen || V4_SCREENS.INK_MAP;
-      if (courtOpen && resolvedScreen !== V4_SCREENS.COURT_DEBATE && resolvedScreen !== V4_SCREENS.AFTER_COURT &&
+      if (courtOpen && !focus?.returnGazette && resolvedScreen !== V4_SCREENS.COURT_DEBATE && resolvedScreen !== V4_SCREENS.AFTER_COURT &&
           (activeScreen === V4_SCREENS.COURT_DEBATE || navFocus?.returnCourt)) {
         focus = { returnCourt: navFocus?.returnCourt || { courtTab: 'throne' }, ...focus };
       }
@@ -919,6 +920,16 @@ export function createTianmingUi({
           ? h(
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13.5px', lineHeight: 1.65 } },
+              data.courtView.pendingMemorials.filter(personalMemorial).map(m =>
+                h('button', {
+                  type: 'button', key: m.id, className: 'tm-gazette-pulse tm-gazette-petition',
+                  onClick: () => {
+                    setActiveGazetteModal(null);
+                    handleNavigate(V4_SCREENS.MEMORIAL_DESK, { memorialId: m.id, returnGazette: data.meta.turn });
+                  },
+                },
+                  h('strong', null, m.title),
+                  h('span', null, m.category === 'assignment_return' ? '验看复命 ›' : '查看初任请示 ›'))),
               Array.isArray(activeGazetteModal.kpis) && activeGazetteModal.kpis.length > 0
                 ? h(
                     'div',

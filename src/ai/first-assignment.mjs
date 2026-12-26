@@ -1,3 +1,5 @@
+import { personalMemorial, memorialSubjectId } from '../kernel/order-terms.mjs';
+
 const ASSIGNMENTS = {
   military: ['边堡屯田', '春耕抽调守军，眼前城防便薄。请拨三万两雇募民夫，先试一堡。', '军心 +5',
     { type: 'BOOST_GARRISON_MORALE', bonus: 5 }],
@@ -95,6 +97,16 @@ export const NEXT_STEP = {
 
 export function assignmentReply(assignment, question = '') {
   const { status, title, track } = assignment;
+  if (assignment.report) {
+    const { payment, evidence, problem, ruling } = assignment.report;
+    if (status === '已结案') {
+      const extra = assignment.extraSpent ? '另拨 ' + assignment.extraSpent + ' 两。' : assignment.verdict === '另批' ? '' : '未再拨银。';
+      return title + '当初' + assignment.originalStatus + '，' + payment + '。' + evidence +
+        '后来陛下批的是「' + assignment.finalRescript + '」' + extra;
+    }
+    const followUp = /选|建议|倾向|取舍|主意|利弊|舍弃|哪条|哪一条/.test(question);
+    return assignment.originalStatus + '，' + payment + '。' + evidence + (followUp ? ruling : problem);
+  }
   const checking = /如何验|验明|如何查|怎么查|成效|凭据|验收/.test(question);
   const amount = ['military', 'fiscal', 'integrity'].includes(track) ? '一万五千两' : '五千两';
   if (status === '半额试办') {
@@ -113,12 +125,27 @@ export function assignmentReply(assignment, question = '') {
 }
 
 export function assignmentDecision(state, memorial, choice, rescript) {
-  if (memorial.category !== 'first_assignment') return null;
-  const personId = memorial.id.replace(/^first_/, '');
+  if (!personalMemorial(memorial)) return null;
+  const personId = memorialSubjectId(memorial);
   const minister = state.court.ministers[personId];
   const person = minister || state.harem.consorts[personId];
   if (!person) return null;
   const previous = state.emperor.npcMemories?.[personId]?.assignment;
+  const option = memorial.options.find(item => item.id === choice);
+  const payment = option?.ops.find(op => op.requireFunds);
+  const spent = Math.max(0, -(payment?.treasuryDelta || payment?.innerTreasuryDelta || 0));
+  if (memorial.category === 'assignment_return') {
+    if (!previous?.report) return null;
+    const verdict = option?.label || '另批';
+    const assignment = {
+      ...previous, status: '已结案', verdict, finalRescript: rescript.slice(0, 160),
+      extraSpent: spent, closedTurn: state.meta.turn,
+    };
+    return {
+      type: 'UPDATE_NPC_MEMORY', personId, assignment, name: person.name, trustDelta: choice === 'extend' ? 3 : 1,
+      impression: previous.title + ' · ' + verdict, lastTopic: previous.title, rememberedQuote: rescript,
+    };
+  }
   const track = previous?.track || Object.keys(ASSIGNMENTS).find(key => memorial.title.includes(ASSIGNMENTS[key][0]));
   if (!track) return null;
   const [title, request] = ASSIGNMENTS[track];
@@ -127,6 +154,7 @@ export function assignmentDecision(state, memorial, choice, rescript) {
   }[choice] || ['另批', 0];
   const assignment = {
     ...previous, title, request, track, status,
+    ...(spent > 0 ? { spent, returnDue: state.meta.turn + 1 } : {}),
     halfPlan: previous?.halfPlan || (choice === 'half' ? HALF_PLANS[track] : ''),
     rescript: rescript.slice(0, 160),
   };

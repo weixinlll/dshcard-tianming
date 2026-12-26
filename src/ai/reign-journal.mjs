@@ -1,4 +1,4 @@
-import { STRATUM_LABELS, LEVER_LABELS } from '../kernel/order-terms.mjs';
+import { STRATUM_LABELS, LEVER_LABELS, memorialSubjectId } from '../kernel/order-terms.mjs';
 
 // Only public changes belong here. Keep unverified treasury totals and private traits out of the journal.
 export function publicChanges(before, after, monthly) {
@@ -30,6 +30,8 @@ export function publicChanges(before, after, monthly) {
       delta(label + '满意', from?.satisfaction, to?.satisfaction);
       delta(label + '家底', from?.wealth, to?.wealth);
     }
+    delta('宗室岁禄', before.harem.annualClanStipendLoad, after.harem.annualClanStipendLoad, ' 两');
+    delta('皇嗣器识', before.harem.heirs?.[0]?.talent, after.harem.heirs?.[0]?.talent);
     delta('在外缇骑', before.espionage.agentsActive, after.espionage.agentsActive);
     for (const [id, consort] of Object.entries(after.harem.consorts)) {
       const old = before.harem.consorts[id];
@@ -86,8 +88,8 @@ export function recordReignAction(before, result, kind, payload) {
   const replies = scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
   const subjectId = (town && 'front.' + town.id) || (payload.regionId && 'envoy.' + payload.regionId) ||
-    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || memorial?.authorId || memorial?.ministerId || recruited?.ministerId || recruited?.consortId ||
-    (memorial?.id.startsWith('first_') ? memorial.id.slice(6) : null);
+    scene?.partner?.id || counsel?.subjectId || replies[0]?.speakerId || replies[0]?.subjectId || payload.subjectId || memorialSubjectId(memorial) ||
+    memorial?.ministerId || recruited?.ministerId || recruited?.consortId || null;
   const asked = (court && court.mode !== 'decree' && !approval) ||
     ['AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'INTERVIEW_CANDIDATE', 'CONVENE_COURT_DEBATE'].includes(kind);
   const changes = publicChanges(before, after, monthEnd);
@@ -112,7 +114,9 @@ export function recordReignAction(before, result, kind, payload) {
     id: 'reign_' + seq, title, text: String(text || changes.join(' · ') || title).slice(0, 300),
     turn: before.meta.turn, eraLabel: calendar.eraName + calendar.eraYear + '年' + calendar.month + '月',
     week: before.emperor.weekOfMonth || Math.floor(((before.emperor.dayNumber || 1) - 1) / 7) % 4 + 1,
-    subjectId, status, changes, question: String(question || '').slice(0, 800),
+    subjectId, status, changes,
+    ...(memorial?.category && memorialSubjectId(memorial) && { memorialId: memorial.id }),
+    question: String(question || '').slice(0, 800),
     replies: replies.slice(0, 4).map(item => ({ speaker: item.speaker || '廷臣', text: String(item.text).slice(0, 1200) })),
     narrative: outcome?.narrative || '', decision: scene?.worldEffectsSummary?.join(' · ') || outcome?.effectsSummary || court?.effectsSummary?.join(' · ') ||
       (option && option.label) || (counsel && counsel.suggestion.label) || '',

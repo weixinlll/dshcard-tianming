@@ -1,4 +1,4 @@
-import { orderTerms } from '../kernel/order-terms.mjs';
+import { orderTerms, memorialSubjectId } from '../kernel/order-terms.mjs';
 
 const PETITION_TRADEOFFS = {
   approve_inner_silver: '军户能先领些积饷，代价是宫里少了救急的现银。请各营交来画押的领饷册，别只看兵部的拨单。',
@@ -14,7 +14,7 @@ const PETITION_TRADEOFFS = {
 export function petitionContext(view, subjectId, focus) {
   if (!focus?.id) return null;
   const item = view.courtView.pendingMemorials.find(m => m.id === focus.id);
-  if (!item || (item.authorId !== subjectId && item.id !== 'first_' + subjectId && item.id !== 'return_' + subjectId)) return null;
+  if (!item || memorialSubjectId(item) !== subjectId) return null;
   const options = item.options.map(opt => {
     const terms = orderTerms(view, opt.ops);
     return { label: opt.label.replace(/^朱批[:：]\s*/, ''), effect: terms.effect, blocked: terms.blocked,

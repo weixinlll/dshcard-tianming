@@ -1,3 +1,4 @@
+import { personalMemorial } from '../../kernel/order-terms.mjs';
 import { V4_SCREENS, formatSilverWan } from '../contracts.mjs';
 import { emperorLifeToCnNum } from './emperor-life-theater-data.mjs';
 
@@ -142,11 +143,11 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
   // Partition venues cleanly into Tab 2 (后宫与内廷) & Tab 3 (出宫巡游·京师与外交)
   // Left-column clickable todo items
   const todoItems = [];
-  const first = data?.courtView?.pendingMemorials?.find(m => m.category === 'first_assignment');
+  const first = data?.courtView?.pendingMemorials?.find(personalMemorial);
   if (first) {
     todoItems.push({
-      id: 'first_assignment', tone: 'joy',
-      text: '初任请示 · ' + first.title.replace(/[《》]/g, ''),
+      id: first.category, tone: 'joy',
+      text: (first.category === 'assignment_return' ? '验收 · ' : '初任请示 · ') + first.title.replace(/[《》]/g, ''),
       onClick: () => goToScreen(V4_SCREENS.MEMORIAL_DESK, props, { memorialId: first.id }),
     });
   }

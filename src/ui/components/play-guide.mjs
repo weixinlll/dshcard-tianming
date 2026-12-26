@@ -1,9 +1,10 @@
+import { personalMemorial } from '../../kernel/order-terms.mjs';
 import { createFirstWeek, createProgressPanel } from './first-week.mjs';
 import { V4_SCREENS } from '../contracts.mjs';
 
 const SCREEN_GUIDES = {
   [V4_SCREENS.COURT_DEBATE]: ['奉天殿早朝', '问策听利弊，联席听两臣辩议，下旨才执行', '点今日议题，或在下方直接问。选「听两臣辩议」可听两种主张，点「召入暖阁」可私下追问。对照用度，点核准再确认用印。', '点「当廷批奏」逐折裁决，或在「六部司务」直接调钱粮、援边军。退朝回宫后可安排本周余下行程。'],
-  [V4_SCREENS.MEMORIAL_DESK]: ['御案批红', '先读原奏和票拟，再选一份批复', '选中右页方案后点「采纳所选方案批红」。也可以亲写朱批，预核后钤印。', '上折、下折可以暂缓决定，每折单独保留草稿。对奏报存疑时，可召作者问话或派厂卫密查。'],
+  [V4_SCREENS.MEMORIAL_DESK]: ['御案批红', '先读原奏和票拟，再选一份批复', '点批法看代价，有疑问就问本人，回阅原折后点「批红」。也能另拟朱批。', '点左上折名可换折，手书草稿分折保留。新官、妃嫔领银后，下月会带凭据复命。'],
   [V4_SCREENS.COURT_SCROLL]: ['内阁六部', '点官员画像查看履历和政绩', '先看官职、忠诚和所属党派，再决定是否调任。要听本人解释，可单独召对。', '朝中乏人时点「诏开恩科」，对照三份策论或亲自出题，选出状元后可在此任命。'],
   [V4_SCREENS.PLUM_REFORM]: ['户部钱粮', '拖动算珠调收支，点梅枝选国策', '右边的赋税和支出影响每月收支。调税后留意民心与边军欠饷。', '点击树上的国策查看前置条件和开支，满足条件后颁行。下月查看推行进度。'],
   [V4_SCREENS.JINYIWEI_WEB]: ['厂卫密档', '先选人，再派缇骑暗查', '右侧密档会显示调查进度。月末查证后，再决定如何使用把柄。', '想核对户部账目，可先做「突击查账」。'],
@@ -38,7 +39,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     const { AFTER_COURT, COURT_DEBATE, MEMORIAL_DESK, COURT_SCROLL, HAREM_JADE, FRONTIER_WAR,
       PLUM_REFORM, INK_MAP, JINYIWEI_WEB, STAGE_AUDIENCE, AI_THEATER, VERITABLE_RECORD } = V4_SCREENS;
     const frontier = Object.values(data.militaryView?.garrisons || {}).sort((a, b) => a.supplyDays - b.supplyDays)[0];
-    const initial = data.courtView?.pendingMemorials?.find(m => m.category === 'first_assignment');
+    const initial = data.courtView?.pendingMemorials?.find(personalMemorial);
     const arrears = Math.round((data.fiscalView?.arrearsReported || 0) / 1000) / 10;
     const hints = {
       [COURT_DEBATE]: data.meta.turn === 1 && !data.courtView.morningCourtLog?.length
@@ -50,7 +51,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
       [JINYIWEI_WEB]: '缇骑已派 ' + (data.espionageView?.agentsActive || 0) + ' 人 · ' + lead,
     };
     const links = {
-      [AFTER_COURT]: count && [initial ? '查看初任请示' : '批奏折 · ' + count, MEMORIAL_DESK],
+      [AFTER_COURT]: count && [initial ? (initial.category === 'assignment_return' ? '查看复命' : '查看初任请示') : '批奏折 · ' + count, MEMORIAL_DESK],
       [COURT_DEBATE]: ['查看钱粮', PLUM_REFORM],
       [INK_MAP]: ['调兵运粮', FRONTIER_WAR],
       [VERITABLE_RECORD]: count && ['阅奏折', MEMORIAL_DESK],

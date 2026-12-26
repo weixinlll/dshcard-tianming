@@ -937,6 +937,28 @@ test('半额取舍跟随面询本人，批复才从对应银库扣款', async ()
     assert.equal(state.emperor.npcMemories[id].assignment.status, '半额试办');
     assert.equal(state.emperor.npcMemories[id].trust, trust + 2);
   }
+
+  await step('END_MONTH');
+  assert.deepEqual(JSON.parse(JSON.stringify(state)), state);
+  await step('DELEGATE_COURT_GOVERNANCE', { mode: 'chancellor' });
+  for (const [selection, , id, fund, cost] of cases) {
+    const before = state.fiscal[fund];
+    const task = state.emperor.npcMemories[id].assignment;
+    assert.equal(task.status, '待验收');
+    assert.equal(task.spent, cost);
+    const memorialId = 'return_' + id;
+    const report = state.court.pendingMemorials.find(item => item.id === memorialId);
+    assert.ok(report.excerpt.includes(task.report.evidence));
+    const optionId = selection === 'exam' ? 'close' : 'extend';
+    await step('RESOLVE_MEMORIAL_OPTION', { memorialId, optionId });
+    const extra = selection === 'exam' ? 0 : 5000;
+    assert.equal(state.fiscal[fund], before - extra);
+    assert.equal(state.emperor.npcMemories[id].assignment.extraSpent, extra);
+    assert.equal(state.emperor.npcMemories[id].assignment.status, '已结案');
+    await assert.rejects(step('RESOLVE_MEMORIAL_OPTION', { memorialId, optionId }), /归档/);
+  }
+  await step('END_MONTH');
+  assert.ok(!state.court.pendingMemorials.some(item => item.category === 'assignment_return'));
 });
 
 test('DSHT 开局投影和暖阁节点均可无损 JSON 存储', async () => {

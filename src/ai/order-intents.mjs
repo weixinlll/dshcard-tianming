@@ -63,7 +63,7 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
   // Emergent twist memorials also generate a crisp imperial rescript outcome card!
   if (mem.emergent) {
     const effectsSummary = res.receipts
-      .filter(r => r.status === 'feasible' && r.op?.type !== 'RESOLVE_MEMORIAL' && r.summary)
+      .filter(r => r.status === 'feasible' && !['RESOLVE_MEMORIAL', 'UPDATE_NPC_MEMORY'].includes(r.op?.type) && r.summary)
       .map(r => r.summary)
       .slice(0, 5);
     const outcomeOp = {
@@ -77,8 +77,10 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
         effectsSummary: effectsSummary.length ? effectsSummary : ['旨意已交六科颁行天下'],
         courtReaction: decision ? {
           speaker: decision.name,
-          title: '初任回奏',
-          line: assignmentReply(decision.assignment),
+          title: decision.assignment.report ? '复命结案' : '初任回奏',
+          line: decision.assignment.report
+            ? '领旨。' + decision.assignment.finalRescript
+            : assignmentReply(decision.assignment) + (decision.assignment.returnDue ? '下月我带凭据来复命。' : ''),
         } : {
           speaker: mem.authorName || '通政司',
           title: '呈奏堂官',

@@ -30,7 +30,7 @@ function lifeEvents(data) {
     const { id, type, payload: p = {} } = fact;
     if (id && seen.has(id)) return;
     if (id) seen.add(id);
-    const firstPost = p.memorialId?.startsWith('first_') ? p.memorialId.slice(6) : null;
+    const firstPost = /^(first|return)_/.test(p.memorialId) ? p.memorialId.replace(/^(first|return)_/, '') : null;
     const subjectId = p.garrisonId ? 'front.' + p.garrisonId : p.expeditionId ? 'envoy.' + p.regionId
       : p.ministerId || p.consortId || firstPost;
     const labels = {
@@ -84,7 +84,9 @@ function lifeEvents(data) {
     const task = people[id]?.assignment;
     return { ...event, name: person.name, focus: {
       subjectId: id, subjectKind: ministers[id] ? 'minister' : 'consort',
-      question: event.status && (event.question || event.decision)
+      question: task && /^(first|return)_/.test(event.memorialId)
+        ? task.title + '一事，上回朕如何批的？如今办得如何？'
+        : event.status && (event.question || event.decision)
         ? '上回「' + (event.question || event.decision).slice(0, 96) + '」，' + (event.status.startsWith('已听取') ? '如今可有新主意？' : '如今办得如何？')
         : task ? task.title + '这件差事，眼下你准备怎么办？' : '上回一别，近来可有话要同朕说？',
     } };

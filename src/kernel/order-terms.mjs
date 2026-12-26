@@ -1,3 +1,11 @@
+export function personalMemorial(item) {
+  return item?.category === 'first_assignment' || item?.category === 'assignment_return';
+}
+
+export function memorialSubjectId(item) {
+  return personalMemorial(item) ? item.id.replace(/^(first|return)_/, '') : item?.authorId;
+}
+
 // Only use figures the player can see. Final validation belongs to the command bus.
 export const STRATUM_LABELS = {
   yeoman: '自耕农', vagrant: '流民', military_household: '军户', gentry: '士绅', merchant: '商户', royal_clan: '宗室',

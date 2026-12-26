@@ -1689,6 +1689,18 @@ export const CHRONICLE_CSS = `
   flex-direction: column;
   gap: 4px;
 }
+.tm-gazette-petition {
+  width: 100%;
+  flex-direction: row;
+  justify-content: space-between;
+  align-items: center;
+  font: 15px/1.5 var(--tm-ui-font, sans-serif);
+  color: #741c14;
+  cursor: pointer;
+  text-align: left;
+}
+.tm-gazette-petition span { white-space: nowrap; }
+.tm-gazette-petition:hover { background: #f2dab3; }
 .tm-gazette-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

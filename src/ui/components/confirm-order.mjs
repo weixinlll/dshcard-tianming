@@ -1,4 +1,4 @@
-import { orderTerms } from '../../kernel/order-terms.mjs';
+import { orderTerms, personalMemorial } from '../../kernel/order-terms.mjs';
 
 // Viewing a dossier and asking a question are reversible. Reserve this prompt for commitments.
 export function orderConfirmation({ kind, payload = {} }, data) {
@@ -26,8 +26,8 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   }
   if (kind === 'DELEGATE_COURT_GOVERNANCE' && payload.mode !== 'personal') {
     const official = payload.mode === 'eunuch' ? '司礼监' : '内阁首辅';
-    const count = data.courtView.pendingMemorials.filter(item => item.category !== 'first_assignment').length;
-    return ['委托' + official + '代批', (payload.handlePendingNow === false ? '' : '即刻代批 ' + count + ' 折。初任请示由你亲批。') +
+    const count = data.courtView.pendingMemorials.filter(item => !personalMemorial(item)).length;
+    return ['委托' + official + '代批', (payload.handlePendingNow === false ? '' : '即刻代批 ' + count + ' 折。初任和复命折由你亲批。') +
       (payload.permanent === false ? '仅代行此次。' : '此后每月自动代政，直至收回。'), '确认委政'];
   }
   if (kind === 'END_MONTH') return ['直接结算本月', '当前第 ' + emperor.weekOfMonth +

@@ -1,5 +1,5 @@
 import { V4_SCREENS, createPlayerIntent, formatSilverWan } from '../contracts.mjs';
-import { orderTerms, edictPreviewText } from '../../kernel/order-terms.mjs';
+import { orderTerms, edictPreviewText, personalMemorial, memorialSubjectId } from '../../kernel/order-terms.mjs';
 
 export function createMemorialDeskScreen({
   DESK_COURT_CSS, React, renderReturnSeal, h, CinnabarSeal, SmokeFx,
@@ -54,8 +54,8 @@ export function createMemorialDeskScreen({
     const current = memorials.find(m => m.id === focus.memorialId) || memorials[0];
     const index = memorials.indexOf(current);
     const first = current?.category === 'first_assignment';
-    const personal = first || current?.category === 'assignment_return';
-    const subjectId = personal ? current.id.replace(/^(first|return)_/, '') : current?.authorId;
+    const personal = personalMemorial(current);
+    const subjectId = memorialSubjectId(current);
     const minister = data.courtView.ministers[subjectId];
     const subject = minister || data.haremView.consorts[subjectId];
     const options = (current?.options || []).map(opt => {
@@ -154,6 +154,7 @@ export function createMemorialDeskScreen({
                 opt.blocked && h('strong', null, opt.blocked)))),
             selected && h('div', { className: 'tm02-rescript', 'aria-live': 'polite' },
               h('div', null, selected.rescriptText),
+              first && ['pilot', 'half'].includes(selected.id) && h('small', null, '下月由' + (subject?.name || '承办人') + '带凭据复命。'),
               h('div', { className: 'tm02-ai-head' },
                 CinnabarSeal && h(CinnabarSeal, { text: '御览之宝', size: 38 }),
                 h('button', { type: 'button', className: 'tm02-lacquer-btn crimson',
