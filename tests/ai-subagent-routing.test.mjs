@@ -100,7 +100,10 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
     },
   });
   state = audRes.state;
-  const audCall = calls[0];
+  assert.equal(calls[0].id, 'adviser.palace');
+  assert.equal(calls[0].selection.model, 'gemini-2.5-flash');
+  assert.equal(calls[0].conversation, undefined);
+  const audCall = calls[1];
   assert.equal(audCall.id, 'persona.c_empress_zhou');
   assert.equal(audCall.conversation?.selection?.model, 'claude-sonnet-4');
   assert.match(audCall.system, /酒馆私设/);
@@ -119,8 +122,10 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
     },
   });
   state = haremRes.state;
-  const haremWriterCall = calls[1];
-  const haremExtractorCall = calls[2];
+  assert.equal(calls[2].id, 'adviser.palace');
+  const haremWriterCall = calls[3];
+  const haremExtractorCall = calls[4];
+  assert.equal(haremWriterCall.system, audCall.system);
   assert.equal(haremWriterCall.id, 'persona.c_empress_zhou');
   assert.equal(haremWriterCall.conversation?.selection?.model, 'claude-sonnet-4');
   assert.equal(haremExtractorCall.id, 'scene-extractor');
@@ -148,7 +153,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   });
   state = contRes.state;
   assert.ok(state.emperor.activeScene.npcSpeech.length > active.npcSpeech.length, 'Continue should append new prose');
-  assert.equal(calls[3].id, 'persona.c_empress_zhou');
+  assert.equal(calls[5].id, 'persona.c_empress_zhou');
 
   const regenRes = await dispatchPlayerIntent({
     engine,
@@ -344,7 +349,7 @@ test('AI Overhaul 3: Native DSH Tavern LLM Catalog & Generation Preset Bridge', 
       payload: { subjectKind: 'consort', subjectId: 'c_empress_zhou', text: '皇后今晚气色甚好。' },
     },
     agent: async callArgs => {
-      capturedSystems.push(callArgs.system);
+      if (callArgs.id === 'persona.c_empress_zhou') capturedSystems.push(callArgs.system);
       return { text: '周皇后垂眸浅笑，指尖轻拢袖口道：「陛下日理万机，难得今夜清闲。」' };
     },
     acceptAgent: () => {},

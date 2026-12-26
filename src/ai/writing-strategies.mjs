@@ -1,3 +1,4 @@
+import { DEFAULT_SCENE_STRATEGIES } from '../data/writing-cases.mjs';
 import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from './agent-runtime.mjs';
 
 export const STRATEGIES = ['direct', 'character', 'ensemble', 'actor'];
@@ -11,11 +12,6 @@ const DIRECTION = {
   selection: '答出自己的志趣与取舍，用一件日常旧事展现处世分寸。仍在候选，不得自称已册封。',
   dream: '从本周起居中取一个物件，以梦中变形串起伏笔，醒来仍有现实可追。',
 };
-
-const DEFAULT_SCENE_STRATEGIES = Object.freeze({
-  court: 'direct', audience: 'direct', theater: 'direct', palace: 'character',
-  exam: 'character', selection: 'actor', dream: 'character',
-});
 
 export function chosenStrategy(config, scene) {
   if (STRATEGIES.includes(config?.writingMode)) return config.writingMode;

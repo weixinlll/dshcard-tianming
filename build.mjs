@@ -18,6 +18,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/components/world-map-stage.mjs',
   'src/ui/components/primitives.mjs',
   'src/ui/components/play-guide.mjs',
+  'src/data/writing-cases.mjs',
   'src/ui/components/writing-samples.mjs',
   'src/ui/components/writing-lab.mjs',
   'src/ui/components/ai-settings.mjs',

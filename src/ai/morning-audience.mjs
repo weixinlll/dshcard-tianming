@@ -53,8 +53,14 @@ function selectMorningCourtSpeakers(playerSpeech, perceivedView) {
     ordered = [grandSec, arrears > 100000 ? revMin : warMin, censor || eunuch || warMin];
   }
 
-  const named = pool.filter(m => m.name && clean.includes(m.name))
-    .sort((a, b) => clean.indexOf(a.name) - clean.indexOf(b.name));
+  const nominations = pool.map(person => {
+    const department = person.officeTitle?.match(/^(户部|兵部|工部|吏部|礼部|刑部|内阁|司礼监)/)?.[0];
+    const position = person.name && clean.includes(person.name) ? clean.indexOf(person.name)
+      : department ? clean.indexOf(department) : -1;
+    return { person, position };
+  });
+  const named = nominations.filter(item => item.position >= 0)
+    .sort((a, b) => a.position - b.position).map(item => item.person);
   const picked = [];
   const seen = new Set();
   for (const m of [...named, ...ordered, ...pool]) {

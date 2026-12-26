@@ -219,7 +219,7 @@ export function createCourtDebateScreen({
     async function handleSpeakInCourt(overrideText = null) {
       const clean = String(overrideText !== null ? overrideText : throneSpeech).trim();
       if (!clean || busy) return;
-      const mode = overrideText === null ? courtMode : 'consult';
+      const mode = overrideText !== null && courtMode === 'decree' ? 'consult' : courtMode;
       const ok = await onIntent(createPlayerIntent('SPEAK_IN_MORNING_COURT', { text: clean, mode }), {
         sfx: 'bell',
         sealText: '',
@@ -677,7 +677,11 @@ export function createCourtDebateScreen({
                 h(
                   'div',
                   { className: 'tm04-prompt-chips' },
-                  DESK_COURT_THRONE_PROMPTS.map(p =>
+                  (courtMode === 'council' ? [
+                    { id: 'garrison', label: '两镇先救谁', speech: '户部、兵部，只够先救一镇，给哪一镇，另一镇靠什么撑？' },
+                    { id: 'ledger', label: '当面核账', speech: '太仓奏报有多少能立即动用？请一人主张，一人指出最可疑的一笔。' },
+                    { id: 'burden', label: '谁来出钱', speech: '不加田赋，如何补饷？各说一条要得罪人的办法。' },
+                  ] : DESK_COURT_THRONE_PROMPTS).map(p =>
                     h(
                       'button',
                       {

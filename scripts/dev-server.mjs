@@ -825,6 +825,13 @@ export async function startDevServer({
         return;
       }
 
+      if (req.method === 'GET' && url.pathname === '/src/data/writing-cases.mjs') {
+        const code = await readFile(resolve(projectRoot, 'src/data/writing-cases.mjs'), 'utf8');
+        res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
+        res.end(code);
+        return;
+      }
+
       if (req.method === 'GET' && url.pathname.startsWith('/src/ui/')) {
         let decodedRel;
         try {

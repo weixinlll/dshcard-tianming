@@ -104,7 +104,7 @@ test('Regression 1 (P0): Strict DSH v8 host APIs never emit unhandledRejection o
         payload: { subjectKind: 'consort', subjectId: 'c_empress_zhou', text: '皇后安好？' },
       },
       agent: async args => {
-        capturedSystems.push(args.system);
+        if (args.id === 'persona.c_empress_zhou') capturedSystems.push(args.system);
         return { text: '周皇后含笑行礼道：「托陛下洪福，六宫安宁。」' };
       },
       acceptAgent: () => {},
@@ -518,7 +518,9 @@ test('Regression 4 (P0): Faithful DSH Tavern 2.0.24-next plugin-game-mode keyPat
     assert.equal(agentLog[0].id, 'persona.c_empress_zhou');
     assert.equal(agentLog[0].conversational, true);
     assert.equal(agentLog[0].selection.model, 'claude-sonnet-4');
-    assert.equal(modelTextLog[0].id, 'scene-extractor');
+    assert.equal(modelTextLog[0].id, 'adviser.palace');
+    assert.equal(modelTextLog[1].id, 'scene-extractor');
+    assert.equal(modelTextLog[1].selection.model, 'gemini-2.5-flash');
     assert.equal(modelTextLog[0].selection.model, 'gemini-2.5-flash');
 
     // 4b. Clear logicSelection -> Court Debate routes to stateless agent() WITHOUT calling acceptAgent!
@@ -680,8 +682,9 @@ test('同人召对接续前文、隔离旁人，长回复完整入档，私晤�
     assert.equal(state.chronicle.audienceLines.at(-1).text, longReply);
   }
   assert.doesNotMatch(prompts[1], /通州旧账/);
-  assert.match(prompts[2], /通州旧账/);
-  assert.doesNotMatch(prompts[2], /宫中安否/);
+  assert.doesNotMatch(prompts[2], /通州旧账/);
+  assert.match(prompts[3], /通州旧账/);
+  assert.doesNotMatch(prompts[3], /宫中安否/);
   const opened = await dispatchPlayerIntent({
     engine, state, agent, intent: { kind: 'START_AFTER_COURT_SCENE',
       payload: { venueId: 'private_banquet', partnerKind: 'minister', partnerId: 'm_bi_ziyan' } },

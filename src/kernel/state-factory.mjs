@@ -44,7 +44,7 @@ export function createInitialWorldState(overrides = {}) {
   };
   const defaultAiConfig = {
     narrativeStyle: 'chronicle',
-    proseLength: 'standard',
+    proseLength: 'exchange',
     writerSelection: { provider: '', model: '', reasoningEffort: '' },
     logicSelection: { provider: '', model: '', reasoningEffort: '' },
     presetMode: 'follow_game',

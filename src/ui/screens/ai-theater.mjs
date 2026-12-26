@@ -201,7 +201,7 @@ export function createAiDramaTheaterScreen({
       political_noir: '权谋',
       tavern_longform: '长文',
     };
-    const lengthShortMap = { concise: '精炼', standard: '沉浸', longform: '畅写' };
+    const lengthShortMap = { exchange: '对答', concise: '精炼', standard: '沉浸', longform: '畅写' };
     const aiBadgeShort = `${styleShortMap[curAiCfg.narrativeStyle || scene.narrativeStyle] || '旖旎'}·${lengthShortMap[curAiCfg.proseLength || scene.proseLength] || '沉浸'}`;
 
     async function handleTavernAction(actionName, extra = {}) {

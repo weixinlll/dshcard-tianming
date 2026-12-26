@@ -29,12 +29,9 @@ export function createAiSettings(React, ImperialScrollModal) {
         open: true, wide: true,
         title: 'AI 对话',
         subtitle: '选一段你愿意接着读的答话，保存后用于下一次对话',
-        badgeText:
-          aiDraft.writerProvider && aiDraft.writerModel
-            ? '双轨分模型'
-            : data?.emperorView?.activeScene?.source === 'llm'
-              ? '在线模型'
-              : '默认沿用酒馆',
+        badgeText: aiCatalogLoading ? '正在读取酒馆' : hostAiCatalog?.connected
+          ? hostAiCatalog.useConversation ? '人物常驻会话' : '存档记忆'
+          : '本地试读',
         sealText: '灵枢通微',
         primaryLabel: '取消',
         extraAction: h(
@@ -96,7 +93,7 @@ export function createAiSettings(React, ImperialScrollModal) {
         ),
         error && h('div', { role: 'alert', style: { color: '#8e241c' } }, error),
         h('div', { hidden: aiDispatchTab !== 'lab' },
-          h(WritingLab, { config: cfg, draft: aiDraft, setDraft: setAiDraft, initialScene, busy, sendIntent })),
+          h(WritingLab, { config: cfg, draft: aiDraft, setDraft: setAiDraft, initialScene, busy, sendIntent, connected: hostAiCatalog?.connected })),
         aiDispatchTab === 'lab' ? null : aiDispatchTab === 'style'
           ? h(
               'div',
@@ -254,7 +251,7 @@ export function createAiSettings(React, ImperialScrollModal) {
                         { style: { fontSize: '11.5px', color: '#6E5C48', lineHeight: 1.5 } },
                         aiCatalogLoading
                           ? '正在读取 DSH 酒馆已配置模型…'
-                          : `当前自动沿用：${defaultModelLabel}（在 DSH 酒馆内运行将直接列出您已配好的模型下拉框）`
+                          : hostAiCatalog?.connected ? defaultModelLabel : '待酒馆连接'
                       )
                 );
 
@@ -267,20 +264,6 @@ export function createAiSettings(React, ImperialScrollModal) {
                   hostAiCatalog?.connected
                     ? `已直连 DSH 酒馆原生模型与预设库（默认：${defaultModelLabel}）。留空即沿用宿主默认；选定后自动按文戏/政令双轨路由。${hostAiCatalog.useConversation ? ' 人物常驻会话已启用，同一人物会保留自己的对话与压缩记忆。' : ' 当前宿主未开放人物常驻会话，本卡会用可见记忆重建角色。'}`
                     : '当前预览没有拿到 DSH 酒馆能力清单。导入 DSH Tavern 后，这里会显示实际模型、预设和人物常驻会话状态。'
-                ),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexWrap: 'wrap', gap: '5px' } },
-                  [
-                    ['人物代理', '同一人物跨暖阁、后宫、宫苑保留记忆'],
-                    ['朝议联席', '两位臣子先后发言，后一位覆议'],
-                    ['史官场记', '只整理事实，不接触人物私密会话'],
-                    ['逻辑审签', '政令抽取走快模型，不污染角色历史'],
-                  ].map(([label, hint]) => h('span', {
-                    key: label,
-                    title: hint,
-                    style: { padding: '3px 7px', border: '1px solid rgba(138,108,62,0.35)', borderRadius: '12px', background: 'rgba(255,248,229,0.8)', color: '#6A4A2B' },
-                  }, label))
                 ),
                 h(
                   'div',
@@ -302,7 +285,7 @@ export function createAiSettings(React, ImperialScrollModal) {
                     'rgba(36,77,70,0.24)',
                     aiDraft.logicProvider,
                     aiDraft.logicModel,
-                    '沿用酒馆默认（零等待本地抽取）',
+                    '沿用酒馆后台模型',
                     ({ provider, model }) => setAiDraft(d => ({ ...d, logicProvider: provider, logicModel: model }))
                   )
                 ),
@@ -364,7 +347,7 @@ export function createAiSettings(React, ImperialScrollModal) {
                   h(
                     'div',
                     { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } },
-                    h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '常驻角色子代理名册（跨暖阁 / 后宫 / 宫苑共享连续记忆）'),
+                    h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '本局人物记忆'),
                     subagentPanel && typeof openHostPanel === 'function'
                       ? h(
                           'button',
@@ -378,7 +361,7 @@ export function createAiSettings(React, ImperialScrollModal) {
                       : null
                   ),
                   (data?.emperorView?.rememberedNpcList || []).length === 0
-                    ? h('div', { style: { fontSize: '11.5px', color: '#7A6854' } }, '尚未与臣妃开启对戏；首次召对、侍寝或赴宫苑即自动建立专属子代理。')
+                    ? h('div', { style: { fontSize: '11.5px', color: '#7A6854' } }, '首次召对后，这里会记下对方在意的话。')
                     : h(
                         'div',
                         { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '104px', overflowY: 'auto' } },
