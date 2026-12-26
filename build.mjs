@@ -262,7 +262,7 @@ export async function buildDshCard({
     data: {
       name: '天命·山河',
       description:
-        '从宋高宗、万历帝或崇祯帝的御案开始。绍兴与万历各有六场御前裁决，崇祯和自定王朝可逐月经营朝政、边防、外交和宫廷生活。',
+        '从赵构、朱翊钧、朱由检或自定王朝开始自由治国。每周临朝，逐月经营军政、外交和宫廷。绍兴与万历的史事随日历呈奏，过年后仍可继续施政。',
       personality: '随所选时代呈递军报、奏疏与起居注的宋明君臣群像。',
       scenario: '临安行在的军报，北京文华殿的病疏，崇祯初年的边饷。由你亲断进退。',
       first_mes:
@@ -272,7 +272,7 @@ export async function buildDshCard({
       character_version: rootPkg.version,
       tags: ['皇帝模拟', '水墨史书', '南宋', '大明', '历史策略', '程序卡', 'DSHT'],
       creator_notes:
-        '御前篇从议题、奏对、朱批走向不同结局。自由治国含九个领域与十二步月结。酒馆支持人物常驻会话时，御前问答可跨场延续。',
+        '各朝共用九个领域与十二步月结。御前急奏与国库、军镇共用账目，用印后可继续理政，季议随年月轮转。酒馆支持人物常驻会话时，御前问答可跨场延续。',
       alternate_greetings: [],
       extensions: {
         dsh_tavern: {
