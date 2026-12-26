@@ -1,0 +1,397 @@
+import { createPlayerIntent } from '../contracts.mjs';
+import { SHADOW_WEB_SLOTS } from './fiscal-and-shadow-data.mjs';
+
+export function createJinyiweiWebScreen({
+  FISCAL_SHADOW_CSS,
+  React,
+  resolveAssetUrl,
+  playSfx,
+  resolvePortrait,
+  renderReturnSeal,
+  h,
+  assetUrl,
+  sound,
+  goBackMap,
+ }) {
+  return function JinyiweiWebScreen(props) {
+    const { data, busy, onIntent } = props;
+    const esp = data?.espionageView || {
+      agentsTotal: 8,
+      agentsActive: 0,
+      auditCoverage: 0.25,
+      missions: [],
+      hooks: {},
+    };
+    const ministersMap = data?.courtView?.ministers || {};
+    const allMinisters = Object.values(ministersMap);
+    const officesMap = data?.courtView?.offices || {};
+
+    // Prioritize 5 signature targets matching Concept Art 06 (Revenue, Eunuch, War, Qingliu/Works, Consort-Kin Zhou Kui)
+    const preferredIds = [
+      officesMap.ministry_revenue,
+      officesMap.ceremonial_eunuch,
+      officesMap.ministry_war,
+      officesMap.ministry_works || officesMap.grand_secretary,
+      allMinisters.find(m => m.factionId === 'consort_kin' && !m.officeId)?.id || officesMap.ministry_personnel,
+    ].filter(Boolean);
+
+    const orderedPool = [];
+    const seen = new Set();
+    for (const id of preferredIds) {
+      if (ministersMap[id] && !seen.has(id)) {
+        seen.add(id);
+        orderedPool.push(ministersMap[id]);
+      }
+    }
+    for (const m of allMinisters) {
+      if (!seen.has(m.id)) {
+        seen.add(m.id);
+        orderedPool.push(m);
+      }
+    }
+
+    const [pageOffset, setPageOffset] = React.useState(0);
+    const maxOffset = Math.max(0, orderedPool.length - 5);
+    const safeOffset = Math.min(Math.max(0, Number(pageOffset) || 0), maxOffset);
+    const visibleTargets = orderedPool.slice(safeOffset, safeOffset + 5);
+
+    const [selectedTargetId, setSelectedTargetId] = React.useState(visibleTargets[0]?.id || '');
+    const selected = ministersMap[selectedTargetId] || visibleTargets[0] || allMinisters[0] || null;
+
+    const bgUrl = assetUrl('bg_06_beijing_rubbing.jpg', props.resolveAssetUrl);
+
+    const selectedHook = selected ? esp.hooks?.[selected.id] || null : null;
+    const selectedMission = selected ? (esp.missions || []).find(ms => ms.targetMinisterId === selected.id) || null : null;
+    const hasUsableHook = Boolean(selectedHook?.investigated && !selectedHook?.consumed);
+    const idleAgents = Math.max(0, (esp.agentsTotal || 0) - (esp.agentsActive || 0));
+
+    const proofBadgeText = !selected
+      ? '待择密查'
+      : hasUsableHook
+        ? selectedHook.strength === 'strong'
+          ? '铁证如山 · 强把柄'
+          : '风闻有据 · 弱把柄'
+        : selectedHook?.consumed
+          ? '黑档已核销结案'
+          : selectedMission
+            ? `缇骑暗盯中 · ${selectedMission.progress}%`
+            : '风闻待核';
+
+    const integrityText =
+      typeof selected?.integrityPerceived === 'number'
+        ? `${selected.integrityPerceived}（实核）`
+        : selected?.integrityPerceived?.low !== undefined
+          ? `风闻 ${selected.integrityPerceived.low}~${selected.integrityPerceived.high}`
+          : '未详';
+
+    const dossierNarrative = !selected
+      ? ''
+      : hasUsableHook
+        ? selectedHook.strength === 'strong'
+          ? `北镇抚司缇骑查实：${selected.name}暗通门户、侵欺钱粮私庄甚巨。若诏狱抄家可追银二十八万两充饷；若留中敲打则必效死奉旨！`
+          : `北镇抚司密报：查获${selected.name}私受炭敬冰敬实据。可籍没私产十一万两充饷，或留柄暖阁敲打以逼推新法。`
+        : selected.blackmailed
+          ? `${selected.name}旧档留中御前，畏威效死，今后承办圣旨执行度大幅跃升。`
+          : selectedMission
+            ? `在京暗桩已潜入${selected.name}府邸外围日夜盯梢，当前搜证进度 ${selectedMission.progress}%，月终将续呈密折。`
+            : `目下尚无${selected.name}确凿阴私铁证。可密遣余闲缇骑立案暗查，待获把柄后再行要挟或抄家。`;
+
+    return h(
+      'section',
+      { className: 'tm06-root tm-scene-stage', 'aria-label': '锦衣卫北镇抚司京师密网' },
+      h('style', null, FISCAL_SHADOW_CSS),
+      h('div', {
+        className: 'tm-v4-bg-plate',
+        style: bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined,
+      }),
+
+      // Top Obsidian Bar
+      h(
+        'header',
+        { className: 'tm06-header' },
+        h(
+          'div',
+          { className: 'tm06-title-group' },
+          h('span', { className: 'tm06-title' }, '锦衣卫北镇抚司 · 京师密网')
+        ),
+        h(
+          'div',
+          { className: 'tm06-header-right' },
+          h(
+            'div',
+            { className: 'tm06-agent-badge' },
+            `在京暗桩 ${esp.agentsActive}/${esp.agentsTotal} ｜ 账册暗核 ${Math.round((esp.auditCoverage || 0) * 100)}%`
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm06-audit-btn',
+              disabled: busy || idleAgents <= 0 || (esp.auditCoverage || 0) >= 0.95,
+              title: '命北镇抚司会同六科突击核对太仓黄册 (+22% 透明)',
+              onClick: () => {
+                onIntent(
+                  createPlayerIntent('EXECUTE_OPS', {
+                    ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }],
+                  }),
+                  { sfx: 'whisper' }
+                );
+              },
+            },
+            '✦ 突击查账'
+          ),
+          renderReturnSeal({ label: props.returnLabel || '回紫禁城', variant: 'inline', onClick: () => goBackMap(props) })
+        )
+      ),
+
+      // Main 62% Forbidden City Red-Silk Web | 38% Bamboo-Slip Top-Secret Dossier
+      h(
+        'div',
+        { className: 'tm06-body' },
+        h(
+          'div',
+          { className: 'tm06-web-stage' },
+          // SVG Scarlet Silk Threads radiating from Forbidden City Hub (54.5%, 51%)
+          h(
+            'svg',
+            {
+              viewBox: '0 0 100 100',
+              preserveAspectRatio: 'none',
+              style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 6 },
+              'aria-hidden': 'true',
+            },
+            visibleTargets.map((m, idx) => {
+              const slot = SHADOW_WEB_SLOTS[idx];
+              if (!slot) return null;
+              const isSel = selected && selected.id === m.id;
+              const hk = esp.hooks?.[m.id];
+              const activeRed = Boolean((hk?.investigated && !hk?.consumed) || isSel);
+              return h('line', {
+                key: m.id,
+                x1: 54.5,
+                y1: 51,
+                x2: slot.x,
+                y2: slot.y,
+                stroke: activeRed ? '#D93125' : '#9E221B',
+                strokeWidth: activeRed ? 0.55 : 0.35,
+                strokeDasharray: hk?.investigated ? undefined : '1.4 0.8',
+                opacity: activeRed ? 0.96 : 0.72,
+              });
+            })
+          ),
+
+          // Forbidden City Center Hub
+          h('div', { className: 'tm06-hub-plaque' }, '紫禁城'),
+
+          // Thread Status Tags + 5 Target Portraits
+          visibleTargets.map((m, idx) => {
+            const slot = SHADOW_WEB_SLOTS[idx];
+            if (!slot) return null;
+            const hk = esp.hooks?.[m.id];
+            const ms = (esp.missions || []).find(x => x.targetMinisterId === m.id);
+            const hooked = Boolean(hk?.investigated && !hk?.consumed);
+            const tagText = hooked
+              ? '已掌握把柄'
+              : m.blackmailed
+                ? '已留柄挟制'
+                : ms
+                  ? `监听中 ${ms.progress}%`
+                  : '未立暗档';
+            const isSel = selected && selected.id === m.id;
+            const pUrl = assetUrl(resolvePortrait(m), props.resolveAssetUrl);
+
+            return h(
+              React.Fragment,
+              { key: m.id },
+              h(
+                'div',
+                {
+                  className: 'tm06-thread-tag' + (hooked ? ' hooked' : ''),
+                  style: {
+                    left: `${slot.tagX}%`,
+                    top: `${slot.tagY}%`,
+                    transform: `translate(-50%, -50%) rotate(${slot.angle}deg)`,
+                  },
+                },
+                tagText
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm06-target-node' + (isSel ? ' selected' : ''),
+                  style: { left: `${slot.x}%`, top: `${slot.y}%` },
+                  onClick: () => {
+                    sound('whisper', props.playSfx);
+                    setSelectedTargetId(m.id);
+                  },
+                },
+                h(
+                  'div',
+                  { className: 'tm06-portrait-ring' },
+                  pUrl
+                    ? h('img', { src: pUrl, alt: m.name })
+                    : h('div', { style: { width: '100%', height: '100%', display: 'grid', placeItems: 'center', background: '#262019' } }, m.name)
+                ),
+                h('span', { className: 'tm06-node-tag' }, `${m.officeTitle}·${m.name}`)
+              )
+            );
+          }),
+
+          orderedPool.length > 5
+            ? h(
+                'div',
+                { className: 'tm06-swap-bar' },
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm06-swap-btn',
+                    onClick: () => {
+                      sound('scroll', props.playSfx);
+                      setPageOffset(safeOffset === 0 ? maxOffset : 0);
+                    },
+                  },
+                  safeOffset === 0 ? '换察其余京官 ›' : '‹ 返回核心五臣'
+                )
+              )
+            : null
+        ),
+
+        // Right 38%: Bamboo-Slip & Wax-Seal Top-Secret Dossier
+        h(
+          'aside',
+          { className: 'tm06-dossier-col' },
+          selected
+            ? h(
+                'div',
+                { className: 'tm06-dossier-wrap tm-bamboo-dossier' },
+                h('div', { className: 'tm06-bamboo-spine', 'aria-hidden': 'true' }),
+                h(
+                  'div',
+                  { className: 'tm06-dossier-sheet' },
+                  // Decorative Crimson Wax Seal on right edge
+                  h(
+                    'svg',
+                    { className: 'tm06-wax-seal', viewBox: '0 0 60 60', 'aria-hidden': 'true' },
+                    h('circle', { cx: 30, cy: 30, r: 24, fill: '#9A1F18', stroke: '#63100B', strokeWidth: 2.5 }),
+                    h('circle', { cx: 30, cy: 30, r: 17, fill: 'none', stroke: '#D46055', strokeWidth: 1.5 }),
+                    h(
+                      'text',
+                      { x: 30, y: 35, textAnchor: 'middle', fill: '#F7DFC9', fontSize: '14', fontWeight: '700' },
+                      '密'
+                    )
+                  ),
+
+                  h('div', { className: 'tm06-dossier-band' }, '北镇抚司绝密档'),
+
+                  h(
+                    'div',
+                    { style: { display: 'flex', flexDirection: 'column', gap: '8px' } },
+                    h('div', { className: 'tm06-case-head' }, `${selected.officeTitle} · ${selected.name}`),
+                    h('div', { className: 'tm06-proof-stamp' + (hasUsableHook ? '' : ' muted') }, proofBadgeText),
+                    h(
+                      'div',
+                      { style: { fontSize: '12.5px', color: '#4E4132', display: 'flex', gap: '12px', flexWrap: 'wrap' } },
+                      h('span', null, `派系：${selected.factionName}`),
+                      h('span', null, `清廉：${integrityText}`),
+                      h('span', null, `忠悃：${selected.loyaltyKnown !== null ? selected.loyaltyKnown : '风闻莫测'}`)
+                    ),
+                    h('div', { className: 'tm06-case-body' }, dossierNarrative)
+                  ),
+
+                  // 3 Black-Gold Lacquer Buttons (1:1 vs Concept Art 06)
+                  h(
+                    'div',
+                    { className: 'tm06-action-stack' },
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm06-dark-btn crimson',
+                        disabled: busy || !hasUsableHook,
+                        onClick: () => {
+                          onIntent(
+                            createPlayerIntent('EXECUTE_OPS', {
+                              ops: [
+                                { type: 'BLACKMAIL_MINISTER', ministerId: selected.id },
+                                { type: 'CONSUME_MINISTER_HOOK', ministerId: selected.id },
+                              ],
+                            }),
+                            { sfx: 'seal', sealText: '留柄要挟' }
+                          );
+                        },
+                      },
+                      '留柄要挟 · 逼推新法'
+                    ),
+                    h(
+                      'button',
+                      {
+                        type: 'button',
+                        className: 'tm06-dark-btn',
+                        disabled: busy || !hasUsableHook,
+                        onClick: () => {
+                          onIntent(
+                            createPlayerIntent('EXECUTE_OPS', {
+                              ops: [
+                                { type: 'CONFISCATE_ILLICIT_ESTATE', ministerId: selected.id },
+                                { type: 'CONSUME_MINISTER_HOOK', ministerId: selected.id },
+                              ],
+                            }),
+                            { sfx: 'seal', sealText: '诏狱抄家' }
+                          );
+                        },
+                      },
+                      '诏狱抄家 · 充盈内帑'
+                    ),
+                    hasUsableHook
+                      ? h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm06-dark-btn',
+                            disabled: busy,
+                            onClick: () => {
+                              onIntent(
+                                createPlayerIntent('EXECUTE_OPS', {
+                                  ops: [
+                                    { type: 'PUNISH_MINISTER', ministerId: selected.id, severity: 'dismissed' },
+                                    { type: 'CONSUME_MINISTER_HOOK', ministerId: selected.id },
+                                  ],
+                                }),
+                                { sfx: 'drum', sealText: '革职拿问' }
+                              );
+                            },
+                          },
+                          '密折示众 · 革职拿问'
+                        )
+                      : h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm06-dark-btn',
+                            disabled: busy || Boolean(selectedMission) || idleAgents <= 0 || Boolean(selectedHook?.investigated),
+                            onClick: () => {
+                              onIntent(
+                                createPlayerIntent('EXECUTE_OPS', {
+                                  ops: [{ type: 'DISPATCH_JINYIWEI_INVESTIGATION', targetMinisterId: selected.id }],
+                                }),
+                                { sfx: 'whisper' }
+                              );
+                            },
+                          },
+                          selectedMission
+                            ? `缇骑暗查中 (${selectedMission.progress}%)`
+                            : selectedHook?.investigated
+                              ? '黑档已录库'
+                              : '密遣缇骑 · 立案暗查'
+                        )
+                  )
+                )
+              )
+            : null
+        )
+      )
+    );
+  };
+}

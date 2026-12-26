@@ -385,3 +385,26 @@ export function buildAiImperialCounsel(perceivedView) {
 
   return advices.slice(0, 3);
 }
+
+// A stateless model needs the same character-specific context as a persistent conversation.
+export function buildCharacterRecall(view, personId) {
+  if (!personId) return null;
+  const memory = view.emperorView?.npcMemories?.[personId];
+  const dialogue = (view.chronicleView?.audienceLines || [])
+    .filter(line => line.subjectId === personId)
+    .slice(-6)
+    .map(line => ({ speaker: line.speaker, text: line.text.slice(-240) }));
+  const court = (view.courtView?.morningCourtLog || []).flatMap(turn =>
+    (turn.speeches || []).filter(s => s.speakerId === personId)
+      .map(s => ({ question: turn.emperorSpeech, reply: s.text.slice(-320) }))
+  ).slice(-2);
+  if (!memory && !dialogue.length && !court.length) return null;
+  return {
+    court,
+    impression: memory?.impression,
+    lastTopic: memory?.lastTopic,
+    quotes: memory?.rememberedQuotes?.slice(-3),
+    lastReply: memory?.lastReply,
+    dialogue,
+  };
+}

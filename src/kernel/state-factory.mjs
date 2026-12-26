@@ -43,7 +43,7 @@ export function createInitialWorldState(overrides = {}) {
     moodHint: '晨起神清，宜先定今日早朝主旨。',
   };
   const defaultAiConfig = {
-    narrativeStyle: 'palace_romance',
+    narrativeStyle: 'chronicle',
     proseLength: 'standard',
     writerSelection: { provider: '', model: '', reasoningEffort: '' },
     logicSelection: { provider: '', model: '', reasoningEffort: '' },

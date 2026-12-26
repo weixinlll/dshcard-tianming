@@ -427,15 +427,32 @@ export function createImperialAudioEngine(options = {}) {
   let droneFilter = null;
   let droneGain = null;
 
+  const settingsKey = 'tianming.audio.v1';
+  let saved = {};
+  try {
+    saved = JSON.parse(window.localStorage.getItem(settingsKey)) || {};
+  } catch {
+    // The host can disable storage for embedded views.
+  }
+
+  function rememberMix() {
+    try {
+      const { muted, bgmVolume, sfxVolume } = state;
+      window.localStorage.setItem(settingsKey, JSON.stringify({ muted, bgmVolume, sfxVolume }));
+    } catch {
+      // In-memory controls remain available.
+    }
+  }
+
   // Engine state
   const state = {
     supported: hasBrowserAudio(),
     unlocked: false,
     running: false,
-    muted: Boolean(options.muted ?? false),
+    muted: Boolean(options.muted ?? saved.muted ?? false),
     volume: clamp01(options.volume ?? 0.78),
-    bgmVolume: clamp01(options.bgmVolume ?? 0.22),
-    sfxVolume: clamp01(options.sfxVolume ?? 0.78),
+    bgmVolume: clamp01(options.bgmVolume ?? saved.bgmVolume ?? 0.22),
+    sfxVolume: clamp01(options.sfxVolume ?? saved.sfxVolume ?? 0.78),
     mood: normalizeMood(options.initialMood || 'map'),
     disposed: false,
   };
@@ -458,6 +475,7 @@ export function createImperialAudioEngine(options = {}) {
   let unlockListenersAttached = false;
   let visibilityListenerAttached = false;
   let tabHidden = false;
+  let active = !options.deferStart;
   const listeners = new Set();
 
   function notifyListeners() {
@@ -557,7 +575,7 @@ export function createImperialAudioEngine(options = {}) {
   function applyVolumes(rampSec = 0.12) {
     if (!ctx || !masterGain || !bgmBus || !sfxBus) return;
     const now = ctx.currentTime;
-    const targetMaster = state.muted || tabHidden ? 0 : state.volume;
+    const targetMaster = !active || state.muted || tabHidden ? 0 : state.volume;
     try {
       masterGain.gain.cancelScheduledValues(now);
       masterGain.gain.setTargetAtTime(targetMaster, now, Math.max(0.015, rampSec * 0.35));
@@ -1286,12 +1304,11 @@ export function createImperialAudioEngine(options = {}) {
       return;
     }
 
-    // Idle check when not in war mood
-    drumTimer = setTimeout(scheduleWarDrums, 1400);
+    // Entering a war scene restarts this timer.
   }
 
   function startScheduler() {
-    if (state.disposed || state.running) return;
+    if (!active || state.disposed || state.running || state.muted || tabHidden || !state.bgmVolume) return;
     state.running = true;
     scheduleNextPhrase();
     scheduleWarDrums();
@@ -1764,6 +1781,8 @@ export function createImperialAudioEngine(options = {}) {
     if (typeof document === 'undefined') return;
     tabHidden = document.visibilityState === 'hidden';
     applyVolumes(0.25);
+    if (tabHidden) stopScheduler();
+    else if (active && state.unlocked) unlock();
   }
 
   function attachBrowserListeners() {
@@ -1782,7 +1801,8 @@ export function createImperialAudioEngine(options = {}) {
   }
 
   function unlock() {
-    if (state.disposed || !state.supported) return false;
+    if (!active || state.disposed || !state.supported || state.muted || tabHidden) return false;
+    if (ctx?.state === 'running' && state.unlocked && state.running) return true;
     if (!initGraph() || !ctx) return false;
 
     if (ctx.state === 'suspended') {
@@ -1825,6 +1845,10 @@ export function createImperialAudioEngine(options = {}) {
 
     if (ctx && !state.disposed) {
       applyMoodBed(nextMood, 1.2);
+      if (state.running) {
+        drumBeatStep = 0;
+        scheduleWarDrums();
+      }
       // Gentle atmospheric transition cue when shifting across distinct halls
       if (ctx.state === 'running' && !state.muted && !tabHidden && prevMood !== nextMood) {
         const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[nextMood];
@@ -1839,9 +1863,7 @@ export function createImperialAudioEngine(options = {}) {
         } else if (nextMood === 'night_street') {
           playPipaNote(IMPERIAL_AUDIO_NOTES.A3, t0, { velocity: 0.17, tremolo: false });
           playPipaNote(IMPERIAL_AUDIO_NOTES.E4, t0 + 0.28, { velocity: 0.15, tremolo: false });
-        } else if (nextMood === 'war') {
-          playWarDrumHit(t0, { velocity: 0.24, accent: true });
-        } else if (cfg && cfg.scale.length > 0) {
+        } else if (nextMood !== 'war' && cfg && cfg.scale.length > 0) {
           playGuqinNote(cfg.scale[0], t0, { velocity: 0.19, duration: 2.6, tone: cfg.guqinTone });
         }
       }
@@ -1909,6 +1931,8 @@ export function createImperialAudioEngine(options = {}) {
 
   function setMuted(nextMuted) {
     state.muted = Boolean(nextMuted);
+    rememberMix();
+    if (state.muted) stopScheduler();
     if (!state.muted) {
       unlock();
     }
@@ -1938,6 +1962,9 @@ export function createImperialAudioEngine(options = {}) {
 
   function setBgmVolume(vol) {
     state.bgmVolume = clamp01(vol);
+    rememberMix();
+    if (!state.bgmVolume) stopScheduler();
+    else if (!state.running) unlock();
     applyVolumes(0.18);
     notifyListeners();
     return state.bgmVolume;
@@ -1945,6 +1972,7 @@ export function createImperialAudioEngine(options = {}) {
 
   function setSfxVolume(vol) {
     state.sfxVolume = clamp01(vol);
+    rememberMix();
     applyVolumes(0.08);
     notifyListeners();
     return state.sfxVolume;
@@ -1952,13 +1980,19 @@ export function createImperialAudioEngine(options = {}) {
 
   function start() {
     if (state.disposed) return false;
-    unlock();
-    startScheduler();
+    active = true;
+    tabHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+    attachBrowserListeners();
+    if (ctx) unlock();
+    applyVolumes(0.2);
     return true;
   }
 
   function stop() {
+    active = false;
+    detachUnlockListeners();
     stopScheduler();
+    applyVolumes(0.2);
   }
 
   function subscribe(listener) {
@@ -2026,8 +2060,7 @@ export function createImperialAudioEngine(options = {}) {
     noiseBuffer = null;
   }
 
-  // Arm automatic browser user-gesture unlock immediately on creation
-  attachBrowserListeners();
+  if (active) start();
 
   return Object.freeze({
     setSceneMood,

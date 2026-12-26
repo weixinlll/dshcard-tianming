@@ -1573,6 +1573,35 @@ export const CHRONICLE_CSS = `
 /* =====================================================================
  * 6. MODALS: DECREE OUTCOME, MONTHLY GAZETTE, AI DREAM & SETUP GATE
  * ===================================================================== */
+.tm-guide-bar {
+  display: flex; align-items: center; flex: 0 0 34px; gap: 15px; padding: 0 2%;
+  color: #ecd6a6; background: linear-gradient(100deg,#291910,#191310 68%,#322117);
+  border-top: 1px solid #9c7949; font-size: 13px;
+}
+.tm-guide-bar strong { color: #f7d288; font: 700 16px var(--tm-kaiti); white-space: nowrap; }
+.tm-guide-bar span {flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.tm-guide-bar button {white-space:nowrap; font:inherit; background:none; border:none; border-left:1px solid #856543; color:#ffe5b0; cursor:pointer; padding:0 0 0 14px}
+.tm-guide-bar button:hover { color: white; text-decoration:underline; }
+@media(max-height:700px), (max-width:750px) {
+  .tm-guide-bar {flex-basis:27px; font-size:12px;gap:7px}
+  .tm-guide-bar strong {display:none}
+  .tm-guide-bar button {padding-left:7px}
+}
+.tm-guide-mixer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  border-top: 1px solid #b8a17c;
+  padding-top: 12px;
+}
+.tm-guide-level {
+  display: grid;
+  flex: 1;
+  font-size: 13px;
+  gap: 6px;
+}
+.tm-guide-level input { width: 100%; accent-color: #96281e; }
 .tm-modal-backdrop {
   position: fixed;
   inset: 0;
@@ -1682,7 +1711,17 @@ export const CHRONICLE_CSS = `
   font-weight: 700;
   color: #2E2014;
 }
+.tm-gazette-link {
+  cursor: pointer;
+  color: #8c231a;
+  font: inherit;
+  background: transparent;
+  border: 0;
+  padding: 3px;
+}
+.tm-gazette-link:hover { text-decoration: underline; }
 .tm-gazette-sec-badge {
+  margin-left: auto;
   font-size: 11px;
   font-weight: 600;
   padding: 1px 7px;

@@ -69,8 +69,8 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
       return pipeline.resolveMonthlyTurn(state, { balanceConfig });
     },
 
-    project(state) {
-      return projectPlayerView(state, balanceConfig);
+    project(state, options) {
+      return projectPlayerView(state, balanceConfig, options);
     },
 
     hashState(state) {

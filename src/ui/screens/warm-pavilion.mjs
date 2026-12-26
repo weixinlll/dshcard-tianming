@@ -1,0 +1,371 @@
+import { audienceForSubject, createPlayerIntent } from '../contracts.mjs';
+
+export function createStageAudienceScreen({
+  PALACE_WAR_CSS,
+  React,
+  resolveAssetUrl,
+  playSfx,
+  resolveSprite,
+  renderReturnSeal,
+  h,
+  SmokeFx,
+  SpriteAura,
+  assetUrl,
+  sound,
+  goBackMap,
+  formatYearCn,
+ }) {
+  return function StageAudienceScreen(props) {
+    const { data, busy, onIntent } = props;
+    const focus = props.navContext || props.screenFocus || null;
+    const ministers = Object.values(data?.courtView?.ministers || {});
+    const consorts = Object.values(data?.haremView?.consorts || {});
+
+    const initKind = focus?.subjectKind === 'consort' ? 'consort' : 'minister';
+    const initId =
+      focus?.subjectId || (initKind === 'consort' ? consorts[0]?.id : ministers[0]?.id) || '';
+
+    const [subjectKind, setSubjectKind] = React.useState(initKind);
+    const [subjectId, setSubjectId] = React.useState(initId);
+    const [drawerOpen, setDrawerOpen] = React.useState(false);
+    const [historyOpen, setHistoryOpen] = React.useState(false);
+    const [questions, setQuestions] = React.useState(() => focus?.courtQuote
+      ? { [initId]: '方才你在殿上说「' + focus.courtQuote + '」。私下里，可还有所顾虑？' }
+      : {});
+    const askText = questions[subjectId] || '';
+    const setAskText = value => setQuestions(prev => ({ ...prev, [subjectId]: value }));
+
+    // Sync if navigated from 03 Court or 08 Harem with a specific focus target
+    React.useEffect(() => {
+      if (focus?.subjectId) {
+        setSubjectKind(focus.subjectKind === 'consort' ? 'consort' : 'minister');
+        setSubjectId(focus.subjectId);
+      }
+    }, [focus?.subjectKind, focus?.subjectId]);
+
+    const pool = subjectKind === 'consort' ? consorts : ministers;
+    const activeSubject = pool.find(p => p.id === subjectId) || pool[0] || null;
+    const bgUrl = assetUrl('bg_07_warm_pavilion.jpg', props.resolveAssetUrl);
+    const actorSpriteUrl = activeSubject ? assetUrl(resolveSprite(activeSubject), props.resolveAssetUrl) : '';
+
+    const lines = audienceForSubject(data?.chronicleView?.audienceLines || [], activeSubject);
+    const latestLine = lines.at(-1)?.dialogueRole === 'question' ? null : lines.at(-1);
+    const question = lines.at(-2)?.dialogueRole === 'question' ? lines.at(-2).text : '';
+    const followUp = subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
+      : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
+      : '此事若交给你，几时可有回音？谁会从中阻挠？';
+    const latestCounsel = latestLine?.suggestion && Array.isArray(latestLine.suggestion.ops) ? latestLine.suggestion : null;
+
+    const cal = data?.calendar || { eraName: '崇祯', eraYear: 1, season: '冬' };
+    const roleLabel = activeSubject?.officeTitle || activeSubject?.title || '廷臣';
+    const hasHook =
+      subjectKind === 'minister' &&
+      activeSubject &&
+      activeSubject.hookStrength !== 'none' &&
+      !activeSubject.hookConsumed;
+
+    const openingLine = activeSubject
+      ? subjectKind === 'consort'
+        ? `臣妾${activeSubject.name}恭请圣安。夜深寒重，陛下日理万机，还望珍重龙体。`
+        : `臣${activeSubject.name}叩见陛下。今太仓度支吃紧、九边烽燧频仍，不知圣意欲先定何策？`
+      : '文华殿暖阁香烟袅袅，请陛下宣召臣妃独对议政。';
+
+    const askQuestion = async q => {
+      const clean = String(q || '').trim();
+      if (!clean || !activeSubject || busy) return;
+      const ok = await onIntent(
+        createPlayerIntent('AUDIENCE_SPEAK', {
+          subjectKind,
+          subjectId: activeSubject.id,
+          text: clean,
+        }),
+        { sfx: 'brush' }
+      );
+      if (ok !== false) setAskText('');
+    };
+
+    return h(
+      'section',
+      { className: 'tm07-root tm-scene-stage', 'aria-label': '文华殿暖阁召对' },
+      h('style', null, PALACE_WAR_CSS),
+      h('div', {
+        className: 'tm-v4-bg-plate',
+        style: bgUrl ? { backgroundImage: `url("${bgUrl}")` } : undefined,
+      }),
+      SmokeFx
+        ? h(SmokeFx, { position: 'pavilion', x: '47%', y: '26%', width: 130, height: 240 })
+        : null,
+
+      // Top-Left Minimal Plaque + Green-Headed Bamboo Tag Toggle
+      h(
+        'div',
+        { className: 'tm07-top-left' },
+        h('div', { className: 'tm07-plaque' }, `文华殿暖阁 · ${cal.eraName}${formatYearCn(cal.eraYear)}${cal.season || ''}`),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tm07-bamboo-toggle',
+            onClick: () => {
+              sound('click', props.playSfx);
+              setDrawerOpen(!drawerOpen);
+            },
+          },
+          drawerOpen ? '收起绿头签' : '换召臣妃'
+        )
+      ),
+
+      // Top-Right Carved Return Seal
+      renderReturnSeal({ label: props.returnLabel || '回紫禁城', variant: 'square', onClick: () => goBackMap(props) }),
+
+      // Optional Floating Green-Headed Bamboo Slips Drawer (hidden by default!)
+      drawerOpen
+        ? h(
+            'div',
+            { className: 'tm07-bamboo-drawer' },
+            h(
+              'div',
+              { className: 'tm07-drawer-tabs' },
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm07-drawer-tab' + (subjectKind === 'minister' ? ' active' : ''),
+                  onClick: () => {
+                    sound('click', props.playSfx);
+                    setSubjectKind('minister');
+                    if (ministers[0]) setSubjectId(ministers[0].id);
+                  },
+                },
+                '前朝臣工'
+              ),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm07-drawer-tab' + (subjectKind === 'consort' ? ' active' : ''),
+                  onClick: () => {
+                    sound('click', props.playSfx);
+                    setSubjectKind('consort');
+                    if (consorts[0]) setSubjectId(consorts[0].id);
+                  },
+                },
+                '内廷六宫'
+              )
+            ),
+            pool.map(item =>
+              h(
+                'button',
+                {
+                  key: item.id,
+                  type: 'button',
+                  className: 'tm07-slip-item' + (activeSubject?.id === item.id ? ' active' : ''),
+                  onClick: () => {
+                    sound('scroll', props.playSfx);
+                    setSubjectId(item.id);
+                    setDrawerOpen(false);
+                  },
+                },
+                `${item.name} · ${item.officeTitle || item.title || ''}`
+              )
+            )
+          )
+        : null,
+
+      // Left Stage: Frameless Transparent Stage Sprite (zero frame/box!)
+      activeSubject
+        ? h(
+            'div',
+            { className: 'tm07-actor-stage' },
+            SpriteAura
+              ? h(SpriteAura, {
+                  src: actorSpriteUrl,
+                  alt: activeSubject.name,
+                  mood: 'candle',
+                  speaking: true,
+                  enterKey: activeSubject.id,
+                  height: '100%',
+                  maxWidth: '100%',
+                })
+              : actorSpriteUrl
+                ? h('img', {
+                    src: actorSpriteUrl,
+                    alt: activeSubject.name,
+                    className: 'tm-stage-sprite-img tm-sprite-speaking',
+                  })
+                : h('div', { style: { fontSize: '24px', color: '#F4E9D5' } }, activeSubject.name)
+          )
+        : null,
+
+      // Optional History Scroll Popover
+      historyOpen
+        ? h(
+            'div',
+            { className: 'tm07-history-pop' },
+            h(
+              'div',
+              { style: { display: 'flex', justifyContent: 'space-between', marginBottom: '10px', color: '#E2C37E' } },
+              h('strong', null, `暖阁起居注前文（共 ${lines.length} 节）`),
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm07-drawer-tab',
+                  onClick: () => setHistoryOpen(false),
+                },
+                '合卷'
+              )
+            ),
+            lines.length === 0
+              ? h('div', { style: { fontSize: '13px', color: '#BBAE95' } }, '今日尚无起居注奏对录。')
+              : lines.map(ln =>
+                  h(
+                    'div',
+                    {
+                      key: ln.id,
+                      style: {
+                        padding: '6px 10px',
+                        marginBottom: '6px',
+                        borderLeft: '2px solid #B8954F',
+                        fontSize: '13.5px',
+                        lineHeight: 1.65,
+                      },
+                    },
+                    ln.speaker ? h('strong', { style: { color: '#E8B86A' } }, `${ln.speaker}：`) : null,
+                    h('span', null, ln.text)
+                  )
+                )
+          )
+        : null,
+
+      // Bottom Translucent Black-Gold Xuan Dialogue Stage Box (1:1 vs Concept Art 07)
+      h(
+        'div',
+        { className: 'tm07-dialogue-box' },
+        h('div', { className: 'tm07-vrole-tag' }, roleLabel),
+
+        h(
+          'div',
+          { className: 'tm07-speech-col' },
+          h(
+            'div',
+            { className: 'tm07-speech-meta' },
+            h(
+              'span',
+              null,
+              activeSubject
+                ? `${activeSubject.name}${latestLine?.emotion ? ` · ${latestLine.emotion}` : ''}`
+                : '文华殿暖阁'
+            ),
+            h(
+              'div',
+              { style: { display: 'flex', alignItems: 'center', gap: '6px' } },
+              latestLine?.source ? h('span', { style: { fontSize: '12px' } },
+                latestLine.source === 'llm' ? '实时 AI' : '本地奏对') : null,
+              latestCounsel
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm07-drawer-tab active',
+                      style: { padding: '2px 9px' },
+                      disabled: busy || latestLine.adopted,
+                      title: latestCounsel.label,
+                      onClick: () => {
+                        onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: latestLine.id }), {
+                          sfx: 'seal',
+                          sealText: '政令已办',
+                        });
+                      },
+                    },
+                    (latestLine.adopted ? '已办 · ' : '施行 · ') + latestCounsel.label.replace(/^(准奏|准其密策)：/, '')
+                  )
+                : null,
+              hasHook
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm07-drawer-tab active',
+                      style: { padding: '2px 9px' },
+                      disabled: busy,
+                      onClick: () => {
+                        onIntent(
+                          createPlayerIntent('EXECUTE_OPS', {
+                            ops: [
+                              { type: 'BLACKMAIL_MINISTER', ministerId: activeSubject.id },
+                              { type: 'CONSUME_MINISTER_HOOK', ministerId: activeSubject.id },
+                            ],
+                          }),
+                          { sfx: 'seal', sealText: '亮档施压' }
+                        );
+                      },
+                    },
+                    '亮出厂卫密揭'
+                  )
+                : null,
+              typeof props.onOpenAiDispatch === 'function'
+                ? h(
+                    'button',
+                    {
+                      type: 'button',
+                      className: 'tm07-drawer-tab',
+                      style: { padding: '2px 9px' },
+                      onClick: () => props.onOpenAiDispatch(),
+                    },
+                    'AI设置'
+                  )
+                : null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm07-drawer-tab',
+                  style: { padding: '2px 9px' },
+                  onClick: () => {
+                    sound('scroll', props.playSfx);
+                    setHistoryOpen(!historyOpen);
+                  },
+                },
+                historyOpen ? '收起前文' : `前文 (${lines.length})`
+              )
+            )
+          ),
+          h('div', { className: 'tm07-speech-line' },
+            question && h('div', { style: { color: '#dec393', fontSize: '13px' } }, '朕问 · ' + question),
+            latestLine ? latestLine.text : openingLine),
+          h(
+            'div',
+            { className: 'tm07-ask-row' },
+            h('input', {
+              type: 'text',
+              className: 'tm07-ask-input',
+              value: askText,
+              disabled: busy || !activeSubject,
+              placeholder: `直接向${activeSubject?.name || '臣妃'}发问或对话，回车即演…`,
+              'aria-label': '暖阁天子垂询',
+              onChange: e => setAskText(e.target.value),
+              onKeyDown: e => {
+                if (e.key === 'Enter' && !e.nativeEvent.isComposing) askQuestion(askText);
+              },
+            }),
+            latestLine && !askText && h('button', {
+              type: 'button', className: 'tm07-drawer-tab', disabled: busy, title: followUp,
+              onClick: () => setAskText(followUp),
+            }, '拟追问'),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm07-ask-btn',
+                disabled: busy || !askText.trim() || !activeSubject,
+                onClick: () => askQuestion(askText),
+              },
+              busy ? '奏对中…' : '宣谕'
+            )
+          )
+        )
+      )
+    );
+  };
+}

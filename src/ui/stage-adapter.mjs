@@ -1,5 +1,6 @@
 import {
   createPlayerIntent,
+  audienceForSubject,
   formatDayPhase,
   formatSilverWan,
   formatLunarMonth,
@@ -82,16 +83,17 @@ export function createStageBridge({ React, renderFullChronicle }) {
     if (!data) return null;
 
     const mode = getClientMode(gameId, data);
-    const lines = (data.stageView?.lines || []).map(l => ({
+    const ministers = Object.values(data.courtView?.ministers || {});
+    const targetId = audienceTargetByGame.get(gameId) || ministers[0]?.id;
+    const targetMinister = data.courtView?.ministers?.[targetId] || ministers[0];
+    const allLines = data.stageView?.lines || [];
+    const visibleLines = mode === 'overlay_chronicle' ? allLines : audienceForSubject(allLines, targetMinister);
+    const lines = visibleLines.map(l => ({
       id: String(l.id),
       speaker: l.speaker || undefined,
       text: l.text,
       emotion: l.emotion || undefined,
     }));
-    const ministers = Object.values(data.courtView?.ministers || {});
-    const targetId = audienceTargetByGame.get(gameId) || ministers[0]?.id;
-    const targetMinister = data.courtView?.ministers?.[targetId] || ministers[0];
-
     if (mode === 'overlay_chronicle') {
       return {
         hudNames: data.stageView?.castNames || [],
@@ -204,7 +206,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
               invalidate?.();
             },
           },
-          '返回舆图'
+          '结束召对'
         ),
         h(
           'button',

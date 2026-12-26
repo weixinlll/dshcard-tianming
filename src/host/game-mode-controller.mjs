@@ -1,5 +1,5 @@
 import { createTianmingEngine } from './create-engine.mjs';
-import { dispatchPlayerIntent } from '../ai/intent-router.mjs';
+import { dispatchPlayerIntent, INTENT_KINDS } from '../ai/intent-router.mjs';
 import { interpretFreeformEdictOffline, normalizeDshAgentId } from '../ai/ports.mjs';
 
 /**
@@ -14,6 +14,25 @@ import { interpretFreeformEdictOffline, normalizeDshAgentId } from '../ai/ports.
 
 export const GAME_MODE_NAME = 'imperial-chronicle';
 export const PLUGIN_PACKAGE_NAME = 'dsh-card-tianming';
+
+const STORY_INTENTS = new Set([
+  INTENT_KINDS.INTERVIEW_CANDIDATE,
+  INTENT_KINDS.AUDIENCE_SPEAK,
+  INTENT_KINDS.SPEAK_IN_MORNING_COURT,
+  INTENT_KINDS.START_AFTER_COURT_SCENE,
+  INTENT_KINDS.SCENE_INTERACT,
+  INTENT_KINDS.SKIP_COURT_INDULGE,
+  INTENT_KINDS.HAREM_CHAMBER_INTIMATE,
+]);
+
+async function readStorySetting(resolve, context) {
+  try {
+    const text = await resolve?.(context);
+    return typeof text === 'string' ? text.trim() : '';
+  } catch {
+    return '';
+  }
+}
 
 const FOREGROUND_LUNAR_MONTHS = Object.freeze([
   '孟春', '仲春', '季春', '孟夏', '仲夏', '季夏', '孟秋', '仲秋', '季秋', '孟冬', '仲冬', '嘉平',
@@ -201,31 +220,14 @@ export function createGameModeController({
         throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
       }
       const prefixChunks = [];
-      if (typeof getHostStoryPrefix === 'function') {
-        try {
-          const val = await getHostStoryPrefix({ gameId, state, input });
-          if (typeof val === 'string' && val.trim()) prefixChunks.push(val.trim().slice(0, 1400));
-        } catch {
-          // Safe silent fallback
-        }
-      }
-      if (signal?.aborted) {
-        throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
-      }
-      if (typeof resolveHostPresetText === 'function') {
-        try {
-          const presetText = await resolveHostPresetText({
-            gameId,
-            state,
-            input,
-            aiConfig: state?.emperor?.aiConfig || null,
-          });
-          if (typeof presetText === 'string' && presetText.trim()) {
-            prefixChunks.push(`【DSH 酒馆预设指令】\n${presetText.trim().slice(0, 2600)}`);
-          }
-        } catch {
-          // Safe silent fallback
-        }
+      if (STORY_INTENTS.has(input?.kind)) {
+        const context = { gameId, state, input, aiConfig: state?.emperor?.aiConfig || null };
+        const [story, preset] = await Promise.all([
+          readStorySetting(getHostStoryPrefix, context),
+          readStorySetting(resolveHostPresetText, context),
+        ]);
+        if (story) prefixChunks.push(story.slice(0, 1400));
+        if (preset) prefixChunks.push(`【DSH 酒馆预设指令】\n${preset.slice(0, 2600)}`);
       }
       if (signal?.aborted) {
         throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
@@ -247,25 +249,31 @@ export function createGameModeController({
         typeof modelText === 'function' ||
         typeof runHostTask === 'function';
 
-      let modelsResolved = false;
+      let modelResolution;
       let cachedFgModel = null;
       let cachedBgModel = null;
       let lastAiError = null;
 
-      const ensureHostModels = async () => {
-        if (modelsResolved) return { fgModel: cachedFgModel, bgModel: cachedBgModel };
-        modelsResolved = true;
-        const [fgRaw, bgRaw] = await Promise.all([
-          typeof resolveForegroundModel === 'function'
-            ? Promise.resolve(resolveForegroundModel({ gameId, state, input })).catch(() => null)
-            : Promise.resolve(null),
-          typeof resolveBackgroundModel === 'function'
-            ? Promise.resolve(resolveBackgroundModel({ gameId, state, input })).catch(() => null)
-            : Promise.resolve(null),
-        ]);
-        cachedFgModel = normalizeHostSelection(fgRaw);
-        cachedBgModel = normalizeHostSelection(bgRaw);
-        return { fgModel: cachedFgModel, bgModel: cachedBgModel };
+      const resolveModel = async resolver => {
+        if (typeof resolver !== 'function') return null;
+        try {
+          return normalizeHostSelection(await resolver({ gameId, state, input }));
+        } catch {
+          return null;
+        }
+      };
+
+      // Concurrent monthly writers must wait for the same model lookup.
+      const ensureHostModels = () => {
+        modelResolution ??= Promise.all([
+          resolveModel(resolveForegroundModel),
+          resolveModel(resolveBackgroundModel),
+        ]).then(([fgModel, bgModel]) => {
+          cachedFgModel = fgModel;
+          cachedBgModel = bgModel;
+          return { fgModel, bgModel };
+        });
+        return modelResolution;
       };
 
       const adaptedAgent = hasHostAi

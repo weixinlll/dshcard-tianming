@@ -549,6 +549,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
       navigate: propNavigate,
       onJumpScreen,
       onReturnMap,
+      returnLabel,
       navContext,
       screenFocus,
       onDispatchSupply,
@@ -1322,10 +1323,10 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
           type: 'button',
           className: 'tm-map-return-palace-btn',
           'data-wms-no-drag': 'true',
-          title: '返回紫禁城主殿（理政、上朝、后宫、出宫均在紫禁城办理）',
+          title: returnLabel || '返回紫禁城主殿',
           onClick: handleReturnPalace,
         },
-        '🏛 回紫禁城'
+        returnLabel || '回紫禁城'
       )
     );
   };

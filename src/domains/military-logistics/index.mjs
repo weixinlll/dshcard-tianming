@@ -52,12 +52,9 @@ export const MilitaryLogisticsModule = Object.freeze({
   operations: {
     ALLOCATE_EMERGENCY_SUPPLY: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
-      validate(state, op, { balanceConfig }) {
+      validate(state, op) {
         const garrison = state.military.garrisons[op.garrisonId];
         if (!garrison) return { ok: false, code: 'GARRISON_NOT_FOUND', reason: '九边兵册无此军镇' };
-        if (state.fiscal.granaryTrue < balanceConfig.military.emergencySupplyGrainBatch) {
-          return { ok: false, code: 'INSUFFICIENT_GRANARY', reason: '京通仓粮不足以拨发紧急军粮' };
-        }
         return { ok: true, summary: `由漕运驿道向 ${garrison.name} 星夜调拨军粮` };
       },
       apply(state, op, { balanceConfig }) {
@@ -118,7 +115,7 @@ export const MilitaryLogisticsModule = Object.freeze({
     },
 
     BOOST_GARRISON_MORALE: {
-      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
+      allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
       validate() {
         return { ok: true, summary: '传旨宣捷犒赏九边将士，提振军心' };
       },

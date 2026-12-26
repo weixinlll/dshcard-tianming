@@ -103,6 +103,7 @@ export const V4_NARRATIVE_STYLES = Object.freeze([
 ]);
 
 export const V4_PROSE_LENGTHS = Object.freeze([
+  Object.freeze({ id: 'exchange', label: '对答 · 约百字', shortLabel: '对答', hint: '一问一答，留出追问的机会。' }),
   Object.freeze({ id: 'concise', label: '精炼 · 300字', shortLabel: '精炼', hint: '节奏轻快，适合快速推演日常戏幕。' }),
   Object.freeze({ id: 'standard', label: '沉浸 · 800字', shortLabel: '沉浸', hint: '均衡细腻，兼顾剧情推进与文学描写。' }),
   Object.freeze({ id: 'longform', label: '畅写 · 1500字+', shortLabel: '畅写', hint: '酒馆长文沉浸模式，多段纵深刻画细节与对白。' }),
@@ -393,4 +394,20 @@ export function resolveSpriteFile(personOrRole) {
     return S.censorQingliu;
   }
   return S.elderCabinet;
+}
+
+// Older saves recorded only the speaker. Pair their replies with the preceding imperial question.
+export function audienceForSubject(lines, subject) {
+  if (!subject) return [];
+  const result = [];
+  for (const [index, line] of lines.entries()) {
+    if (line.subjectId) {
+      if (line.subjectId === subject.id) result.push(line);
+    } else if (line.speaker === subject.name) {
+      const previous = lines[index - 1];
+      if (previous?.speaker?.startsWith('圣谕（') && !previous.subjectId) result.push(previous);
+      result.push(line);
+    }
+  }
+  return result;
 }

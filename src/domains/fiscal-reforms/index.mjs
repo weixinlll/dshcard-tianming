@@ -188,9 +188,38 @@ function isCustomUnlocked(fiscal, id) {
   return Boolean(fiscal.reforms?.[id]?.unlocked);
 }
 
+function militaryCharge(reason, silver, grainCost) {
+  return {
+    validate(state, op, { balanceConfig }) {
+      const grain = grainCost(balanceConfig);
+      if (state.fiscal.treasuryTrue < silver) {
+        return { ok: false, code: 'INSUFFICIENT_TREASURY', reason: `${reason}需太仓银 ${silver / 10000} 万两，现银不足` };
+      }
+      if (state.fiscal.granaryTrue < grain) {
+        return { ok: false, code: 'INSUFFICIENT_GRANARY', reason: `${reason}需京仓粮 ${grain / 10000} 万石，存粮不足` };
+      }
+      return { ok: true };
+    },
+    apply(state, op, { balanceConfig }) {
+      return FiscalReformsModule.operations.APPLY_FISCAL_OUTCOME.apply(state, {
+        reason,
+        treasuryDelta: -silver,
+        granaryDelta: -grainCost(balanceConfig),
+      });
+    },
+  };
+}
+
 export const FiscalReformsModule = Object.freeze({
   id: 'fiscal-reforms',
   ownedSlices: ['fiscal'],
+
+  // The command bus validates the military order and its payment against the same draft.
+  charges: {
+    ALLOCATE_EMERGENCY_SUPPLY: militaryCharge('紧急运粮', 0, cfg => cfg.military.emergencySupplyGrainBatch),
+    RECRUIT_GARRISON_TROOPS: militaryCharge('招兵扩军', 60000, () => 50000),
+    TRAIN_EQUIP_GARRISON: militaryCharge('练兵列装', 80000, () => 0),
+  },
 
   operations: {
     ADJUST_FISCAL_LEVER: {
@@ -326,7 +355,11 @@ export const FiscalReformsModule = Object.freeze({
 
     APPLY_FISCAL_OUTCOME: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
-      validate(_state, op) {
+      validate(state, op) {
+        if (op.requireFunds && (state.fiscal.innerTreasury < -Number(op.innerTreasuryDelta || 0) ||
+            state.fiscal.treasuryTrue < -Number(op.treasuryDelta || 0))) {
+          return { ok: false, code: 'INSUFFICIENT_FUNDS', reason: '库银不足，请暂缓或补足经费' };
+        }
         const keys = ['treasuryDelta', 'innerTreasuryDelta', 'granaryDelta', 'arrearsDelta', 'corruptionDelta'];
         const hasAny = keys.some(k => typeof op[k] === 'number' && Number.isFinite(op[k]));
         if (!hasAny) {

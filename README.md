@@ -19,7 +19,7 @@
 
 ---
 
-## 二、五层零耦合架构
+## 二、五层模块架构
 
 本项目严格遵循 **数据层 / 内核层 / 领域规则层 / AI 桥接层 / 表现与宿主层** 五层单向依赖解耦规范，由 [`tests/architecture-boundary.test.mjs`](./tests/architecture-boundary.test.mjs) 自动静态门禁守护：
 
@@ -28,7 +28,7 @@ Layer 4: UI & Host Wiring   (src/ui/, src/host/)        ── DSH Tavern 插件
    ↓
 Layer 3: AI Ports           (src/ai/)                   ── 结构化叙事导演接口、奏折/廷议润色与容错降级
    ↓
-Layer 2: 8 Domain Modules   (src/domains/*)             ── 8 大正交业务领域（严禁跨领域互相 import！）
+Layer 2: 9 Domain Modules   (src/domains/*)             ── 9 个业务领域（严禁跨领域互相 import！）
    ↓
 Layer 1: Deterministic Core (src/kernel/)               ── FNV-1a/Mulberry32 分叉随机数、12步月度结算流水线、
                                                            previewOps/confirmOps 命令总线、Truth→Perceived 迷雾投影
@@ -36,9 +36,10 @@ Layer 1: Deterministic Core (src/kernel/)               ── FNV-1a/Mulberry32
 Layer 0: Pure Data & Schema (src/data/)                 ── 纯 JSON 数值平衡表、官制母版与剧本包（deepFreeze 不可变）
 ```
 
-### 八大正交业务领域（`src/domains/`）
+### 九个业务领域（`src/domains/`）
 | 领域模块 | 独占状态切片 | 核心职责 |
 | :--- | :--- | :--- |
+| `emperor-persona` | `emperor` | 时辰与周次、精力、人物记忆、私晤与梦兆伏笔 |
 | `calendar-chronicle` | `chronicle` | 纪年节气推进、起居注与本纪史书自动编纂 |
 | `court-bureaucracy` | `court` | 内阁票拟、司礼批红、六部考成与政令执行率结算 |
 | `fiscal-reforms` | `fiscal` | 户部太仓银/内帑明暗双账、算珠税率与红梅变法国策树 |
@@ -64,7 +65,7 @@ Layer 0: Pure Data & Schema (src/data/)                 ── 纯 JSON 数值�
 ├── src/
 │   ├── data/                    # Layer 0: 纯数据数值配置与明制母版
 │   ├── kernel/                  # Layer 1: 确定性内核、命令总线、迷雾投影与12步流水线
-│   ├── domains/                 # Layer 2: 8 个完全解耦的业务领域模块
+│   ├── domains/                 # Layer 2: 9 个业务领域模块
 │   ├── ai/                      # Layer 3: LLM 叙事与结构化意图桥接端口
 │   ├── ui/                      # Layer 4a: 水墨史书表现层契约与组件
 │   └── host/                    # Layer 4b: DSH Tavern 引擎装配入口
@@ -93,3 +94,15 @@ npm run dev
 # 一键编译并打包可导入 DSH Tavern 的卡包 (dist/tianming-shanhe.dshcard)
 npm run build
 ```
+
+## 五、上手路径与 AI 对话
+
+进入游戏后，底部的「本页指引」会显示当前最值得处理的一件事，并给出直达按钮。常用路径保持三步以内：
+
+1. **奉天殿**先选「问策」听利弊。需要执行时切到「下旨」，需要两名臣子当面交锋时选「联席问策」。奏对卡片里的「召入暖阁」会把公开发言带进私下追问。
+2. **紫禁城**左侧的「今日要务」处理待批奏折、边军告警和本周行程。「故人记忆」可直接密召曾经交谈的人。「生平纪年」把本月决策、朝议、人物记忆和三条治国目标合成一条时间线。
+3. **AI 试读**先匿名看甲乙丙丁，再揭晓写法。每个场景可以单独记住偏好，也可以点「用本局模型重评」让当前酒馆模型重新生成并换序评审。
+
+AI 试读提供酒馆直写、角色扮演、场记协作和人物决策四种角度。正式人物会话优先进入 DSH 的常驻角色代理，场记只用于无会话试写，避免幕后调用打断人物记忆。真实 Astra 6.3 盲评记录见 [`docs/AI盲评.md`](./docs/AI盲评.md)。模型调用失败时，底部封驳条会保留上一次行动并提供「重试」，不会要求玩家重新填写问题。
+
+DSH 接入使用稳定的人物代理键、`conversation.title / chapter / opening / compactionPrompt` 和宿主模型 `selection`。暖阁、后宫、宫苑和私晤共用同一人物键，朝议和政令使用逻辑模型，只有通过校验并真正采用的角色回复才调用 `acceptAgent`。这样人物记忆会跟随 DSH 子会话保存，政令抽取不会污染角色历史。

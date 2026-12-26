@@ -1,0 +1,1153 @@
+import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
+import { WMP_getProceduralMapCanvas } from '../map-engine/parchment-renderer.mjs';
+import {
+  WAR_V4_FRONTIER_PROJ,
+  WAR_V4_GARRISON_PINS,
+  WAR_V4_computeGarrisonCombat,
+  WAR_V4_extractOverseasRegions,
+ } from './palace-war-chronicle-data.mjs';
+
+export function createFrontierWarScreen({
+  PALACE_WAR_CSS,
+  React,
+  resolveAssetUrl,
+  playSfx,
+  renderReturnSeal,
+  h,
+  BeaconFx,
+  assetUrl,
+  sound,
+  goBackMap,
+ }) {
+  return function FrontierWarScreen(props) {
+    const { data, busy, onIntent } = props;
+    const focus = props.navContext || props.screenFocus || null;
+    const mil = data?.militaryView || { canalIntegrity: 0.8, garrisons: {}, courierQueue: [] };
+    const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
+    const garrisons = Object.values(mil.garrisons || {});
+    const polities = Object.values(dip.polities || {});
+
+    const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
+      focus?.garrisonId || garrisons[0]?.id || 'liaodong'
+    );
+    const [overseasDrawerOpen, setOverseasDrawerOpen] = React.useState(false);
+    const [overseasFilter, setOverseasFilter] = React.useState('all');
+
+    // Smooth Pan & Zoom state + refs for the War Map
+    const warViewportRef = React.useRef(null);
+    const warZoomRef = React.useRef(1);
+    const warPanRef = React.useRef({ x: 0, y: 0 });
+    const warDragRef = React.useRef({
+      active: false,
+      pointerId: null,
+      startX: 0,
+      startY: 0,
+      originX: 0,
+      originY: 0,
+      moved: 0,
+    });
+    const [warZoom, setWarZoom] = React.useState(1);
+    const [warPan, setWarPan] = React.useState({ x: 0, y: 0 });
+    const [isPanning, setIsPanning] = React.useState(false);
+    const [smoothZoom, setSmoothZoom] = React.useState(false);
+
+    warZoomRef.current = warZoom;
+    warPanRef.current = warPan;
+
+    React.useEffect(() => {
+      if (focus?.garrisonId && mil.garrisons?.[focus.garrisonId]) {
+        setSelectedGarrisonId(focus.garrisonId);
+      }
+    }, [focus?.garrisonId]);
+
+    const computeWarBounds = z => {
+      const rect = warViewportRef.current?.getBoundingClientRect?.();
+      const w = rect?.width || 1280;
+      const hPx = rect?.height || 720;
+      const excess = Math.max(0, z - 1);
+      const slackX = z <= 1.02 ? 64 : 48;
+      const slackY = z <= 1.02 ? 40 : 34;
+      return {
+        maxX: (w * excess) / 2 + slackX,
+        maxY: (hPx * excess) / 2 + slackY,
+      };
+    };
+
+    const applyWarZoomAt = (nextZoomRaw, clientX, clientY, smooth = false) => {
+      const prevZoom = warZoomRef.current;
+      const nextZoom = Math.max(0.85, Math.min(3.5, Number(nextZoomRaw.toFixed(3))));
+      const rect = warViewportRef.current?.getBoundingClientRect?.();
+      const cx = rect ? rect.left + rect.width / 2 : 0;
+      const cy = rect ? rect.top + rect.height / 2 : 0;
+      const px = typeof clientX === 'number' ? clientX - cx : 0;
+      const py = typeof clientY === 'number' ? clientY - cy : 0;
+      const ratio = nextZoom / prevZoom;
+      const rawX = px - (px - warPanRef.current.x) * ratio;
+      const rawY = py - (py - warPanRef.current.y) * ratio;
+      const bounds = computeWarBounds(nextZoom);
+      const nextPan = {
+        x: Math.max(-bounds.maxX, Math.min(bounds.maxX, rawX)),
+        y: Math.max(-bounds.maxY, Math.min(bounds.maxY, rawY)),
+      };
+      warZoomRef.current = nextZoom;
+      warPanRef.current = nextPan;
+      setSmoothZoom(smooth);
+      setWarZoom(nextZoom);
+      setWarPan(nextPan);
+    };
+
+    const resetWarView = () => {
+      sound('click', props.playSfx);
+      warZoomRef.current = 1;
+      warPanRef.current = { x: 0, y: 0 };
+      setSmoothZoom(true);
+      setWarZoom(1);
+      setWarPan({ x: 0, y: 0 });
+    };
+
+    const focusGarrisonCamera = garrisonId => {
+      setSelectedGarrisonId(garrisonId);
+      const pin = WAR_V4_GARRISON_PINS[garrisonId];
+      if (!pin) return;
+      const rect = warViewportRef.current?.getBoundingClientRect?.();
+      const w = rect?.width || 1280;
+      const hPx = rect?.height || 720;
+      const targetZoom = Math.max(warZoomRef.current, 1.35);
+      const dx = (pin.x / 100 - 0.5) * w;
+      const dy = (pin.y / 100 - 0.5) * hPx;
+      const bounds = computeWarBounds(targetZoom);
+      const nextPan = {
+        x: Math.max(-bounds.maxX, Math.min(bounds.maxX, -dx * targetZoom)),
+        y: Math.max(-bounds.maxY, Math.min(bounds.maxY, -dy * targetZoom)),
+      };
+      warZoomRef.current = targetZoom;
+      warPanRef.current = nextPan;
+      setSmoothZoom(true);
+      setWarZoom(targetZoom);
+      setWarPan(nextPan);
+    };
+
+    // Non-passive wheel listener anchored around cursor on warViewportRef (zero passive-listener errors!)
+    React.useEffect(() => {
+      const el = warViewportRef.current;
+      if (!el || typeof el.addEventListener !== 'function') return undefined;
+      const onWheel = e => {
+        if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+        if (e.cancelable) e.preventDefault();
+        const factor = e.deltaY < 0 ? 1.14 : 0.88;
+        applyWarZoomAt(warZoomRef.current * factor, e.clientX, e.clientY, false);
+      };
+      el.addEventListener('wheel', onWheel, { passive: false });
+      return () => el.removeEventListener('wheel', onWheel);
+    }, []);
+
+    const handleWarPointerDown = e => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+      warDragRef.current = {
+        active: true,
+        pointerId: e.pointerId ?? 1,
+        startX: e.clientX ?? 0,
+        startY: e.clientY ?? 0,
+        originX: warPanRef.current.x,
+        originY: warPanRef.current.y,
+        moved: 0,
+      };
+      setSmoothZoom(false);
+    };
+
+    const handleWarPointerMove = e => {
+      const d = warDragRef.current;
+      if (!d.active) return;
+      const dx = (e.clientX ?? 0) - d.startX;
+      const dy = (e.clientY ?? 0) - d.startY;
+      const dist = Math.hypot(dx, dy);
+      if (dist > d.moved) d.moved = dist;
+      if (dist >= 6 && !isPanning) setIsPanning(true);
+      const bounds = computeWarBounds(warZoomRef.current);
+      const nextPan = {
+        x: Math.max(-bounds.maxX, Math.min(bounds.maxX, d.originX + dx)),
+        y: Math.max(-bounds.maxY, Math.min(bounds.maxY, d.originY + dy)),
+      };
+      warPanRef.current = nextPan;
+      setWarPan(nextPan);
+    };
+
+    const finishWarDrag = () => {
+      if (!warDragRef.current.active) return;
+      warDragRef.current.active = false;
+      warDragRef.current.pointerId = null;
+      setIsPanning(false);
+    };
+
+    const handleWarDoubleClick = e => {
+      if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+      if (warZoomRef.current > 1.18) {
+        resetWarView();
+      } else {
+        sound('scroll', props.playSfx);
+        applyWarZoomAt(1.7, e.clientX, e.clientY, true);
+      }
+    };
+
+    const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
+    const generalPortraitUrl = assetUrl('portrait_war_general.jpg', props.resolveAssetUrl);
+    const frontierCanvasRef = React.useRef(null);
+
+    React.useEffect(() => {
+      const el = frontierCanvasRef.current;
+      if (!el || typeof document === 'undefined') return;
+      const atlas = WMP_getProceduralMapCanvas('frontier', 1600, 900);
+      if (el.width !== 1600 || el.height !== 900) {
+        el.width = 1600;
+        el.height = 900;
+      }
+      const ctx = el.getContext('2d');
+      if (ctx && atlas?.canvas) {
+        ctx.clearRect(0, 0, 1600, 900);
+        ctx.drawImage(atlas.canvas, 0, 0, 1600, 900);
+      }
+    }, []);
+
+    const warMinisterId = data?.courtView?.offices?.ministry_war;
+    const warMinister = warMinisterId ? data?.courtView?.ministers?.[warMinisterId] : null;
+    const commanderGov = warMinister?.governance ?? 82;
+    const canalPct = Math.round((mil.canalIntegrity || 0.8) * 100);
+    const seaOpen = dip.seaBanPolicy === 'licensed_trade';
+    const combatStats = WAR_V4_computeGarrisonCombat(selected);
+    const overseasRegions = WAR_V4_extractOverseasRegions(dip);
+    const filteredOverseas = overseasRegions.filter(r => {
+      if (overseasFilter === 'war') {
+        return r.warState === 'at_war' || (r.fogLevel === 'known' && r.sovereignty !== 'ming_vassal' && r.sovereignty !== 'ming_protectorate');
+      }
+      if (overseasFilter === 'fog') {
+        return r.fogLevel !== 'known';
+      }
+      if (overseasFilter === 'vassal') {
+        return r.sovereignty === 'ming_vassal' || r.sovereignty === 'ming_protectorate';
+      }
+      return true;
+    });
+    const canLaunchOffensive = Boolean(
+      selected &&
+        selected.troops >= 15000 &&
+        selected.supplyDays >= 10 &&
+        selected.morale >= 20
+    );
+    const offensiveDisabledReason = !selected
+      ? '请先择定一处军镇'
+      : selected.troops < 15000
+        ? '兵力不足1.5万，请先招兵扩军'
+        : selected.supplyDays < 10
+          ? '存粮不足10日，请先紧急运粮'
+          : selected.morale < 20
+            ? '士气不足20，请先犒赏或练兵'
+            : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}）`;
+
+    const dispatchOverseasAction = (reg, missionKind) => {
+      if (!reg || busy) return;
+      const sealMap = {
+        explore: '遣舰探索',
+        invade: '跨海出征',
+        vassalize: '招抚册封',
+        annex: '设都护府',
+      };
+      onIntent(
+        createPlayerIntent('WORLD_REGION_ACTION', {
+          regionId: reg.id,
+          regionName: reg.name,
+          missionKind,
+        }),
+        {
+          sfx: missionKind === 'invade' || missionKind === 'annex' ? 'drum' : missionKind === 'vassalize' ? 'seal' : 'scroll',
+          sealText: sealMap[missionKind] || '海外出征',
+        }
+      );
+    };
+
+    function WoodChessSvg({ active }) {
+      return h(
+        'svg',
+        { className: 'tm09-chess-piece', viewBox: '0 0 38 50', 'aria-hidden': 'true' },
+        h(
+          'defs',
+          null,
+          h(
+            'radialGradient',
+            { id: active ? 'tm09-cp-head-a' : 'tm09-cp-head-n', cx: '34%', cy: '30%', r: '68%' },
+            h('stop', { offset: '0%', stopColor: active ? '#CE3B2E' : '#6A513A' }),
+            h('stop', { offset: '62%', stopColor: active ? '#8E1D15' : '#3E2D1F' }),
+            h('stop', { offset: '100%', stopColor: active ? '#560E09' : '#231810' })
+          )
+        ),
+        h('ellipse', { cx: 19, cy: 44.5, rx: 13.5, ry: 4.4, fill: active ? '#7A1811' : '#261C13', stroke: active ? '#F2CE7E' : '#96784B', strokeWidth: 1.4 }),
+        h('path', {
+          d: 'M 10.5 42.5 L 13.5 23 L 24.5 23 L 27.5 42.5 Z',
+          fill: active ? '#661510' : '#37291C',
+          stroke: active ? '#E8C272' : '#927449',
+          strokeWidth: 1.3,
+        }),
+        h('ellipse', { cx: 19, cy: 23, rx: 6.4, ry: 2.1, fill: active ? '#D7AE5A' : '#8A6F46', opacity: 0.82 }),
+        h('circle', {
+          cx: 19,
+          cy: 13.5,
+          r: 9.2,
+          fill: `url(#${active ? 'tm09-cp-head-a' : 'tm09-cp-head-n'})`,
+          stroke: active ? '#F5D993' : '#AE8E5B',
+          strokeWidth: 1.5,
+        }),
+        h(
+          'text',
+          {
+            x: 19,
+            y: 14.3,
+            textAnchor: 'middle',
+            dominantBaseline: 'central',
+            fontSize: 9.5,
+            fontWeight: 700,
+            fill: active ? '#FCECC2' : '#E2CCA0',
+            fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
+          },
+          active ? '帅' : '镇'
+        )
+      );
+    }
+
+    function renderScrollRoller(side) {
+      const isLeft = side === 'left';
+      return h(
+        'div',
+        {
+          'aria-hidden': 'true',
+          style: {
+            position: 'absolute',
+            [side]: 0,
+            top: 0,
+            bottom: 0,
+            width: '26px',
+            display: 'flex',
+            flexDirection: isLeft ? 'row' : 'row-reverse',
+            zIndex: 14,
+            pointerEvents: 'none',
+          },
+        },
+        h(
+          'div',
+          {
+            style: {
+              position: 'relative',
+              width: '18px',
+              height: '100%',
+              background: isLeft
+                ? 'linear-gradient(90deg, #160E08 0%, #523924 44%, #312012 78%, #100A06 100%)'
+                : 'linear-gradient(90deg, #100A06 0%, #312012 22%, #523924 56%, #160E08 100%)',
+              boxShadow: isLeft ? '4px 0 18px rgba(0,0,0,0.48)' : '-4px 0 18px rgba(0,0,0,0.48)',
+            },
+          },
+          h('div', {
+            style: {
+              position: 'absolute',
+              top: '10px',
+              left: '2px',
+              right: '2px',
+              height: '22px',
+              borderRadius: '4px',
+              background: 'linear-gradient(90deg, #4B6A5E, #9AC0B2 48%, #3B554C)',
+              border: '1px solid #D9B66B',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+            },
+          }),
+          h('div', {
+            style: {
+              position: 'absolute',
+              bottom: '10px',
+              left: '2px',
+              right: '2px',
+              height: '22px',
+              borderRadius: '4px',
+              background: 'linear-gradient(90deg, #4B6A5E, #9AC0B2 48%, #3B554C)',
+              border: '1px solid #D9B66B',
+              boxShadow: '0 2px 6px rgba(0,0,0,0.45)',
+            },
+          })
+        ),
+        h('div', {
+          style: {
+            width: '8px',
+            height: '100%',
+            background:
+              'repeating-linear-gradient(45deg, rgba(188, 152, 82, 0.16) 0 2px, transparent 2px 7px), linear-gradient(180deg, rgba(58, 78, 72, 0.88), rgba(40, 56, 52, 0.92))',
+            borderLeft: isLeft ? '1px solid #C8A458' : 'none',
+            borderRight: isLeft ? '1px solid rgba(200, 164, 88, 0.65)' : '1px solid #C8A458',
+          },
+        })
+      );
+    }
+
+    const pinInvScale = 1 / Math.pow(Math.max(1, warZoom), 0.55);
+
+    return h(
+      'section',
+      {
+        ref: warViewportRef,
+        className: 'tm09-root tm-scene-stage' + (isPanning ? ' panning' : ''),
+        'aria-label': '兵部战事 · 天下军情沙盘',
+        onPointerDown: handleWarPointerDown,
+        onPointerMove: handleWarPointerMove,
+        onPointerUp: finishWarDrag,
+        onPointerCancel: finishWarDrag,
+        onPointerLeave: finishWarDrag,
+        onDoubleClick: handleWarDoubleClick,
+      },
+      h('style', null, PALACE_WAR_CSS),
+
+      // Full-bleed Smooth Pan & Zoom Transformed Layer (canvas + auras + arrows + canal badge + chess pieces in 100% pixel-perfect sync!)
+      h(
+        'div',
+        { className: 'tm09-viewport' },
+        h(
+          'div',
+          {
+            className: 'tm09-panzoom-layer' + (smoothZoom ? ' smooth' : ''),
+            style: {
+              transform: `translate3d(${warPan.x.toFixed(1)}px, ${warPan.y.toFixed(1)}px, 0) scale(${warZoom})`,
+              transformOrigin: 'center center',
+            },
+          },
+          h('canvas', {
+            ref: frontierCanvasRef,
+            width: 1600,
+            height: 900,
+            className: 'tm-v4-bg-plate',
+            'data-wms-pure-code': 'true',
+            'data-wms-map-mode': 'frontier',
+            style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
+            'aria-hidden': 'true',
+          }),
+
+          // Grand Canal Label right along the golden dotted supply line
+          h('div', { className: 'tm09-canal-badge' }, `漕运粮道 ${canalPct}%`),
+
+          // Live Dynamic Garrison Supply Aura + Animated Grand Canal Grain Fleet (100% pure code SVG!)
+          h(
+            'svg',
+            {
+              viewBox: '0 0 100 100',
+              preserveAspectRatio: 'none',
+              style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 7 },
+              'aria-hidden': 'true',
+            },
+            h(
+              'defs',
+              null,
+              h('radialGradient', { id: 'tm09-aura-red' }, h('stop', { offset: '0%', stopColor: '#A8261C', stopOpacity: '0.38' }), h('stop', { offset: '55%', stopColor: '#A8261C', stopOpacity: '0.14' }), h('stop', { offset: '100%', stopColor: '#A8261C', stopOpacity: '0' })),
+              h('radialGradient', { id: 'tm09-aura-amber' }, h('stop', { offset: '0%', stopColor: '#C49430', stopOpacity: '0.34' }), h('stop', { offset: '55%', stopColor: '#C49430', stopOpacity: '0.12' }), h('stop', { offset: '100%', stopColor: '#C49430', stopOpacity: '0' })),
+              h('radialGradient', { id: 'tm09-aura-jade' }, h('stop', { offset: '0%', stopColor: '#2A7260', stopOpacity: '0.30' }), h('stop', { offset: '55%', stopColor: '#2A7260', stopOpacity: '0.11' }), h('stop', { offset: '100%', stopColor: '#2A7260', stopOpacity: '0' }))
+            ),
+            garrisons.map(g => {
+              const pin = WAR_V4_GARRISON_PINS[g.id];
+              if (!pin) return null;
+              const critical = g.arrearsMonths >= 3 || g.morale < 50;
+              const low = !critical && g.supplyDays < 35;
+              const col = critical ? 'url(#tm09-aura-red)' : low ? 'url(#tm09-aura-amber)' : 'url(#tm09-aura-jade)';
+              return h(
+                'g',
+                { key: `aura-${g.id}` },
+                h('circle', { cx: pin.x, cy: pin.y, r: critical ? 11.5 : 9.2, fill: col }),
+                critical
+                  ? h(
+                      'circle',
+                      { cx: pin.x, cy: pin.y, r: 2.2, fill: 'none', stroke: 'rgba(176, 38, 28, 0.72)', strokeWidth: 0.35 },
+                      h('animate', { attributeName: 'r', values: '2.2;7.8', dur: '2.8s', repeatCount: 'indefinite' }),
+                      h('animate', { attributeName: 'opacity', values: '0.8;0', dur: '2.8s', repeatCount: 'indefinite' })
+                    )
+                  : null
+              );
+            }),
+            (() => {
+              const c0 = WAR_V4_FRONTIER_PROJ.project(116.4, 34.8);
+              const c1 = WAR_V4_FRONTIER_PROJ.project(116.6, 37.5);
+              const c2 = WAR_V4_FRONTIER_PROJ.project(117.2, 39.1);
+              const c3 = WAR_V4_FRONTIER_PROJ.project(116.4, 39.92);
+              const canalPath = `M ${c0[0].toFixed(2)} ${c0[1].toFixed(2)} L ${c1[0].toFixed(2)} ${c1[1].toFixed(2)} L ${c2[0].toFixed(2)} ${c2[1].toFixed(2)} L ${c3[0].toFixed(2)} ${c3[1].toFixed(2)}`;
+              return h(
+                'g',
+                null,
+                h('path', { d: 'M -1.1 0.3 L 1.2 0 L -1.1 -0.7 Z', fill: '#F4CE72', stroke: '#6E4612', strokeWidth: 0.16 }),
+                h('animateMotion', { dur: '9s', repeatCount: 'indefinite', rotate: 'auto', path: canalPath })
+              );
+            })()
+          ),
+
+          // Dynamic Live War-Front Arrows (drawn strictly when real hostility/active conflict exists)
+          (() => {
+            const hostilePolities = polities.filter(p => Number(p.hostility || 0) >= 80 && !Number(p.truceMonths || 0));
+            const activeGarrison = garrisons.find(g => g.id === 'liaodong');
+            const showLiaodongIncursion =
+              hostilePolities.some(p => String(p.id).includes('jin') || String(p.name).includes('后金') || Number(p.hostility) >= 88) &&
+              activeGarrison &&
+              activeGarrison.morale < 65;
+            if (!showLiaodongIncursion) return null;
+            const pFrom = WAR_V4_FRONTIER_PROJ.project(125.6, 42.9);
+            const pCtrl = WAR_V4_FRONTIER_PROJ.project(123.6, 43.3);
+            const pTo = WAR_V4_FRONTIER_PROJ.project(121.8, 41.5);
+            return h(
+              'svg',
+              {
+                viewBox: '0 0 100 100',
+                preserveAspectRatio: 'none',
+                style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', zIndex: 8 },
+                'aria-hidden': 'true',
+              },
+              h('path', {
+                d: `M ${pFrom[0]} ${pFrom[1]} Q ${pCtrl[0]} ${pCtrl[1]} ${pTo[0]} ${pTo[1]}`,
+                fill: 'none',
+                stroke: 'rgba(138, 30, 22, 0.34)',
+                strokeWidth: 0.56,
+                strokeDasharray: '1.8 1.2',
+              }),
+              h('circle', { cx: pTo[0], cy: pTo[1], r: 0.78, fill: 'rgba(154, 34, 24, 0.48)' })
+            );
+          })(),
+
+          // Clickable Garrison Chess Pieces + Live Beacon Fire Markers inside Transformed Layer
+          garrisons.map(g => {
+            const pin = WAR_V4_GARRISON_PINS[g.id] || { x: 55, y: 45, short: g.name };
+            const isSel = selected && selected.id === g.id;
+            const isAlert = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
+            return h(
+              React.Fragment,
+              { key: g.id },
+              BeaconFx && isAlert
+                ? h(BeaconFx, {
+                    x: pin.x + 3.2,
+                    y: pin.y - 4.5,
+                    active: true,
+                    severity: g.arrearsMonths >= 3 ? 'critical' : 'normal',
+                    size: 30,
+                  })
+                : null,
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm09-garrison-pin' + (isSel ? ' selected' : ''),
+                  style: {
+                    left: `${pin.x}%`,
+                    top: `${pin.y}%`,
+                    transform: `translate(-50%, -50%) scale(${pinInvScale.toFixed(3)})`,
+                  },
+                  onClick: e => {
+                    e.stopPropagation();
+                    if (warDragRef.current.moved >= 6) return;
+                    sound('click', props.playSfx);
+                    setSelectedGarrisonId(g.id);
+                  },
+                },
+                h(WoodChessSvg, { active: isSel }),
+                h('span', { className: 'tm09-pin-label' }, pin.short)
+              )
+            );
+          })
+        )
+      ),
+
+      // Pure-CSS antique rosewood + celadon-jade end-knob scroll rollers with silk brocade edging
+      renderScrollRoller('left'),
+      renderScrollRoller('right'),
+
+      // Top-Left Antique-Gold Plaque (inside scroll)
+      selected
+        ? h(
+            'div',
+            { className: 'tm09-header-plaque', 'data-war-no-drag': 'true' },
+            h('div', { className: 'tm09-header-title' }, '兵部战事 · 天下军情沙盘'),
+            h(
+              'div',
+              { className: 'tm09-header-sub' },
+              `战事 · ${selected.name}${selected.equippedCannons ? '（红夷火炮列装）' : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万${
+                (mil.courierQueue || []).length > 0 ? ` ｜ 在途军粮 ${mil.courierQueue.length} 批` : ''
+              }`
+            )
+          )
+        : null,
+
+      // Top Clickable Theater Quick-Switch Bar (战区快速切换条)
+      garrisons.length > 0
+        ? h(
+            'div',
+            { className: 'tm09-zone-bar', role: 'tablist', 'aria-label': '战区快速切换', 'data-war-no-drag': 'true' },
+            h('span', { className: 'tm09-zone-prefix' }, '战区'),
+            garrisons.map(g => {
+              const pin = WAR_V4_GARRISON_PINS[g.id];
+              const isSel = selected && selected.id === g.id;
+              const isCritical = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
+              return h(
+                'button',
+                {
+                  key: g.id,
+                  type: 'button',
+                  role: 'tab',
+                  'aria-selected': isSel,
+                  className: 'tm09-zone-pill' + (isSel ? ' active' : ''),
+                  title: `定位并查看${pin?.short || g.name}战区（欠饷${g.arrearsMonths}月 · 军心${g.morale}）`,
+                  onClick: () => {
+                    sound('click', props.playSfx);
+                    focusGarrisonCamera(g.id);
+                  },
+                },
+                isCritical ? h('span', { className: 'tm09-zone-dot', 'aria-hidden': 'true' }) : null,
+                h('span', null, pin?.short || g.name)
+              );
+            })
+          )
+        : null,
+
+      // Top-Right Carved Return Seal (`回紫禁城`)
+      h(
+        'div',
+        { 'data-war-no-drag': 'true' },
+        renderReturnSeal({ label: props.returnLabel || '回紫禁城', variant: 'inline', onClick: () => goBackMap(props) })
+      ),
+
+      // Northern Frontier Foreign Polities Tags + Sea Policy Toggle
+      h(
+        'div',
+        { className: 'tm09-polity-strip', 'data-war-no-drag': 'true' },
+        polities.slice(0, 2).map(p =>
+          h(
+            'span',
+            { key: p.id, className: 'tm09-polity-tag' + (p.hostility >= 80 && !p.truceMonths ? ' hostile' : '') },
+            `${p.name} · ${p.truceMonths > 0 ? `休兵余 ${p.truceMonths} 月` : `敌意 ${p.hostility}`}`
+          )
+        ),
+        h(
+          'button',
+          {
+            type: 'button',
+            className: 'tm09-polity-tag',
+            style: { cursor: 'pointer' },
+            disabled: busy,
+            onClick: () => {
+              onIntent(
+                createPlayerIntent('EXECUTE_OPS', {
+                  ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }],
+                }),
+                { sfx: 'scroll' }
+              );
+            },
+          },
+          seaOpen ? '月港开海纳银（点改严禁）' : '海禁严守（点准开海）'
+        )
+      ),
+
+      // Expanded Left Theater Military Intelligence Card (战区军情与主动出击胜率预估)
+      selected
+        ? h(
+            'aside',
+            { className: 'tm09-intel-card', 'data-war-no-drag': 'true', 'aria-label': `${selected.name}战区军情总览` },
+            h(
+              'div',
+              { className: 'tm09-intel-head' },
+              h(
+                'div',
+                { className: 'tm09-intel-portrait' },
+                generalPortraitUrl
+                  ? h('img', { src: generalPortraitUrl, alt: WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵' })
+                  : null
+              ),
+              h(
+                'div',
+                { className: 'tm09-intel-who' },
+                h(
+                  'div',
+                  { className: 'tm09-intel-role' },
+                  `${WAR_V4_GARRISON_PINS[selected.id]?.commanderTitle || '边镇总兵'}${selected.id === 'liaodong' && warMinister?.name ? ` · ${warMinister.name}` : ''}`
+                ),
+                h(
+                  'div',
+                  { className: 'tm09-intel-cmd-meta' },
+                  h('span', null, `统率 ${commanderGov}`),
+                  h('span', null, `忠诚 ${selected.generalLoyalty}`)
+                ),
+                h(
+                  'span',
+                  { className: 'tm09-intel-badge' + (selected.arrearsMonths > 0 ? ' warn' : '') },
+                  selected.arrearsMonths > 0 ? `欠饷 ${selected.arrearsMonths} 月 · 谨防哗变` : '军饷齐备 · 军心稳固'
+                )
+              )
+            ),
+
+            h(
+              'div',
+              { className: 'tm09-kpi-pair' },
+              h(
+                'div',
+                { className: 'tm09-kpi-box' },
+                h('span', { className: 'tm09-kpi-label' }, '驻军兵力'),
+                h('span', { className: 'tm09-kpi-val' }, `${(selected.troops / 10000).toFixed(1)} 万`)
+              ),
+              h(
+                'div',
+                { className: 'tm09-kpi-box' },
+                h('span', { className: 'tm09-kpi-label' }, '存粮天数'),
+                h(
+                  'span',
+                  {
+                    className:
+                      'tm09-kpi-val' +
+                      (selected.supplyDays < 15 ? ' danger' : selected.supplyDays < 30 ? ' warn' : ''),
+                  },
+                  `${selected.supplyDays} 日`
+                )
+              )
+            ),
+
+            h(
+              'div',
+              { className: 'tm09-equip-row' },
+              h(
+                'div',
+                { className: 'tm09-equip-left' },
+                h('span', { className: 'tm09-kpi-label' }, '武器装备'),
+                h('span', { className: 'tm09-equip-name' }, `Lv.${combatStats.equipLvl} ${combatStats.equipName}`)
+              ),
+              h(
+                'div',
+                { className: 'tm09-equip-pips', title: '最高可升至 Lv.4 天威精锐营' },
+                [1, 2, 3, 4].map(lvl =>
+                  h('span', {
+                    key: lvl,
+                    className: 'tm09-equip-pip' + (lvl <= combatStats.equipLvl ? ' on' : ''),
+                  })
+                )
+              )
+            ),
+
+            h(
+              'div',
+              { className: 'tm09-bars-col' },
+              h(
+                'div',
+                { className: 'tm09-bar-item' },
+                h('div', { className: 'tm09-bar-head' }, h('span', null, '军伍训练'), h('strong', null, `${combatStats.training} / 100`)),
+                h('div', { className: 'tm09-bar-track' }, h('div', { className: 'tm09-bar-fill gold', style: { width: `${combatStats.training}%` } }))
+              ),
+              h(
+                'div',
+                { className: 'tm09-bar-item' },
+                h('div', { className: 'tm09-bar-head' }, h('span', null, '三军士气'), h('strong', null, `${selected.morale} / 100`)),
+                h(
+                  'div',
+                  { className: 'tm09-bar-track' },
+                  h('div', {
+                    className:
+                      'tm09-bar-fill ' + (selected.morale >= 60 ? 'jade' : selected.morale >= 40 ? 'gold' : 'crimson'),
+                    style: { width: `${Math.max(0, Math.min(100, selected.morale))}%` },
+                  })
+                )
+              ),
+              h(
+                'div',
+                { className: 'tm09-bar-item' },
+                h('div', { className: 'tm09-bar-head' }, h('span', null, '敌军威胁'), h('strong', { style: { color: '#FF988D' } }, `敌压 ${combatStats.enemyPressure}`)),
+                h('div', { className: 'tm09-bar-track' }, h('div', { className: 'tm09-bar-fill crimson', style: { width: `${combatStats.enemyPressure}%` } }))
+              )
+            ),
+
+            h(
+              'div',
+              { className: `tm09-forecast-box ${combatStats.winTone}` },
+              h(
+                'div',
+                { className: 'tm09-forecast-top' },
+                h('span', { className: 'tm09-forecast-title' }, '⚔ 预估主动出击胜率'),
+                h('span', { className: `tm09-forecast-pct ${combatStats.winTone}` }, `${combatStats.winChance}%`)
+              ),
+              h('div', { className: 'tm09-forecast-power' }, `我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}`),
+              h('div', { className: 'tm09-forecast-advice' }, combatStats.advice)
+            )
+          )
+        : null,
+
+      // Inline Overseas Expedition Slide-Over Drawer (海外万国战局与远征)
+      overseasDrawerOpen
+        ? h(
+            'aside',
+            { className: 'tm09-overseas-drawer', 'data-war-no-drag': 'true', 'aria-label': '海外万国战局与远征' },
+            h(
+              'div',
+              { className: 'tm09-overseas-head' },
+              h(
+                'div',
+                { className: 'tm09-overseas-title-row' },
+                h('span', { className: 'tm09-overseas-title' }, '⛵ 海外万国战局与远征'),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm09-overseas-close',
+                    title: '收起海外战局抽屉',
+                    onClick: () => setOverseasDrawerOpen(false),
+                  },
+                  '×'
+                )
+              ),
+              h(
+                'div',
+                { className: 'tm09-overseas-toolbar' },
+                h(
+                  'div',
+                  { className: 'tm09-overseas-filters' },
+                  [
+                    { id: 'all', label: `全部(${overseasRegions.length})` },
+                    { id: 'war', label: '可征伐' },
+                    { id: 'fog', label: '待探索' },
+                    { id: 'vassal', label: '藩属' },
+                  ].map(tab =>
+                    h(
+                      'button',
+                      {
+                        key: tab.id,
+                        type: 'button',
+                        className: 'tm09-overseas-tab' + (overseasFilter === tab.id ? ' active' : ''),
+                        onClick: () => setOverseasFilter(tab.id),
+                      },
+                      tab.label
+                    )
+                  )
+                ),
+                h(
+                  'button',
+                  {
+                    type: 'button',
+                    className: 'tm09-overseas-maplink',
+                    onClick: () => {
+                      sound('scroll', props.playSfx);
+                      props.onNavigate?.(V4_SCREENS.INK_MAP, { mapMode: 'world' });
+                    },
+                  },
+                  '🗺 世界全图 ▸'
+                )
+              )
+            ),
+            h(
+              'div',
+              { className: 'tm09-overseas-list' },
+              filteredOverseas.length === 0
+                ? h(
+                    'div',
+                    { style: { padding: '20px 10px', textAlign: 'center', fontSize: '12px', color: '#CBB994' } },
+                    '当前筛选下暂无海外邦国，可切换分类或展开坤舆世界全图。'
+                  )
+                : filteredOverseas.map(reg => {
+                    const isFog = reg.fogLevel === 'fogged';
+                    const isRumored = reg.fogLevel === 'rumored';
+                    const isWar = reg.warState === 'at_war';
+                    const isProt = reg.sovereignty === 'ming_protectorate';
+                    const isVassal = reg.sovereignty === 'ming_vassal';
+                    const statusText = isWar
+                      ? `⚔ 交战中 · ${reg.campaignProgress}%`
+                      : isProt
+                        ? '👑 大明都护府'
+                        : isVassal
+                          ? '🏮 大明藩属'
+                          : isFog
+                            ? '☁ 迷雾未知'
+                            : isRumored
+                              ? '🌫 风闻未勘'
+                              : `⚓ 已探明 · 守备${reg.defenseStrength}`;
+                    const statusCls = isWar ? ' war' : isProt || isVassal ? ' vassal' : '';
+                    const vassalMission = isVassal || reg.campaignProgress >= 75 ? 'annex' : 'vassalize';
+                    return h(
+                      'div',
+                      { key: reg.id, className: 'tm09-region-card' + (isWar ? ' at-war' : '') },
+                      h(
+                        'div',
+                        { className: 'tm09-region-top' },
+                        h('span', { className: 'tm09-region-name' }, `${reg.name} · ${reg.polity}`),
+                        h('span', { className: 'tm09-region-status' + statusCls }, statusText)
+                      ),
+                      h(
+                        'div',
+                        { className: 'tm09-region-meta' },
+                        h('span', null, `航程 ${reg.distanceMonths} 月`),
+                        h('span', null, isFog ? '虚实未知' : `态度 ${reg.attitude >= 0 ? '+' : ''}${reg.attitude}`),
+                        reg.tributeSilver > 0
+                          ? h('span', { style: { color: '#F2CE7E' } }, `年贡 ${(reg.tributeSilver / 10000).toFixed(1)}万两`)
+                          : null
+                      ),
+                      h(
+                        'div',
+                        { className: 'tm09-region-actions' },
+                        h(
+                          'button',
+                          {
+                            type: 'button',
+                            className: 'tm09-region-btn explore',
+                            disabled: busy,
+                            onClick: () => dispatchOverseasAction(reg, 'explore'),
+                          },
+                          '🧭 遣舰队探索'
+                        ),
+                        !isProt
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm09-region-btn invade',
+                                disabled: busy,
+                                onClick: () => dispatchOverseasAction(reg, 'invade'),
+                              },
+                              isWar ? '⚔ 大军推进' : '⛵ 跨海出征'
+                            )
+                          : null,
+                        !isProt
+                          ? h(
+                              'button',
+                              {
+                                type: 'button',
+                                className: 'tm09-region-btn vassal',
+                                disabled: busy,
+                                onClick: () => dispatchOverseasAction(reg, vassalMission),
+                              },
+                              vassalMission === 'annex' ? '👑 设都护府' : '📜 招抚册封'
+                            )
+                          : null
+                      )
+                    );
+                  })
+            )
+          )
+        : null,
+
+      // Floating Crisp Zoom Control Bar (Bottom-Right Above Command Bar)
+      h(
+        'div',
+        { className: 'tm09-zoom-bar', 'data-war-no-drag': 'true' },
+        h(
+          'div',
+          { className: 'tm09-zoom-ctrl', role: 'group', 'aria-label': '战事沙盘缩放控制' },
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm09-zoom-btn',
+              title: '缩小战区沙盘',
+              onClick: () => {
+                sound('click', props.playSfx);
+                applyWarZoomAt(warZoomRef.current / 1.2, undefined, undefined, true);
+              },
+            },
+            '−'
+          ),
+          h('span', { className: 'tm09-zoom-readout', 'aria-label': '当前缩放比例' }, `${Math.round(warZoom * 100)}%`),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm09-zoom-btn',
+              title: '放大战区沙盘',
+              onClick: () => {
+                sound('click', props.playSfx);
+                applyWarZoomAt(warZoomRef.current * 1.2, undefined, undefined, true);
+              },
+            },
+            '+'
+          ),
+          h(
+            'button',
+            {
+              type: 'button',
+              className: 'tm09-zoom-btn reset',
+              title: '重置战区沙盘视角',
+              onClick: resetWarView,
+            },
+            '复位'
+          )
+        ),
+        h('span', { className: 'tm09-zoom-hint' }, '滚轮缩放 · 拖动查看战区')
+      ),
+
+      // Bottom 3-Group Crystal-Clear Military Command Bar (强军扩兵 · 粮草后勤 · 战和决断)
+      h(
+        'div',
+        { className: 'tm09-command-bar', 'data-war-no-drag': 'true' },
+        // Group 1 — 强军扩兵
+        h(
+          'div',
+          { className: 'tm09-cmd-group g-build' },
+          h('div', { className: 'tm09-cmd-group-label' }, '强军扩兵'),
+          h(
+            'div',
+            { className: 'tm09-cmd-group-btns' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn build',
+                disabled: busy || !selected || selected.troops >= 300000,
+                title: '花6万两·5万石，为当前军镇召募精兵 +1.5 万',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('RECRUIT_GARRISON_TROOPS', { garrisonId: selected.id }),
+                    { sfx: 'drum', sealText: '招兵扩军' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🪖 招兵扩军'),
+              h('span', { className: 'tm09-cmd-sub' }, '花6万两·5万石 · 增兵+1.5万')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn build',
+                disabled: busy || !selected,
+                title: '花8万两，升级火器营伍并提升训练+12、军心+7',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('TRAIN_EQUIP_GARRISON', { garrisonId: selected.id }),
+                    { sfx: 'drum', sealText: '练兵列装' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🔥 练兵列装'),
+              h('span', { className: 'tm09-cmd-sub' }, '花8万两 · 升火器+练兵12')
+            )
+          )
+        ),
+
+        // Group 2 — 粮草后勤
+        h(
+          'div',
+          { className: 'tm09-cmd-group g-supply' },
+          h('div', { className: 'tm09-cmd-group-label' }, '粮草后勤'),
+          h(
+            'div',
+            { className: 'tm09-cmd-group-btns' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy || !selected,
+                title: '八百里加急拨漕粮二十五万石驰援当前军镇',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: selected.id }],
+                    }),
+                    { sfx: 'drum', sealText: '紧急运粮' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🌾 紧急运粮'),
+              h('span', { className: 'tm09-cmd-sub' }, '拨25万石 · 下月抵镇')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy || !selected,
+                title: '花4万两传旨犒赏当前军镇将士，提振军心+8',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'BOOST_GARRISON_MORALE', garrisonId: selected.id, bonus: 8 }],
+                    }),
+                    { sfx: 'drum', sealText: '犒赏三军' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🥁 犒赏三军'),
+              h('span', { className: 'tm09-cmd-sub' }, '花4万两 · 军心+8')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy || (mil.canalIntegrity || 0) >= 0.99,
+                title: '发夫挑浚京杭漕运水道 (+12% 漕运完好率)',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'DREDGE_GRAND_CANAL' }],
+                    }),
+                    { sfx: 'scroll', sealText: '疏通漕运' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '⚓ 疏通漕运'),
+              h('span', { className: 'tm09-cmd-sub' }, '运河+12%')
+            )
+          )
+        ),
+
+        // Group 3 — 战和决断
+        h(
+          'div',
+          { className: 'tm09-cmd-group g-war' },
+          h('div', { className: 'tm09-cmd-group-label' }, '战和决断'),
+          h(
+            'div',
+            { className: 'tm09-cmd-group-btns' },
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn hero',
+                disabled: busy || !canLaunchOffensive,
+                title: offensiveDisabledReason,
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('LAUNCH_GARRISON_OFFENSIVE', { garrisonId: selected.id }),
+                    { sfx: 'drum', sealText: '挥师进攻' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '⚔ 挥师进攻'),
+              h('span', { className: 'tm09-cmd-sub' }, `胜率 ${combatStats.winChance}% · 讨伐敌寇`)
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn',
+                disabled: busy,
+                title: '遣使许开边关马市羁縻休兵半年',
+                onClick: () => {
+                  onIntent(
+                    createPlayerIntent('EXECUTE_OPS', {
+                      ops: [{ type: 'SIGN_FRONTIER_TRUCE' }],
+                    }),
+                    { sfx: 'bell', sealText: '遣使议和' }
+                  );
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '🕊 遣使议和'),
+              h('span', { className: 'tm09-cmd-sub' }, '边市休兵半年')
+            ),
+            h(
+              'button',
+              {
+                type: 'button',
+                className: 'tm09-cmd-btn world' + (overseasDrawerOpen ? ' open' : ''),
+                disabled: busy,
+                title: '展开海外万国战局抽屉，遣舰探索、跨海出征或招抚册封',
+                onClick: () => {
+                  sound('scroll', props.playSfx);
+                  setOverseasDrawerOpen(v => !v);
+                },
+              },
+              h('span', { className: 'tm09-cmd-title' }, '⛵ 海外出征'),
+              h('span', { className: 'tm09-cmd-sub' }, overseasDrawerOpen ? '收起万国抽屉' : `万国战局 (${overseasRegions.length}域)`)
+            )
+          )
+        )
+      )
+    );
+  };
+}

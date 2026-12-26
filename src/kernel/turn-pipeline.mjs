@@ -23,8 +23,11 @@ export class TurnPipeline {
     }
     this.#modules.set(mod.id, mod);
 
-    if (mod.operations && this.#commandBus) {
-      for (const [opType, spec] of Object.entries(mod.operations)) {
+    if (this.#commandBus) {
+      for (const [opType, spec] of Object.entries(mod.charges || {})) {
+        this.#commandBus.registerCharge(mod.id, mod.ownedSlices, opType, spec);
+      }
+      for (const [opType, spec] of Object.entries(mod.operations || {})) {
         this.#commandBus.registerOp(mod.id, mod.ownedSlices, opType, spec);
       }
     }

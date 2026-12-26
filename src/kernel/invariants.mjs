@@ -31,8 +31,8 @@ function scanFiniteNumbers(node, path = '') {
     }
     return;
   }
-  for (const [k, v] of Object.entries(node)) {
-    scanFiniteNumbers(v, `${path}/${k}`);
+  for (const key of Object.keys(node)) {
+    scanFiniteNumbers(node[key], `${path}/${key}`);
   }
 }
 

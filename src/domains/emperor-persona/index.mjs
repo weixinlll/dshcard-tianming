@@ -44,7 +44,7 @@ const VALID_NARRATIVE_STYLES = Object.freeze([
   'political_noir',
   'tavern_longform',
 ]);
-const VALID_PROSE_LENGTHS = Object.freeze(['concise', 'standard', 'longform']);
+const VALID_PROSE_LENGTHS = Object.freeze(['exchange', 'concise', 'standard', 'longform']);
 
 const VALID_PRESET_MODES = Object.freeze(['follow_game', 'preset', 'none']);
 
@@ -83,6 +83,11 @@ function normalizeAiConfig(raw) {
   return {
     narrativeStyle: style,
     proseLength: length,
+    writingChoices: Object.fromEntries(Object.entries(src.writingChoices || {}).filter(([scene, mode]) =>
+      ['court', 'audience', 'theater', 'palace', 'exam', 'selection', 'dream'].includes(scene) &&
+      ['direct', 'character', 'ensemble', 'actor'].includes(mode))),
+    writingMode: ['direct', 'character', 'ensemble', 'actor'].includes(src.writingMode) ? src.writingMode : 'auto',
+    writingScores: src.writingScores && typeof src.writingScores === 'object' ? src.writingScores : {},
     writerSelection: normalizeModelSelection(src.writerSelection),
     logicSelection: normalizeModelSelection(src.logicSelection),
     presetMode,
@@ -785,6 +790,13 @@ export const EmperorPersonaModule = Object.freeze({
         }
 
         const cleanScene = sanitizeSceneValue(op.scene);
+        // Editing or switching an answer changes its wording, never its settled effects.
+        const personId = cleanScene.partner?.id;
+        const memory = emperor.npcMemories[personId];
+        if (memory && prevScene?.id === cleanScene.id && prevScene?.turnCount === cleanScene.turnCount &&
+            prevScene?.lastPlayerInput && cleanScene.npcSpeech !== prevScene.npcSpeech) {
+          memory.lastReply = String(cleanScene.npcSpeech || '').slice(-240);
+        }
         emperor.activeScene = cleanScene;
         const title = String(cleanScene.title || cleanScene.venueTitle || '退朝戏幕').slice(0, 60);
 
@@ -993,7 +1005,9 @@ export const EmperorPersonaModule = Object.freeze({
 
         const quotes = Array.isArray(existing.rememberedQuotes) ? [...existing.rememberedQuotes] : [];
         const newQuote = String(op.quote || op.rememberedQuote || '').trim().slice(0, 120);
-        if (newQuote && !quotes.includes(newQuote)) {
+        if (newQuote) {
+          const previous = quotes.indexOf(newQuote);
+          if (previous >= 0) quotes.splice(previous, 1);
           quotes.push(newQuote);
         }
         const trimmedQuotes = quotes.slice(-MAX_REMEMBERED_QUOTES);
@@ -1012,6 +1026,7 @@ export const EmperorPersonaModule = Object.freeze({
           bond: clamp100(Math.round(bondBase + bondDelta)),
           lastTopic: op.lastTopic ? String(op.lastTopic).trim().slice(0, 64) : existing.lastTopic,
           rememberedQuotes: trimmedQuotes,
+          lastReply: String(op.lastReply || existing.lastReply || '').slice(-240),
           secretKnown: op.secretKnown
             ? String(op.secretKnown).trim().slice(0, 120)
             : existing.secretKnown,
@@ -1019,6 +1034,8 @@ export const EmperorPersonaModule = Object.freeze({
           lastDay: emperor.dayNumber,
         };
 
+        // Keep insertion order chronological even on a return visit in the same week.
+        delete emperor.npcMemories[personId];
         emperor.npcMemories[personId] = nextMem;
 
         // Keep memory table bounded deterministically
@@ -1154,7 +1171,8 @@ export const EmperorPersonaModule = Object.freeze({
       apply(state, op) {
         const emperor = normalizeEmperorSlice(state.emperor);
         const prevDay = emperor.dayNumber;
-        const nextDay = prevDay + 7;
+        const elapsedDays = 7;
+        const nextDay = prevDay + elapsedDays;
         const prevWeek = clamp(Math.round(Number(emperor.weekOfMonth) || 1), 1, 4);
         const monthCompletedBySleep = prevWeek >= 4;
         const nextWeek = monthCompletedBySleep ? 1 : prevWeek + 1;
@@ -1163,7 +1181,7 @@ export const EmperorPersonaModule = Object.freeze({
         const dueThreads = [];
         for (const th of emperor.foreshadowThreads) {
           if (th.resolved) continue;
-          th.dueInDays = Math.max(0, (Number(th.dueInDays) || 0) - 2);
+          th.dueInDays = Math.max(0, (Number(th.dueInDays) || 0) - elapsedDays);
           if (th.dueInDays === 0) {
             dueThreads.push({ id: th.id, title: th.title, ownerName: th.ownerName, seedSummary: th.seedSummary });
             if (op.autoResolveDue) {
@@ -1495,10 +1513,12 @@ export const EmperorPersonaModule = Object.freeze({
       emperor.maxEnergy = Math.max(6, emperor.maxEnergy || 6);
       emperor.energy = computeNextMonthEnergy(emperor.health, emperor.stress);
 
-      // 4. Advance foreshadow threads gently across month boundary
+      // Weekly sleep has already advanced the clock when it closes week four.
+      const remainingDays = emperor.completedMonthCycleBySleep ? 0 : (5 - emperor.weekOfMonth) * 7;
+      emperor.dayNumber += remainingDays;
       for (const th of emperor.foreshadowThreads) {
         if (!th.resolved && th.dueInDays > 0) {
-          th.dueInDays = Math.max(0, th.dueInDays - 1);
+          th.dueInDays = Math.max(0, th.dueInDays - remainingDays);
         }
       }
 
@@ -1508,9 +1528,6 @@ export const EmperorPersonaModule = Object.freeze({
       }
 
       // 6. Reset monthly cycle state for new week & morning court
-      if (!emperor.completedMonthCycleBySleep) {
-        emperor.dayNumber += 1;
-      }
       emperor.weekOfMonth = 1;
       emperor.completedMonthCycleBySleep = false;
       emperor.dayPhase = 'morning_court';

@@ -436,19 +436,25 @@ export const CalendarChronicleModule = Object.freeze({
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SYSTEM],
       validate(_state, op) {
         const text = String(op.text || '').trim();
-        if (!text || text.length > 1600) {
-          return { ok: false, code: 'INVALID_LINE_TEXT', reason: '召对言辞需在 1~1600 字之间' };
+        const limit = op.subjectId && op.dialogueRole === 'reply' ? 10500 : 1600;
+        if (!text || text.length > limit) {
+          return { ok: false, code: 'INVALID_LINE_TEXT', reason: `召对言辞需在 1~${limit} 字之间` };
         }
         return { ok: true, summary: '起居注记言' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
-        if (!Array.isArray(chronicle.audienceLines)) chronicle.audienceLines = [];
+        const chronicle = { ...state.chronicle };
+        chronicle.audienceLines = [...(chronicle.audienceLines || [])];
         const seq = Math.max(Number(chronicle.nextLineSeq) || 0, chronicle.audienceLines.length) + 1;
         chronicle.nextLineSeq = seq;
         const line = {
           id: op.lineId || `line_${state.meta.seed}_t${state.meta.turn}_${seq}`,
           speaker: op.speaker || null,
+          ...(op.subjectId ? {
+            subjectId: op.subjectId,
+            dialogueRole: op.dialogueRole,
+            source: op.source,
+          } : {}),
           text: String(op.text).trim(),
           emotion: op.emotion || '',
           suggestion: op.suggestion || null,
@@ -465,6 +471,23 @@ export const CalendarChronicleModule = Object.freeze({
       },
     },
 
+    MARK_COUNSEL_ADOPTED: {
+      allowedRoles: [ACTOR_ROLES.PLAYER],
+      validate(state, op) {
+        const line = state.chronicle.audienceLines.find(item => item.id === op.lineId);
+        if (!line?.suggestion || line.adopted) {
+          return { ok: false, code: 'STALE_COUNSEL', reason: '此议已办或已失效' };
+        }
+        return { ok: true, summary: '召对所议已办' };
+      },
+      apply(state, op) {
+        const audienceLines = state.chronicle.audienceLines.map(line =>
+          line.id === op.lineId ? { ...line, adopted: true } : line
+        );
+        return { slicePatches: { chronicle: { ...state.chronicle, audienceLines } }, events: [] };
+      },
+    },
+
     RECORD_COURT_DEBATE: {
       allowedRoles: [ACTOR_ROLES.SYSTEM],
       validate(_state, op) {
@@ -474,7 +497,7 @@ export const CalendarChronicleModule = Object.freeze({
         return { ok: true, summary: '记录皇极门廷议争鸣纪要' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
+        const chronicle = { ...state.chronicle };
         chronicle.activeDebate = structuredClone(op.debate);
         return {
           slicePatches: { chronicle },
@@ -493,7 +516,7 @@ export const CalendarChronicleModule = Object.freeze({
         return { ok: true, summary: '录档圣旨天命回响' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
+        const chronicle = { ...state.chronicle };
         const cal = state.calendar;
         const eraLabel = `${cal.eraName}${cal.eraYear}年${cal.month}月`;
         const raw = op.outcome;
@@ -543,14 +566,14 @@ export const CalendarChronicleModule = Object.freeze({
         };
 
         chronicle.latestDecreeOutcome = outcome;
-        if (!Array.isArray(chronicle.recentOutcomes)) chronicle.recentOutcomes = [];
+        chronicle.recentOutcomes = [...(chronicle.recentOutcomes || [])];
         chronicle.recentOutcomes.push(outcome);
         if (chronicle.recentOutcomes.length > 8) {
           chronicle.recentOutcomes = chronicle.recentOutcomes.slice(-8);
         }
 
         if (op.appendToLog !== false) {
-          if (!Array.isArray(chronicle.audienceLines)) chronicle.audienceLines = [];
+          chronicle.audienceLines = [...(chronicle.audienceLines || [])];
           const lineSeq = Math.max(Number(chronicle.nextLineSeq) || 0, chronicle.audienceLines.length) + 1;
           chronicle.nextLineSeq = lineSeq;
           chronicle.audienceLines.push({
@@ -581,7 +604,7 @@ export const CalendarChronicleModule = Object.freeze({
         return { ok: true, summary: '编纂本月《大明邸报》风云摘要' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
+        const chronicle = { ...state.chronicle };
         const raw = op.gazette;
         chronicle.latestGazette = {
           eraLabel: String(raw.eraLabel || `${state.calendar.eraName}${state.calendar.eraYear}年${state.calendar.month}月`).slice(0, 32),
@@ -625,7 +648,7 @@ export const CalendarChronicleModule = Object.freeze({
         };
 
         if (op.seenTwistId) {
-          if (!Array.isArray(chronicle.seenTwistIds)) chronicle.seenTwistIds = [];
+          chronicle.seenTwistIds = [...(chronicle.seenTwistIds || [])];
           if (!chronicle.seenTwistIds.includes(op.seenTwistId)) {
             chronicle.seenTwistIds.push(String(op.seenTwistId).slice(0, 64));
           }
@@ -648,7 +671,7 @@ export const CalendarChronicleModule = Object.freeze({
         return { ok: true, summary: '记录本月微服听风次数' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
+        const chronicle = { ...state.chronicle };
         const prev = chronicle.monthlyEncounterState || { turn: state.meta.turn, count: 0, seenIds: [] };
         const sameTurn = prev.turn === state.meta.turn;
         const seenIds = Array.isArray(prev.seenIds) ? [...prev.seenIds] : [];
@@ -677,8 +700,8 @@ export const CalendarChronicleModule = Object.freeze({
         return { ok: true, summary: '国史馆史官附评' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
-        const entries = Array.isArray(chronicle.entries) ? chronicle.entries : [];
+        const chronicle = { ...state.chronicle };
+        const entries = Array.isArray(chronicle.entries) ? [...chronicle.entries] : [];
         let target = null;
         if (op.eraLabel) {
           target = entries.find(e => e?.eraLabel === op.eraLabel) || null;
@@ -690,9 +713,11 @@ export const CalendarChronicleModule = Object.freeze({
         }
         const last = target || entries.at(-1);
         if (last) {
-          last.historianCommentary = normalizeChronicleProse(op.commentary).slice(0, 500);
+          const updated = { ...last, historianCommentary: normalizeChronicleProse(op.commentary).slice(0, 500) };
+          entries[entries.indexOf(last)] = updated;
+          chronicle.entries = entries;
           if (op.literaryProse) {
-            last.literaryProse = normalizeChronicleProse(op.literaryProse).slice(0, 800);
+            updated.literaryProse = normalizeChronicleProse(op.literaryProse).slice(0, 800);
           }
         }
         return {
@@ -709,7 +734,7 @@ export const CalendarChronicleModule = Object.freeze({
         return { ok: true, summary: '修纂庙号定谥与《史臣曰》总评' };
       },
       apply(state, op) {
-        const chronicle = structuredClone(state.chronicle);
+        const chronicle = { ...state.chronicle };
         const verdict = computeTempleVerdict(state);
         if (typeof op.historianVerdict === 'string' && op.historianVerdict.trim()) {
           verdict.historianVerdict = op.historianVerdict.trim().slice(0, 600);
@@ -748,8 +773,8 @@ export const CalendarChronicleModule = Object.freeze({
   phases: {
     events_and_chronicle({ state, turnEvents }) {
       const calendar = structuredClone(state.calendar);
-      const chronicle = structuredClone(state.chronicle);
-      if (!Array.isArray(chronicle.audienceLines)) chronicle.audienceLines = [];
+      const chronicle = { ...state.chronicle };
+      chronicle.audienceLines = [...(chronicle.audienceLines || [])];
       if (!Array.isArray(chronicle.entries)) chronicle.entries = [];
 
       const publicSummaryFacts = turnEvents
@@ -865,6 +890,7 @@ export const CalendarChronicleModule = Object.freeze({
         text: `【${calendar.dynastyName}实录】${literaryProse}`,
       });
 
+      chronicle.audienceLines = chronicle.audienceLines.slice(-60);
       return {
         slicePatches: { calendar, chronicle },
         events: [],

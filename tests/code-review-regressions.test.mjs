@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { createGameModeController } from '../src/host/game-mode-controller.mjs';
 import { createTianmingEngine } from '../src/host/create-engine.mjs';
 import { dispatchPlayerIntent, INTENT_KINDS } from '../src/ai/intent-router.mjs';
 import { apply as applyDshPlugin } from '../src/host/dsh-plugin-index.mjs';
@@ -339,6 +340,10 @@ test('Regression 3 (P1/P2): Monotonic outcome IDs, no absentCourtStreak double-c
   });
   assert.match(selRes.state.chronicle.latestDecreeOutcome.headline, /苏婉清/);
   assert.match(selRes.state.chronicle.latestDecreeOutcome.courtReaction, /苏婉清/);
+  assert.ok(
+    selRes.state.court.scheduledMemorials.some(mem => mem.category === 'first_assignment' && mem.authorName.includes('苏婉清')),
+    'Custom harem candidates must receive a first assignment memorial too'
+  );
 });
 
 test('Regression 4 (P0): Faithful DSH Tavern 2.0.24-next plugin-game-mode keyPattern, acceptAgent & modelText contract', async () => {
@@ -560,4 +565,161 @@ test('Regression 4 (P0): Faithful DSH Tavern 2.0.24-next plugin-game-mode keyPat
   } finally {
     dispose();
   }
+});
+
+test('早朝问策不执行政令，犒军与发帑按实入账', async () => {
+  const engine = createTianmingEngine();
+  const state = engine.createScenarioGame({ mode: 'historical' });
+  const ask = await dispatchPlayerIntent({
+    engine, state,
+    intent: { kind: 'SPEAK_IN_MORNING_COURT', payload: { mode: 'consult', text: '如何筹饷整军？' } },
+    agent: async () => ({ text: JSON.stringify({
+      speeches: [{ speaker: '毕自严', text: '臣请核实各镇实存粮草，再议军中饷银的支用。' }],
+      safeOps: [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 50000 }],
+    }) }),
+  });
+  assert.deepEqual(ask.state.fiscal, state.fiscal);
+  assert.deepEqual(ask.state.military, state.military);
+  assert.equal(ask.state.chronicle.activeDebate.emperorLine, '如何筹饷整军？');
+
+  const order = action => dispatchPlayerIntent({
+    engine, state, intent: { kind: 'MORNING_COURT_ACTION', payload: { action } },
+  });
+  const relief = await order('military_aid');
+  assert.equal(relief.state.fiscal.treasuryTrue, state.fiscal.treasuryTrue - 60000);
+  assert.equal(relief.state.military.garrisons.liaodong.morale, state.military.garrisons.liaodong.morale + 10);
+  assert.equal(relief.state.strata.groups.military_household.satisfaction,
+    state.strata.groups.military_household.satisfaction + 6);
+  const funded = await order('inner_fund');
+  assert.equal(funded.state.fiscal.innerTreasury, state.fiscal.innerTreasury - 200000);
+  assert.equal(funded.state.fiscal.arrearsSilver, state.fiscal.arrearsSilver - 200000);
+});
+
+test('批红失败保留原折，派粮按批扣除，满编募兵不扣款', async () => {
+  const engine = createTianmingEngine();
+  const state = engine.createScenarioGame({ mode: 'historical' });
+  const mem = state.court.pendingMemorials[0];
+  state.fiscal.innerTreasury = 0;
+  const batch = [
+    { type: 'RESOLVE_MEMORIAL', memorialId: mem.id, optionId: mem.options[0].id },
+    ...mem.options[0].ops,
+  ];
+  const result = engine.executeOperations(state, batch, { atomic: true });
+  assert.equal(result.committed, false);
+  assert.equal(result.state.court.pendingMemorials[0].id, mem.id);
+  await assert.rejects(dispatchPlayerIntent({
+    engine, state, intent: { kind: 'RESOLVE_MEMORIAL_OPTION', payload: batch[0] },
+  }), /不足/);
+
+  const supply = { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' };
+  state.fiscal.granaryTrue = 250000;
+  const preview = engine.previewOperations(state, [supply, supply]);
+  assert.deepEqual(preview.receipts.map(r => r.status), ['feasible', 'rejected']);
+  assert.equal(state.fiscal.granaryTrue, 250000);
+  const sent = engine.executeOperations(state, [supply]);
+  assert.equal(sent.state.fiscal.granaryTrue, 0);
+  assert.equal(sent.state.military.courierQueue.length, 1);
+  state.military.garrisons.liaodong.troops = 300000;
+  await assert.rejects(dispatchPlayerIntent({
+    engine, state, intent: { kind: 'RECRUIT_GARRISON_TROOPS', payload: { garrisonId: 'liaodong' } },
+  }), /满编/);
+});
+
+test('安寝四周和直接过月的日期相同，月末事件只计一次，两个写作任务共用模型解析', async () => {
+  const calls = [];
+  let lookups = 0;
+  const { gameModeSpec: mode } = createGameModeController({
+    resolveBackgroundModel: async () => {
+      lookups++;
+      return { provider: 'test', model: 'writer' };
+    },
+  });
+  const { state } = await mode.create({ input: { mode: 'historical' } });
+  const month = await mode.advance({
+    state, input: { kind: 'END_MONTH' },
+    modelText: async ({ id }) => {
+      calls.push(id);
+      return '{"commentary":"史臣曰，民惟邦本。"}';
+    },
+  });
+  assert.equal(lookups, 1);
+  assert.deepEqual(calls.sort(), ['monthly-drama-director', 'royal-historian']);
+  let step = { state };
+  for (let week = 1; week <= 4; week++) {
+    step = await mode.advance({ state: step.state, input: { kind: 'SLEEP_END_DAY' } });
+    assert.equal(step.turnEnd, week === 4);
+  }
+  assert.equal(step.state.emperor.dayNumber, 29);
+  assert.equal(month.state.emperor.dayNumber, step.state.emperor.dayNumber);
+  assert.equal(step.events.filter(e => e.type === 'EMPEROR_SLEPT_DREAM').length, 4);
+  assert.equal(new Set(step.events.map(e => e.id)).size, step.events.length);
+  const announced = new Set(step.events.map(event => event.id));
+  const next = await mode.advance({ state: step.state, input: { kind: 'END_MONTH' } });
+  assert.ok(next.events.every(event => !announced.has(event.id)));
+});
+
+test('同人召对接续前文、隔离旁人，长回复完整入档，私晤问账不会触发捐款', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical' });
+  const prompts = [];
+  const longReply = '臣已点收各镇粮册，明日呈上。'.repeat(125);
+  const agent = async args => {
+    prompts.push(args.prompt);
+    return { text: longReply };
+  };
+  for (const [subjectId, text] of [
+    ['m_bi_ziyan', '查清通州旧账，明日回奏。'],
+    ['c_empress_zhou', '今日宫中安否？'],
+    ['m_bi_ziyan', '上次所议，查得如何？'],
+  ]) {
+    const subjectKind = subjectId.startsWith('c_') ? 'consort' : 'minister';
+    const res = await dispatchPlayerIntent({
+      engine, state, agent, intent: { kind: 'AUDIENCE_SPEAK', payload: { subjectId, subjectKind, text } },
+    });
+    state = res.state;
+    assert.equal(state.chronicle.audienceLines.at(-1).text, longReply);
+  }
+  assert.doesNotMatch(prompts[1], /通州旧账/);
+  assert.match(prompts[2], /通州旧账/);
+  assert.doesNotMatch(prompts[2], /宫中安否/);
+  const opened = await dispatchPlayerIntent({
+    engine, state, agent, intent: { kind: 'START_AFTER_COURT_SCENE',
+      payload: { venueId: 'private_banquet', partnerKind: 'minister', partnerId: 'm_bi_ziyan' } },
+  });
+  assert.match(prompts.at(-1), /通州旧账/);
+  const asked = await dispatchPlayerIntent({
+    engine, state: opened.state, intent: { kind: 'SCENE_INTERACT', payload: { speech: '太仓现银有多少？' } },
+  });
+  assert.equal(asked.state.fiscal.treasuryTrue, opened.state.fiscal.treasuryTrue);
+  assert.match(asked.state.emperor.activeScene.npcSpeech, /太仓现银/);
+  const grain = asked.state.emperor.activeScene.choices.find(choice => choice.id === 'ask_grain');
+  const reply = await dispatchPlayerIntent({
+    engine, state: asked.state, intent: { kind: 'SCENE_INTERACT', payload: { choiceId: grain.id } },
+  });
+  assert.match(reply.state.emperor.activeScene.npcSpeech, /存粮.*日.*京仓/);
+  const more = await dispatchPlayerIntent({
+    engine, state: reply.state, intent: { kind: 'SCENE_INTERACT', payload: { action: 'continue' } },
+    agent: async () => ({ text: JSON.stringify({
+      npcSpeech: '待各镇回报实存，方能确定下一批军粮何日启运。',
+      safeOps: [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 50000 }],
+    }) }),
+  });
+  assert.deepEqual(more.state.fiscal, reply.state.fiscal);
+  assert.match(more.state.emperor.npcMemories.m_bi_ziyan.lastReply, /军粮何日启运/);
+});
+
+test('暖阁按所问政务呈策，同一答复只能批准一次', async () => {
+  const engine = createTianmingEngine();
+  const state = engine.createScenarioGame({ mode: 'historical' });
+  const answer = await dispatchPlayerIntent({
+    engine, state, intent: { kind: 'AUDIENCE_SPEAK', payload: {
+      subjectId: 'm_bi_ziyan', subjectKind: 'minister', text: '若发内帑补欠饷，还差多少？',
+    } },
+  });
+  const line = answer.state.chronicle.audienceLines.at(-1);
+  assert.match(line.text, /若当廷发帑/);
+  const intent = { kind: 'EXECUTE_OPS', payload: { counselLineId: line.id } };
+  const approval = await dispatchPlayerIntent({ engine, state: answer.state, intent });
+  assert.equal(approval.state.fiscal.arrearsSilver, state.fiscal.arrearsSilver - 200000);
+  await assert.rejects(dispatchPlayerIntent({ engine, state: approval.state, intent }), /已办/);
 });

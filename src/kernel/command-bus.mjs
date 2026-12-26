@@ -9,6 +9,12 @@ import { assertWorldInvariants } from './invariants.mjs';
 
 export class CommandBus {
   #handlers = new Map();
+  #charges = new Map();
+
+  registerCharge(domainId, ownedSlices, opType, spec) {
+    if (this.#charges.has(opType)) throw new Error(`Duplicate charge for ${opType}`);
+    this.#charges.set(opType, { ...spec, domainId, ownedSlices: new Set(ownedSlices) });
+  }
 
   /**
    * Registers an operation handler owned by a specific domain module.
@@ -33,6 +39,12 @@ export class CommandBus {
    * Never mutates input state. Returns detailed Receipt items.
    */
   previewOps(state, ops, { actorRole = ACTOR_ROLES.PLAYER, balanceConfig } = {}) {
+    const result = this.#evaluate(state, ops, actorRole, balanceConfig);
+    assertWorldInvariants(result.previewState);
+    return result;
+  }
+
+  #evaluate(state, ops, actorRole, balanceConfig) {
     const draft = structuredClone(state);
     const receipts = [];
     const emittedEvents = [];
@@ -59,7 +71,10 @@ export class CommandBus {
         continue;
       }
 
-      const verdict = entry.validate(draft, op, { balanceConfig, actorRole });
+      const charge = this.#charges.get(op.type);
+      const context = { balanceConfig, actorRole };
+      let verdict = entry.validate(draft, op, context);
+      if (verdict?.ok && charge) verdict = charge.validate(draft, op, context);
       if (!verdict?.ok) {
         receipts.push({
           op,
@@ -71,7 +86,11 @@ export class CommandBus {
         continue;
       }
 
-      const result = this.#applySingleToDraft(draft, op, entry, balanceConfig);
+      if (charge) {
+        const payment = this.#applySingleToDraft(draft, op, charge, balanceConfig, emittedEvents.length);
+        emittedEvents.push(...payment.events);
+      }
+      const result = this.#applySingleToDraft(draft, op, entry, balanceConfig, emittedEvents.length);
       emittedEvents.push(...result.events);
       receipts.push({
         op,
@@ -82,17 +101,17 @@ export class CommandBus {
       });
     }
 
-    assertWorldInvariants(draft);
     return { receipts, previewState: draft, previewEvents: emittedEvents };
   }
 
   /**
    * Atomically applies feasible operations and returns next immutable-style state + FactEvents.
    */
-  confirmOps(state, ops, { actorRole = ACTOR_ROLES.PLAYER, balanceConfig } = {}) {
-    const { receipts, previewState, previewEvents } = this.previewOps(state, ops, { actorRole, balanceConfig });
-    const rejected = receipts.filter(r => r.status === 'rejected');
-    if (rejected.length > 0 && rejected.length === receipts.length) {
+  confirmOps(state, ops, { actorRole = ACTOR_ROLES.PLAYER, balanceConfig, atomic = false } = {}) {
+    const { receipts, previewState, previewEvents } = this.#evaluate(state, ops, actorRole, balanceConfig);
+    // Optional narrative effects can be independent. A priced action must succeed in full.
+    const feasibleCount = receipts.filter(r => r.status === 'feasible').length;
+    if (!feasibleCount || (atomic && feasibleCount !== receipts.length)) {
       return { committed: false, state, receipts, events: [] };
     }
     previewState.chronicle.turnFacts.push(...previewEvents);
@@ -105,7 +124,7 @@ export class CommandBus {
     };
   }
 
-  #applySingleToDraft(draft, op, entry, balanceConfig) {
+  #applySingleToDraft(draft, op, entry, balanceConfig, eventOffset) {
     const res = entry.apply(draft, op, { balanceConfig }) || {};
     const patches = res.slicePatches || {};
     for (const [sliceKey, nextSliceValue] of Object.entries(patches)) {
@@ -117,7 +136,7 @@ export class CommandBus {
       draft[sliceKey] = nextSliceValue;
     }
     const events = (res.events || []).map((evt, idx) => ({
-      id: evt.id || `evt_t${draft.meta.turn}_${op.type}_${idx}`,
+      id: evt.id || `evt_t${draft.meta.turn}_${op.type}_${draft.chronicle.turnFacts.length + eventOffset + idx}`,
       turn: draft.meta.turn,
       domain: entry.domainId,
       ...evt,
