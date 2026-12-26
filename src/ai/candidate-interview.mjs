@@ -1,4 +1,4 @@
-import { HALF_PLANS } from './first-assignment.mjs';
+import { HALF_PLANS, NEXT_STEP } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
 import { selectionRoster } from '../kernel/selection.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
@@ -43,7 +43,9 @@ export async function interviewCandidate({ engine, workingState, payload, agent,
   const view = engine.project(workingState, { latestOnly: true });
   const halfPlan = text === nominee.halfQuestion ? HALF_PLANS[nominee.track] : '';
   const fiscal = exam && fiscalTopic(text) && !halfPlan ? fiscalAnswer(view, text) : '';
-  let answer = halfPlan || fiscal || FOLLOW_UP[nominee.track];
+  const verify = /凭据|成效|验明|查证|验收/.test(text) || nominee.statement === FOLLOW_UP[nominee.track];
+  const reply = verify ? NEXT_STEP[nominee.track] : FOLLOW_UP[nominee.track];
+  let answer = halfPlan || fiscal || reply;
   let source = 'offline';
   if (agent) {
     const args = buildPersonaCallArgs({

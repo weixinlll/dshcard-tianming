@@ -52,7 +52,9 @@ export function createStageAudienceScreen({
     const latestLine = lines.at(-1)?.dialogueRole === 'question' ? null : lines.at(-1);
     const question = lines.at(-2)?.dialogueRole === 'question' ? lines.at(-2).text : '';
     const assignment = data.emperorView?.npcMemories?.[activeSubject?.id]?.assignment;
-    const followUp = assignment ? assignment.title + '这件差事，朕当初如何批的？眼下你打算怎么办？'
+    const followUp = assignment ? assignment.title + (assignment.status === '待裁'
+      ? '还在候旨。若银子不够，先办哪一项？'
+      : '一事，朕当初如何批的？到时候拿什么凭据来验明成效？')
       : subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
       : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
       : '此事若交给你，几时可有回音？谁会从中阻挠？';

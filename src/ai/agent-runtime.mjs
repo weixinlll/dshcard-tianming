@@ -245,7 +245,7 @@ export function buildPersonaCallArgs({
       opening: `此处只接续${personName}亲历或确知的事。场景已换至${safeChapter}。前情与现在冲突时，以本轮给出的事实、已选稿和实际回执为准。`,
       compactionPrompt: publicSession
         ? '只记本人当廷所主张的办法、同僚异议、尚待核实的数字和已颁旨意。'
-        : '为' + personName + '保留亲历、身份变化、对来人的称呼、原话和未偿承诺。区分提议、准行、暂缓和已办，舍去旧稿及重复景物。',
+        : '为' + personName + '保留亲历、身份变化、对来人的称呼、原话和未偿承诺。保留实际拨款数，区分提议、准行、半额试办、暂缓和已办，舍去旧稿及重复景物。',
     };
     if (selection) conv.selection = selection;
     args.conversation = conv;

@@ -191,7 +191,7 @@ export async function generateAudienceResponse({
   }
 
   if (askingAssignment) {
-    return { speaker: subject.name, reply: assignmentReply(assignment), emotion: '郑重', suggestion };
+    return { speaker: subject.name, reply: assignmentReply(assignment, playerText), emotion: '郑重', suggestion };
   }
   let reply;
   let emotion = '恳切';

@@ -84,7 +84,7 @@ export function assignmentTrack(exam, preferred, prompt, specialty, fallback) {
   return infer(prompt) || (allowed.includes(fallback) && !prompt ? fallback : infer(specialty)) || (exam ? 'fiscal' : 'clan');
 }
 
-const NEXT_STEP = {
+export const NEXT_STEP = {
   military: '我愿先呈两份名册，一份列守堡的兵，一份列雇来的民夫。少了一个守卒，便停耕。',
   fiscal: '我愿先递三船的发单、收据和仓簿。缺一纸便记作待查，不能凭此定船户的罪。',
   integrity: '我想把具名的票根封存，只张贴各里实征总数。有人报复，便请邻县复核。',
@@ -93,10 +93,16 @@ const NEXT_STEP = {
   clan: '我会把外家的礼单放在头一页。若有人要删，便请他在原簿上署名。',
 };
 
-export function assignmentReply(assignment) {
+export function assignmentReply(assignment, question = '') {
   const { status, title, track } = assignment;
-  if (status === '半额试办') return '陛下批的是半额，余下的银子我不动。' + assignment.halfPlan;
-  if (status === '待裁' && assignment.halfPlan) return title + '还在候旨。若只拨一半，' + assignment.halfPlan;
+  const checking = /如何验|验明|如何查|怎么查|成效|凭据|验收/.test(question);
+  const amount = ['military', 'fiscal', 'integrity'].includes(track) ? '一万五千两' : '五千两';
+  if (status === '半额试办') {
+    return '陛下只批了' + amount + '，并无另半笔余银。' + (checking ? NEXT_STEP[track] : assignment.halfPlan);
+  }
+  if (status === '待裁' && assignment.halfPlan && !checking) {
+    return title + '还在候旨。若只拨一半，' + assignment.halfPlan;
+  }
   const prefix = {
     待裁: title + '还在候旨。最怕银子花了，却无人能验。',
     准行: '蒙准试办' + title + '，只是批了银子，还得有实据才能报成。',
@@ -119,8 +125,11 @@ export function assignmentDecision(state, memorial, choice, rescript) {
   const [status, trustDelta] = {
     pilot: ['准行', 5], half: ['半额试办', 2], defer: ['暂缓', -2],
   }[choice] || ['另批', 0];
-  const assignment = { ...previous, title, request, track, status,
-    halfPlan: previous?.halfPlan || (choice === 'half' ? HALF_PLANS[track] : ''), rescript: rescript.slice(0, 160) };
+  const assignment = {
+    ...previous, title, request, track, status,
+    halfPlan: previous?.halfPlan || (choice === 'half' ? HALF_PLANS[track] : ''),
+    rescript: rescript.slice(0, 160),
+  };
   return {
     type: 'UPDATE_NPC_MEMORY', personId, name: person.name, kind: minister ? 'minister' : 'consort',
     assignment, trustDelta,
