@@ -1,3 +1,4 @@
+import { reformPrices } from './reform-catalog.mjs';
 import { imperialBenefits } from './imperial-benefits.mjs';
 import { courtPlans } from './court-plans.mjs';
 import { courtIsOpen } from './court-session.mjs';
@@ -817,6 +818,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       reforms: structuredClone(state.fiscal.reforms),
       customReformNodes: structuredClone(state.fiscal.customReformNodes || []),
       reformLaunchCost: fiscalCfg.reformLaunchSilverCost,
+      reformPrices: reformPrices(state, balanceConfig),
     },
     courtView: {
       plans: courtPlans(state, balanceConfig),

@@ -238,7 +238,7 @@ export function createPlumReformScreen({
               h(
                 'span',
                 null,
-                `：${PLUM_V4_COORDS[activeReform.id]?.desc || '兴利除弊，重振纲纪'} · 开局耗太仓银 ${formatSilverWan(fis.reformLaunchCost)}`
+                `：${PLUM_V4_COORDS[activeReform.id]?.desc || '兴利除弊，重振纲纪'} · 开局耗太仓银 ${formatSilverWan(fis.reformPrices?.[activeReform.id] ?? fis.reformLaunchCost)}`
               )
             )
           ),
