@@ -746,7 +746,7 @@ test('自定义遴选接入固定人物代理，并生成可追踪的首任请�
   state = recruited.state;
   const minister = state.court.ministers.m_exam_001;
   assert.equal(minister.personaId, 'm_exam_001');
-  assert.ok(state.court.pendingMemorials.some(mem => mem.category === 'first_assignment'));
+  assert.ok(state.court.scheduledMemorials.some(mem => mem.category === 'first_assignment'));
   await dispatchPlayerIntent({
     engine, state, gameId: 'custom-persona', useConversation: true, agent,
     intent: { kind: 'AUDIENCE_SPEAK', payload: { subjectKind: 'minister', subjectId: minister.id, text: '初任所奏还记得么？' } },
