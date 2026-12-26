@@ -46,7 +46,7 @@ const NIGHT_GROUPS = {
 
 export function createPalaceInvitation({ React, assetUrl, resolveSprite }) {
   const h = React.createElement;
-  return function PalaceInvitation({ data, busy, onIntent, resolveAssetUrl, playSfx, start, select, onClose }) {
+  return function PalaceInvitation({ data, busy, onIntent, resolveAssetUrl, playSfx, playCue, start, select, onClose }) {
     const roster = Object.values(data.haremView.consorts).filter(c => !c.confined);
     const [id, pick] = React.useState(start.id || null);
     const [tab, open] = React.useState(start.tab || '相伴');
@@ -73,6 +73,7 @@ export function createPalaceInvitation({ React, assetUrl, resolveSprite }) {
     };
     const flip = next => {
       playSfx?.('scroll');
+      if (next) playCue?.('flip');
       pick(next?.id || null);
       if (next) select(next.id);
       switchTab(next?.evening?.matter?.stage === 'answer' ? '心事' : '相伴');

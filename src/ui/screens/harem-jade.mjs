@@ -32,6 +32,10 @@ export function createHaremJadeScreen({
 
     const [selectedConsortId, setSelectedConsortId] = React.useState(props.navContext?.subjectId || consorts[0]?.id || '');
     const [invitation, setInvitation] = React.useState(props.navContext?.invitation || null);
+    React.useEffect(() => {
+      props.onTabletsChange?.(Boolean(invitation));
+      return () => props.onTabletsChange?.(false);
+    }, [Boolean(invitation)]);
     const [detailsOpen, setDetailsOpen] = React.useState(false);
     const selected = consorts.find(c => c.id === selectedConsortId) || consorts[0] || null;
     const pageSize = 4;
@@ -321,7 +325,7 @@ export function createHaremJadeScreen({
       ),
       invitation && h(PalaceInvitation, {
         data, busy, onIntent, resolveAssetUrl: props.resolveAssetUrl, playSfx: props.playSfx,
-        start: invitation, select: setSelectedConsortId, onClose: () => setInvitation(null),
+        playCue: props.playCue, start: invitation, select: setSelectedConsortId, onClose: () => setInvitation(null),
       })
     );
   };

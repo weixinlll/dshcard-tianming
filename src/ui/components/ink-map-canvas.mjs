@@ -1004,6 +1004,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
             mode: mapMode,
             onModeChange: next => {
               setMapMode(next);
+              props.onMapMode?.(next);
               setSelectedLandmarkId(null);
               setShowQuickEdict(false);
               if (next === 'china') setActiveWorldRegionId(null);

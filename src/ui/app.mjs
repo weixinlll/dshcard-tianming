@@ -9,6 +9,7 @@ import {
   createPlayerIntent,
 } from './contracts.mjs';
 import { CHRONICLE_CSS } from './theme/chronicle-styles.mjs';
+import { imperialVenueScore, imperialEventCue } from './audio/imperial-score.mjs';
 import { createImperialAudioEngine } from './audio/imperial-audio.mjs';
 import { createAtmosphereFx } from './components/atmosphere-fx.mjs';
 import { createChroniclePrimitives } from './components/primitives.mjs';
@@ -26,7 +27,7 @@ import { createStageBridge } from './stage-adapter.mjs';
  * Mounts inside an isolated Shadow DOM (zero CSS leakage with DSH Tavern host or standalone browser).
  * Strictly decoupled: consumes `PerceivedView` (`props.data`) and emits `PlayerIntent` via `props.advance(intent)`.
  * Integrates:
- * - Song-Ming Web Audio Yayue & Foley Engine (`createImperialAudioEngine` — 7 moods, 11 SFX)
+ * - Song-Ming Web Audio Yayue & Foley Engine (`createImperialAudioEngine` — scene themes, event cues and foley)
  * - Jade Seal Stamp, DayPhase Atmospheric Veil & Stage-Sprite FX (`createAtmosphereFx`)
  * - Full-Screen 01 Ink Map / Kunyu World Map, 02..10 Inner Scrolls, 11 Emperor's Day, 12 AI Drama Theater
  * - Inherits DSH Tavern's native story context cleanly without duplicating host author-note UI
@@ -157,11 +158,7 @@ function tianmingAppToggleOsFullscreen(hostEl) {
 function tianmingAppResolveMood(activeScreen, data) {
   const empView = data?.emperorView || null;
   if (activeScreen === V4_SCREENS.AI_THEATER) {
-    const venue = String(empView?.activeScene?.venueId || '');
-    if (venue === 'imperial_garden' || venue === 'study_arts') return 'garden';
-    if (venue === 'harem_night') return 'palace';
-    if (venue === 'leopard_house') return 'war';
-    return 'night_street';
+    return imperialVenueScore(empView?.activeScene?.venueId);
   }
   if (activeScreen === V4_SCREENS.AFTER_COURT) {
     const phase = String(empView?.dayPhase || 'after_court');
@@ -263,6 +260,14 @@ export function createTianmingUi({
     }
   };
 
+  function playCue(name) {
+    try {
+      audioEngine.playCue(name);
+    } catch {
+      // A suspended audio device must never turn a committed action into a retry.
+    }
+  }
+
   const atmosphereFx = createAtmosphereFx({ React });
   const primitives = createChroniclePrimitives({ React });
   const InkEmpireMap = createInkMapCanvas({
@@ -356,6 +361,7 @@ export function createTianmingUi({
     const [audioMuted, setAudioMuted] = React.useState(() => Boolean(audioEngine?.isMuted?.()));
     const [sealFx, setSealFx] = React.useState({ key: 0, text: '御览之宝' });
 
+    const [tabletsOpen, setTabletsOpen] = React.useState(false);
     const [journalIndex, setJournalIndex] = React.useState(null);
     const [review, setReview] = React.useState(null);
     const [activeOutcomeModal, setActiveOutcomeModal] = React.useState(null);
@@ -417,14 +423,21 @@ export function createTianmingUi({
       };
     }, []);
 
+    function currentScore() {
+      if (activeGazetteModal) return 'gazette';
+      if (activeDreamModal) return 'dream';
+      if (journalIndex !== null) return 'chronicle';
+      if (selection) return selection === 'exam' ? 'exam' : 'selection';
+      if (inCouncil) return 'council';
+      if (showSetupModal || data?.meta?.turnPhase === 'setup') return 'map';
+      if (activeScreen === V4_SCREENS.INK_MAP && navFocus?.mapMode === 'world') return 'envoy';
+      if (activeScreen === V4_SCREENS.HAREM_JADE && tabletsOpen) return 'tablets';
+      return tianmingAppResolveMood(activeScreen, data);
+    }
+    const mood = currentScore();
     React.useEffect(() => {
-      const mood = tianmingAppResolveMood(activeScreen, data);
-      try {
-        audioEngine?.setSceneMood?.(mood);
-      } catch {
-        // Silent fallback in headless environments
-      }
-    }, [activeScreen, data?.emperorView?.dayPhase, data?.emperorView?.activeScene?.venueId]);
+      audioEngine.setSceneMood(mood);
+    }, [mood]);
 
     React.useEffect(() => {
       const currentScene = data?.emperorView?.activeScene || null;
@@ -661,6 +674,7 @@ export function createTianmingUi({
           return false;
         }
         lastFailedIntent.current = null;
+        playCue(imperialEventCue(finalIntent, data));
         if (away) return false;
         if (sealLabel && !['END_MONTH', 'SLEEP_END_DAY'].includes(finalIntent.kind)) triggerSeal(sealLabel);
         if (finalIntent.kind === 'SELECT_SCENARIO') {
@@ -722,7 +736,9 @@ export function createTianmingUi({
       setMemorialDrafts,
       onPreviewFreeform: previewFn,
       resolveAssetUrl: safeResolveAssetUrl,
-      playSfx,
+      playSfx, playCue,
+      onTabletsChange: setTabletsOpen,
+      onMapMode: mapMode => setNavFocus(current => ({ ...current, mapMode })),
       triggerSealFx: triggerSeal,
       onTriggerSeal: triggerSeal,
       onEndMonth: () => sendIntent(createPlayerIntent('END_MONTH')),

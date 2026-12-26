@@ -1,3 +1,5 @@
+import { IMPERIAL_SCORE, IMPERIAL_CUES, imperialPhrase } from './imperial-score.mjs';
+
 /**
  * Layer 4a Song-Ming Yayue (宋明雅乐) Procedural Audio & Physical Foley Engine
  * Zero external dependencies — pure Web Audio API synthesis with silent headless Node fallback.
@@ -146,8 +148,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.026,
     windSweepHz: 0.07,
     windSweepDepth: 75,
-    phraseMinMs: 4600,
-    phraseMaxMs: 6800,
     scale: [
       IMPERIAL_AUDIO_NOTES.C3,
       IMPERIAL_AUDIO_NOTES.D3,
@@ -160,15 +160,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.G4,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.C2, IMPERIAL_AUDIO_NOTES.G2, IMPERIAL_AUDIO_NOTES.F2, IMPERIAL_AUDIO_NOTES.D2],
-    motifs: [
-      [0, 3, 5, 4],
-      [5, 6, 8, 5],
-      [2, 3, 5, 4],
-      [3, 5, 4, 0],
-    ],
-    harmonicChance: 0.36,
-    xiaoChance: 0.34,
-    bellChance: 0.14,
     drumCadence: false,
     guqinTone: 'open',
   }),
@@ -181,8 +172,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.011,
     windSweepHz: 0.05,
     windSweepDepth: 30,
-    phraseMinMs: 4800,
-    phraseMaxMs: 6800,
     scale: [
       IMPERIAL_AUDIO_NOTES.F2,
       IMPERIAL_AUDIO_NOTES.G2,
@@ -195,15 +184,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.C4,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.F2, IMPERIAL_AUDIO_NOTES.C3, IMPERIAL_AUDIO_NOTES.G2],
-    motifs: [
-      [0, 3, 5, 3],
-      [5, 3, 2, 0],
-      [3, 4, 5, 6],
-      [8, 6, 5, 3],
-    ],
-    harmonicChance: 0.18,
-    xiaoChance: 0.22,
-    bellChance: 0.42,
     drumCadence: false,
     guqinTone: 'solemn',
   }),
@@ -216,8 +196,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.03,
     windSweepHz: 0.1,
     windSweepDepth: 120,
-    phraseMinMs: 4400,
-    phraseMaxMs: 6500,
     scale: [
       IMPERIAL_AUDIO_NOTES.D2,
       IMPERIAL_AUDIO_NOTES.F2,
@@ -230,20 +208,11 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.A3,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.D2, IMPERIAL_AUDIO_NOTES.A2, IMPERIAL_AUDIO_NOTES.Eb2],
-    motifs: [
-      [0, 3, 5, 6],
-      [5, 4, 3, 0],
-      [3, 5, 7, 5],
-      [0, 1, 3, 2],
-    ],
-    harmonicChance: 0.15,
-    xiaoChance: 0.3,
-    bellChance: 0.08,
     drumCadence: false,
     guqinTone: 'dark',
   }),
   palace: Object.freeze({
-    // 坤宁宫雪夜 / 暖阁：清冽冬夜高音《梅花三弄》古琴泛音 + 空灵洞箫
+    // 坤宁宫雪夜 / 暖阁：清冽冬夜高音古琴泛音 + 空灵洞箫
     droneHz: IMPERIAL_AUDIO_NOTES.C3,
     droneGain: 0.02,
     windFreq: 560,
@@ -251,8 +220,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.017,
     windSweepHz: 0.06,
     windSweepDepth: 85,
-    phraseMinMs: 4400,
-    phraseMaxMs: 6400,
     scale: [
       IMPERIAL_AUDIO_NOTES.C4,
       IMPERIAL_AUDIO_NOTES.D4,
@@ -264,16 +231,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.F5,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.C3, IMPERIAL_AUDIO_NOTES.G3, IMPERIAL_AUDIO_NOTES.F3],
-    motifs: [
-      // Classic Plum Blossom harmonic contours
-      [3, 5, 6, 3],
-      [5, 6, 7, 4],
-      [0, 3, 4, 5],
-      [6, 5, 3, 1],
-    ],
-    harmonicChance: 0.72,
-    xiaoChance: 0.38,
-    bellChance: 0.1,
     drumCadence: false,
     guqinTone: 'crystal',
   }),
@@ -286,8 +243,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.042,
     windSweepHz: 0.14,
     windSweepDepth: 165,
-    phraseMinMs: 4200,
-    phraseMaxMs: 5800,
     scale: [
       IMPERIAL_AUDIO_NOTES.D2,
       IMPERIAL_AUDIO_NOTES.A2,
@@ -299,15 +254,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.D4,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.D2, IMPERIAL_AUDIO_NOTES.A2, IMPERIAL_AUDIO_NOTES.C3],
-    motifs: [
-      [3, 6, 5, 3],
-      [0, 1, 3, 6],
-      [6, 4, 3, 1],
-      [3, 4, 6, 3],
-    ],
-    harmonicChance: 0.12,
-    xiaoChance: 0.2,
-    bellChance: 0.1,
     drumCadence: true,
     guqinTone: 'martial',
   }),
@@ -320,8 +266,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.015,
     windSweepHz: 0.055,
     windSweepDepth: 65,
-    phraseMinMs: 4500,
-    phraseMaxMs: 6600,
     scale: [
       IMPERIAL_AUDIO_NOTES.G3,
       IMPERIAL_AUDIO_NOTES.A3,
@@ -334,15 +278,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.D5,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.G2, IMPERIAL_AUDIO_NOTES.D3, IMPERIAL_AUDIO_NOTES.E2, IMPERIAL_AUDIO_NOTES.A2],
-    motifs: [
-      [0, 2, 3, 5],
-      [3, 5, 6, 8],
-      [5, 4, 3, 0],
-      [2, 3, 4, 6],
-    ],
-    harmonicChance: 0.48,
-    xiaoChance: 0.3,
-    bellChance: 0.06,
     waterRippleChance: 0.42,
     drumCadence: false,
     guqinTone: 'open',
@@ -356,8 +291,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
     windGain: 0.019,
     windSweepHz: 0.07,
     windSweepDepth: 85,
-    phraseMinMs: 4300,
-    phraseMaxMs: 6300,
     scale: [
       IMPERIAL_AUDIO_NOTES.A2,
       IMPERIAL_AUDIO_NOTES.C3,
@@ -371,16 +304,6 @@ const IMPERIAL_AUDIO_MOOD_CONFIGS = Object.freeze({
       IMPERIAL_AUDIO_NOTES.G4,
     ],
     bass: [IMPERIAL_AUDIO_NOTES.A2, IMPERIAL_AUDIO_NOTES.E2, IMPERIAL_AUDIO_NOTES.D2],
-    motifs: [
-      [5, 7, 8, 6],
-      [3, 5, 6, 8],
-      [8, 7, 5, 3],
-      [5, 6, 3, 0],
-    ],
-    harmonicChance: 0.22,
-    xiaoChance: 0.46,
-    bellChance: 0.04,
-    pipaChance: 0.68,
     nightWatchChance: 0.28,
     drumCadence: false,
     guqinTone: 'dark',
@@ -396,7 +319,7 @@ export function createImperialAudioEngine(options = {}) {
 
   const normalizeMood = mood => {
     const key = String(mood || 'map').trim().toLowerCase();
-    return IMPERIAL_AUDIO_SCREEN_TO_MOOD[key] || 'map';
+    return Object.hasOwn(IMPERIAL_SCORE, key) ? key : IMPERIAL_AUDIO_SCREEN_TO_MOOD[key] || 'map';
   };
 
   const normalizeSfx = kind => {
@@ -412,6 +335,9 @@ export function createImperialAudioEngine(options = {}) {
   let ctx = null;
   let masterGain = null;
   let bgmBus = null;
+  let melodyBus = null;
+  let cueBus = null;
+  let cueEnd = 0;
   let sfxBus = null;
   let reverbSend = null;
   let noiseBuffer = null;
@@ -463,9 +389,8 @@ export function createImperialAudioEngine(options = {}) {
     rngSeed = (rngSeed * 1664525 + 1013904223) >>> 0;
     return rngSeed / 4294967296;
   }
-  function pick(arr) {
-    return arr[Math.floor(nextRand() * arr.length) % arr.length];
-  }
+  const sceneVersions = { [state.mood]: 0 };
+  const cueVersions = Object.create(null);
 
   let phraseTimer = null;
   let drumTimer = null;
@@ -590,7 +515,7 @@ export function createImperialAudioEngine(options = {}) {
 
   function applyMoodBed(mood, rampSec = 1.15) {
     if (!ctx || !windFilter || !windGain || !droneOsc || !droneOscSub || !droneGain) return;
-    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[mood] || IMPERIAL_AUDIO_MOOD_CONFIGS.map;
+    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[IMPERIAL_SCORE[mood].bed];
     const now = ctx.currentTime;
     const tau = Math.max(0.08, rampSec * 0.38);
 
@@ -733,6 +658,7 @@ export function createImperialAudioEngine(options = {}) {
     duration = 2.8,
     harmonic = false,
     slide = 'none', // 'none' | 'up' | 'down' | 'vibrato'
+    targetBus = melodyBus,
     tone = 'open',  // 'open' | 'solemn' | 'dark' | 'crystal' | 'martial'
   } = {}) {
     if (!ctx || !bgmBus) return;
@@ -805,7 +731,7 @@ export function createImperialAudioEngine(options = {}) {
     g2.connect(filter);
     g3.connect(filter);
     filter.connect(out);
-    out.connect(bgmBus);
+    out.connect(targetBus || bgmBus);
 
     // Subtle ultra-soft silk fingertip touch (zero harsh noise pop)
     if (noiseBuffer) {
@@ -822,7 +748,7 @@ export function createImperialAudioEngine(options = {}) {
       pluckGain.gain.linearRampToValueAtTime(0, t0 + 0.026);
       pluck.connect(pluckBp);
       pluckBp.connect(pluckGain);
-      pluckGain.connect(bgmBus);
+      pluckGain.connect(targetBus || bgmBus);
       pluck.start(t0, nextRand() * 1.8, 0.04);
     }
 
@@ -837,7 +763,7 @@ export function createImperialAudioEngine(options = {}) {
   /**
    * Dongxiao Vertical Bamboo Flute (洞箫空灵气声长音)
    */
-  function playDongxiaoNote(freq, startTime, { velocity = 0.14, duration = 3.2 } = {}) {
+  function playDongxiaoNote(freq, startTime, { velocity = 0.14, duration = 3.2, targetBus = melodyBus } = {}) {
     if (!ctx || !bgmBus) return;
     const t0 = Math.max(ctx.currentTime + 0.02, startTime);
     const dur = Math.max(1.0, duration);
@@ -907,7 +833,7 @@ export function createImperialAudioEngine(options = {}) {
       air.stop(stopAt);
     }
 
-    out.connect(bgmBus);
+    out.connect(targetBus || bgmBus);
     osc1.start(t0);
     osc2.start(t0);
     vib.start(t0);
@@ -1028,7 +954,7 @@ export function createImperialAudioEngine(options = {}) {
   /**
    * Ming Pear-Wood Pipa Pluck & Gentle Tremolo (明代琵琶温润弹挑)
    */
-  function playPipaNote(freq, startTime, { velocity = 0.22, tremolo = false } = {}) {
+  function playPipaNote(freq, startTime, { velocity = 0.22, tremolo = false, targetBus = melodyBus } = {}) {
     if (!ctx || !bgmBus) return;
     const t0 = Math.max(ctx.currentTime + 0.02, startTime);
     const hits = tremolo ? [0, 0.115] : [0];
@@ -1080,7 +1006,7 @@ export function createImperialAudioEngine(options = {}) {
       g2.connect(lp);
       g3.connect(lp);
       lp.connect(env);
-      env.connect(bgmBus);
+      env.connect(targetBus || bgmBus);
 
       // Subtle ultra-soft 0.06 silk string touch with 15ms smooth attack/decay
       if (noiseBuffer) {
@@ -1096,7 +1022,7 @@ export function createImperialAudioEngine(options = {}) {
         ng.gain.linearRampToValueAtTime(0, at + 0.023);
         snap.connect(bp);
         bp.connect(ng);
-        ng.connect(bgmBus);
+        ng.connect(targetBus || bgmBus);
         snap.start(at, nextRand() * 1.8, 0.035);
       }
 
@@ -1130,7 +1056,7 @@ export function createImperialAudioEngine(options = {}) {
       g.gain.exponentialRampToValueAtTime(0.0002, at + 1.45);
       g.gain.linearRampToValueAtTime(0, stopAt - 0.02);
       osc.connect(g);
-      g.connect(bgmBus);
+      g.connect(melodyBus || bgmBus);
       osc.start(at);
       osc.stop(stopAt);
     }
@@ -1167,7 +1093,7 @@ export function createImperialAudioEngine(options = {}) {
       o1.connect(lp);
       o2.connect(lp);
       lp.connect(g);
-      g.connect(bgmBus);
+      g.connect(melodyBus || bgmBus);
       o1.start(at);
       o2.start(at);
       o1.stop(stopAt);
@@ -1182,101 +1108,92 @@ export function createImperialAudioEngine(options = {}) {
     playBianzhongBell(IMPERIAL_AUDIO_NOTES.E3, t0 + 0.72, {
       velocity: 0.065,
       duration: 2.8,
-      targetBus: bgmBus,
+      targetBus: melodyBus,
     });
   }
 
-  // --- Generative BGM Phrase Scheduler ---
+  // Route a whole phrase together so changing screens can fade all scheduled
+  // notes, including those that have not started yet. Ambience stays continuous.
+  function retireMusicBus(bus) {
+    if (!bus) return;
+    bus.gain.cancelScheduledValues(ctx.currentTime);
+    bus.gain.setTargetAtTime(0, ctx.currentTime, .07);
+    setTimeout(() => bus.disconnect(), 490);
+  }
+
+  function newMusicBus(previous) {
+    retireMusicBus(previous);
+    const bus = ctx.createGain();
+    bus.connect(bgmBus);
+    return bus;
+  }
+
+  function voice(lead, hz, at, velocity, duration, tone, targetBus) {
+    const options = { targetBus, velocity, duration };
+    if (lead === 'pipa') return playPipaNote(hz, at, options);
+    if (lead === 'bell') return playBianzhongBell(hz, at, { ...options, velocity: velocity * .62 });
+    if (lead === 'xiao') {
+      return playDongxiaoNote(hz < 180 ? hz * 2 : hz, at, { ...options, velocity: velocity * .6 });
+    }
+    playGuqinNote(hz, at, { ...options, tone, harmonic: lead === 'harmonic' });
+  }
 
   function scheduleNextPhrase() {
     if (state.disposed || !state.running) return;
-    if (phraseTimer) {
-      clearTimeout(phraseTimer);
-      phraseTimer = null;
+    clearTimeout(phraseTimer);
+    if (!ctx || ctx.state !== 'running' || state.muted || tabHidden) {
+      phraseTimer = setTimeout(scheduleNextPhrase, 1200);
+      return;
     }
-
-    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[state.mood] || IMPERIAL_AUDIO_MOOD_CONFIGS.map;
-    const minMs = Math.max(4200, cfg.phraseMinMs || 4200);
-    const maxMs = Math.max(minMs + 400, Math.min(6800, cfg.phraseMaxMs || 6800));
-
-    if (ctx && ctx.state === 'running' && !state.muted && !tabHidden) {
-      phraseCounter += 1;
-      const now = ctx.currentTime + 0.28;
-      const motif = pick(cfg.motifs);
-      const scale = cfg.scale;
-
-      // Grounding bass open-string pluck
-      if (phraseCounter % 2 === 1 || nextRand() < 0.55) {
-        const bassHz = pick(cfg.bass);
-        playGuqinNote(bassHz, now, {
-          velocity: state.mood === 'palace' ? 0.17 : 0.24,
-          duration: 3.4,
-          harmonic: false,
-          slide: 'none',
-          tone: cfg.guqinTone,
-        });
-      }
-
-      // Expressive serene pentatonic guqin / pipa melody phrase (max 3-4 notes)
-      let cursor = now + 0.18;
-      const stepCount = Math.min(4, Math.min(motif.length, 3 + Math.floor(nextRand() * 2)));
-      const usePipaLead = Boolean(cfg.pipaChance && nextRand() < cfg.pipaChance);
-      for (let i = 0; i < stepCount; i++) {
-        const idx = motif[i] % scale.length;
-        const hz = scale[idx];
-        if (usePipaLead) {
-          playPipaNote(hz, cursor, {
-            velocity: 0.19 * (0.85 + nextRand() * 0.22),
-            tremolo: i === stepCount - 1 && nextRand() < 0.32,
-          });
-          cursor += 0.44 + nextRand() * 0.34;
-        } else {
-          const useHarmonic = nextRand() < cfg.harmonicChance;
-          const slideRoll = nextRand();
-          const slide = useHarmonic
-            ? 'none'
-            : slideRoll < 0.22
-              ? 'up'
-              : slideRoll < 0.34
-                ? 'down'
-                : slideRoll < 0.5
-                  ? 'vibrato'
-                  : 'none';
-
-          playGuqinNote(hz, cursor, {
-            velocity: (useHarmonic ? 0.21 : 0.25) * (0.86 + nextRand() * 0.22),
-            duration: useHarmonic ? 2.9 : 2.4 + nextRand() * 1.1,
-            harmonic: useHarmonic,
-            slide,
-            tone: cfg.guqinTone,
-          });
-          cursor += (state.mood === 'war' ? 0.46 : 0.58) + nextRand() * 0.38;
-        }
-      }
-
-      // Choose at most one subtle atmospheric ornament per phrase so voices stay clean & serene
-      if (cfg.waterRippleChance && nextRand() < cfg.waterRippleChance) {
-        playWaterRippleCascade(now + 1.45 + nextRand() * 0.5, scale);
-      } else if (nextRand() < cfg.xiaoChance) {
-        const xiaoIdx = Math.min(scale.length - 1, Math.max(2, pick(motif)));
-        const xiaoHz = scale[xiaoIdx] * (scale[xiaoIdx] < 180 ? 2 : 1);
-        playDongxiaoNote(xiaoHz, now + 0.85 + nextRand() * 0.45, {
-          velocity: state.mood === 'shadow' ? 0.1 : 0.13,
-          duration: 3.1 + nextRand() * 1.2,
-        });
-      } else if (nextRand() < cfg.bellChance) {
-        const bellHz = pick([IMPERIAL_AUDIO_NOTES.F3, IMPERIAL_AUDIO_NOTES.C4, IMPERIAL_AUDIO_NOTES.G3, IMPERIAL_AUDIO_NOTES.D3]);
-        playBianzhongBell(bellHz, now + 0.35 + nextRand() * 0.7, {
-          velocity: state.mood === 'court' ? 0.16 : 0.1,
-          duration: 3.9,
-        });
-      } else if (cfg.nightWatchChance && phraseCounter % 3 === 0 && nextRand() < cfg.nightWatchChance + 0.25) {
-        playNightWatchClapper(now + 1.55 + nextRand() * 0.45);
-      }
+    if (!melodyBus) melodyBus = newMusicBus(null);
+    const score = IMPERIAL_SCORE[state.mood];
+    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[score.bed];
+    const bar = phraseCounter % 4;
+    const variation = (sceneVersions[state.mood] + Math.floor(phraseCounter / 4)) % 3;
+    const { lead, beat, rhythm, notes } = imperialPhrase(state.mood, variation, bar);
+    const now = ctx.currentTime + .11;
+    phraseCounter++;
+    playGuqinNote(cfg.bass[(bar + variation) % cfg.bass.length], now, {
+      tone: cfg.guqinTone, duration: 3.4, velocity: score.bed === 'palace' ? .14 : .19,
+    });
+    notes.forEach((degree, i) => {
+      const accent = i === 0 || i === notes.length - 1;
+      const instrument = !accent && (lead === 'bell' || lead === 'xiao') ? 'qin' : lead;
+      const length = instrument === 'xiao' ? 2.25 : accent ? 2.65 : 1.65;
+      voice(instrument, cfg.scale[degree], now + .13 + beat * rhythm[i],
+        (accent ? .205 : .155) * (.92 + .14 * nextRand()), length, cfg.guqinTone, melodyBus);
+    });
+    if (cfg.waterRippleChance && bar === 1 && nextRand() < cfg.waterRippleChance) {
+      playWaterRippleCascade(now + 1.6, cfg.scale);
+    } else if (cfg.nightWatchChance && bar === 3 && nextRand() < cfg.nightWatchChance) {
+      playNightWatchClapper(now + 1.8);
     }
+    phraseTimer = setTimeout(scheduleNextPhrase, beat * 10000);
+  }
 
-    const delayMs = minMs + Math.floor(nextRand() * (maxMs - minMs));
-    phraseTimer = setTimeout(scheduleNextPhrase, delayMs);
+  function deferPhrase(delay) {
+    clearTimeout(phraseTimer);
+    retireMusicBus(melodyBus);
+    melodyBus = null;
+    if (state.running) phraseTimer = setTimeout(scheduleNextPhrase, delay);
+  }
+
+  function playCue(name) {
+    if (!name || !Object.hasOwn(IMPERIAL_CUES, name) || !state.running || !ctx ||
+        ctx.state !== 'running' || state.muted || !state.bgmVolume || tabHidden) return false;
+    const [bed, instrument, beat, first, second] = IMPERIAL_CUES[name];
+    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[bed];
+    const notes = cueVersions[name] ? second : first;
+    cueVersions[name] = !cueVersions[name];
+    cueBus = newMusicBus(cueBus);
+    const start = ctx.currentTime + .06;
+    notes.forEach((degree, i) => {
+      voice(instrument, cfg.scale[degree], start + i * beat, i === 0 ? .24 : .19,
+        i === notes.length - 1 ? 1.8 : .85, cfg.guqinTone, cueBus);
+    });
+    cueEnd = start + notes.length * beat + .38;
+    deferPhrase((cueEnd - ctx.currentTime) * 1000);
+    return true;
   }
 
   function scheduleWarDrums() {
@@ -1286,7 +1203,8 @@ export function createImperialAudioEngine(options = {}) {
       drumTimer = null;
     }
 
-    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[state.mood];
+    const score = IMPERIAL_SCORE[state.mood];
+    const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[score.bed];
     if (cfg && cfg.drumCadence && ctx && ctx.state === 'running' && !state.muted && !tabHidden) {
       const now = ctx.currentTime + 0.24;
       // 4-step ominous frontier cadence: DONG ... dong-da ... DONG ...
@@ -1300,7 +1218,7 @@ export function createImperialAudioEngine(options = {}) {
       } else if (step === 3 && nextRand() < 0.4) {
         playWarDrumHit(now + 0.16, { velocity: 0.16, accent: false });
       }
-      drumTimer = setTimeout(scheduleWarDrums, 960);
+      drumTimer = setTimeout(scheduleWarDrums, score.beat * 2000);
       return;
     }
 
@@ -1317,6 +1235,10 @@ export function createImperialAudioEngine(options = {}) {
 
   function stopScheduler() {
     state.running = false;
+    retireMusicBus(melodyBus);
+    retireMusicBus(cueBus);
+    melodyBus = cueBus = null;
+    cueEnd = 0;
     if (phraseTimer) {
       clearTimeout(phraseTimer);
       phraseTimer = null;
@@ -1840,35 +1762,17 @@ export function createImperialAudioEngine(options = {}) {
   function setSceneMood(mood) {
     const nextMood = normalizeMood(mood);
     if (nextMood === state.mood) return state.mood;
-    const prevMood = state.mood;
     state.mood = nextMood;
-
+    sceneVersions[nextMood] = ((sceneVersions[nextMood] ?? -1) + 1) % 3;
+    phraseCounter = 0;
+    drumBeatStep = 0;
     if (ctx && !state.disposed) {
       applyMoodBed(nextMood, 1.2);
       if (state.running) {
-        drumBeatStep = 0;
+        deferPhrase(Math.max(140, (cueEnd - ctx.currentTime) * 1000));
         scheduleWarDrums();
       }
-      // Gentle atmospheric transition cue when shifting across distinct halls
-      if (ctx.state === 'running' && !state.muted && !tabHidden && prevMood !== nextMood) {
-        const cfg = IMPERIAL_AUDIO_MOOD_CONFIGS[nextMood];
-        const t0 = ctx.currentTime + 0.14;
-        if (nextMood === 'court') {
-          playBianzhongBell(IMPERIAL_AUDIO_NOTES.F3, t0, { velocity: 0.13, duration: 3.2 });
-        } else if (nextMood === 'palace') {
-          playGuqinNote(IMPERIAL_AUDIO_NOTES.G4, t0, { velocity: 0.19, duration: 2.8, harmonic: true });
-          playGuqinNote(IMPERIAL_AUDIO_NOTES.C5, t0 + 0.4, { velocity: 0.17, duration: 2.8, harmonic: true });
-        } else if (nextMood === 'garden') {
-          playWaterRippleCascade(t0, cfg.scale);
-        } else if (nextMood === 'night_street') {
-          playPipaNote(IMPERIAL_AUDIO_NOTES.A3, t0, { velocity: 0.17, tremolo: false });
-          playPipaNote(IMPERIAL_AUDIO_NOTES.E4, t0 + 0.28, { velocity: 0.15, tremolo: false });
-        } else if (nextMood !== 'war' && cfg && cfg.scale.length > 0) {
-          playGuqinNote(cfg.scale[0], t0, { velocity: 0.19, duration: 2.6, tone: cfg.guqinTone });
-        }
-      }
     }
-
     notifyListeners();
     return state.mood;
   }
@@ -2064,6 +1968,7 @@ export function createImperialAudioEngine(options = {}) {
 
   return Object.freeze({
     setSceneMood,
+    playCue,
     playSfx,
     toggleMute,
     setMuted,

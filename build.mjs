@@ -10,6 +10,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const UI_BUNDLE_ORDER = [
   'src/ui/contracts.mjs',
   'src/ui/theme/chronicle-styles.mjs',
+  'src/ui/audio/imperial-score.mjs',
   'src/ui/audio/imperial-audio.mjs',
   'src/ui/components/atmosphere-fx.mjs',
   'src/ui/components/plum-policy-tree.mjs',
