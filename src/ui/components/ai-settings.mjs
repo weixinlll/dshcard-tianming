@@ -1,400 +1,60 @@
 import { V4_NARRATIVE_STYLES, V4_PROSE_LENGTHS, createPlayerIntent } from '../contracts.mjs';
-import { createWritingLab } from './writing-lab.mjs';
 
 export function createAiSettings(React, ImperialScrollModal) {
   const h = React.createElement;
-  const WritingLab = createWritingLab(React);
-  return function AiSettings({ busy, data, sendIntent, gameId, hostPanels, openHostPanel,
-    hostAiCatalog, aiCatalogLoading, onClose, initialScene, error }) {
-    const [aiDispatchTab, setAiDispatchTab] = React.useState('lab');
-    const cfg = data?.emperorView?.aiConfig || {};
-    const [aiDraft, setAiDraft] = React.useState({
-      writingMode: cfg.writingMode || 'auto',
-      writingChoices: cfg.writingChoices || {},
-      narrativeStyle: cfg.narrativeStyle || 'palace_romance',
-      proseLength: cfg.proseLength || 'standard',
-      writerProvider: cfg.writerSelection?.provider || '',
-      writerModel: cfg.writerSelection?.model || '',
-      logicProvider: cfg.logicSelection?.provider || '',
-      logicModel: cfg.logicSelection?.model || '',
-      presetMode: cfg.presetMode || 'follow_game',
-      presetId: cfg.presetId || '',
-      writerPreset: cfg.writerPreset || '',
-      customAuthorNote: cfg.customAuthorNote || '',
-      autoOpenHaremTheater: cfg.autoOpenHaremTheater !== false,
-    });
-    return h(
-      ImperialScrollModal,
-      {
-        open: true, wide: true,
-        title: 'AI 对话',
-        subtitle: '选一段你愿意接着读的答话，保存后用于下一次对话',
-        badgeText: aiCatalogLoading ? '正在读取酒馆' : hostAiCatalog?.connected
-          ? hostAiCatalog.useConversation ? '人物常驻会话' : '存档记忆'
-          : '本地试读',
-        sealText: '灵枢通微',
-        primaryLabel: '取消',
-        extraAction: h(
-          'button',
-          {
-            type: 'button',
-            className: 'tm-lacquer-btn',
-            disabled: busy,
-            style: { background: 'linear-gradient(180deg, #A3271E 0%, #6E140E 100%)', borderColor: '#E5C175', color: '#FFF4E0' },
-            onClick: async () => {
-              const ok = await sendIntent(
-                createPlayerIntent('UPDATE_AI_CONFIG', {
-                  config: {
-                    writingMode: aiDraft.writingMode,
-                    writingChoices: aiDraft.writingChoices,
-                    narrativeStyle: aiDraft.narrativeStyle,
-                    proseLength: aiDraft.proseLength,
-                    writerSelection: {
-                      provider: aiDraft.writerProvider.trim(),
-                      model: aiDraft.writerModel.trim(),
-                      reasoningEffort: '',
-                    },
-                    logicSelection: {
-                      provider: aiDraft.logicProvider.trim(),
-                      model: aiDraft.logicModel.trim(),
-                      reasoningEffort: '',
-                    },
-                    presetMode: aiDraft.presetMode || 'follow_game',
-                    presetId: aiDraft.presetMode === 'preset' ? aiDraft.presetId : '',
-                    writerPreset: aiDraft.writerPreset,
-                    customAuthorNote: aiDraft.customAuthorNote,
-                    autoOpenHaremTheater: aiDraft.autoOpenHaremTheater,
-                  },
-                }),
-                { sfx: 'seal', sealText: '灵枢生效' }
-              );
-              if (ok !== false) onClose();
-            },
-          },
-          '保存并生效'
-        ),
-        onClose: () => onClose(),
-      },
-      h(
-        'div',
-        { style: { display: 'flex', flexDirection: 'column', gap: '12px', fontSize: '13px', color: '#2B2118' } },
-        h(
-          'div',
-          { style: { display: 'flex', gap: '8px', borderBottom: '1px solid rgba(138, 108, 62, 0.3)', paddingBottom: '8px' } },
-          [['lab', '对话试读'], ['style', '文风与篇幅'], ['models', '模型与记忆']].map(([id, label]) =>
-            h('button', {
-              key: id, type: 'button', className: 'tm-lacquer-btn',
-              'aria-pressed': aiDispatchTab === id,
-              style: aiDispatchTab === id ? { background: '#7E1D17', color: '#FFF4DF' }
-                : { background: 'transparent', color: '#4B3A29', borderColor: '#9e8459' },
-              onClick: () => setAiDispatchTab(id),
-            }, label)
-          )
-        ),
-        error && h('div', { role: 'alert', style: { color: '#8e241c' } }, error),
-        h('div', { hidden: aiDispatchTab !== 'lab' },
-          h(WritingLab, { config: cfg, draft: aiDraft, setDraft: setAiDraft, initialScene, busy, sendIntent, connected: hostAiCatalog?.connected })),
-        aiDispatchTab === 'lab' ? null : aiDispatchTab === 'style'
-          ? h(
-              'div',
-              { style: { display: 'flex', flexDirection: 'column', gap: '11px' } },
-              h(
-                'div',
-                { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
-                h('strong', { style: { fontSize: '12.5px', color: '#5A3F24' } }, '演绎文风'),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
-                  V4_NARRATIVE_STYLES.map(st =>
-                    h(
-                      'button',
-                      {
-                        key: st.id,
-                        type: 'button',
-                        title: st.hint,
-                        style: {
-                          fontFamily: 'inherit',
-                          fontSize: '12.5px',
-                          padding: '5px 11px',
-                          borderRadius: '3px',
-                          cursor: 'pointer',
-                          border: aiDraft.narrativeStyle === st.id ? '1.5px solid #9E221B' : '1px solid rgba(138,108,62,0.42)',
-                          background: aiDraft.narrativeStyle === st.id ? '#9E221B' : 'rgba(255,250,238,0.75)',
-                          color: aiDraft.narrativeStyle === st.id ? '#FFF5E4' : '#3A2B1D',
-                          fontWeight: aiDraft.narrativeStyle === st.id ? 700 : 500,
-                        },
-                        onClick: () => setAiDraft(d => ({ ...d, narrativeStyle: st.id })),
-                      },
-                      st.label
-                    )
-                  )
-                ),
-                h(
-                  'div',
-                  { style: { fontSize: '11.5px', color: '#6A5844' } },
-                  (V4_NARRATIVE_STYLES.find(s => s.id === aiDraft.narrativeStyle) || V4_NARRATIVE_STYLES[0]).hint
-                )
-              ),
-              h(
-                'div',
-                { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
-                h('strong', { style: { fontSize: '12.5px', color: '#5A3F24' } }, '篇幅与响应速度'),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexWrap: 'wrap', gap: '6px' } },
-                  V4_PROSE_LENGTHS.map(len =>
-                    h(
-                      'button',
-                      {
-                        key: len.id,
-                        type: 'button',
-                        title: len.hint,
-                        style: {
-                          fontFamily: 'inherit',
-                          fontSize: '12.5px',
-                          padding: '5px 11px',
-                          borderRadius: '3px',
-                          cursor: 'pointer',
-                          border: aiDraft.proseLength === len.id ? '1.5px solid #2C5E54' : '1px solid rgba(138,108,62,0.42)',
-                          background: aiDraft.proseLength === len.id ? '#244D46' : 'rgba(255,250,238,0.75)',
-                          color: aiDraft.proseLength === len.id ? '#EEF9F4' : '#3A2B1D',
-                          fontWeight: aiDraft.proseLength === len.id ? 700 : 500,
-                        },
-                        onClick: () => setAiDraft(d => ({ ...d, proseLength: len.id })),
-                      },
-                      len.label
-                    )
-                  )
-                )
-              ),
-              h(
-                'label',
-                { style: { display: 'flex', alignItems: 'center', gap: '7px', fontSize: '12.5px', cursor: 'pointer', color: '#3E2D1E' } },
-                h('input', {
-                  type: 'checkbox',
-                  checked: Boolean(aiDraft.autoOpenHaremTheater),
-                  onChange: e => setAiDraft(d => ({ ...d, autoOpenHaremTheater: e.target.checked })),
-                }),
-                '后宫侍寝 / 赐浴 / 微醺 / 密语自动直入卡内红帐长文剧场（无需切回酒馆）'
-              ),
-              h(
-                'div',
-                { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '作者注记 / 场景偏重（可选）'),
-                h('textarea', {
-                  rows: 2,
-                  value: aiDraft.customAuthorNote,
-                  placeholder: '例如：偏重明代服饰礼仪、更细腻的心理独白、慢节奏感情拉扯…',
-                  style: {
-                    width: '100%',
-                    boxSizing: 'border-box',
-                    padding: '7px 9px',
-                    fontFamily: 'inherit',
-                    fontSize: '12.5px',
-                    border: '1px solid rgba(138,108,62,0.48)',
-                    borderRadius: '3px',
-                    background: 'rgba(255,252,244,0.85)',
-                    color: '#2A2016',
-                    resize: 'vertical',
-                  },
-                  onChange: e => setAiDraft(d => ({ ...d, customAuthorNote: e.target.value })),
-                })
-              )
-            )
-          : (() => {
-              const catalogGroups = Array.isArray(hostAiCatalog?.modelCatalog) ? hostAiCatalog.modelCatalog : [];
-              const hostPresets = Array.isArray(hostAiCatalog?.presets) ? hostAiCatalog.presets : [];
-              const boundPreset = hostAiCatalog?.gameBoundPreset || null;
-              const defaultModelLabel = hostAiCatalog?.defaultModel?.model
-                ? `${hostAiCatalog.defaultModel.provider ? `${hostAiCatalog.defaultModel.provider} / ` : ''}${hostAiCatalog.defaultModel.model}`
-                : 'DSH 酒馆当前默认模型';
-              const encodeSel = (p, m) => (p && m ? `${p}::${m}` : '');
-              const decodeSel = val => {
-                const idx = String(val || '').indexOf('::');
-                if (idx <= 0) return { provider: '', model: '' };
-                return { provider: val.slice(0, idx), model: val.slice(idx + 2) };
-              };
-              const subagentPanel = Array.isArray(hostPanels)
-                ? hostPanels.find(p => p && p.id === 'dsh-tavern:game-subagents') || null
-                : null;
-
-              const renderModelSelect = (title, accentColor, bgColor, borderColor, curP, curM, emptyLabel, onPick) =>
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '5px', padding: '9px', background: bgColor, border: `1px solid ${borderColor}`, borderRadius: '3px' } },
-                  h('strong', { style: { fontSize: '12px', color: accentColor } }, title),
-                  catalogGroups.length > 0
-                    ? h(
-                        'select',
-                        {
-                          value: encodeSel(curP, curM),
-                          style: { padding: '6px 8px', fontSize: '12px', fontFamily: 'inherit', border: '1px solid rgba(138,108,62,0.48)', borderRadius: '2px', background: '#FFFDF8', color: '#241B13' },
-                          onChange: e => onPick(decodeSel(e.target.value)),
-                        },
-                        h('option', { value: '' }, emptyLabel),
-                        catalogGroups.map(group =>
-                          h(
-                            'optgroup',
-                            { key: group.provider, label: group.providerName || group.provider },
-                            group.models.map(m =>
-                              h(
-                                'option',
-                                { key: `${group.provider}::${m.id}`, value: `${group.provider}::${m.id}` },
-                                m.name || m.id
-                              )
-                            )
-                          )
-                        )
-                      )
-                    : h(
-                        'div',
-                        { style: { fontSize: '11.5px', color: '#6E5C48', lineHeight: 1.5 } },
-                        aiCatalogLoading
-                          ? '正在读取 DSH 酒馆已配置模型…'
-                          : hostAiCatalog?.connected ? defaultModelLabel : '待酒馆连接'
-                      )
-                );
-
-              return h(
-                'div',
-                { style: { display: 'flex', flexDirection: 'column', gap: '10px' } },
-                h(
-                  'div',
-                  { style: { fontSize: '11.5px', color: '#665340', lineHeight: 1.5 } },
-                  hostAiCatalog?.connected
-                    ? `已直连 DSH 酒馆原生模型与预设库（默认：${defaultModelLabel}）。留空即沿用宿主默认；选定后自动按文戏/政令双轨路由。${hostAiCatalog.useConversation ? ' 人物常驻会话已启用，同一人物会保留自己的对话与压缩记忆。' : ' 当前宿主未开放人物常驻会话，本卡会用可见记忆重建角色。'}`
-                    : '当前预览没有拿到 DSH 酒馆能力清单。导入 DSH Tavern 后，这里会显示实际模型、预设和人物常驻会话状态。'
-                ),
-                h(
-                  'div',
-                  { style: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' } },
-                  renderModelSelect(
-                    '写作主力模型（后宫 · 剧场 · 召对）',
-                    '#8A1F18',
-                    'rgba(158,34,27,0.06)',
-                    'rgba(158,34,27,0.22)',
-                    aiDraft.writerProvider,
-                    aiDraft.writerModel,
-                    `沿用酒馆默认（${defaultModelLabel}）`,
-                    ({ provider, model }) => setAiDraft(d => ({ ...d, writerProvider: provider, writerModel: model }))
-                  ),
-                  renderModelSelect(
-                    '政令逻辑快模型（廷议 · 拟旨 · 状态抽取）',
-                    '#214A43',
-                    'rgba(36,77,70,0.06)',
-                    'rgba(36,77,70,0.24)',
-                    aiDraft.logicProvider,
-                    aiDraft.logicModel,
-                    '沿用酒馆后台模型',
-                    ({ provider, model }) => setAiDraft(d => ({ ...d, logicProvider: provider, logicModel: model }))
-                  )
-                ),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '5px' } },
-                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, 'DSH 酒馆原生预设库直连'),
-                  h(
-                    'select',
-                    {
-                      value: aiDraft.presetMode === 'preset' && aiDraft.presetId ? `preset:${aiDraft.presetId}` : aiDraft.presetMode || 'follow_game',
-                      style: { padding: '6px 8px', fontSize: '12.5px', fontFamily: 'inherit', border: '1px solid rgba(138,108,62,0.48)', borderRadius: '3px', background: '#FFFDF8', color: '#241B13' },
-                      onChange: e => {
-                        const v = e.target.value;
-                        if (v === 'follow_game' || v === 'none') {
-                          setAiDraft(d => ({ ...d, presetMode: v, presetId: '' }));
-                        } else if (v.startsWith('preset:')) {
-                          setAiDraft(d => ({ ...d, presetMode: 'preset', presetId: v.slice(7) }));
-                        }
-                      },
-                    },
-                    h(
-                      'option',
-                      { value: 'follow_game' },
-                      boundPreset
-                        ? `自动同步本局酒馆绑定预设（当前：${boundPreset.name}）`
-                        : '自动同步本局酒馆绑定预设（推荐 · 免重复配置）'
-                    ),
-                    h('option', { value: 'none' }, '仅使用本卡内置文风（不套用外部预设）'),
-                    hostPresets.map(p => h('option', { key: p.id, value: `preset:${p.id}` }, `酒馆预设：${p.name}`))
-                  )
-                ),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                  h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '补充笔锋提示（可选 · 叠加在酒馆预设之上）'),
-                  h('textarea', {
-                    rows: 2,
-                    value: aiDraft.writerPreset,
-                    placeholder: '如无需额外补充可留空，直接沿用上方酒馆原生预设…',
-                    style: {
-                      width: '100%',
-                      boxSizing: 'border-box',
-                      padding: '7px 9px',
-                      fontFamily: 'inherit',
-                      fontSize: '12px',
-                      border: '1px solid rgba(138,108,62,0.48)',
-                      borderRadius: '3px',
-                      background: 'rgba(255,252,244,0.85)',
-                      color: '#2A2016',
-                      resize: 'vertical',
-                    },
-                    onChange: e => setAiDraft(d => ({ ...d, writerPreset: e.target.value })),
-                  })
-                ),
-                h(
-                  'div',
-                  { style: { display: 'flex', flexDirection: 'column', gap: '4px' } },
-                  h(
-                    'div',
-                    { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' } },
-                    h('strong', { style: { fontSize: '12px', color: '#5A3F24' } }, '本局人物记忆'),
-                    subagentPanel && typeof openHostPanel === 'function'
-                      ? h(
-                          'button',
-                          {
-                            type: 'button',
-                            style: { fontSize: '11px', padding: '2px 8px', background: 'rgba(158,34,27,0.1)', border: '1px solid rgba(158,34,27,0.35)', borderRadius: '2px', color: '#8A1F18', cursor: 'pointer', fontFamily: 'inherit' },
-                            onClick: e => openHostPanel(subagentPanel.id, { gameId, trigger: e.currentTarget }),
-                          },
-                          `查看${subagentPanel.title || '酒馆子代理'}`
-                        )
-                      : null
-                  ),
-                  (data?.emperorView?.rememberedNpcList || []).length === 0
-                    ? h('div', { style: { fontSize: '11.5px', color: '#7A6854' } }, '首次召对后，这里会记下对方在意的话。')
-                    : h(
-                        'div',
-                        { style: { display: 'flex', flexDirection: 'column', gap: '4px', maxHeight: '104px', overflowY: 'auto' } },
-                        (data?.emperorView?.rememberedNpcList || []).slice(0, 6).map(npc =>
-                          h(
-                            'div',
-                            {
-                              key: npc.id,
-                              style: {
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                gap: '8px',
-                                padding: '4px 8px',
-                                background: 'rgba(255,250,240,0.72)',
-                                border: '1px solid rgba(138,108,62,0.26)',
-                                borderRadius: '2px',
-                                fontSize: '11.5px',
-                              },
-                            },
-                            h('span', null, h('strong', null, npc.name), ` · ${npc.impression || '已建记忆'}`),
-                            h(
-                              'span',
-                              { style: { color: '#6D5B47', whiteSpace: 'nowrap' } },
-                              `记忆 ${(npc.rememberedQuotes || []).length} 条 · 眷 ${npc.trust}`
-                            )
-                          )
-                        )
-                      )
-                )
-              );
-            })()
-      )
-    );
+  return function AiSettings({ busy, data, sendIntent, hostAiCatalog, aiCatalogLoading, onClose, error }) {
+    const config = data.emperorView.aiConfig || {};
+    const [patch, setPatch] = React.useState({});
+    const value = { ...config, ...patch };
+    const change = fields => setPatch(prev => ({ ...prev, ...fields }));
+    const models = (hostAiCatalog?.modelCatalog || []).flatMap(group =>
+      group.models.map(m => ({
+        id: JSON.stringify([group.provider, m.id]),
+        label: (group.providerName || group.provider) + ' · ' + (m.name || m.id),
+      })));
+    const select = (title, current, options, onPick) => h('label', { className: 'tm-ai-field' },
+      title, h('select', { value: current, onChange: e => onPick(e.target.value) },
+        options.map(opt => h('option', { key: opt.id, value: opt.id }, opt.label))));
+    const model = (title, key) => {
+      const chosen = value[key];
+      const current = chosen?.model ? JSON.stringify([chosen.provider, chosen.model]) : '';
+      const choices = [{ id: '', label: '随酒馆设置' }, ...models];
+      if (current && !choices.some(item => item.id === current)) choices.push({ id: current, label: chosen.model });
+      return select(title, current, choices, id => {
+        const [provider, model] = id ? JSON.parse(id) : [];
+        change({ [key]: id ? { provider, model, reasoningEffort: '' } : null });
+      });
+    };
+    const save = async () => {
+      if (!Object.keys(patch).length) return onClose();
+      if (await sendIntent(createPlayerIntent('UPDATE_AI_CONFIG', { config: patch })) !== false) onClose();
+    };
+    return h(ImperialScrollModal, {
+      open: true, title: '对话设置', primaryLabel: '取消', onClose,
+      badgeText: aiCatalogLoading ? '读取中' : hostAiCatalog?.connected ? '酒馆已连接' : '本局设置',
+      extraAction: h('button', { type: 'button', className: 'tm-lacquer-btn', disabled: busy, onClick: save }, '保存并生效'),
+    },
+    h('style', null, `
+      .tm-ai-field {display:grid;gap:6px;margin:12px 0;font:600 16px/1.5 var(--tm-kaiti);color:#572b17}
+      .tm-ai-field select,.tm-ai-field textarea {box-sizing:border-box;width:100%;min-width:0;padding:9px;background:#fff9eb;color:#302215;font:inherit;border:1px solid #b79664;border-radius:4px}
+      .tm-ai-more summary {cursor:pointer;color:#7e301d;font-weight:700;padding:12px 0}
+    `),
+    select('文风', value.narrativeStyle, V4_NARRATIVE_STYLES, narrativeStyle => change({ narrativeStyle })),
+    select('私晤篇幅', value.proseLength, V4_PROSE_LENGTHS, proseLength => change({ proseLength })),
+    h('label', { className: 'tm-ai-field' }, '想让人物怎样说话',
+      h('textarea', { rows: 2, value: value.customAuthorNote || '', placeholder: '例如，少用典故，先说结果，再说缘由。', onChange: e => change({ customAuthorNote: e.target.value }) })),
+    h('details', { className: 'tm-ai-more' },
+      h('summary', null, '更多设置 · 模型与预设'),
+      model('人物对话', 'writerSelection'), model('幕后推演', 'logicSelection'),
+      select('酒馆预设', value.presetMode === 'preset' ? value.presetId : value.presetMode,
+        [{ id: 'follow_game', label: '跟随本局' }, { id: 'none', label: '只用卡内文风' },
+          ...(hostAiCatalog?.presets || []).map(p => ({ id: p.id, label: p.name }))],
+        id => change(['none', 'follow_game'].includes(id) ? { presetMode: id, presetId: '' } : { presetMode: 'preset', presetId: id })),
+      h('label', { className: 'tm-ai-field' }, '补充预设', h('textarea', { rows: 2, value: value.writerPreset || '', onChange: e => change({ writerPreset: e.target.value }) })),
+      h('label', null, h('input', { type: 'checkbox', checked: value.autoOpenHaremTheater !== false,
+        onChange: e => change({ autoOpenHaremTheater: e.target.checked }) }), '后宫互动后自动进入私晤'),
+      (value.writingMode !== 'auto' || Object.keys(value.writingChoices || {}).length > 0) &&
+        h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: () => change({ writingMode: 'auto', writingChoices: {} }) }, '恢复自动选用写法')),
+    error && h('p', { role: 'alert' }, error));
   };
 }

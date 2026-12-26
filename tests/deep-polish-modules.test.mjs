@@ -406,8 +406,12 @@ test('Deep Polish 9: Phase 4 Freedom (Skip Court to Harem), Kunyu World Diplomac
   const engine = createTianmingEngine();
   let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
 
-  // 1. Skip court straight to harem 3 times -> streaks evolve freely & memorial spawns
+  // Skip three successive court sessions, advancing the week between sessions.
   for (let i = 0; i < 3; i++) {
+    if (i > 0) {
+      assert.equal(engine.project(state).emperorView.courtOpen, false);
+      state = (await dispatchPlayerIntent({ engine, state, intent: createPlayerIntent('SLEEP_END_DAY') })).state;
+    }
     const r = await dispatchPlayerIntent({
       engine,
       state,

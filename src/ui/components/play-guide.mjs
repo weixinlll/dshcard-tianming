@@ -1,3 +1,4 @@
+import { createFirstWeek, createProgressPanel } from './first-week.mjs';
 import { V4_SCREENS } from '../contracts.mjs';
 
 const SCREEN_GUIDES = {
@@ -17,8 +18,11 @@ const SCREEN_GUIDES = {
 
 export function createPlayGuide(React, ImperialScrollModal, audio) {
   const h = React.createElement;
-  return function PlayGuide({ screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
+  const FirstWeek = createFirstWeek(React, ImperialScrollModal);
+  const ProgressPanel = createProgressPanel(React);
+  return function PlayGuide({ pendingKind, GameControls, revision, onExit, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, busy }) {
     const [open, setOpen] = React.useState(false);
+    const [learning, setLearning] = React.useState(false);
     const guide = SCREEN_GUIDES[screen];
     if (!guide) return null;
     const [title, lead, first, next] = guide;
@@ -37,6 +41,8 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     const initial = data.courtView?.pendingMemorials?.find(m => m.category === 'first_assignment');
     const arrears = Math.round((data.fiscalView?.arrearsReported || 0) / 1000) / 10;
     const hints = {
+      [COURT_DEBATE]: data.meta.turn === 1 && !data.courtView.morningCourtLog?.length
+        ? '初次登基？点「新手入门」跟着走一遍问策、批折和月报。' : '退朝后下周再开朝会。可先查账、召见或批折。',
       [AFTER_COURT]: '第' + week + '周 · ' + (week === 4 ? '安寝后呈上本月奏报' : '安寝可恢复精力，推进到下一周'),
       [MEMORIAL_DESK]: count ? '待批 ' + count + ' 折 · ' + lead : '本月已阅毕，可回宫安排行程',
       [FRONTIER_WAR]: frontier && frontier.name + '仅余 ' + frontier.supplyDays + ' 日粮 · 运粮需时，留意在途驿队',
@@ -58,14 +64,15 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         h('span', null, hints[screen] || lead),
         action && h('button', {
           type: 'button', disabled: busy, onClick: () => onNavigate(action[1],
-            action[1] === MEMORIAL_DESK && initial ? { memorialId: initial.id } : null),
+            action[1] === MEMORIAL_DESK && initial ? { memorialId: initial.id } : screen === COURT_DEBATE ? { returnCourt: {} } : null),
         }, action[0]),
         selection && h('button', { type: 'button', disabled: busy, onClick: () => onOpenSelection(selection) },
           selection === 'exam' ? '亲阅试卷' : '御苑面选'),
-        ![AFTER_COURT, STAGE_AUDIENCE, AI_THEATER].includes(screen) &&
-          h('button', { type: 'button', disabled: busy, onClick: onSettings }, 'AI 试读'),
+        h('button', { type: 'button', onClick: () => setLearning(true) }, '新手入门'),
+        h(ProgressPanel, { busy, pendingKind, GameControls, revision, onExit }),
         h('button', { type: 'button', onClick: () => setOpen(true), title: '玩法、AI 与音量' }, '指引')
       ),
+      learning && h(FirstWeek, { data, screen, onNavigate, onClose: () => setLearning(false) }),
       open && h(ImperialScrollModal, {
         open, title, subtitle: lead, badgeText: `第${week}周 · 待批${count}折`,
         primaryLabel: '继续', onClose: () => setOpen(false),

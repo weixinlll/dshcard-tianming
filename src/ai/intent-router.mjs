@@ -1,3 +1,4 @@
+import { courtIsOpen } from '../kernel/court-session.mjs';
 import { consultFrontier } from './diplomatic-envoy.mjs';
 import { buildScenarioWorldState } from '../kernel/state-factory.mjs';
 import { INTENT_KINDS } from './intent-kinds.mjs';
@@ -119,6 +120,11 @@ export async function dispatchPlayerIntent({
   if ((kind === INTENT_KINDS.SCENE_INTERACT || kind === INTENT_KINDS.CONCLUDE_SCENE) &&
       payload.sceneId && payload.sceneId !== workingState.emperor?.activeScene?.id) {
     throw new Error('场景已经切换，请在当前场景继续对话');
+  }
+
+  if (['SPEAK_IN_MORNING_COURT', 'CONVENE_COURT_DEBATE', 'MORNING_COURT_ACTION', 'SKIP_COURT_INDULGE', 'DELEGATE_COURT_GOVERNANCE'].includes(kind)
+      && !courtIsOpen(workingState.emperor)) {
+    throw new Error('本周已经退朝，可在暖阁召对或安寝至下周');
   }
 
   const handler = HANDLERS[kind];

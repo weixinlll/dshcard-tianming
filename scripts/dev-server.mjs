@@ -652,7 +652,7 @@ const DEV_HTML = `<!doctype html>
             className: 'tm-btn tm-btn-compact',
             disabled: busyFlag || !serverSnapshot.canUndo,
             onClick: () => callApi('/api/undo', {}),
-            title: '回退至上一月末结算节点',
+            title: '回退上一步',
           },
           '↶ 回退'
         ),
@@ -897,7 +897,7 @@ export async function startDevServer({
 
         // Emulate DSH Tavern's turnEnd rollback semantics:
         // SELECT_SCENARIO resets baseline checkpoint; END_MONTH (turnEnd: true) pushes a new rollback point!
-        if (body.intent?.kind === 'SELECT_SCENARIO') {
+        if (body.intent?.kind === 'SELECT_SCENARIO' && !step.turnEnd) {
           turnCheckpoints.length = 0;
           turnCheckpoints.push(structuredClone(currentState));
           checkpointIndex = 0;

@@ -526,10 +526,10 @@ export function createMemorialDeskScreen({
               disabled: busy,
               onClick: () => {
                 sound('scroll', props.playSfx);
-                onNavigate?.(V4_SCREENS.COURT_DEBATE);
+                onNavigate?.(props.data?.emperorView?.courtOpen === false ? V4_SCREENS.AFTER_COURT : V4_SCREENS.COURT_DEBATE);
               },
             },
-            '移驾早朝大厅'
+            props.data?.emperorView?.courtOpen === false ? '回宫安排行程' : '移驾早朝大厅'
           ),
           h(
             'button',

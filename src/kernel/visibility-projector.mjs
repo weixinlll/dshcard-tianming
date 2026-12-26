@@ -1,3 +1,4 @@
+import { courtIsOpen } from './court-session.mjs';
 import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
 import { MISSION_META } from '../data/mission-terms.mjs';
 import { frontStatus, previewPositions } from './frontier.mjs';
@@ -336,6 +337,7 @@ function projectEmperorView(state) {
     absentCourtStreak,
     haremDaysStreak,
     skipCourtToday,
+    courtOpen: courtIsOpen(emp),
     lifestyleStyle,
     lifestyleTagline,
     freedomStatusLabel,

@@ -29,11 +29,16 @@ const STORY_INTENTS = new Set([
 ]);
 
 async function readStorySetting(resolve, context) {
+  if (typeof resolve !== 'function') return '';
+  let timer;
   try {
-    const text = await resolve?.(context);
+    const timeout = new Promise(done => { timer = setTimeout(() => done(''), 2500); });
+    const text = await Promise.race([resolve(context), timeout]);
     return typeof text === 'string' ? text.trim() : '';
   } catch {
     return '';
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -454,7 +459,8 @@ export function createGameModeController({
       return {
         state: result.state,
         events: result.events || [],
-        turnEnd: Boolean(result.turnEnd),
+        // One confirmed UI action is one Tavern rollback point. Calendar time stays in the simulation.
+        turnEnd: Boolean(result.turnEnd || input?.checkpoint === true),
       };
     },
 

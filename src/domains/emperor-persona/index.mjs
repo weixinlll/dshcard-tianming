@@ -1,3 +1,4 @@
+import { courtIsOpen } from '../../kernel/court-session.mjs';
 import { AFTER_COURT_SCENES } from '../../data/index.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
@@ -460,7 +461,10 @@ export const EmperorPersonaModule = Object.freeze({
   operations: {
     TRANSITION_DAY_PHASE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
-      validate(_state, op) {
+      validate(state, op) {
+        if (['dawn_wake', 'morning_court'].includes(op.phase) && !courtIsOpen(state.emperor)) {
+          return { ok: false, code: 'COURT_CLOSED', reason: '本周已经退朝，安寝至下周才能再开朝会' };
+        }
         if (!VALID_DAY_PHASES.includes(op.phase)) {
           return {
             ok: false,

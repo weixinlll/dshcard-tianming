@@ -5,6 +5,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
   pregnantConsort, jealousConsort, consorts, ministerList, agentsTotal, vassalCount, dynastyName,
   popularMorale, fireSfx, goToScreen, handleOpenWorldMap }) {
   const { data } = props;
+  const ended = data?.emperorView?.courtOpen === false;
   const govMode = data?.courtView?.governanceMode || 'personal';
   const govBadge =
     govMode === 'chancellor'
@@ -17,11 +18,12 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
   const governanceHalls = [
     {
       id: 'hall_debate',
-      title: '奉天殿 · 早朝听政',
-      desc: '问群臣、听两人辩议，或直接下旨',
+      title: ended ? '奉天殿 · 已退朝' : '奉天殿 · 早朝听政',
+      disabled: ended,
+      desc: ended ? '安寝至下周，再开朝会' : '问群臣、听两人辩议，或直接下旨',
       seal: '朝',
       art: 'bg_22_forbidden_city_hall.jpg',
-      badge: govBadge,
+      badge: ended ? '下周再朝' : govBadge,
       badgeTone: govMode === 'personal' ? 'normal' : 'alert',
       hasAlert: govMode !== 'personal',
       onClick: () => {
@@ -206,10 +208,10 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, c
     todoItems.push({
       id: 'todo_calm',
       tone: 'normal',
-      text: '🏛 前朝清宁：可上朝议政，或出宫巡游散心',
+      text: ended ? '今日已退朝 · 前往暖阁召对' : '前朝清宁 · 上朝议政',
       onClick: () => {
         fireSfx('bell', props);
-        goToScreen(V4_SCREENS.COURT_DEBATE || '04_golden_hall_debate_edict', props);
+        goToScreen(ended ? V4_SCREENS.STAGE_AUDIENCE : V4_SCREENS.COURT_DEBATE, props);
       },
     });
   }

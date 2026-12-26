@@ -1578,6 +1578,14 @@ export const CHRONICLE_CSS = `
   color: #ecd6a6; background: linear-gradient(100deg,#291910,#191310 68%,#322117);
   border-top: 1px solid #9c7949; font-size: 13px;
 }
+.tm-session-tools {
+  position:fixed;right:2vw;bottom:46px;z-index:100000;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  max-width:min(410px,87vw);padding:16px 20px;background:#241a15;color:#f9e7c1;border:1px solid #b28d50;
+  box-shadow:0 8px 40px #14090699;font:15px/1.5 var(--tm-kaiti);pointer-events:auto
+}
+.tm-session-tools p{width:100%;margin:0}
+.tm-guide-bar .tm-session-tools button{padding:5px 10px;border:1px solid #ac8752;background:#4b2f20;color:#fae8bd}
+.tm-guide-bar .tm-session-tools button:disabled{opacity:.48;cursor:default}
 .tm-guide-bar strong { color: #f7d288; font: 700 16px var(--tm-kaiti); white-space: nowrap; }
 .tm-guide-bar span {flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
 .tm-guide-bar button {white-space:nowrap; font:inherit; background:none; border:none; border-left:1px solid #856543; color:#ffe5b0; cursor:pointer; padding:0 0 0 14px}

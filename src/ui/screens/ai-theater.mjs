@@ -379,7 +379,7 @@ export function createAiDramaTheaterScreen({
                       {
                         type: 'button',
                         className: 'tm12-paper-link',
-                        title: '调整写作风格、篇幅、双模型与预设',
+                        title: '设置对话风格和篇幅',
                         onClick: () => props.onOpenAiDispatch(),
                       },
                       `AI设置 · ${aiBadgeShort}`

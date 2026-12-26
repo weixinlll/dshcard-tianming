@@ -40,7 +40,8 @@ const TIANMING_APP_ECHO_LABELS = Object.freeze({
   AUDIENCE_SPEAK: '暖阁召对已录起居注。',
   END_MONTH: '新月颁朔毕功，国史馆已呈递本月邸报。',
   TRIGGER_RANDOM_ENCOUNTER: '微服听风归来，京师市井密闻已入御案。',
-  SET_DAY_PHASE: '宫漏移辰，仪仗已转。',
+  SET_DAY_PHASE: '',
+  CONSULT_FRONTIER: '',
   ADVANCE_SHICHEN: '时辰已转，侍臣奉呈新刻起居。',
   SLEEP_END_DAY: '龙床安寝，静待新周晨曦早朝。',
   START_AFTER_COURT_SCENE: '驾临别苑，兴致方浓。',
@@ -308,9 +309,10 @@ export function createTianmingUi({
       onToggleOsFullscreen = null,
     } = props;
 
+    const courtOpen = data?.emperorView?.courtOpen !== false;
     const [activeScreen, setActiveScreen] = React.useState(() =>
       data?.emperorView?.activeScene ? V4_SCREENS.AI_THEATER :
-      (data?.courtView?.governanceMode || 'personal') === 'personal' && WORKSPACES[V4_SCREENS.COURT_DEBATE]
+      data?.emperorView?.courtOpen !== false && (data?.courtView?.governanceMode || 'personal') === 'personal' && WORKSPACES[V4_SCREENS.COURT_DEBATE]
         ? V4_SCREENS.COURT_DEBATE
         : WORKSPACES[V4_SCREENS.AFTER_COURT]
           ? V4_SCREENS.AFTER_COURT
@@ -324,6 +326,7 @@ export function createTianmingUi({
     const [showSetupModal, setShowSetupModal] = React.useState(false);
     const [localError, setLocalError] = React.useState('');
     const [dismissedHostError, setDismissedHostError] = React.useState('');
+    const [pendingKind, setPendingKind] = React.useState('');
     const [actionEcho, setActionEcho] = React.useState('');
     const [audioMuted, setAudioMuted] = React.useState(() => Boolean(audioEngine?.isMuted?.()));
     const [sealFx, setSealFx] = React.useState({ key: 0, text: '御览之宝' });
@@ -357,6 +360,7 @@ export function createTianmingUi({
         ? `${data.emperorView.dayNumber || 0}:${data.emperorView.sleepDream.title || ''}`
         : null
     );
+    // Follow scenes restored by host undo/redo.
     const lastActiveSceneIdRef = React.useRef(data?.emperorView?.activeScene?.id || null);
 
     const expectGazetteRef = React.useRef(false);
@@ -464,7 +468,18 @@ export function createTianmingUi({
       }
     };
 
+    React.useEffect(() => {
+      if (activeScreen === V4_SCREENS.COURT_DEBATE && !courtOpen && !data?.emperorView?.activeScene) {
+        setActiveScreen(V4_SCREENS.AFTER_COURT);
+        setNavFocus(null);
+      }
+    }, [courtOpen, activeScreen, data?.emperorView?.activeScene]);
+
     const handleNavigate = (nextScreen, focus = null) => {
+      if (nextScreen === V4_SCREENS.COURT_DEBATE && !courtOpen) {
+        flashEcho('本周已退朝，安寝至下周再议。');
+        return;
+      }
       const resolvedScreen =
         nextScreen === '11_after_court_palace'
           ? V4_SCREENS.AFTER_COURT
@@ -484,7 +499,7 @@ export function createTianmingUi({
       setActiveScreen(resolvedScreen);
     };
 
-    const returnCourt = navFocus?.returnCourt;
+    const returnCourt = courtOpen && navFocus?.returnCourt;
     const returnGazette = navFocus?.returnGazette === data?.meta?.turn && Boolean(data?.latestGazette);
     const handleReturnMap = () => {
       playSfx('scroll');
@@ -511,6 +526,7 @@ export function createTianmingUi({
     const sendIntent = async (intent, opts = {}) => {
       if (busy || inFlight.current) return false;
       inFlight.current = true;
+      setPendingKind(intent.kind);
       const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER'].includes(intent.kind) ||
         (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
       lastFailedIntent.current = retryable ? intent : null;
@@ -558,7 +574,7 @@ export function createTianmingUi({
       if (sfxKind) playSfx(sfxKind);
 
       try {
-        const res = await advance(finalIntent);
+        const res = await advance({ ...finalIntent, checkpoint: true });
         if (res === false) {
           expectGazetteRef.current = expectOutcomeRef.current = expectDreamRef.current = false;
           return false;
@@ -578,7 +594,7 @@ export function createTianmingUi({
           });
         }
         if (!expectOutcomeRef.current && !expectGazetteRef.current) {
-          const echoLabel = TIANMING_APP_ECHO_LABELS[finalIntent?.kind];
+          const echoLabel = finalIntent.payload?.retire ? '已退朝，安寝至下周再议。' : TIANMING_APP_ECHO_LABELS[finalIntent?.kind];
           if (echoLabel === undefined) {
             flashEcho('钦此下发施行。');
           } else if (echoLabel) {
@@ -594,6 +610,7 @@ export function createTianmingUi({
         return false;
       } finally {
         inFlight.current = false;
+        setPendingKind('');
       }
     };
 
@@ -690,7 +707,7 @@ export function createTianmingUi({
 
       !isSetupPhase && data
         ? h(PlayGuide, {
-            key: activeScreen, screen: activeScreen, data, busy, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
+            key: activeScreen, screen: activeScreen, data, busy, pendingKind, GameControls, revision: props.revision, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio,
           })
         : null,
@@ -1032,11 +1049,6 @@ export function createTianmingUi({
       aiDispatchOpen && h(AiSettings, {
         busy, data, sendIntent, gameId, hostPanels, openHostPanel, hostAiCatalog, aiCatalogLoading,
         onClose: () => setAiDispatchOpen(false), error: displayError,
-        initialScene: selection === 'palace' ? 'selection' : selection ||
-          ({ [V4_SCREENS.COURT_DEBATE]: 'court', [V4_SCREENS.STAGE_AUDIENCE]: 'audience',
-            [V4_SCREENS.HAREM_JADE]: 'palace', [V4_SCREENS.AI_THEATER]: 'theater',
-            [V4_SCREENS.FRONTIER_WAR]: 'frontier', [V4_SCREENS.INK_MAP]: 'envoy',
-            [V4_SCREENS.COURT_SCROLL]: 'exam' })[activeScreen] || 'theater',
       })
     );
   }

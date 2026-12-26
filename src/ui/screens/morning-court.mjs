@@ -43,7 +43,13 @@ export function createCourtDebateScreen({
 
     const [courtTab, setCourtTab] = React.useState(props.navContext?.courtTab || 'throne'); // 'throne' | 'memorials' | 'ministries' | 'delegate' | 'debate'
     const [courtMode, setCourtMode] = React.useState('consult');
-    const [throneSpeech, setThroneSpeech] = React.useState('');
+    const [throneSpeech, setThroneSpeech] = React.useState(props.navContext?.question || '');
+    React.useEffect(() => {
+      if (props.navContext?.question) {
+        setCourtTab('throne');
+        setThroneSpeech(props.navContext.question);
+      }
+    }, [props.navContext]);
     const [selectedScrollIdx, setSelectedScrollIdx] = React.useState(1);
     const [selectedDispatchId, setSelectedDispatchId] = React.useState('inner_silver');
     const [customEdict, setCustomEdict] = React.useState('');

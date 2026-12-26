@@ -530,7 +530,7 @@ export function createAfterCourtPalaceScreen({
                   className: 'tm11-sys-btn',
                   disabled: busy,
                   onClick: () => props.onOpenAiDispatch(),
-                  title: 'AI 文风、篇幅、双模型与写作预设设置',
+                  title: '对话文风与篇幅',
                 },
                 'AI设置'
               )
@@ -793,7 +793,7 @@ export function createAfterCourtPalaceScreen({
                         key: hall.id,
                         type: 'button',
                         className: 'tm11-hall-card' + (hall.hasAlert ? ' has-alert' : ''),
-                        disabled: busy,
+                        disabled: busy || hall.disabled,
                         onClick: hall.onClick,
                       },
                       artUrl
@@ -846,7 +846,7 @@ export function createAfterCourtPalaceScreen({
                       h(
                         'div',
                         { className: 'tm11-freedom-text' },
-                        '🌸 皇帝私生活与后宫内廷：不想上朝可直接罢朝逛后宫，点击任一去处即启 AI 对戏'
+                        '选择去处，与宫中人相见'
                       ),
                       h(
                         'div',
@@ -857,9 +857,9 @@ export function createAfterCourtPalaceScreen({
                             type: 'button',
                             className: 'tm11-indulge-seal',
                             disabled: busy,
-                            onClick: handleSkipCourtToHarem,
+                            onClick: data?.emperorView?.courtOpen === false ? () => goToScreen(V4_SCREENS.HAREM_JADE, props) : handleSkipCourtToHarem,
                           },
-                          '今日罢朝 · 径入后宫'
+                          data?.emperorView?.courtOpen === false ? '前往后宫玉牒' : '今日罢朝 · 径入后宫'
                         ),
                         h(
                           'button',
@@ -993,7 +993,7 @@ export function createAfterCourtPalaceScreen({
         h(
           'div',
           { className: 'tm11-footer-tip' + (localNotice ? ' notice' : '') },
-          localNotice || '随心御宇：可上朝理政、亦可罢朝逛后宫或微服出宫，行动自动推进时辰'
+          localNotice || (data?.emperorView?.courtOpen === false ? '本周朝会已散。仍可批奏、召对、巡游，安寝至下周再开朝会。' : '本周尚可临朝，也可安排内廷与巡游。')
         ),
         h(
           'div',

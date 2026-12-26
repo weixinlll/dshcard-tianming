@@ -1120,7 +1120,7 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
                   {
                     type: 'button',
                     className: 'tm-ribbon-mini-btn',
-                    title: 'AI设置 · 文风、篇幅、双模型分轨与预设调度',
+                    title: '对话文风与篇幅',
                     onClick: () => {
                       setShowSysMenu(false);
                       onOpenAiDispatch();

@@ -65,7 +65,7 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
     const args = buildPersonaCallArgs({
       personId: person.id, personName: person.name, roleTitle: person.title, chapter: person.title + ' · 御前问答',
       aiConfig: cfg, useConversation, hostStoryPrefix,
-      system: person.role + '只以本人身份用中文直答七十至一百二十字。先回应原问，再点明一项代价。以当前回报为准，勿编造已执行的命令。' + proposalInstruction(person.options),
+      system: person.role + '只以本人身份用中文直答七十至一百二十字。用今天读得懂的短句，先回应原问，再说该做什么、会损失什么。以当前回报为准，勿编造已执行的命令。' + proposalInstruction(person.options),
       prompt: JSON.stringify({
         当前回报: person.status, 时间: view.calendar.eraYear + '年' + view.calendar.month + '月',
         本人记得的原话: memory?.rememberedQuotes || [],
@@ -75,7 +75,7 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
     });
     try {
       const response = await writeScene(agent, args, {
-        scene: person.scene, config: cfg, timeout: 35000,
+        scene: person.scene, config: cfg, timeout: 18000,
         followUp: Boolean(history.length || memory?.lastReply),
       });
       const { reply, suggestion } = parseProposal(cleanPureProseText(response?.text, 500), person.options);
