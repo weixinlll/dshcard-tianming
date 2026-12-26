@@ -61,6 +61,18 @@ test('绍兴可先调军再听奏，军粮与兵部共用，退朝后批旨不�
   assert.match(project(state).chapter.topic, /军屯/);
 });
 
+test('嘉靖开局接入西苑、东南海防与自由议事', async () => {
+  const { state } = await game.create({ input: { mode: 'historical', scenarioId: 'ming_1542_jiajing' } });
+  const view = project(state);
+  assert.equal(view.emperorView.name, '朱厚熜');
+  assert.equal(view.calendar.eraName, '嘉靖');
+  assert.equal(view.courtView.ministers[view.courtView.offices.grand_secretary].name, '严嵩');
+  assert.deepEqual(Object.values(view.militaryView.garrisons).map(g => g.name), ['浙江海防', '福建水寨', '蓟镇边墙']);
+  assert.equal(view.chapter.topic, '西苑开斋，谁来掌内阁？');
+  assert.ok(view.chapter.choices.some(choice => choice.id === 'personal'));
+  assert.ok(view.shortlists && Object.values(view.haremView.consorts).some(c => c.name === '方皇后'));
+});
+
 test('万历清丈、河工、考成与时令相接，张居正病逝后仍可查旧奏，来年继续施政', async () => {
   const initial = await game.create({ input: null });
   let state = await play(initial.state, 'SELECT_SCENARIO', { mode: 'historical', scenarioId: 'ming_1582' });
