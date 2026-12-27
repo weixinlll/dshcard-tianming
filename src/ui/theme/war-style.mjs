@@ -22,6 +22,14 @@ export const WAR_SCREEN_STYLE = `
   letter-spacing:.27em;
   pointer-events:none;
 }
+.tm09-terrain-layer { opacity:.88; mix-blend-mode:multiply; }
+.tm09-terrain-water { fill:none; stroke:#4b8290; stroke-width:1.05; stroke-dasharray:2.2 1.5; opacity:.68; vector-effect:non-scaling-stroke; }
+.tm09-terrain-range { fill:none; stroke:#79654b; stroke-width:1.35; opacity:.38; vector-effect:non-scaling-stroke; }
+.tm09-terrain-wall { fill:none; stroke:#8d4f34; stroke-width:1.1; stroke-dasharray:1.5 1.5; opacity:.58; vector-effect:non-scaling-stroke; }
+.tm09-terrain-island { fill:#6a9384; fill-opacity:.2; stroke:#46776d; stroke-width:.8; vector-effect:non-scaling-stroke; }
+.tm09-terrain-label,.tm09-terrain-caption { font:600 2.4px var(--tm-display); letter-spacing:.18em; fill:#46727a; opacity:.68; paint-order:stroke; stroke:#f3e4c5; stroke-width:.35px; }
+.tm09-terrain-label.range { fill:#75634b; }
+.tm09-terrain-caption { font-size:2.8px; fill:#6d4f35; opacity:.72; }
 .tm09-map-caption:last-of-type { color:#235558; }
 .tm09-viewport {
   position: absolute;

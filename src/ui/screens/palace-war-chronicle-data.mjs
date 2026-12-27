@@ -29,6 +29,66 @@ const REIGN_POSTS = {
   },
 };
 
+// The parchment is only the paper. These restrained ink layers give each theatre
+// a readable geography without turning the war board into a decorative wallpaper.
+const WAR_TERRAIN = Object.freeze({
+  frontier: {
+    water: [
+      { d: 'M 0 77 C 15 72 24 74 35 70 S 58 67 72 69 S 90 65 100 60', label: '黄河套水' },
+      { d: 'M 8 96 C 20 88 25 80 39 73', label: '渭水' },
+    ],
+    ranges: [
+      { d: 'M 4 12 L 12 7 L 19 14 L 27 5 L 34 13 L 44 7 L 52 15', label: '阴山' },
+      { d: 'M 12 49 L 20 42 L 27 48 L 35 39 L 43 47 L 51 40', label: '陇山' },
+    ],
+    walls: ['M 4 25 L 22 21 L 39 24 L 57 18 L 75 20 L 96 14'],
+    labels: [['河套', 14, 66], ['关中', 25, 86], ['蓟辽边墙', 69, 11]],
+  },
+  ming_1582: {
+    water: [
+      { d: 'M 78 0 C 76 16 79 29 73 42 S 76 65 68 100', label: '辽河' },
+      { d: 'M 15 78 C 28 70 36 75 47 68 S 60 65 70 61', label: '汾水' },
+    ],
+    ranges: [
+      { d: 'M 5 19 L 15 9 L 24 18 L 34 7 L 44 17 L 54 9 L 66 19', label: '燕山' },
+      { d: 'M 16 48 L 24 40 L 31 47 L 39 37 L 48 45 L 57 38', label: '太行山' },
+    ],
+    walls: ['M 7 26 L 22 21 L 38 24 L 54 18 L 72 20 L 96 13'],
+    labels: [['辽河', 82, 47], ['太行山', 25, 55], ['山海关外', 82, 14]],
+  },
+  song_1140: {
+    water: [
+      { d: 'M 4 29 C 20 25 29 31 42 27 S 65 27 97 34', label: '淮河' },
+      { d: 'M 4 70 C 19 62 30 68 43 63 S 67 65 96 73', label: '长江' },
+      { d: 'M 25 28 C 31 40 29 53 35 67', label: '运河' },
+      { d: 'M 59 25 C 52 39 57 55 62 70', label: '运河东线' },
+    ],
+    ranges: [
+      { d: 'M 5 9 L 15 4 L 24 11 L 34 5 L 44 12', label: '淮北丘陵' },
+    ],
+    walls: [],
+    labels: [['两淮水网', 45, 46], ['江北渡口', 13, 84], ['临安粮道', 78, 86]],
+  },
+  ming_1542_jiajing: {
+    water: [
+      { d: 'M 52 0 C 47 16 53 25 48 37 S 53 54 43 72 S 30 91 18 100', label: '东海潮线' },
+      { d: 'M 59 59 C 70 54 78 57 90 51 S 98 45 100 42', label: '闽浙外洋' },
+      { d: 'M 39 74 C 48 68 57 70 66 65', label: '闽江航道' },
+    ],
+    ranges: [
+      { d: 'M 5 12 L 13 5 L 20 13 L 28 7 L 36 16 L 44 10', label: '蓟镇燕山' },
+      { d: 'M 8 46 L 17 38 L 25 47 L 33 41 L 42 50', label: '武夷山' },
+    ],
+    walls: ['M 5 24 L 20 20 L 36 23 L 50 17'],
+    islands: ['M 82 30 C 84 27 88 28 89 31 C 87 34 83 34 82 30 Z', 'M 76 40 C 78 37 82 38 83 41 C 81 44 77 44 76 40 Z'],
+    labels: [['东海潮线', 66, 78], ['舟山群岛', 78, 27], ['闽浙水寨', 28, 81], ['蓟镇边墙', 25, 12]],
+  },
+});
+
+export function warTerrain(mode) {
+  return WAR_TERRAIN[mode] || WAR_TERRAIN.frontier;
+}
+
 export function warLayout(scenario, garrisons) {
   const mode = REIGN_POSTS[scenario] ? scenario : 'frontier';
   const pins = {};

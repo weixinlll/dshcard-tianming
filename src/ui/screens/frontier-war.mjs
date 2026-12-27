@@ -2,6 +2,7 @@ import { createDispatchCouncil } from '../components/dispatch-council.mjs';
 import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
 import {
   warLayout,
+  warTerrain,
   WAR_V4_computeGarrisonCombat,
   WAR_V4_extractOverseasRegions,
  } from './palace-war-chronicle-data.mjs';
@@ -28,6 +29,7 @@ export function createFrontierWarScreen({
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
     const garrisons = Object.values(mil.garrisons || {});
     const { towns, pins, mode } = warLayout(data.meta.scenarioId, garrisons);
+    const terrain = warTerrain(mode);
     const song = mode === 'song_1140';
     const jiajing = mode === 'ming_1542_jiajing';
     const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : jiajing ? '蓟镇与东南海防 · 军路示意' : '九边军略 · 三大战区自由调度';
@@ -399,6 +401,18 @@ export function createFrontierWarScreen({
             src: assetUrl('bg_24_chronicle_xuan_folio.jpg', props.resolveAssetUrl), alt: '',
             draggable: false, style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
           }),
+          h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
+            className: 'tm09-terrain-layer', style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
+            terrain.water.map((line, index) => h('g', { key: 'water-' + index },
+              h('path', { d: line.d, className: 'tm09-terrain-water' }),
+              h('text', { x: String((index * 24 + 11) % 78 + 10), y: String(20 + index * 18), className: 'tm09-terrain-label' }, line.label))),
+            terrain.ranges.map((line, index) => h('g', { key: 'range-' + index },
+              h('path', { d: line.d, className: 'tm09-terrain-range' }),
+              h('text', { x: String(12 + index * 25), y: String(10 + index * 30), className: 'tm09-terrain-label range' }, line.label))),
+            terrain.walls.map((d, index) => h('path', { key: 'wall-' + index, d, className: 'tm09-terrain-wall' })),
+            (terrain.islands || []).map((d, index) => h('path', { key: 'island-' + index, d, className: 'tm09-terrain-island' })),
+            terrain.labels.map(([label, x, y]) => h('text', { key: label, x, y, className: 'tm09-terrain-caption' }, label))
+          ),
           h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
             style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
             jiajing && h('path', {
