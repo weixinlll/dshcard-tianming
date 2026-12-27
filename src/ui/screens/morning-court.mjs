@@ -96,6 +96,9 @@ export function createCourtDebateScreen({
       Number.isFinite(rawWeek) && rawWeek >= 1
         ? Math.min(4, Math.max(1, Math.round(rawWeek)))
         : Math.min(4, Math.floor((dayNumber - 1) / 7) + 1);
+    const weeklyIds = new Set(data?.emperorView?.weeklyActions?.ids || []);
+    const weeklyDone = id => weeklyIds.has(id);
+    const weeklyLabel = (id, text) => weeklyDone(id) ? '本周已办理 · 安寝后再议' : text;
 
     const treasuryReported = Number(data?.fiscalView?.treasuryReported);
     const granaryReported = Number(data?.fiscalView?.granaryReported);
@@ -569,33 +572,33 @@ export function createCourtDebateScreen({
                           {
                             type: 'button',
                             className: 'tm04-order-btn',
-                            disabled: busy,
+                            disabled: busy || weeklyDone('court:tax_relief'),
                             onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'tax_relief' }), { sfx: 'seal', sealText: '减税赈荒' }),
                           },
                           h('strong', null, '当廷减税赈荒安民'),
-                          h('small', null, '拨银 4万两 · 自耕农+7 · 流民+6 · 圣望+5')
+                          h('small', null, weeklyLabel('court:tax_relief', '拨银 4万两 · 自耕农+7 · 流民+6 · 圣望+5'))
                         ),
                         h(
                           'button',
                           {
                             type: 'button',
                             className: 'tm04-order-btn',
-                            disabled: busy || innerTreasury < 50000,
+                            disabled: busy || innerTreasury < 50000 || weeklyDone('court:inner_fund'),
                             onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'inner_fund' }), { sfx: 'seal', sealText: '发帑济国' }),
                           },
                           h('strong', null, '发皇帝内帑补贴太仓'),
-                          h('small', null, `将大内私银转入国库太仓（内帑现存 ${formatSilverWan(innerTreasury)}）`)
+                          h('small', null, weeklyLabel('court:inner_fund', `将大内私银转入国库太仓（内帑现存 ${formatSilverWan(innerTreasury)}）`))
                         ),
                         h(
                           'button',
                           {
                             type: 'button',
                             className: 'tm04-order-btn',
-                            disabled: busy,
+                            disabled: busy || weeklyDone('sea:policy'),
                             onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }] }), { sfx: 'seal', sealText: seaOpen ? '重申海禁' : '开海通商' }),
                           },
                           h('strong', null, seaOpen ? '重申海禁 · 整饬海防' : '弛禁开海 · 市舶抽税'),
-                          h('small', null, seaOpen ? '当前已开海，可收紧海禁稳固士绅' : '开放东南海贸赚取美洲白银与商税')
+                          h('small', null, weeklyLabel('sea:policy', seaOpen ? '当前已开海，可收紧海禁稳固士绅' : '开放东南海贸赚取美洲白银与商税'))
                         ),
                         h(
                           'button',
@@ -635,6 +638,7 @@ export function createCourtDebateScreen({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
+                            disabled: busy || weeklyDone('court:military_aid'),
                             onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'military_aid' }), { sfx: 'drum', sealText: '犒赏三军' }),
                           },
                           h('strong', null, '当廷拨银犒赏三军'),
@@ -646,6 +650,7 @@ export function createCourtDebateScreen({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
+                            disabled: busy || weeklyDone('grain:liaodong'),
                             onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }] }), { sfx: 'drum', sealText: '星夜援辽' }),
                           },
                           h('strong', null, '星夜调粮驰援' + data.militaryView.garrisons.liaodong.name),
@@ -657,6 +662,7 @@ export function createCourtDebateScreen({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
+                            disabled: busy || weeklyDone('canal:dredge'),
                             onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'DREDGE_GRAND_CANAL' }] }), { sfx: 'seal', sealText: '疏浚运河' }),
                           },
                           h('strong', null, '敕令工部疏浚京杭漕运'),
@@ -693,6 +699,7 @@ export function createCourtDebateScreen({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
+                            disabled: busy || weeklyDone('court:crackdown'),
                             onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'crackdown' }), { sfx: 'seal', sealText: '考成肃贪' }),
                           },
                           h('strong', null, hall + '当廷考成 · 铁腕肃贪'),
@@ -715,6 +722,7 @@ export function createCourtDebateScreen({
                             type: 'button',
                             className: 'tm04-order-btn',
                             disabled: busy,
+                            disabled: busy || weeklyDone('audit:sweep'),
                             onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }] }), { sfx: 'whisper', sealText: '厂卫核账' }),
                           },
                           h('strong', null, song ? '遣皇城司清核暗账' : '遣锦衣卫全朝清核暗账'),

@@ -17,6 +17,7 @@ import { holdExam, holdSelection } from './recruit-intents.mjs';
 import { debateAtCourt, speakAtCourt, summonPerson } from './audience-intents.mjs';
 import { trainGarrison, launchOffensive } from './military-intents.mjs';
 import { delegateCourt, actAtCourt } from './governance-intents.mjs';
+import { hasWeeklyAction, markWeeklyAction, weeklyActionId } from '../kernel/weekly-actions.mjs';
 
 export { INTENT_KINDS };
 
@@ -129,6 +130,7 @@ export async function dispatchPlayerIntent({
   const cost = actionEnergyCost(intent);
   const energy = availableEnergy(state.emperor);
   if (energy < cost) throw new Error(EXHAUSTED_HINT);
+  const weeklyId = weeklyActionId(kind, payload);
 
   // Apply the price to a successful step only. Venues already spend their point internally.
   // Incidental AI effects cannot refund the cost or bill the same step twice.
@@ -136,6 +138,7 @@ export async function dispatchPlayerIntent({
     if (cost && result.state.emperor.energy !== energy - cost) {
       result.state = { ...result.state, emperor: { ...result.state.emperor, energy: energy - cost } };
     }
+    if (weeklyId) result.state = markWeeklyAction(result.state, weeklyId);
     return recordReignAction(state, result, kind, payload);
   }
 
@@ -158,6 +161,9 @@ export async function dispatchPlayerIntent({
   if (['SPEAK_IN_MORNING_COURT', 'CONVENE_COURT_DEBATE', 'MORNING_COURT_ACTION', 'SKIP_COURT_INDULGE', 'DELEGATE_COURT_GOVERNANCE'].includes(kind)
       && !courtIsOpen(workingState.emperor)) {
     throw new Error('本周已经退朝，可在暖阁召对或安寝至下周');
+  }
+  if (weeklyId && hasWeeklyAction(workingState, weeklyId)) {
+    throw new Error('本周已办理此事项，请安寝至下周再议');
   }
 
   const handler = HANDLERS[kind];

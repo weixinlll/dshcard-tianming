@@ -135,6 +135,10 @@ function projectEmperorView(state) {
       ? Math.max(1, Math.min(4, Math.round(rawWeekOfMonth)))
       : Math.max(1, Math.min(4, (Math.floor((dayNumber - 1) / 7) % 4) + 1));
   const completedMonthCycleBySleep = Boolean(emp.completedMonthCycleBySleep);
+  const weeklyLedger = state.chronicle?.weeklyActions;
+  const weeklyActions = weeklyLedger?.key === `${state.meta?.turn ?? 0}:${weekOfMonth}`
+    ? { key: weeklyLedger.key, ids: Array.isArray(weeklyLedger.ids) ? [...weeklyLedger.ids] : [] }
+    : { key: `${state.meta?.turn ?? 0}:${weekOfMonth}`, ids: [] };
 
   const healthLabel =
     health >= 80 ? '龙体康健' : health >= 60 ? '圣躬尚可' : health >= 40 ? '龙体微恙' : '圣躬危殆';
@@ -332,6 +336,7 @@ function projectEmperorView(state) {
     weekOfMonth,
     weekLabel: `第 ${weekOfMonth} 周`,
     completedMonthCycleBySleep,
+    weeklyActions,
     dayPhase,
     dayPhaseLabel: dayPhaseMeta.label,
     dayPhaseShortLabel: dayPhaseMeta.shortLabel,
