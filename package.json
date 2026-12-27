@@ -1,6 +1,6 @@
 {
   "name": "dsh-card-tianming",
-  "version": "0.4.2",
+  "version": "0.4.3",
   "description": "《天命·山河》DSH Tavern 宋明皇帝模拟程序卡，绍兴、嘉靖、万历、崇祯与自定王朝均可逐月自由治国。",
   "type": "module",
   "engines": {
