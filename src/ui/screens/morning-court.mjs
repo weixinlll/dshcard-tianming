@@ -1148,10 +1148,12 @@ export function createCourtDebateScreen({
                                       key: d.id,
                                       type: 'button',
                                       className: 'tm04-dispatch-pill' + (selectedDispatchId === d.id ? ' active' : ''),
-                                      disabled: busy,
+                                      disabled: busy || weeklyDone(d.id === 'inner_silver' ? 'inner:transfer' : d.id === 'sea_policy' ? 'sea:policy' : ''),
                                       onClick: () => handleQuickDispatch(d),
                                     },
-                                    d.label
+                                    weeklyDone(d.id === 'inner_silver' ? 'inner:transfer' : d.id === 'sea_policy' ? 'sea:policy' : '')
+                                      ? '本周已办理'
+                                      : d.label
                                   )
                                 )
                               )

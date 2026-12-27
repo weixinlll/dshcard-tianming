@@ -33,6 +33,7 @@ export function weeklyActionId(kind, payload = {}) {
   if (!op?.type) return null;
   if (op.type === 'SET_SEA_BAN_POLICY') return 'sea:policy';
   if (op.type === 'ALLOCATE_EMERGENCY_SUPPLY') return `grain:${op.garrisonId || 'all'}`;
+  if (op.type === 'TRANSFER_INNER_TREASURY') return 'inner:transfer';
   if (op.type === 'DREDGE_GRAND_CANAL') return 'canal:dredge';
   if (op.type === 'TIGHTEN_AUDIT_SWEEP') return 'audit:sweep';
   if (op.type === 'BOOST_GARRISON_MORALE') return `morale:${op.garrisonId || 'all'}`;

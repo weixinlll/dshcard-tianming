@@ -242,6 +242,21 @@ test('Regression 2 (P0/P1): Espionage sweep releases agent on month-end, World e
   assert.equal(projectedConsort.confined, true, 'Cold palace consort must project confined: true');
 });
 
+test('本周朝堂事务幂等，重复点击不重复扣精力，下周恢复办理', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
+  const intent = { kind: INTENT_KINDS.MORNING_COURT_ACTION, payload: { action: 'tax_relief' } };
+  const first = await dispatchPlayerIntent({ engine, state, intent });
+  assert.equal(first.state.emperor.energy, state.emperor.energy - 1);
+  await assert.rejects(dispatchPlayerIntent({ engine, state: first.state, intent }), /本周已办理/);
+  assert.equal(first.state.emperor.energy, state.emperor.energy - 1);
+  state = (await dispatchPlayerIntent({ engine, state: first.state, intent: { kind: INTENT_KINDS.SLEEP_END_DAY } })).state;
+  state = (await dispatchPlayerIntent({ engine, state, intent: { kind: INTENT_KINDS.SLEEP_END_DAY } })).state;
+  assert.equal(state.emperor.weekOfMonth, 3);
+  const next = await dispatchPlayerIntent({ engine, state, intent });
+  assert.equal(next.state.emperor.energy, state.emperor.energy - 1);
+});
+
 test('Regression 3 (P1/P2): Monotonic outcome IDs, no absentCourtStreak double-count, NaN-safe extractor, folk summons & chosenName', async () => {
   const engine = createTianmingEngine();
   let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
