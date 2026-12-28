@@ -1,4 +1,5 @@
 import { MING_FRAMEWORK } from '../data/index.mjs';
+import { reignReform } from '../data/scenarios/reign-reforms.mjs';
 import POLICY_TECH_TREE from '../data/institutions/policy-tech-tree.json' with { type: 'json' };
 import { clamp } from './invariants.mjs';
 
@@ -40,12 +41,22 @@ function getCustomNodesArray(fiscal) {
   return [];
 }
 
+export function getReformStatus(reforms, rawId) {
+  const canonicalId = normalizeCanonicalId(rawId);
+  const direct = reforms?.[canonicalId];
+  const alias = reforms?.[TREE_TO_LEGACY[canonicalId]];
+  return {
+    unlocked: Boolean(direct?.unlocked || alias?.unlocked),
+    progress: Math.max(Number(direct?.progress) || 0, Number(alias?.progress) || 0),
+  };
+}
+
 function resolveReformNode(state, rawId) {
   const id = String(rawId || '').trim();
   if (!id) return null;
   const canonicalId = normalizeCanonicalId(id);
   if (POLICY_NODE_MAP[canonicalId]) {
-    return POLICY_NODE_MAP[canonicalId];
+    return reignReform(state?.meta?.scenarioId, POLICY_NODE_MAP[canonicalId]);
   }
   const customNode = getCustomNodesArray(state?.fiscal).find(n => n && n.id === id);
   if (customNode) return customNode;

@@ -1,9 +1,9 @@
 import { palaceNightView } from './palace-nights.mjs';
-import { eraTemplate, reignAtlas, reignRegions } from '../data/scenarios/reign-language.mjs';
+import { eraTemplate, reignAtlas, reignRegions, reignTopics } from '../data/scenarios/reign-language.mjs';
 import { resumeReign } from './state-factory.mjs';
 import { campaignView } from './historical-campaigns.mjs';
 import { budgetInputs } from './monthly-budget.mjs';
-import { reformPrices } from './reform-catalog.mjs';
+import { getReformStatus, normalizeCanonicalId, POLICY_TECH_TREE, reformPrices, resolveReformNode } from './reform-catalog.mjs';
 import { imperialBenefits } from './imperial-benefits.mjs';
 import { courtPlans } from './court-plans.mjs';
 import { weeklyLedger } from './weekly-actions.mjs';
@@ -727,8 +727,10 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
         )
       );
 
-  const kaochengNode = state.fiscal.reforms?.kaocheng || { unlocked: false, progress: 0 };
-  const unlockedReformsCount = Object.values(state.fiscal.reforms || {}).filter(r => r?.unlocked).length;
+  const kaochengNode = getReformStatus(state.fiscal.reforms, 'kaocheng');
+  const reformIds = new Set(Object.keys(state.fiscal.reforms || {}).map(normalizeCanonicalId));
+  const unlockedReformsCount = [...reformIds].filter(id => getReformStatus(state.fiscal.reforms, id).unlocked).length;
+  const supervision = resolveReformNode(state, 'kaocheng').shortName;
   const cleanScore = clamp100(100 - corruptionCenter);
   const reformDone = Boolean(kaochengNode.unlocked) && corruptionCenter <= 45;
   const reformProgress = reformDone
@@ -756,8 +758,8 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
   const reformNote = reformDone
     ? `已行新政 ${unlockedReformsCount} 项 · 吏治清明`
     : kaochengNode.unlocked
-      ? `考成已立 · 吏治清廉度 ${cleanScore}/55`
-      : `考成进度 ${kaochengNode.progress || 0}% · 吏治清廉度 ${cleanScore}`;
+      ? `${supervision}已立 · 吏治清廉度 ${cleanScore}/55`
+      : `${supervision}进度 ${kaochengNode.progress || 0}% · 吏治清廉度 ${cleanScore}`;
   const realmNote = realmDone
     ? '四海安堵，流民归农，天命所归'
     : `当前民心 ${realmMorale}/65 · 流民 ${vagrantPop} 户`;
@@ -776,7 +778,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     },
     {
       id: 'goal_reform_and_clean',
-      title: reformDone ? '红梅新政大成' : '重开考成肃贪',
+      title: reformDone ? '红梅新政大成' : supervision + '肃贪',
       progress: reformProgress,
       done: reformDone,
       completed: reformDone,
@@ -804,8 +806,14 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     calendar: { ...state.calendar },
     emperor: structuredClone(state.emperor),
     emperorView: projectEmperorView(state),
-    frameworkMeta: eraTemplate(state.meta.scenarioId, MING_FRAMEWORK),
-    debateTopics: eraTemplate(state.meta.scenarioId, MEMORIAL_CATALOG.debateTopics),
+    frameworkMeta: {
+      ...eraTemplate(state.meta.scenarioId, MING_FRAMEWORK),
+      reforms: MING_FRAMEWORK.reforms.map(item => {
+        const node = resolveReformNode(state, item.id);
+        return { ...item, name: node.name, prereqs: node.parentIds };
+      }),
+    },
+    debateTopics: reignTopics(state.meta.scenarioId, MEMORIAL_CATALOG.debateTopics),
     ...(!latestOnly && { shortlists: {
       exam: selectionRoster(state, 'exam').map(item => item.publicProfile),
       palace: selectionRoster(state, 'palace').map(item => item.publicProfile),
@@ -837,6 +845,9 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
       levers: { ...state.fiscal.levers },
       budgetInputs: budgetInputs(state, balanceConfig),
       reforms: structuredClone(state.fiscal.reforms),
+      ...(!latestOnly && { policyTechTree: {
+        nodes: structuredClone(POLICY_TECH_TREE.nodes.map(node => resolveReformNode(state, node.id))),
+      } }),
       customReformNodes: structuredClone(state.fiscal.customReformNodes || []),
       reformLaunchCost: fiscalCfg.reformLaunchSilverCost,
       reformPrices: reformPrices(state, balanceConfig),
@@ -884,6 +895,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
         g.equipmentLevel = combat.equipLvl;
         g.enemyPressure = combat.enemyPressure;
         g.front = { ...frontStatus(state, gid), combat };
+        g.front.scoutWindow = Boolean(g.scoutBonus && !g.front.block && g.front.suggestedOrder === 'scout');
         g.front.plans = previewPositions(g, mil.courierQueue || []);
       }
       mil.garrisons = garrisons;

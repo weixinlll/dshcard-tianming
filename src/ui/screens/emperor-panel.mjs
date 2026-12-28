@@ -219,7 +219,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
                 h(
                   'div',
                   { className: 'tm11-whisper-box' },
-                  h('div', { className: 'tm11-whisper-head' }, '司礼监禀报'),
+                  h('div', { className: 'tm11-whisper-head' }, data.meta.scenarioId === 'song_1140' ? '内侍省禀报' : '司礼监禀报'),
                   h(
                     'div',
                     null,

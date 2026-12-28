@@ -67,6 +67,7 @@ export function createMemorialDeskScreen({
     const selected = current && current.id === focus.memorialId && options.find(opt => opt.id === focus.optionId);
     const bg = assetUrl('bg_02_imperial_desk.jpg', props.resolveAssetUrl);
     const esp = data.espionageView;
+    const agent = data.meta.scenarioId === 'song_1140' ? '亲事官' : '缇骑';
     const investigating = current?.authorId && esp.missions?.some(m => m.targetMinisterId === current.authorId);
     const canInvestigate = minister && !investigating && !esp.hooks?.[minister.id]?.investigated && esp.agentsActive < esp.agentsTotal;
     const fiscal = data.fiscalView;
@@ -126,7 +127,7 @@ export function createMemorialDeskScreen({
               h('strong', null, data.meta.scenarioId === 'song_1140' ? '宰执拟议　' : '内阁票拟　'), current.cabinetDraft.replace(/^内阁票拟[:：]\s*/, '')),
             current.secretWhisper ? h('div', { className: 'tm02-whisper-card' }, '密报　' + current.secretWhisper)
               : current.whisperLocked && !personal && h('div', { className: 'tm02-whisper-card' },
-                investigating ? '已派缇骑，等候回报。' : canInvestigate ? '若疑奏臣有隐情，可派一名缇骑查访。' : '可查阅厂卫案卷。',
+                investigating ? '已派' + agent + '，等候回报。' : canInvestigate ? '若疑奏臣有隐情，可派一名' + agent + '查访。' : '可查阅密档。',
                 h('button', { type: 'button', className: 'tm02-nav-arrow', disabled: busy, onClick: investigate },
                   canInvestigate ? '密查' + minister.name : '北镇抚司')))
             : h('h2', { className: 'tm02-mem-title' }, '案头已清，本月奏折悉数归档'),

@@ -17,7 +17,10 @@ export function createJinyiweiWebScreen({
  }) {
   return function JinyiweiWebScreen(props) {
     const { data, busy, onIntent } = props;
-    const bureau = data.meta.scenarioId === 'song_1140' ? '皇城司' : '锦衣卫北镇抚司';
+    const song = data.meta.scenarioId === 'song_1140';
+    const bureau = song ? '皇城司' : '锦衣卫北镇抚司';
+    const agent = song ? '亲事官' : '缇骑';
+    const seat = song ? '临安行在' : data.meta.scenarioId === 'ming_1542_jiajing' ? '西苑' : '紫禁城';
     const esp = data?.espionageView || {
       agentsTotal: 8,
       agentsActive: 0,
@@ -80,7 +83,7 @@ export function createJinyiweiWebScreen({
         : selectedHook?.consumed
           ? '黑档已核销结案'
           : selectedMission
-            ? `缇骑暗盯中 · ${selectedMission.progress}%`
+            ? `${agent}暗盯中 · ${selectedMission.progress}%`
             : '风闻待核';
 
     const integrityText =
@@ -98,7 +101,7 @@ export function createJinyiweiWebScreen({
       ? '若抄没，' + orderTerms(data, [seizure]).effect + '。' + (kin ? '此案也会牵动' + kin.name + '。' : '') +
         '若留中示警，可让此人更尽力办差。证据只能用一次。'
       : selectedHook?.consumed ? '此案已结，原档封存。' + (selected?.blackmailed ? '此人畏威，奉旨办事更尽力。' : '')
-      : (selectedMission ? '已派缇骑。' : '暗查占用一名缇骑。') +
+      : (selectedMission ? '已派' + agent + '。' : '暗查占用一名' + agent + '。') +
         '照当前密费，每月查 ' + gain + '%，约 ' + months + ' 个月后呈报。';
 
     return h(
@@ -125,7 +128,7 @@ export function createJinyiweiWebScreen({
           h(
             'div',
             { className: 'tm06-agent-badge' },
-            `在京暗桩 ${esp.agentsActive}/${esp.agentsTotal} ｜ 账册暗核 ${Math.round((esp.auditCoverage || 0) * 100)}%`
+            `${song ? '行在' : '在京'}暗桩 ${esp.agentsActive}/${esp.agentsTotal} ｜ 账册暗核 ${Math.round((esp.auditCoverage || 0) * 100)}%`
           ),
           h(
             'button',
@@ -186,7 +189,7 @@ export function createJinyiweiWebScreen({
           ),
 
           // Forbidden City Center Hub
-          h('div', { className: 'tm06-hub-plaque' }, '紫禁城'),
+          h('div', { className: 'tm06-hub-plaque' }, seat),
 
           // Thread Status Tags + 5 Target Portraits
           visibleTargets.map((m, idx) => {
@@ -386,10 +389,10 @@ export function createJinyiweiWebScreen({
                             },
                           },
                           selectedMission
-                            ? `缇骑暗查中 (${selectedMission.progress}%)`
+                            ? `${agent}暗查中 (${selectedMission.progress}%)`
                             : selectedHook?.investigated
                               ? '黑档已录库'
-                              : '密遣缇骑 · 立案暗查'
+                              : '密遣' + agent + ' · 立案暗查'
                         )
                   )
                 )

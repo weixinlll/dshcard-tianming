@@ -111,6 +111,7 @@ export function orderTerms(data, ops) {
         effects.push(orderChange((data.militaryView.garrisons[op.garrisonId]?.name || '各镇') + '军心', op.bonus || 8));
         break;
       case 'SET_SEA_BAN_POLICY':
+        if (ops.length === 1 && data.diplomacyView?.seaBanPolicy === op.policy) blocked = '已按此例执行';
         effects.push(op.policy === 'licensed_trade' ? '准许持照通商' : '暂停海贸税收');
         break;
       case 'QUEUE_EDICT':

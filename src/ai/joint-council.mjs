@@ -14,7 +14,11 @@ function courtOptions(question, view, previous) {
     return previous.adopted ? [] : previous.options;
   }
   const topic = fiscalTopic(question);
-  if (topic === 'tax') return ['audit', 'farm_relief'];
+  if (topic === 'tax') {
+    const plans = view.courtView.plans;
+    const keys = plans.regional ? ['regional', 'audit', 'farm_relief'] : ['audit', 'inner_fund', 'farm_relief'];
+    return keys.sort((a, b) => Number(Boolean(plans[a]?.blocked)) - Number(Boolean(plans[b]?.blocked))).slice(0, 2);
+  }
   if (topic === 'grain' || /缺粮|断粮|救哪|救谁|先救/.test(question)) {
     const town = supplyTarget(view, question);
     return town ? ['grain_' + town.id, 'military_aid'] : [];
@@ -83,7 +87,7 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
         本朝征解: taxQuestion ? fiscalAnswer(view, question) : undefined,
         公开奏报: { 太仓报银两: treasuryReported, 欠饷两: arrearsReported, 京仓石: granaryReported, 边镇: frontier },
         已由户部当面读出的账簿: statement ? statement + '只议后果，不复述数字或再扣减。' : undefined,
-        可当殿办理的备选方案: choices,
+        可当殿办理的备选方案: choices.map(({ label, effect, blocked }) => ({ label, effect, blocked })),
         分寸: '先答天子本意，相关时指出赞成或反对哪一案，钱粮、到达时间必须与该案一致。另提的主意须说明还要去哪一步办。拨内帑先清全国总欠账，不能指定某镇。不可把犒赏当成还饷或运粮。',
         前议: publicRecord, 天子问: question,
         同僚方才所言: replies[0]?.text, 同僚: replies[0]?.speaker,
@@ -109,7 +113,11 @@ export async function conveneCouncil({ agent, acceptAgent, useConversation, conf
     const prepared = !text;
     if (prepared) {
       text = statement ? '臣请核查各镇签收的凭据。' : preparedReply(replies.length, choices, view, history.at(-1));
-      if (taxQuestion && !replies.length) text = fiscalAnswer(view, question) + (choices[0]?.blocked ? '' : '臣请先核账。');
+      if (taxQuestion && !replies.length) {
+        const plan = choices[0];
+        const proposal = !plan || plan.blocked ? '' : '臣请' + plan.label + '。';
+        text = fiscalAnswer(view, question) + proposal;
+      }
     }
     text = reportWithAdvice(statement, text);
     replies.push({

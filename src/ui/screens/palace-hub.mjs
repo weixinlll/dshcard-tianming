@@ -683,7 +683,7 @@ export function createAfterCourtPalaceScreen({
                     setHubTab('roam');
                   },
                 },
-                '🐎 出宫巡游 · 京师与外交'
+                data.meta.scenarioId === 'song_1140' ? '🐎 出宫巡游 · 临安与外交' : '🐎 出宫巡游 · 京师与外交'
               )
             ),
             h(

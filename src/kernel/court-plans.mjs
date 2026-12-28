@@ -1,9 +1,54 @@
 import { budgetInputs, farmMigration, monthlyBudget } from './monthly-budget.mjs';
 import { imperialBenefits } from './imperial-benefits.mjs';
-import { courtActionId, weeklyLedger, WEEKLY_DONE } from './weekly-actions.mjs';
+import { collectionTerms } from './reign-finance.mjs';
+import { computeLaunchCost, getReformStatus, resolveReformNode } from './reform-catalog.mjs';
+import { courtActionId, weeklyLedger, weeklyOrderId, WEEKLY_DONE } from './weekly-actions.mjs';
 // Public terms for the same orders available at the six ministries.
 export function courtReliefAmount(reserve) {
   return reserve < 50000 ? 0 : Math.min(200000, reserve);
+}
+
+function collectionPlan(state, balance, current) {
+  const scenario = state.meta.scenarioId;
+  if (scenario === 'song_1140') {
+    const canal = state.military.canalIntegrity;
+    const gain = balance.military.canalDredgeGain || 0.12;
+    const canalIntegrity = Number(Math.min(1, canal + gain).toFixed(2));
+    const after = collectionTerms({ ...state, military: { ...state.military, canalIntegrity } });
+    return {
+      label: '疏通江淮漕道', order: { type: 'DREDGE_GRAND_CANAL' },
+      effect: '漕道完好度 ' + Math.round(canal * 100) + '% → ' + Math.round(canalIntegrity * 100) +
+        '%，田赋实征上限 ' + current.landLimit + ' → ' + after.landLimit + ' 档。新发的粮船也能少折损',
+      blocked: canal >= .99 ? '漕道已经畅通' : '',
+      report: '转运司奉旨疏浚。户部可查实征上限，江淮军图可查新发一批军粮能补几日。',
+    };
+  }
+  if (scenario === 'ming_1542_jiajing') {
+    const policy = 'licensed_trade';
+    const after = collectionTerms({ ...state, diplomacy: { ...state.diplomacy, seaBanPolicy: policy } });
+    return {
+      label: '泉州给引通商', order: { type: 'SET_SEA_BAN_POLICY', policy },
+      effect: '准商船持引出海，丝课实解比例 ' + current.silkPercent + '% → ' + after.silkPercent + '%。本周不能再改海令',
+      blocked: state.diplomacy.seaBanPolicy === policy ? '已给引通商' : '',
+      report: '市舶司依引放船。月报查海贸税收，织造的旧契还须核实。',
+    };
+  }
+  if (scenario === 'ming_1582') {
+    const law = resolveReformNode(state, 'land_survey');
+    const status = getReformStatus(state.fiscal.reforms, law.id);
+    const missing = law.parentIds.find(id => !getReformStatus(state.fiscal.reforms, id).unlocked);
+    const reforms = { ...state.fiscal.reforms, land_survey: { unlocked: true } };
+    const after = collectionTerms({ ...state, fiscal: { ...state.fiscal, reforms } });
+    return {
+      label: law.name, order: { type: 'START_REFORM', reformId: law.id },
+      effect: '开办费 ' + computeLaunchCost(law, balance) + ' 两。推行完毕后田赋实征上限 ' +
+        current.landLimit + ' → ' + after.landLimit + ' 档，不另加税',
+      blocked: status.unlocked ? '田亩已丈清' : status.progress ? '清丈推行中' :
+        missing ? '须先完成' + resolveReformNode(state, missing).name : '',
+      report: '户部已经领银，州县按册复丈。月报会列出推行进度，丈清后再看实征上限。',
+    };
+  }
+  return null;
 }
 
 export function courtPlans(state, balance) {
@@ -45,6 +90,8 @@ export function courtPlans(state, balance) {
       blocked: state.espionage.auditCoverage >= 0.95 ? '账册已查清' :
         state.espionage.agentsActive >= state.espionage.agentsTotal ? investigator + '已出勤' : '' },
   };
+  const regional = collectionPlan(state, balance, inputs.collection);
+  if (regional) plans.regional = regional;
   const policy = balance.military;
   const days = Math.round(policy.emergencySupplyDaysGain * Math.max(0.5, Math.min(1, state.military.canalIntegrity)));
   for (const town of Object.values(state.military.garrisons)) {
@@ -56,7 +103,9 @@ export function courtPlans(state, balance) {
   }
   const { ids } = weeklyLedger(state);
   for (const [action, plan] of Object.entries(plans)) {
-    if (ids.includes(courtActionId(action))) plan.blocked = WEEKLY_DONE;
+    if (ids.includes(courtActionId(action)) || (plan.order && ids.includes(weeklyOrderId(plan.order)))) {
+      plan.blocked = WEEKLY_DONE;
+    }
   }
   return plans;
 }

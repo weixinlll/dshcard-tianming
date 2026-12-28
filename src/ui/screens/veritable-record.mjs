@@ -41,14 +41,14 @@ export function createVeritableRecordScreen({
       ? currentEntry.literaryProse
       : currentEntry?.highlights?.length
         ? currentEntry.highlights.map(toChineseHighlight).join('；') + '。'
-        : `${cal.eraName}${formatYearCn(cal.eraYear)}，上御奉天殿受朝贺，诏天下劝农桑、轻徭役、靖边疆，内阁拟旨，司礼批红。`;
+        : `${cal.eraName}${formatYearCn(cal.eraYear)}，上御殿受朝贺，诏天下劝农桑、轻徭役、靖边疆。`;
     const proseText = CHRONICLE_V4_sanitizeProse(rawProseText);
 
     const rawHistorianText =
       currentEntry?.historianCommentary ||
       (moraleScore >= 55
         ? '夫国立制，以文御武，以礼维藩。今圣主日省起居，鉴天命仪轨以衡朝堂，四海犹可致治也。'
-        : '然势久必变，党争隐伏，民力渐竭于赋役。非重开考成、轻徭赈恤，何以固社稷之本乎？');
+        : '然势久必变，党争隐伏，民力渐竭于赋役。非澄清吏治、轻徭赈恤，何以固社稷之本乎？');
     const historianText = CHRONICLE_V4_sanitizeProse(rawHistorianText);
 
     const vagrantsCount = groups.vagrant?.population ?? 0;

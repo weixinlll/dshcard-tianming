@@ -129,7 +129,7 @@ export function palaceDestinations({ props, pendingMemCount, treasuryReported, a
       desc: '密查官员，抄没偿欠或留中示警',
       seal: '卫',
       art: 'bg_06_beijing_rubbing.jpg',
-      badge: activeCases.length ? activeCases.length + ' 案待裁' : missions ? missions + ' 案在查' : '缇骑 ' + agentsTotal + ' 人',
+      badge: activeCases.length ? activeCases.length + ' 案待裁' : missions ? missions + ' 案在查' : (song ? '亲事官 ' : '缇骑 ') + agentsTotal + ' 人',
       badgeTone: activeCases.length ? 'alert' : 'normal',
       onClick: () => {
         fireSfx('whisper', props);

@@ -1,5 +1,6 @@
 import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { collectShare } from '../kernel/reign-finance.mjs';
+import { getReformStatus, normalizeCanonicalId, resolveReformNode } from '../kernel/reform-catalog.mjs';
 import { SeededRng } from '../kernel/rng.mjs';
 
 /**
@@ -367,15 +368,18 @@ export function buildMonthlyGazette(
       dispatches.push({ garrisonId: payload.garrisonId, summary: payload.garrisonName + ' · ' + payload.summary });
     }
   }
-  for (const evt of turnEvents.filter(e => e.type === 'REFORM_COMPLETED')) {
-    fiscalItems.push(`【国策大成】《${evt.payload?.reformName || '新政'}》功成定鼎，永著祖制！`);
+  const reformUpdates = turnEvents.filter(e => e.type === 'REFORM_COMPLETED')
+    .map(event => '《' + (event.payload?.reformName || '新政') + '》已施行');
+  const fiscal = settledPerceivedView.fiscalView;
+  const proposals = new Set(Object.keys(fiscal?.reforms || {}).map(normalizeCanonicalId));
+  for (const id of proposals) {
+    const status = getReformStatus(fiscal.reforms, id);
+    if (status.unlocked || !status.progress) continue;
+    const law = resolveReformNode({ fiscal, meta: settledPerceivedView.meta }, id);
+    if (law) reformUpdates.push('《' + law.name + '》已推行 ' + status.progress + '%');
   }
-  const activeReforms = Object.values(settledPerceivedView.fiscalView?.reforms || {}).filter(r => r.status === 'active');
-  if (activeReforms.length > 0) {
-    fiscalItems.push(
-      `正在推行新政：${activeReforms.slice(0, 2).map(r => `《${r.name}》（余 ${r.remainingMonths ?? 1} 月）`).join('、')}`
-    );
-  }
+  // Each section saves five entries. Keep the income line and the laws the player just enacted.
+  if (reformUpdates.length) fiscalItems.splice(1, 0, reformUpdates.join('，') + '。');
 
   // 2. Realm & Six Strata Section
   const realmItems = [];

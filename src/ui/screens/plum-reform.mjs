@@ -20,6 +20,7 @@ export function createPlumReformScreen({
  }) {
   return function PlumReformScreen(props) {
     const { data, busy, onIntent } = props;
+    const song = data.meta.scenarioId === 'song_1140';
     const fis = data?.fiscalView || {
       treasuryReported: 0,
       treasuryAuditedEstimate: 0,
@@ -46,7 +47,7 @@ export function createPlumReformScreen({
         : combinedNodes.find(n => n.id === selectedReformId || n.legacyAlias === selectedReformId) || null;
 
     const legacyMatch = reformsMeta.find(r => r.id === selectedReformId || r.id === matchedTreeNode?.legacyAlias) || null;
-    const activeReform = matchedTreeNode || legacyMatch || reformsMeta[0] || { id: 'kaocheng_law', name: '考成法', parentIds: [], prereqs: [] };
+    const activeReform = matchedTreeNode || legacyMatch || reformsMeta[0] || { id: 'kaocheng_law', name: '整顿吏治', parentIds: [], prereqs: [] };
     const readReformSt = id => {
       if (!id) return { unlocked: false, progress: 0 };
       const aliasMap = { kaocheng_law: 'kaocheng', maritime_opening: 'maritime_trade', hongyi_cannon: 'red_barbarian_cannon' };
@@ -163,7 +164,7 @@ export function createPlumReformScreen({
         'div',
         { className: 'tm05-title-stamp' },
         h('h1', { className: 'tm05-title-h1' }, '变法国策与户部度支'),
-        h('span', { className: 'tm05-title-seal' }, '度支考成')
+        h('span', { className: 'tm05-title-seal' }, song ? '度支磨勘' : '度支考成')
       ),
 
       // Top-right carved square red seal 回紫禁城
@@ -274,7 +275,7 @@ export function createPlumReformScreen({
             h(
               'div',
               { className: 'tm05-dual-row' },
-              h('span', { style: { color: '#3F3428' } }, '厂卫实核：'),
+              h('span', { style: { color: '#3F3428' } }, song ? '皇城司实核' : '厂卫实核'),
               h(
                 'span',
                 { className: 'tm05-audited-num' },
@@ -340,7 +341,7 @@ export function createPlumReformScreen({
             renderAbacusRow('landTaxRate', '田赋'),
             renderAbacusRow('frontierStipendRate', '军饷'),
             renderAbacusRow('reliefBudget', '赈灾'),
-            renderAbacusRow('espionageBudget', '厂卫密费')),
+            renderAbacusRow('espionageBudget', song ? '察事密费' : '厂卫密费')),
 
           // Single Carved Vermilion Reform Launch Button
           h(

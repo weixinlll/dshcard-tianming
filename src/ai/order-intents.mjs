@@ -1,3 +1,4 @@
+import { frontStatus } from '../kernel/frontier.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
 import { assignmentDecision, assignmentReply } from './first-assignment.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
@@ -22,7 +23,8 @@ export async function applyOrders({ engine, workingState, payload }) {
     const lines = workingState.chronicle.audienceLines;
     const line = lines.find(item => item.id === payload.counselLineId);
     if (!line?.suggestion?.ops?.length || line.adopted) throw new Error('此议已办或已失效');
-    if (line.subjectId?.startsWith('front.') && line.turn !== workingState.meta.turn) {
+    if (line.subjectId?.startsWith('front.') && (line.turn !== workingState.meta.turn ||
+        line.speaker !== frontStatus(workingState, line.subjectId.slice(6)).name)) {
       throw new Error('边情已变，请再问主将');
     }
     if (line.subjectId && lines.findLast(item => item.subjectId === line.subjectId) !== line) {
@@ -33,6 +35,9 @@ export async function applyOrders({ engine, workingState, payload }) {
   if (ops.length === 0) {
     throw new Error('未提供待执行的政令操作');
   }
+  const changes = ops.filter(op => op.type !== 'QUEUE_EDICT' && op.type !== 'MARK_COUNSEL_ADOPTED');
+  if (changes.length === 1 && changes[0].type === 'SET_SEA_BAN_POLICY' &&
+      changes[0].policy === workingState.diplomacy.seaBanPolicy) throw new Error('已按此例执行');
   const res = engine.executeOperations(workingState, ops, { atomic: true });
   if (!res.committed) {
     const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '政令前置条件未满足';

@@ -77,11 +77,17 @@ export function createStageAudienceScreen({
       activeSubject.hookStrength !== 'none' &&
       !activeSubject.hookConsumed;
 
+    const song = data.meta.scenarioId === 'song_1140';
+    const chamber = song ? '崇政殿' : data.meta.scenarioId === 'ming_1542_jiajing' ? '无逸殿' : '文华殿暖阁';
+    const command = Object.values(data.militaryView.garrisons).find(town => town.front.personaId === subjectId);
+    const business = command ? command.name + '存粮尚有' + command.supplyDays + '日。陛下要先问军粮，还是听听守备？'
+      : data.chapter?.due ? '今日有一议待决，' + data.chapter.topic + '臣愿陈其利害。'
+        : (data.fiscalView.budgetInputs?.collection?.problem || '') + '陛下想先问哪一桩？';
     const openingLine = activeSubject
       ? subjectKind === 'consort'
-        ? `臣妾${activeSubject.name}恭请圣安。夜深寒重，陛下日理万机，还望珍重龙体。`
-        : `臣${activeSubject.name}叩见陛下。今太仓度支吃紧、九边烽燧频仍，不知圣意欲先定何策？`
-      : '文华殿暖阁香烟袅袅，请陛下宣召臣妃独对议政。';
+        ? '臣妾' + activeSubject.name + '恭请圣安。' + (activeSubject.evening?.letter || activeSubject.evening?.invitation || '今日可有闲暇，陪臣妾说说话？')
+        : '臣' + activeSubject.name + '叩见陛下。' + business
+      : '请陛下宣召臣妃独对。';
 
     const askQuestion = async q => {
       const clean = String(q || '').trim();
@@ -102,7 +108,7 @@ export function createStageAudienceScreen({
 
     return h(
       'section',
-      { className: 'tm07-root tm-scene-stage', 'aria-label': '文华殿暖阁召对' },
+      { className: 'tm07-root tm-scene-stage', 'aria-label': chamber + '召对' },
       h('style', null, PALACE_WAR_CSS),
       h('div', {
         className: 'tm-v4-bg-plate',
@@ -116,7 +122,7 @@ export function createStageAudienceScreen({
       h(
         'div',
         { className: 'tm07-top-left' },
-        h('div', { className: 'tm07-plaque' }, `文华殿暖阁 · ${cal.eraName}${formatYearCn(cal.eraYear)}${cal.season || ''}`),
+        h('div', { className: 'tm07-plaque' }, `${chamber} · ${cal.eraName}${formatYearCn(cal.eraYear)}${cal.season || ''}`),
         h(
           'button',
           {
@@ -271,7 +277,7 @@ export function createStageAudienceScreen({
               null,
               activeSubject
                 ? `${activeSubject.name}${latestLine?.emotion ? ` · ${latestLine.emotion}` : ''}`
-                : '文华殿暖阁'
+                : chamber
             ),
             h(
               'div',
@@ -315,7 +321,7 @@ export function createStageAudienceScreen({
                         );
                       },
                     },
-                    '亮出厂卫密揭'
+                    song ? '亮出皇城司密报' : '亮出厂卫密揭'
                   )
                 : null,
               returnItem && !additional && h('button', {

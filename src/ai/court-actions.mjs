@@ -97,6 +97,12 @@ export function resolveMorningCourtAction(engine, state, payload) {
         courtReaction: { speaker: '户部尚书', line: '陛下不惜私帑以济天下，臣等唯有竭诚理财以报圣恩！' },
       },
     });
+  } else if (plan.order) {
+    ops.push(plan.order, {
+      type: 'RECORD_DECREE_OUTCOME',
+      outcome: { headline: plan.label, decreeText: plan.label, outcomeTier: '户部奉旨',
+        effectsSummary: plan.effect, narrative: plan.report },
+    });
   } else if (plan.levers) {
     for (const [lever, value] of Object.entries(plan.levers)) {
       ops.push({ type: 'ADJUST_FISCAL_LEVER', lever, value });

@@ -169,6 +169,28 @@ test('嘉靖奏对、改桑回折与内帑在同一局兑现，岁末只议一�
   assert.equal(project(state).chapter.due, true);
 });
 
+test('万历从御前问策开办清丈，月报显示进度，完工后才提高实征上限', async () => {
+  const initial = await game.create({ input: { mode: 'historical', scenarioId: 'ming_1582' } });
+  const question = '户部，究竟能让州县多交多少田赋？';
+  let state = await play(initial.state, 'SPEAK_IN_MORNING_COURT', { mode: 'consult', text: question });
+  const before = project(state);
+  const turn = before.courtView.morningCourtLog.at(-1);
+  const action = turn.options.find(key => before.courtView.plans[key].order?.reformId === 'land_survey');
+  assert.ok(action);
+  const plan = before.courtView.plans[action];
+  const initialLimit = before.fiscalView.budgetInputs.collection.landLimit;
+  const payload = { action, debateId: turn.id, terms: plan.effect };
+  state = await play(state, 'MORNING_COURT_ACTION', payload);
+  await assert.rejects(play(state, 'MORNING_COURT_ACTION', payload), /已办理|推行中/);
+  assert.equal(project(state).fiscalView.budgetInputs.collection.landLimit, initialLimit);
+  state = await play(state, 'END_MONTH');
+  const first = project(state);
+  const section = first.latestGazette.sections.find(item => item.id === 'fiscal');
+  assert.ok(section.items.some(text => text.includes(plan.label) && text.includes(first.fiscalView.reforms.land_survey.progress + '%')));
+  state = await play(state, 'END_MONTH');
+  assert.equal(project(state).fiscalView.budgetInputs.collection.landLimit, initialLimit + 9);
+});
+
 test('万历清丈、河工、考成与时令相接，张居正病逝后仍可查旧奏，来年继续施政', async () => {
   const initial = await game.create({ input: null });
   let state = await play(initial.state, 'SELECT_SCENARIO', { mode: 'historical', scenarioId: 'ming_1582' });

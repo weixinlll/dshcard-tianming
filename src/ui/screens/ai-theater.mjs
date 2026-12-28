@@ -94,7 +94,7 @@ export function createAiDramaTheaterScreen({
             h(
               'p',
               { style: { margin: 0, fontSize: '13.5px', lineHeight: 1.7, color: '#DED0B6' } },
-              '当下尚无正在进行的对戏。请陛下返回紫禁皇城，择一宫苑去处或密召臣妃奇人，即刻启幕对戏。'
+              '尚未召见。回宫后可选择去处，或点名召见大臣与宫眷。'
             ),
             h(
               'button',
@@ -106,7 +106,7 @@ export function createAiDramaTheaterScreen({
                   goToScreen(getAfterCourtScreenId(), props);
                 },
               },
-              '返回紫禁皇城'
+              props.returnLabel || '回宫'
             )
           )
         )

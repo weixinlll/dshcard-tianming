@@ -30,7 +30,7 @@ const southernSong = {
   建州后金: '大金', 后金: '金国', 朝鲜: '高丽', 一条鞭法: '经界法', 一条鞭: '经界',
   考成法: '磨勘法', 考成: '磨勘', 鱼鳞黄册: '砧基簿', 月港: '泉州', 长崎: '博多',
   泰西: '大食', 西洋: '海商', 红夷大炮: '床弩', 红夷火炮: '床弩', 红夷巨炮: '床弩',
-  红夷重炮: '床弩', 红夷: '海商', 火铳: '强弩', 鸟铳: '神臂弓', 神机营: '弓弩营',
+  神铳: '强弩', 番银: '舶税银', 红夷重炮: '床弩', 红夷: '海商', 火铳: '强弩', 鸟铳: '神臂弓', 神机营: '弓弩营',
   美洲白银: '海舶香料', 大明会典: '宋刑统', 大明: '大宋', 明廷: '宋廷', 明军: '宋军',
   明朝: '宋朝', 崇祯: '绍兴', 皇爷: '官家', 万岁爷: '官家', 布政使: '转运使', 两直隶: '两浙',
   京师五城: '临安府', 两湖: '荆湖', '延安、凤翔': '江陵、襄阳', 京畿: '两浙', 五城兵马司: '临安府',
@@ -58,6 +58,37 @@ export function eraTemplate(id, template, quoted = '') {
   if (Array.isArray(template)) return template.map(item => eraTemplate(id, item, quoted));
   if (typeof template !== 'object') return template;
   return Object.fromEntries(Object.entries(template).map(([key, value]) => [key, eraTemplate(id, value, quoted)]));
+}
+
+const reignQuestions = {
+  song_1140: [
+    ['江淮筹饷', '淮上诸军待饷，是裁减宗室支用，动内帑，还是先查转运司的账？'],
+    ['泉州市舶', '泉州蕃舶来市，是准其纳税，收紧海口防粮食北运，还是先核市舶司账册？'],
+    ['淮西归农', '淮西流民避兵南渡，是先减租招抚，还是给前军运粮，防军士向村里索食？'],
+  ],
+  ming_1542_jiajing: [
+    ['织造亏空', '织造局称库银不足，边饷还在催。是节宗禄、动内帑，还是先查经手人的账？'],
+    ['闽浙给引', '倭船混在商船里，是给引通商，收紧海口，还是先核泉州舶账？'],
+    ['沿海安民', '沿海村落受扰，流民涌入城中。是先减赋招抚，还是给水寨运粮？'],
+  ],
+  ming_1582: [
+    ['考成与军饷', '先帝旧臣交来的考成簿上积欠未销。是裁禄、动内帑，还是追核解饷旧账？'],
+    ['月港商税', '月港商船往来，通商得银几何？是给引、收紧海口，还是先核舶账？'],
+    ['清丈安民', '清丈后有流民诉称豪户转嫁田赋，是先减征招抚，还是先核赈账？'],
+  ],
+  ming_1627_chongzhen: [
+    ['关宁欠饷', '辽饷积欠日久，是裁宗禄、发内帑，还是查清亏空去向？'],
+    ['海贸筹银', '要从海贸中筹辽饷，是准商船持引纳税，收紧海口，还是先核舶账？'],
+    ['陕北赈饥', '陕北饥民流散，是减赋招抚、运粮稳军，还是一面赈济一面查账？'],
+  ],
+};
+
+export function reignTopics(scenarioId, catalog) {
+  const topics = reignQuestions[scenarioId];
+  return catalog.map((topic, i) => {
+    const pair = topics?.[i];
+    return pair ? { ...topic, title: pair[0], prompt: pair[1] } : eraTemplate(scenarioId, topic);
+  });
 }
 
 const songSites = {

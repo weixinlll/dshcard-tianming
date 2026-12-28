@@ -71,6 +71,7 @@ export function enactReignOrder(state, id) {
   if (id === 'levee' || id === 'joint') changeWorks(state, id === 'levee' ? 20 : 12);
   if (id === 'retain' || id === 'abolish') {
     fiscal.reforms.kaocheng = { unlocked: id === 'retain', progress: id === 'retain' ? 100 : 0 };
+    fiscal.reforms.kaocheng_law = { ...fiscal.reforms.kaocheng };
   }
   if (id === 'law') fiscal.reforms.land_survey = { unlocked: true, progress: 100 };
   if (id === 'audit' || id === 'purge') retireOfficial(state, 'fengbao', 'zhangcheng');

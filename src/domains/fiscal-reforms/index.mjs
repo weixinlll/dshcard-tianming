@@ -3,7 +3,7 @@ import { budgetInputs, monthlyBudget } from '../../kernel/monthly-budget.mjs';
 import { MISSION_META } from '../../data/mission-terms.mjs';
 import {
   POLICY_TECH_TREE, TREE_TO_LEGACY, LEGACY_CORE_IDS, POLICY_NODE_MAP,
-  normalizeCanonicalId, getCustomNodesArray, resolveReformNode, computeLaunchCost,
+  normalizeCanonicalId, getCustomNodesArray, getReformStatus, resolveReformNode, computeLaunchCost,
 } from '../../kernel/reform-catalog.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
@@ -20,23 +20,6 @@ import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 const CUSTOM_REFORM_LIMIT = 12;
 const ALLOWED_BRANCH_IDS = new Set(['fiscal', 'bureaucracy', 'commerce', 'military_tech']);
 
-function getReformStatus(reforms, rawId) {
-  const canonicalId = normalizeCanonicalId(rawId);
-  const legacyId = TREE_TO_LEGACY[canonicalId];
-  const direct = reforms?.[canonicalId];
-  const alias = legacyId ? reforms?.[legacyId] : undefined;
-  const rawAlias = reforms?.[rawId];
-  const candidate = direct || alias || rawAlias;
-  if (!candidate) return { unlocked: false, progress: 0 };
-  return {
-    unlocked: Boolean(candidate.unlocked || direct?.unlocked || alias?.unlocked),
-    progress: Math.max(
-      Number(direct?.progress) || 0,
-      Number(alias?.progress) || 0,
-      Number(candidate.progress) || 0
-    ),
-  };
-}
 
 function setReformStatus(reforms, canonicalId, status) {
   const normalized = { unlocked: Boolean(status.unlocked), progress: clamp100(Math.round(status.progress || 0)) };
@@ -593,11 +576,10 @@ export const FiscalReformsModule = Object.freeze({
       const { assessed, grossTax } = monthlyBudget(inputs, fiscal.levers, fiscal.arrearsSilver);
       const landPaid = Math.round(grossTax * (1 - corruptionLeak));
       const maritimeUnlocked = getReformStatus(fiscal.reforms, 'maritime_opening').unlocked;
-      const maritimeDue =
-        (state.diplomacy.seaBanPolicy === 'licensed_trade'
-          ? balanceConfig.diplomacy.licensedTradeMonthlySilver
-          : 0) +
-        (maritimeUnlocked ? balanceConfig.diplomacy.maritimeReformExtraSilver || 0 : 0);
+      const maritimeDue = state.diplomacy.seaBanPolicy === 'licensed_trade'
+        ? balanceConfig.diplomacy.licensedTradeMonthlySilver +
+          (maritimeUnlocked ? balanceConfig.diplomacy.maritimeReformExtraSilver || 0 : 0)
+        : 0;
       const maritimeBonus = collectShare(maritimeDue, inputs.collection?.seaPercent);
       const overseasTributeBonus = Math.max(0, Math.round(Number(state.diplomacy?.overseasTributeMonthly) || 0));
       const expeditionProfitBonus = Math.max(0, Math.round(Number(state.diplomacy?.pendingExpeditionSilver) || 0));
@@ -669,7 +651,7 @@ export const FiscalReformsModule = Object.freeze({
         if (visitedCanonical.has(canonicalId)) continue;
         visitedCanonical.add(canonicalId);
 
-        const node = resolveReformNode({ fiscal }, canonicalId);
+        const node = resolveReformNode(state, canonicalId);
         const st = getReformStatus(fiscal.reforms, canonicalId);
         if (!st.unlocked && st.progress > 0) {
           const step = computeMonthlyStep(node, balanceConfig);

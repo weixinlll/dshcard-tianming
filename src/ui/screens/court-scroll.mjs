@@ -17,6 +17,7 @@ export function createCourtScrollScreen({
   return function CourtScrollScreen(props) {
     const { data, busy, onIntent, onNavigate } = props;
     const song = data.meta.scenarioId === 'song_1140';
+    const bureau = song ? '皇城司' : '厂卫';
     const offices = data?.frameworkMeta?.offices || [];
     const officesMap = data?.courtView?.offices || {};
     const ministersMap = data?.courtView?.ministers || {};
@@ -62,16 +63,16 @@ export function createCourtScrollScreen({
       selected?.loyaltyKnown !== null && selected?.loyaltyKnown !== undefined ? String(selected.loyaltyKnown) : '风闻';
 
     const hookBannerText = !selected
-      ? '厂卫暗档 · 未择员臣'
+      ? bureau + '暗档 · 未择员臣'
       : selected.blackmailed
         ? '黑档在握 · 畏威效死'
         : hasActiveHook
           ? selected.hookStrength === 'strong'
-            ? '厂卫铁证 · 贪墨强把柄'
-            : '厂卫密报 · 私受弱把柄'
+            ? bureau + '铁证 · 贪墨强把柄'
+            : bureau + '密报 · 私受弱把柄'
           : isSpyingSelected
             ? '奉旨密查中…'
-            : '厂卫暗档 · 暂无把柄';
+            : bureau + '暗档 · 暂无把柄';
 
     return h(
       'section',
@@ -86,7 +87,7 @@ export function createCourtScrollScreen({
       h(
         'header',
         { className: 'tm03-header' },
-        h('div', { className: 'tm03-title-scroll' }, song ? '垂拱殿 · 宰执与百官' : '奉天殿 · 内阁六部水墨官制谱'),
+        h('div', { className: 'tm03-title-scroll' }, song ? '垂拱殿 · 宰执与百官' : data.meta.scenarioId === 'ming_1542_jiajing' ? '无逸殿 · 内阁六部' : '奉天殿 · 内阁六部'),
         h(
           'div',
           { className: 'tm03-header-right' },
@@ -441,7 +442,7 @@ export function createCourtScrollScreen({
                         type: 'button',
                         className: 'tm03-wood-btn banquet',
                         disabled: busy,
-                        title: `邀 ${selected.name} 赴乾清宫夜宴赐酒，私下问话`,
+                        title: `邀 ${selected.name} 赴御前夜宴，私下问话`,
                         onClick: async () => {
                           if (data?.emperorView) {
                             const ok = await onIntent(
@@ -450,7 +451,7 @@ export function createCourtScrollScreen({
                                 partnerKind: 'minister',
                                 partnerId: selected.id,
                               }),
-                              { sfx: 'goblet', sealText: '乾清夜宴' }
+                              { sfx: 'goblet', sealText: '御前夜宴' }
                             );
                             if (ok !== false) {
                               onNavigate?.(V4_SCREENS.AI_THEATER || '12_ai_drama_theater', {
