@@ -141,7 +141,7 @@ export function createPalaceInvitation({ React, assetUrl, resolveSprite }) {
                 item.favorite && h('small', null, '她偏爱'), item.action === 'teach' && h('small', null, night.child)))),
             !family && current && h('p', { className: 'tm-night-cost' }, current.blocked || current.effect),
             (!family || options.length > 0) && h('input', {
-              value: text, maxLength: 160, disabled: busy, 'aria-label': '亲口留话',
+              'data-teach': current?.action === 'free' ? 'note' : undefined, value: text, maxLength: 160, disabled: busy, 'aria-label': '亲口留话',
               placeholder: current?.action === 'free' ? '想去哪儿、做什么？如「陪朕去湖边放盏灯」' : '可再对她说一句…',
               onChange: e => write({ ...notes, [id]: e.target.value }),
             }),

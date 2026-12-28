@@ -284,7 +284,7 @@ export function createStageAudienceScreen({
                       className: 'tm07-drawer-tab active',
                       style: { padding: '2px 9px' },
                       disabled: busy || latestLine.adopted || !!counselBlocked,
-                      title: latestCounsel.label,
+                      'data-teach': 'adopt', title: latestCounsel.label,
                       onClick: () => {
                         onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: latestLine.id }), {
                           sfx: 'seal',
@@ -355,7 +355,7 @@ export function createStageAudienceScreen({
             h('input', {
               type: 'text',
               className: 'tm07-ask-input',
-              value: askText,
+              'data-teach': 'compose', value: askText,
               disabled: busy || !activeSubject,
               placeholder: `直接向${activeSubject?.name || '臣妃'}发问或对话，回车即演…`,
               'aria-label': '暖阁天子垂询',
@@ -374,7 +374,7 @@ export function createStageAudienceScreen({
                 type: 'button',
                 className: 'tm07-ask-btn',
                 disabled: busy || !askText.trim() || !activeSubject,
-                onClick: () => askQuestion(askText),
+                'data-teach': 'ask', onClick: () => askQuestion(askText),
               },
               busy ? '奏对中…' : '宣谕'
             )

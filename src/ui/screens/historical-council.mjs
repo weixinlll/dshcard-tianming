@@ -163,7 +163,7 @@ export function createHistoricalCouncil(React) {
             entry.lastSettlement && h('p', null, entry.lastSettlement),
             followUp(entry));
         }),
-        h('button', { type: 'button', className: 'hc-seal', disabled: busy, onClick: chapter.due ? () => setReading(false) : props.onCloseCouncil },
+        h('button', { type: 'button', className: 'hc-seal', 'data-teach': chapter.due ? 'return' : 'archive', disabled: busy, onClick: chapter.due ? () => setReading(false) : props.onCloseCouncil },
           chapter.due ? '回到御前' : '继续理政'));
     }
 
@@ -193,11 +193,12 @@ export function createHistoricalCouncil(React) {
             h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy || exhausted,
               'aria-label': '御问', placeholder: exchange ? '追问代价，或问他上回的主张' : '依你看，朕该如何定夺？谁要为此付代价？',
               onChange: e => setQuestions({ ...questions, [person.id]: e.target.value }) }),
-            h('button', { type: 'submit', disabled: busy || exhausted }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
+            h('button', { type: 'submit', 'data-teach': exchange ? 'reask' : 'ask', disabled: busy || exhausted }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
         h('p', { className: 'hc-guidance', role: 'status' }, hint),
         h('div', { className: 'hc-options' }, chapter.choices.map(item => {
           const proposed = item === suggestion;
           return h('button', { type: 'button', key: item.id, disabled: busy || exhausted || (!!item.blocked && !item.askPerson),
+            'data-teach': proposed ? 'recommend' : item.askPerson ? 'consult' : 'choice',
             className: proposed ? 'hc-suggest' : '', 'aria-pressed': item === selected,
             onClick: () => item.askPerson ? listen(item.askPerson) : setSelection(item.id) },
             h('b', null, item.label),
@@ -210,7 +211,7 @@ export function createHistoricalCouncil(React) {
           h('input', { maxLength: 160, value: rescripts[selection] || '', disabled: busy || exhausted, 'aria-label': '御笔附言',
             placeholder: '可附一句朱批，留在御录供日后追问',
             onChange: e => setRescripts({ ...rescripts, [selection]: e.target.value }) }),
-          h('button', { type: 'button', className: 'hc-seal', disabled: busy || exhausted, onClick: seal }, '核对用印 · ' + selected.label)),
+          h('button', { type: 'button', className: 'hc-seal', 'data-teach': 'seal', disabled: busy || exhausted, onClick: seal }, '核对用印 · ' + selected.label)),
         h('small', { className: 'hc-goal' }, chapter.goal));
     }
 
@@ -237,7 +238,7 @@ export function createHistoricalCouncil(React) {
       h('nav', { className: 'tm-guide-bar', 'aria-label': '御前急奏操作' },
         h('strong', null, chapter.seat),
         h('span', null, chapter.due ? '可先查账、调粮再来。' : '用印后仍是本周。安寝推进一周。'),
-        h('button', { type: 'button', disabled: busy, onClick: props.onCloseCouncil }, '返回理政'),
+        h('button', { type: 'button', disabled: busy, 'data-teach': 'back', onClick: props.onCloseCouncil }, '返回理政'),
         chapter.due && h('button', { type: 'button', onClick: () => setReading(!reading) }, reading ? '回到御前' : '查御录'),
         h('button', { type: 'button', onClick: onOpenAiDispatch }, '对话设置'),
         h('button', { type: 'button', onClick: props.onToggleAudio }, props.audioMuted ? '开声音' : '静音'),

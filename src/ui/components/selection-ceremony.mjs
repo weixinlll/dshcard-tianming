@@ -108,9 +108,9 @@ export function createSelectionCeremony(React) {
                 h('button', { type: 'button', disabled: busy, onClick: () => setConfirm(false) }, '再作斟酌'))
             : h('form', { onSubmit: event => { event.preventDefault(); ask(question); } },
                 h('input', { value: question, disabled: busy, maxLength: 360, onChange: e => setQuestion(e.target.value), 'aria-label': '御前问话', placeholder: '写下你的追问…' }),
-                h('button', { type: 'submit', disabled: busy || !question.trim() }, busy ? '候答…' : '面询')),
+                h('button', { type: 'submit', 'data-teach': current ? undefined : 'interview', disabled: busy || !question.trim() }, busy ? '候答…' : '面询')),
           error && h('div', { role: 'alert' }, error),
-          h('button', { type: 'button', className: 'tm-rite-issue', disabled: busy, onClick: choose },
+          h('button', { type: 'button', className: 'tm-rite-issue', 'data-teach': confirm ? 'appoint' : 'consider', disabled: busy, onClick: choose },
             confirm ? '用印确认 · ' + person.name : decree + ' · ' + person.name),
         )
       )

@@ -608,7 +608,7 @@ export function createAiDramaTheaterScreen({
                     'button',
                     {
                       type: 'button',
-                      className: 'tm12-compose-send',
+                      className: 'tm12-compose-send', 'data-teach': 'speak',
                       disabled: busy,
                       onClick: () => handleConcludeAndReturn(getAfterCourtScreenId()),
                     },
@@ -632,7 +632,7 @@ export function createAiDramaTheaterScreen({
                     className: 'tm12-compose-input',
                     disabled: busy,
                     value: speechInput,
-                    maxLength: 1600,
+                    maxLength: 1600, 'data-teach': 'compose',
                     placeholder: busy
                       ? '对方思忖回应中…'
                       : `对${partnerName}说点什么，或写下神态动作，回车发送…`,

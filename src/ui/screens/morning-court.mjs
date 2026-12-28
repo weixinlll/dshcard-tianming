@@ -411,6 +411,7 @@ export function createCourtDebateScreen({
               'button',
               {
                 key: tab.id,
+                'data-teach': tab.id === 'throne' ? 'throne' : undefined,
                 type: 'button',
                 className: 'tm04-tab-btn' + (courtTab === tab.id || (courtTab === 'debate' && tab.id === 'throne') ? ' active' : ''),
                 onClick: () => {

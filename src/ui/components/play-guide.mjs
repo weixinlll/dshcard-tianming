@@ -21,7 +21,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
   const h = React.createElement;
   const FirstWeek = createFirstWeek(React, ImperialScrollModal);
   const ProgressPanel = createProgressPanel(React);
-  return function PlayGuide({ welcome: firstVisit, onWelcomeClose, onCouncil, pendingKind, GameControls, revision, onExit, onSetup, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, onOpenJournal, busy }) {
+  return function PlayGuide({ welcome: firstVisit, onWelcomeClose, onCouncil, onTour, pendingKind, GameControls, revision, onExit, onSetup, screen, data, onSettings, muted, onMute, onNavigate, onOpenSelection, onOpenJournal, busy }) {
     const [open, setOpen] = React.useState(false);
     const [learning, setLearning] = React.useState(false);
     const [welcome, setWelcome] = React.useState(firstVisit);
@@ -68,13 +68,13 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
       h('nav', { className: 'tm-guide-bar', 'aria-label': '本页指引' },
         h('strong', null, title),
         screen !== AFTER_COURT && screen !== VERITABLE_RECORD && h('button', {
-          type: 'button', title: '查看生平纪年', onClick: () => onOpenJournal(0),
+          type: 'button', title: '查看生平纪年', 'data-teach': 'record', onClick: () => onOpenJournal(0),
         }, '第' + week + '周纪年'),
         h('b', { style: { color: data.emperorView.energy <= 1 ? '#ffb29b' : '#f3d59d', whiteSpace: 'nowrap' },
           title: '问策、批折、出行、宣召、追问等每次花 1 点。安寝恢复精力。' },
           '精力 ' + data.emperorView.energy + '/' + data.emperorView.maxEnergy + ' · 每事 1 点'),
         data.emperorView.energy === 0 && screen !== AFTER_COURT && !data.emperorView.activeScene &&
-          h('button', { type: 'button', onClick: () => onNavigate(AFTER_COURT) }, '回宫安寝'),
+          h('button', { type: 'button', 'data-teach': 'rest', onClick: () => onNavigate(AFTER_COURT) }, '回宫安寝'),
         h('span', null, data.chapter?.due && screen === COURT_DEBATE ? data.chapter.topic : hints[screen] || lead),
         data.chapter && !data.emperorView.activeScene && h('button', {
           type: 'button', disabled: busy, onClick: onCouncil, title: data.chapter.topic,
@@ -86,11 +86,11 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         }, action[0]),
         selection && h('button', { type: 'button', disabled: busy, onClick: () => onOpenSelection(selection) },
           selection === 'exam' ? '亲阅试卷' : '御苑面选'),
-        h('button', { type: 'button', onClick: () => setLearning(true) }, '新手入门'),
+        h('button', { type: 'button', onClick: () => { onTour(null); setLearning(true); } }, '新手入门'),
         h(ProgressPanel, { busy, pendingKind, GameControls, revision, onExit, onSetup }),
         h('button', { type: 'button', onClick: () => setOpen(true), title: '玩法、AI 与音量' }, '指引')
       ),
-      (learning || welcome) && h(FirstWeek, { data, screen, onNavigate, onCouncil, onClose: () => { if (welcome) onWelcomeClose(); setLearning(false); setWelcome(false); }, firstOpen: welcome }),
+      (learning || welcome) && h(FirstWeek, { data, screen, onNavigate, onCouncil, onTour, onOpenJournal, onClose: () => { if (welcome) onWelcomeClose(); setLearning(false); setWelcome(false); }, firstOpen: welcome }),
       open && h(ImperialScrollModal, {
         open, title, subtitle: lead, badgeText: `第${week}周 · 待批${count}折`,
         primaryLabel: '继续', onClose: () => setOpen(false),

@@ -55,6 +55,14 @@ export function orderConfirmation({ kind, payload = {} }, data) {
     const plan = data.courtView.plans[payload.action];
     if (plan) return [plan.label, plan.effect, '确认用印'];
   }
+  if (kind === 'RESOLVE_MEMORIAL_OPTION') {
+    const memorial = data.courtView.pendingMemorials.find(item => item.id === payload.memorialId);
+    const option = memorial?.options.find(item => item.id === payload.optionId);
+    if (option) {
+      const terms = orderTerms(data, option.ops);
+      return [memorial.title, [option.label, terms.effect, '批红后此折归档，只能选一种批法。'].filter(Boolean).join('。'), '确认批红'];
+    }
+  }
   if (kind === 'FREEFORM_EDICT') return ['颁行手旨', payload.text + '。用印后按朝廷核办结果入账，可能只获部分执行。', '确认颁旨'];
   if (kind === 'RECRUIT_GARRISON_TROOPS') {
     const town = military.garrisons[payload.garrisonId];
@@ -161,9 +169,9 @@ export function createOrderReview(React, Modal) {
       return () => window.removeEventListener('keydown', dismiss);
     }, [onFinish]);
     return h(Modal, {
-      open: true, title, badgeText: '尚未执行', sealText: '恭请圣裁', primaryLabel: '返回再想想',
+      open: true, title, confirmAction: 'review', badgeText: request.energy ? '确认耗 ' + request.energy + ' 精力' : '尚未执行', sealText: '恭请圣裁', primaryLabel: '返回再想想',
       onClose: () => onFinish(false),
-      extraAction: h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: () => onFinish(true) }, confirm),
+      extraAction: h('button', { type: 'button', className: 'tm-crimson-btn', 'data-teach': 'review', onClick: () => onFinish(true) }, confirm),
     }, h('p', { className: 'tm-rescript-quote', style: { lineHeight: 1.8, fontSize: 17 } }, impact));
   };
 }

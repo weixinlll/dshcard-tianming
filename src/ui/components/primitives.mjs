@@ -326,7 +326,7 @@ export function createChroniclePrimitives({ React }) {
   /**
    * V4.5 Imperial Xuan-Silk Overlay Scroll Modal (`《大明邸报》 / 御旨回响 / AI 梦兆`)
    */
-  function ImperialScrollModal({ open, title, subtitle, sealText = '御览之宝', badgeText = '', wide = false, children, primaryLabel = '阅毕收卷', extraAction = null, onClose }) {
+  function ImperialScrollModal({ open, title, subtitle, sealText = '御览之宝', badgeText = '', wide = false, children, confirmAction, primaryLabel = '阅毕收卷', extraAction = null, onClose }) {
     if (!open) return null;
     return h(
       'div',
@@ -364,7 +364,7 @@ export function createChroniclePrimitives({ React }) {
             'button',
             {
               type: 'button',
-              className: 'tm-crimson-btn',
+              className: confirmAction === 'review' ? 'tm-lacquer-btn' : 'tm-crimson-btn',
               onClick: onClose,
             },
             primaryLabel

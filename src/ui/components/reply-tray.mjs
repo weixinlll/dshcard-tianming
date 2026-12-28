@@ -125,11 +125,11 @@ export function createReplyTray(React) {
         h('span', null, (lines.at(-1)?.speaker || '御前') + (lines.at(-1)?.text ? ' · 正在回话' : ' · 候答中…')),
         desk.away
           ? h('button', { type: 'button', onClick: () => setExpanded(!expanded) }, expanded ? '收起' : '看回话')
-          : h('button', { type: 'button', onClick: onLeave }, '先办别的')),
+          : h('button', { type: 'button', 'data-teach': 'away', onClick: onLeave }, '先办别的')),
       visible && lines.some(line => line.text) && h('article', { ref: pane, 'aria-live': 'polite' },
         lines.map(line => line.text && h('div', { key: line.speaker }, h('b', null, line.speaker + '　'), line.text))),
       !pending && desk.unread && h('header', null,
-        h('button', { type: 'button', onClick: onRead }, '回话已到 · 查看'),
+        h('button', { type: 'button', 'data-teach': 'unread', onClick: onRead }, '回话已到 · 查看'),
         h('button', { type: 'button', onClick: () => desk.markUnread(null), 'aria-label': '关闭回话提醒' }, '×')),
       desk.queued && h('footer', null, '待办 · ' + desk.queued.title,
         h('button', { type: 'button', onClick: desk.cancel }, '撤回待办')));

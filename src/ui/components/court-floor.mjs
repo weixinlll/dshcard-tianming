@@ -37,8 +37,8 @@ export function createCourtFloor(React) {
       setShowAgenda(false);
       ask(question, mode);
     }
-    function action(label, onClick, disabled = false) {
-      return h('button', { type: 'button', className: 'tm04-mini-gold-btn', disabled: busy || disabled, onClick }, label);
+    function action(label, onClick, disabled = false, mark) {
+      return h('button', { type: 'button', className: 'tm04-mini-gold-btn', 'data-teach': mark, disabled: busy || disabled, onClick }, label);
     }
     function renderTurn(turn, current) {
       return h('div', { key: turn.id, className: 'tm04-testimony' },
@@ -62,7 +62,7 @@ export function createCourtFloor(React) {
             h('span', null, h('strong', null, plan.label + '　'), plan.effect),
             action(plan.blocked || '核准' + plan.label, () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', {
               action: key, debateId: turn.id, terms: plan.effect,
-            })), !!plan.blocked));
+            })), !!plan.blocked, 'adopt'));
         }),
         (turn.adopted || turn.mode === 'decree') && h('div', { className: 'tm04-effect-echo' },
           turn.summaryNote, '　', turn.effectsSummary.join(' · ')));
@@ -72,11 +72,11 @@ export function createCourtFloor(React) {
       latest && h('div', { className: 'tm04-floor-nav' },
         h('strong', null, agenda ? '今日三议' : latest.adopted ? '已办理 · ' + plans[latest.adopted]?.label :
           latest.mode === 'decree' ? '宣谕回执' : '仅问策 · 尚未执行'),
-        action(agenda ? '回看答复' : '换个议题', () => setShowAgenda(!agenda))),
+        action(agenda ? '回看答复' : '换个议题', () => setShowAgenda(!agenda), false, !agenda ? 'agenda' : undefined)),
       agenda ? courtSubjects(data).map(([title, detail, question]) =>
         h('div', { key: title, className: 'tm04-choice' },
           h('span', null, h('strong', null, title + '　'), detail),
-          action('问' + title.slice(0, 2), () => handleQuestion(question, 'consult')),
+          action('问' + title.slice(0, 2), () => handleQuestion(question, 'consult'), false, 'question'),
           action('两臣辩议', () => handleQuestion(question, 'council'))))
         : renderTurn(latest, true),
       turns.length > 1 && h('details', { className: 'tm04-past' },

@@ -29,6 +29,8 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/components/confirm-order.mjs',
   'src/ui/components/reply-tray.mjs',
   'src/ui/components/first-week.mjs',
+  'src/ui/components/walkthrough-steps.mjs',
+  'src/ui/components/walkthrough.mjs',
   'src/ui/components/play-guide.mjs',
   'src/ui/components/ai-settings.mjs',
   'src/ui/theme/ceremony-style.mjs',

@@ -499,7 +499,7 @@ export function createFrontierWarScreen({
                 type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, onClick: issueSuggested,
               }, '核对军令 · ' + brief.plan.post + brief.plan.label),
               h('button', {
-                type: 'button', className: 'tm09-cmd-btn', onClick: () => setCouncilOpen(true),
+                type: 'button', className: 'tm09-cmd-btn', 'data-teach': brief.done ? 'deployed' : 'general', onClick: () => setCouncilOpen(true),
               }, brief.done ? '追问主将 · 查看军报' : '召将问策 · 比较三策')
             ),
             h(

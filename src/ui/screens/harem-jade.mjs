@@ -215,7 +215,7 @@ export function createHaremJadeScreen({
                       className: 'tm08-select-consort-btn',
                       disabled: busy,
                       title: '逐人面询、册封，或另荐人选',
-                      onClick: () => props.onOpenSelection('palace'),
+                      'data-teach': 'pageant', onClick: () => props.onOpenSelection('palace'),
                     },
                     '钦选秀女'
                   )
@@ -234,7 +234,7 @@ export function createHaremJadeScreen({
                   h('button', {
                     type: 'button', className: 'tm08-vintage-btn crimson',
                     style: { width: '100%', padding: '10px 12px', fontSize: '16px', letterSpacing: '0.2em' },
-                    onClick: () => setInvitation({}),
+                    'data-teach': 'flip', onClick: () => setInvitation({}),
                   }, '翻牌子'),
                   selected.confined
                     ? h('button', { type: 'button', className: 'tm08-sub-btn', disabled: busy,

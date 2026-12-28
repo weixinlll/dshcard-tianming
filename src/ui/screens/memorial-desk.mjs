@@ -143,7 +143,7 @@ export function createMemorialDeskScreen({
               h('h2', { className: 'tm02-mem-title' }, first ? '初任请示' : personal ? '复命验收' : '择一批复'),
               h('small', null, personal && !first && options.length === 2 ? '可问本人，另寻省银的办法' : '先看利弊，批红后生效')),
             h('div', { className: 'tm02-opt-list' }, options.map((opt, i) =>
-              h('button', { key: opt.id, type: 'button', 'aria-pressed': selected?.id === opt.id,
+              h('button', { key: opt.id, type: 'button', 'data-teach': opt.blocked ? undefined : 'option', 'aria-pressed': selected?.id === opt.id,
                 className: 'tm02-opt-card' + (selected?.id === opt.id ? ' active' : ''), disabled: busy,
                 onClick: () => {
                   sound('brush', props.playSfx);
@@ -159,7 +159,7 @@ export function createMemorialDeskScreen({
               h('div', { className: 'tm02-ai-head' },
                 CinnabarSeal && h(CinnabarSeal, { text: '御览之宝', size: 38 }),
                 h('button', { type: 'button', className: 'tm02-lacquer-btn crimson',
-                  disabled: busy || Boolean(selected.blocked), onClick: approve },
+                  'data-teach': 'approve', disabled: busy || Boolean(selected.blocked), onClick: approve },
                   '批红 · ' + (personal ? selected.label : '方案' + '一二三四'[options.indexOf(selected)]))))),
           h(HandwrittenEdict, { props, memorial: current, personal, onDone: () => setFocus({}) }))));
   };

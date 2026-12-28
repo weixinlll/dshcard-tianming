@@ -2054,7 +2054,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
               role: 'tab',
               'aria-selected': mode === 'world',
               className: 'wms-mode-btn wms-world-tab' + (mode === 'world' ? ' active' : ''),
-              title: '坤舆万国世界舆图（自由缩放不自动跳转）',
+              'data-teach': 'world', title: '坤舆万国世界舆图（自由缩放不自动跳转）',
               onClick: () => handleSetMode('world'),
             },
             '坤舆万国'
@@ -2326,7 +2326,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
               : null,
             selectedRegion.layer === 'china' ? h('p', null, '境内事务请回山河图办理。') : h(React.Fragment, null,
               isKnown && data && h('button', { type: 'button', className: 'wms-freeform-send', disabled: busy,
-                style: { width: '100%', marginBottom: '8px' }, onClick: () => setAudienceOpen(true) }, '召见使臣 · 先问条件'),
+                style: { width: '100%', marginBottom: '8px' }, 'data-teach': 'envoy', onClick: () => setAudienceOpen(true) }, '召见使臣 · 先问条件'),
               trip ? h('div', { className: 'wms-last-summary' },
                 h('strong', null, terms[trip.missionKind]?.label + ' · 还有 ' + trip.monthsRemaining + ' 月抵达'),
                 h('p', null, trip.note || '使团在途，待回报后可再发书。'))
@@ -2344,7 +2344,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
                 h('textarea', { className: 'wms-freeform-input', maxLength: 220, disabled: busy, value: freeformText,
                   placeholder: '可附国书写明条件，送交对方答复。', onChange: e => updateLetter({ text: e.target.value }) }),
                 h('button', { type: 'button', className: 'wms-freeform-send', disabled: busy || !!plan.blocked || !(basic.includes(mission) || extra.includes(mission)),
-                  onClick: sendLetter }, '遣使 · ' + (terms[mission]?.label || '') + ' · ' + (terms[mission]?.defaultCost || 0) / 10000 + ' 万两')
+                  'data-teach': freeformText.trim() ? 'send' : undefined, onClick: sendLetter }, '遣使 · ' + (terms[mission]?.label || '') + ' · ' + (terms[mission]?.defaultCost || 0) / 10000 + ' 万两')
               ))
           );
           })()

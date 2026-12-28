@@ -19,6 +19,7 @@ import { createSetupLobbyScreen } from './screens/setup-lobby.mjs';
 import { createWorkspaceScreens } from './screens/workspace-screens.mjs';
 import { createSelectionCeremony } from './components/selection-ceremony.mjs';
 import { createAiSettings } from './components/ai-settings.mjs';
+import { createWalkthrough } from './components/walkthrough.mjs';
 import { createPlayGuide } from './components/play-guide.mjs';
 import { createStageBridge } from './stage-adapter.mjs';
 
@@ -300,6 +301,7 @@ export function createTianmingUi({
   const AiSettings = createAiSettings(React, ImperialScrollModal);
   const HistoricalCouncil = createHistoricalCouncil(React);
   const ReplyTray = createReplyTray(React);
+  const Walkthrough = createWalkthrough(React);
   const PlayGuide = createPlayGuide(React, ImperialScrollModal, audioEngine);
   const { AtmosphereFxStyles, JadeSealStampFx } = atmosphereFx;
   const DayPhaseTintOverlay = atmosphereFx?.DayPhaseTintOverlay || null;
@@ -326,7 +328,7 @@ export function createTianmingUi({
 
     const inLinan = data?.meta?.scenarioId === 'song_1140';
     const palaceLabel = inLinan ? '回临安行在' : data?.meta?.scenarioId === 'ming_1542_jiajing' ? '回西苑' : '回紫禁城';
-    const courtLabel = inLinan ? '径赴垂拱殿早朝' : '径赴奉天殿早朝';
+    const courtLabel = inLinan ? '径赴垂拱殿早朝' : data?.meta?.scenarioId === 'ming_1542_jiajing' ? '径赴无逸殿早朝' : '径赴奉天殿早朝';
     const courtOpen = data?.emperorView?.courtOpen !== false;
     const [activeScreen, setActiveScreen] = React.useState(() =>
       data?.emperorView?.activeScene ? V4_SCREENS.AI_THEATER :
@@ -345,6 +347,7 @@ export function createTianmingUi({
     const [selection, setSelection] = React.useState(null);
     const [sessionKey, setSessionKey] = React.useState(0);
     const welcomedSession = React.useRef(null);
+    const [tour, setTour] = React.useState(null);
     const [showCouncil, setShowCouncil] = React.useState(false);
     const inCouncil = showCouncil && data?.chapter;
     const [showSetupModal, setShowSetupModal] = React.useState(false);
@@ -529,6 +532,8 @@ export function createTianmingUi({
           : nextScreen === '12_ai_drama_theater'
             ? V4_SCREENS.AI_THEATER
             : nextScreen || V4_SCREENS.INK_MAP;
+      const afterRetirement = tour === 'week' && activeScreen === V4_SCREENS.COURT_DEBATE && resolvedScreen === V4_SCREENS.AFTER_COURT;
+      if (!afterRetirement && (resolvedScreen !== activeScreen || activeDreamModal || activeGazetteModal)) setTour(null);
       if (courtOpen && !focus?.returnGazette && resolvedScreen !== V4_SCREENS.COURT_DEBATE && resolvedScreen !== V4_SCREENS.AFTER_COURT &&
           (activeScreen === V4_SCREENS.COURT_DEBATE || navFocus?.returnCourt)) {
         focus = { returnCourt: navFocus?.returnCourt || { courtTab: 'throne' }, ...focus };
@@ -611,7 +616,7 @@ export function createTianmingUi({
       const details = !alreadyConfirmed && orderConfirmation(intent, data);
       inFlight.current = true;
       if (details) {
-        const confirmed = await new Promise(resolve => setReview({ details, resolve }));
+        const confirmed = await new Promise(resolve => setReview({ details, resolve, energy: actionEnergyCost(intent) }));
         if (!confirmed) {
           inFlight.current = false;
           return false;
@@ -676,6 +681,9 @@ export function createTianmingUi({
         lastFailedIntent.current = null;
         playCue(imperialEventCue(finalIntent, data));
         if (away) return false;
+        if (tour && (['RESOLVE_MEMORIAL_OPTION', 'MORNING_COURT_ACTION', 'WORLD_REGION_ACTION', 'LAUNCH_GARRISON_OFFENSIVE'].includes(finalIntent.kind) ||
+            (finalIntent.kind === 'EXECUTE_OPS' && ['war', 'court', 'audience', 'spy'].includes(tour)))) setTour('saved');
+        if (finalIntent.kind === 'SELECT_SCENARIO' || finalIntent.kind === 'CONCLUDE_SCENE') setTour(null);
         if (sealLabel && !['END_MONTH', 'SLEEP_END_DAY'].includes(finalIntent.kind)) triggerSeal(sealLabel);
         if (finalIntent.kind === 'SELECT_SCENARIO') {
           setSessionKey(key => key + 1);
@@ -743,8 +751,8 @@ export function createTianmingUi({
       onTriggerSeal: triggerSeal,
       onEndMonth: () => sendIntent(createPlayerIntent('END_MONTH')),
       onOpenCouncil: () => setShowCouncil(true),
-      onCloseCouncil: () => setShowCouncil(false),
-      onOpenSetup: () => setShowSetupModal(true),
+      onCloseCouncil: () => { setShowCouncil(false); setTour(null); },
+      onOpenSetup: () => { setTour(null); setShowSetupModal(true); },
       onOpenAiDispatch: openAiDispatchDrawer,
       onTriggerEncounter: () => sendIntent(createPlayerIntent('TRIGGER_RANDOM_ENCOUNTER', {})),
       audioMuted,
@@ -812,15 +820,21 @@ export function createTianmingUi({
       !isSetupPhase && !inCouncil && data && !activeGazetteModal && !activeOutcomeModal && !activeDreamModal
         ? h(PlayGuide, {
             welcome: welcomedSession.current !== sessionKey && activeScreen === V4_SCREENS.COURT_DEBATE &&
-              data.meta.turn === 1 && data.emperorView?.dayNumber <= 1 && !data.courtView?.morningCourtLog?.length,
-            onWelcomeClose: () => { welcomedSession.current = sessionKey; },
+              data.meta.turn === 1 && data.emperorView?.dayNumber <= 1 && !data.courtView?.morningCourtLog?.length &&
+              data.emperorView.energy === data.emperorView.maxEnergy,
+            onWelcomeClose: () => { welcomedSession.current = sessionKey; }, onTour: setTour,
             key: activeScreen, screen: activeScreen, data, onCouncil: sharedScreenProps.onOpenCouncil, busy, pendingKind, GameControls, revision: props.revision, onSetup: sharedScreenProps.onOpenSetup, onExit: isImmersed ? onToggleImmersed : null, onNavigate: handleNavigate, onOpenSelection: setSelection, onSettings: openAiDispatchDrawer,
             muted: audioMuted, onMute: handleToggleAudio, onOpenJournal: setJournalIndex,
           })
         : null,
 
+      tour && !isSetupPhase && (!selection || tour === 'select' || tour === 'exam') && data && !displayError && h(Walkthrough, {
+        lesson: tour, busy, exhausted: data.emperorView.energy === 0, report: Boolean(activeGazetteModal), dream: Boolean(activeDreamModal),
+        onClose: () => setTour(null),
+      }),
+
       selection && data?.shortlists && h(SelectionCeremony, {
-        ...sharedScreenProps, selection, error: displayError, onClose: () => setSelection(null),
+        ...sharedScreenProps, selection, error: displayError, onClose: () => { setSelection(null); setTour(null); },
       }),
 
       !review && !isSetupPhase && h(ReplyTray, {
@@ -881,7 +895,8 @@ export function createTianmingUi({
           : null,
 
       journalIndex !== null && h(ReignBook, {
-        data, selection: journalIndex, select: setJournalIndex, onClose: () => setJournalIndex(null), onNavigate: handleNavigate,
+        data, selection: journalIndex, select: setJournalIndex,
+        onClose: () => { setJournalIndex(null); setTour(null); }, onNavigate: handleNavigate,
       }),
 
       review && h(OrderReview, { request: review, onFinish: approved => {

@@ -375,7 +375,7 @@ export function createJinyiweiWebScreen({
                           {
                             type: 'button',
                             className: 'tm06-dark-btn',
-                            disabled: busy || Boolean(selectedMission) || idleAgents <= 0 || Boolean(selectedHook?.investigated),
+                            'data-teach': 'investigate', disabled: busy || Boolean(selectedMission) || idleAgents <= 0 || Boolean(selectedHook?.investigated),
                             onClick: () => {
                               onIntent(
                                 createPlayerIntent('EXECUTE_OPS', {

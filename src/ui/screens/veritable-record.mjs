@@ -72,7 +72,7 @@ export function createVeritableRecordScreen({
       h(
         'div',
         { className: 'tm10-top-actions' },
-        h('button', { type: 'button', className: 'tm10-verdict-btn', onClick: () => props.onOpenJournal(0) }, '生平纪年'),
+        h('button', { type: 'button', className: 'tm10-verdict-btn', 'data-teach': 'record', onClick: () => props.onOpenJournal(0) }, '生平纪年'),
         h(
           'button',
           {

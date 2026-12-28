@@ -1,62 +1,87 @@
 import { V4_SCREENS } from '../contracts.mjs';
 
-const LESSONS = [
-  ['先做选择', '这是一局长期经营，不需要一次学会全部功能', '每周精力有限。问一次、批一折、下一令或赴一处，各花 1 点。看资料、退朝和结束对话都免费。等回话时点「先办别的」，可继续查阅或安排一道政令。', V4_SCREENS.COURT_DEBATE, '开始第一问'],
-  ['听完再决定', '问话只会得到建议，不会自动扣钱', '在早朝点「问一位」，输入「如今哪一处最缺粮？若要救急，先往哪里送？」。听完看回答下方的可办事项，只有点「用印」并确认，政令才会落地。', V4_SCREENS.COURT_DEBATE, '去问大臣'],
-  ['批折看回执', '真正改变国库的是批红', '回到理政后点「御案批折」。先看原奏、票拟、花费和受益人。点「批红」会出现确认框，确认后才能扣款。点「返回」只换页面，不会倒退时间。', V4_SCREENS.MEMORIAL_DESK, '去看第一道折子'],
-  ['退朝与安寝', '退朝结束本周朝会，安寝推进到下一周', '点「退朝回宫」后，本周不能再次上朝。回宫仍能批折、查账、召见、调兵和外交。点「安寝」推进一周，每月四周，第四周安寝后出现月报。', V4_SCREENS.AFTER_COURT, '去看本周要务'],
-  ['看懂月报', '月报是你检查结果的地方', '月报里先看内帑和欠饷，再点「查钱粮」看田赋能收多少。点「追问主将」或「追问使臣」会把执行情况说清楚。想查原话，打开「生平纪年」或「御录」。', V4_SCREENS.VERITABLE_RECORD, '去看本纪'],
-  ['调兵守边', '点战区，看本月军情', '敌压达到 75 时，守城可免遭袭。点「核对军令」看预计损益，或点城镇召将。每个战区每月可驻防或出击一次。', V4_SCREENS.FRONTIER_WAR, '去看军图'],
-  ['外交要等路程', '国书发出后不会马上生效', '点「山河舆图」切到「坤舆万国」，先问使臣能给什么，再核对盘缠和抵达月份。签发国书才扣银，月报会报告使团是否抵达。', V4_SCREENS.INK_MAP, '去看外交'],
-  ['你可以自由治国', '读完后，按自己的顺序安排每周', '现在你已经知道最重要的循环。问话 → 看代价 → 用印 → 退朝 → 安寝 → 月报 → 追问结果。选秀、科举、任免、后宫和微服都可以随时进行。', V4_SCREENS.AFTER_COURT, '回到理政'],
-];
+const FIRST_WEEK_LAYOUT = `
+.tm-learn-current{display:flex;align-items:center;gap:10px;font-size:14px;margin:4px 0 14px}
+.tm-learn-energy{display:inline-flex;gap:3px}
+.tm-learn-energy i{height:14px;width:8px;transform:skew(-12deg);background:#b2a58e}
+.tm-learn-energy i.full{background:#216056}
+.tm-learn-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.tm-learn-grid button{display:grid;grid-template-columns:1fr auto;align-items:center;gap:1px 6px;padding:8px 13px;
+  border:1px solid #a4885c;border-radius:4px;text-align:left;background:#fff6df75;color:#382317;
+  font:700 16px/1.45 var(--tm-kaiti);cursor:pointer}
+.tm-learn-grid small{font:13px/1.45 var(--tm-ui-font);grid-column:1}
+.tm-learn-grid button:after{content:'›';grid-column:2;grid-row:1/3;font-size:23px}
+.tm-learn-grid button:hover,.tm-learn-grid button:focus-visible{box-shadow:inset 0 0 0 2px #b79054;background:#fff2d2}
+.tm-learn-grid button:first-child{grid-column:1/-1;padding:12px 15px;background:linear-gradient(110deg,#78251d,#973827);color:#fff3d3;font-size:19px}
+.tm-learn-grid button:first-child small{color:#ffebbc}
+@media(max-width:560px){.tm-learn-grid button{padding:7px;font-size:15px}.tm-learn-grid small{font-size:12px}.tm-learn-current{flex-wrap:wrap}}
+`;
 
 export function createFirstWeek(React, Modal) {
   const h = React.createElement;
-  return function FirstWeek({ data, onClose, onNavigate, onCouncil, screen }) {
-    const [index, setIndex] = React.useState(0);
-    const lessons = [...LESSONS];
-    if (data.chapter) {
-      const town = data.militaryView.garrisons.liaodong;
-      const actor = data.chapter.actors[0]?.name;
-      if (data.chapter.due && actor) {
-        const hear = data.chapter.serial === 1 ? '听第一道急奏' : '听本期急奏';
-        lessons[0] = ['御前急奏', data.chapter.topic,
-          '点下方「' + hear + '」，再点「问' + actor + '」。他的建议会标在批法上。点选批法，再点「核对用印」查看代价。确认颁诏才执行。问话和用印各花 1 点精力。',
-          null, hear];
+  return function FirstWeek({ data, onClose, onNavigate, onCouncil, onTour, onOpenJournal, screen, firstOpen }) {
+    const { COURT_DEBATE, COURT_SCROLL, JINYIWEI_WEB, MEMORIAL_DESK, STAGE_AUDIENCE, FRONTIER_WAR, INK_MAP, HAREM_JADE, PLUM_REFORM,
+      AFTER_COURT, AI_THEATER } = V4_SCREENS;
+    const { energy, maxEnergy, courtOpen, weekOfMonth, activeScene } = data.emperorView;
+    const ended = courtOpen === false;
+    const [more, setMore] = React.useState(false);
+    const lessons = [];
+    const add = (id, title, hint, destination, focus) => lessons.push({ id, title, hint, destination, focus });
+    if (activeScene) {
+      add('private', '接着这场对话', '选一句回应或自己写，结束后回宫', AI_THEATER);
+    } else {
+      if (data.chapter?.due && energy > 0) {
+        add('chapter', '听' + (data.chapter.serial === 1 ? '第一道' : '本期') + '急奏', data.chapter.topic + ' · 问大臣 → 选批法 → 核对用印');
       }
-      lessons[5] = ['调兵守边', town.name + ' · ' + town.front.name, '点「核对军令」看月末结果，或点城镇比较三策。守城防袭，屯田增粮，探哨提高下月出击胜算。每个战区每月可驻防或出击一次。',
-        V4_SCREENS.FRONTIER_WAR, '去看军图'];
+      if (energy > 0) {
+        if (ended) add('audience', '私下问大臣', '问缺粮，再看怎么办', STAGE_AUDIENCE, { question: '哪一镇最缺粮，救急该如何办？' });
+        else add('court', '早朝问策', '听完答复，怎样采纳？', COURT_DEBATE, { courtTab: 'throne' });
+        const count = data.courtView.pendingMemorials.length;
+        if (count) add('desk', '批一道奏折', '还有 ' + count + ' 折 · 比较得失', MEMORIAL_DESK);
+        add('war', '调兵守边', '看军情，问主将，下军令', FRONTIER_WAR);
+      }
+      add('week', ended ? '安寝到下周' : '退朝与安寝', '每月四周，月末看奏报', ended ? AFTER_COURT : COURT_DEBATE);
+      if (energy > 0) {
+        add('foreign', '派出使团', '谈条件，写国书，等回报', INK_MAP, { mapMode: 'world' });
+        add('palace', '后宫翻牌', '选人、相约、听心事', HAREM_JADE);
+      }
+      add('budget', '查钱粮', '看税赋上限和军饷', PLUM_REFORM);
     }
-    const [title, heading, text, destination, action] = lessons[index];
-    const ended = data.emperorView?.courtOpen === false;
-    const atCourt = screen === V4_SCREENS.COURT_DEBATE;
-    const visit = () => {
+    add('journal', '回看这一周', '找原话、用度和结果');
+    if (!activeScene && energy > 0) {
+      add('exam', '亲试举子', '问策、钦点、等首任请示', COURT_SCROLL);
+      add('select', '御苑选秀', '面询人选，册封入宫', HAREM_JADE);
+      add('spy', '查官员底细', '立案、查证、处置', JINYIWEI_WEB);
+    }
+    if (!firstOpen && energy > 0) {
+      const here = lessons.find(item => item.destination === screen);
+      if (here) lessons.unshift(...lessons.splice(lessons.indexOf(here), 1));
+    }
+    function start(lesson) {
       onClose();
-      if (!destination) return onCouncil();
-      if (destination === V4_SCREENS.COURT_DEBATE && !ended) {
-        onNavigate(destination, { question: '如今哪一镇最缺粮？若要救急，先往哪里送？', courtTab: 'throne' });
-      } else if (destination === V4_SCREENS.COURT_DEBATE) {
-        onNavigate(V4_SCREENS.STAGE_AUDIENCE, { question: '哪一镇最缺粮，救急该如何办？' });
-      } else if (destination === V4_SCREENS.INK_MAP) {
-        onNavigate(destination, { mapMode: 'world' });
-      } else {
-        onNavigate(destination, atCourt ? { returnCourt: {} } : null);
-      }
-    };
+      if (lesson.id === 'chapter') onCouncil();
+      else if (lesson.id === 'journal') onOpenJournal(0);
+      else if (lesson.destination !== screen || lesson.id === 'foreign') onNavigate(lesson.destination, lesson.focus);
+      onTour(lesson.id);
+    }
+    const visibleCount = more ? lessons.length : firstOpen ? 5 : 9;
     return h(Modal, {
-      open: true, title: '新手入门 · ' + title, badgeText: (index + 1) + ' / ' + LESSONS.length,
-      primaryLabel: '回到游戏', onClose,
-      extraAction: screen !== V4_SCREENS.AI_THEATER && !(atCourt && destination === V4_SCREENS.AFTER_COURT) &&
-        h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: visit }, ended && destination === V4_SCREENS.COURT_DEBATE ? '退朝后去暖阁问话' : action),
+      open: true, title: firstOpen ? '初次临朝，先做一件事' : '想学哪一件事？',
+      subtitle: '选一项，跟着金色光标点。随时可结束指引。', badgeText: '第' + weekOfMonth + '周',
+      extraAction: (more || lessons.length > visibleCount) && h('button', {
+        type: 'button', className: 'tm-lacquer-btn', onClick: () => setMore(!more), 'aria-expanded': more,
+      }, more ? '收起' : '更多玩法 · ' + (lessons.length - visibleCount) + ' 项 ›'),
+      primaryLabel: firstOpen ? '自己探索' : '回到游戏', onClose,
     },
-    h('h3', { style: { color: '#7b271d' } }, heading),
-    h('p', { style: { lineHeight: 1.85, fontSize: '17px' } }, text),
-    h('div', { style: { display: 'flex', gap: '8px', marginTop: '12px' } },
-      h('button', { className: 'tm-lacquer-btn', disabled: index === 0, onClick: () => setIndex(index - 1) }, '上一步'),
-      index + 1 < LESSONS.length
-        ? h('button', { className: 'tm-lacquer-btn', onClick: () => setIndex(index + 1) }, '下一步 · ' + lessons[index + 1][0])
-        : h('button', { className: 'tm-lacquer-btn', onClick: onClose }, '读完了')));
+    h('style', null, FIRST_WEEK_LAYOUT),
+    h('div', { className: 'tm-learn-current' },
+      h('span', { className: 'tm-learn-energy', 'aria-hidden': true },
+        Array.from({ length: maxEnergy }, (_, i) => h('i', { key: i, className: i < energy ? 'full' : '' }))),
+      h('b', null, '精力 ' + energy + '/' + maxEnergy),
+      energy ? '问话、办事各耗 1 点，查阅免费。' : '安寝到下周即可恢复。'),
+    h('div', { className: 'tm-learn-grid' }, lessons.slice(0, visibleCount).map(lesson =>
+      h('button', { key: lesson.id, type: 'button', onClick: () => start(lesson) },
+        lesson.title, h('small', null, lesson.hint)))));
   };
 }
 
