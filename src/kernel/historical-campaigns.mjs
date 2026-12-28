@@ -118,7 +118,7 @@ function forecast(book, state, option, chosen) {
   const askPerson = !blocked && option.by && !exchanges.some(row => row.turn === turn && row.person === option.by)
     ? option.by : '';
   if (askPerson) blocked = '先问' + book.people[askPerson].name;
-  return { id: option.id, label: option.label, askPerson, blocked, next, innerCost, influence,
+  return { id: option.id, label: option.label, askPerson, blocked, next, innerCost, influence: influence ?? null,
     effect: terms.join(' · '), note: notes.join('，') };
 }
 
@@ -153,7 +153,8 @@ export function campaignView(state, reportedSilver = 0) {
   return structuredClone({
     title: book.title, seat: book.seat, goal, portrait: book.portrait, due: issue.due,
     serial: issue.serial, closes: issue.closes, date: issue.date, topic: session?.title || issue.hint,
-    brief, actors, choices, appraisal, lastReport, policy: activeReignPolicy(state)?.description,
+    brief, actors, choices, appraisal: appraisal ?? null, lastReport: lastReport ?? null,
+    policy: activeReignPolicy(state)?.description ?? null,
     stats: visibleStats,
     decisions, exchanges,
   });

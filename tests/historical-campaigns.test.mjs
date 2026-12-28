@@ -5,6 +5,22 @@ import { createGameModeController } from '../src/host/game-mode-controller.mjs';
 
 const { gameModeSpec: game } = createGameModeController();
 const project = state => game.project({ state });
+
+test('从人物卡选朝时，开局页面和第一道急奏均可交给酒馆', async () => {
+  const opening = await game.create({ input: null });
+  const lobby = project(opening.state);
+  assert.equal(lobby.meta.turnPhase, 'setup');
+  assert.deepEqual(lobby, JSON.parse(JSON.stringify(lobby)));
+  for (const scenarioId of ['song_1140', 'ming_1542_jiajing', 'ming_1582', 'ming_1627_chongzhen']) {
+    const input = { kind: 'SELECT_SCENARIO', payload: { mode: 'historical', scenarioId } };
+    const step = await game.advance({ state: opening.state, input });
+    const view = project(step.state);
+    assert.equal(view.meta.turnPhase, 'court');
+    // Tavern checks raw values before serialization can drop undefined fields.
+    const snapshot = { step, view };
+    assert.deepEqual(snapshot, JSON.parse(JSON.stringify(snapshot)), scenarioId);
+  }
+});
 async function play(state, kind, payload = {}) {
   const step = await game.advance({ state, input: { kind, payload } });
   return JSON.parse(JSON.stringify(step.state));
