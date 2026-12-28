@@ -6,7 +6,7 @@ const LESSONS = [
   ['批折看回执', '真正改变国库的是批红', '回到理政后点「御案批折」。先看原奏、票拟、花费和受益人。点「批红」会出现确认框，确认后才能扣款。点「返回」只换页面，不会倒退时间。', V4_SCREENS.MEMORIAL_DESK, '去看第一道折子'],
   ['退朝与安寝', '退朝结束本周朝会，安寝推进到下一周', '点「退朝回宫」后，本周不能再次上朝。回宫仍能批折、查账、召见、调兵和外交。点「安寝」推进一周，每月四周，第四周安寝后出现月报。', V4_SCREENS.AFTER_COURT, '去看本周要务'],
   ['看懂月报', '月报是你检查结果的地方', '月报里先看内帑和欠饷，再点「查钱粮」看田赋能收多少。点「追问主将」或「追问使臣」会把执行情况说清楚。想查原话，打开「生平纪年」或「御录」。', V4_SCREENS.VERITABLE_RECORD, '去看本纪'],
-  ['再去管边', '九边是可操作的军略盘', '点「山河舆图」再点「战事」。地图可以拖拽和缩放，点任一军镇召将。先看余粮、欠饷和敌压，再决定运粮、驻防、练兵或出击。', V4_SCREENS.FRONTIER_WAR, '去看战事'],
+  ['调兵守边', '点战区，看本月军情', '敌压达到 75 时，守城可免遭袭。点「核对军令」看预计损益，或点城镇召将。每个战区每月可驻防或出击一次。', V4_SCREENS.FRONTIER_WAR, '去看军图'],
   ['外交要等路程', '国书发出后不会马上生效', '点「山河舆图」切到「坤舆万国」，先问使臣能给什么，再核对盘缠和抵达月份。签发国书才扣银，月报会报告使团是否抵达。', V4_SCREENS.INK_MAP, '去看外交'],
   ['你可以自由治国', '读完后，按自己的顺序安排每周', '现在你已经知道最重要的循环。问话 → 看代价 → 用印 → 退朝 → 安寝 → 月报 → 追问结果。选秀、科举、任免、后宫和微服都可以随时进行。', V4_SCREENS.AFTER_COURT, '回到理政'],
 ];
@@ -25,8 +25,7 @@ export function createFirstWeek(React, Modal) {
           '点下方「' + hear + '」，再点「问' + actor + '」。他的建议会标在批法上。点选批法，再点「核对用印」查看代价。确认颁诏才执行。问话和用印各花 1 点精力。',
           null, hear];
       }
-      lessons[5] = ['查军情', town.name + ' · ' + town.front.name, '点' + town.front.posts[0] +
-        '问主将。守城防袭，屯田增粮，探哨为下月出战做准备。同一战区每月共用一道军令。',
+      lessons[5] = ['调兵守边', town.name + ' · ' + town.front.name, '点「核对军令」看月末结果，或点城镇比较三策。守城防袭，屯田增粮，探哨提高下月出击胜算。每个战区每月可驻防或出击一次。',
         V4_SCREENS.FRONTIER_WAR, '去看军图'];
     }
     const [title, heading, text, destination, action] = lessons[index];
@@ -35,10 +34,12 @@ export function createFirstWeek(React, Modal) {
     const visit = () => {
       onClose();
       if (!destination) return onCouncil();
-      if (index === 0 && !ended) {
+      if (destination === V4_SCREENS.COURT_DEBATE && !ended) {
         onNavigate(destination, { question: '如今哪一镇最缺粮？若要救急，先往哪里送？', courtTab: 'throne' });
-      } else if (index === 0) {
+      } else if (destination === V4_SCREENS.COURT_DEBATE) {
         onNavigate(V4_SCREENS.STAGE_AUDIENCE, { question: '哪一镇最缺粮，救急该如何办？' });
+      } else if (destination === V4_SCREENS.INK_MAP) {
+        onNavigate(destination, { mapMode: 'world' });
       } else {
         onNavigate(destination, atCourt ? { returnCourt: {} } : null);
       }
@@ -46,8 +47,8 @@ export function createFirstWeek(React, Modal) {
     return h(Modal, {
       open: true, title: '新手入门 · ' + title, badgeText: (index + 1) + ' / ' + LESSONS.length,
       primaryLabel: '回到游戏', onClose,
-      extraAction: screen !== V4_SCREENS.AI_THEATER && !(atCourt && index >= 3) &&
-        h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: visit }, ended && index === 0 && destination ? '退朝后去暖阁问话' : action),
+      extraAction: screen !== V4_SCREENS.AI_THEATER && !(atCourt && destination === V4_SCREENS.AFTER_COURT) &&
+        h('button', { type: 'button', className: 'tm-lacquer-btn', onClick: visit }, ended && destination === V4_SCREENS.COURT_DEBATE ? '退朝后去暖阁问话' : action),
     },
     h('h3', { style: { color: '#7b271d' } }, heading),
     h('p', { style: { lineHeight: 1.85, fontSize: '17px' } }, text),

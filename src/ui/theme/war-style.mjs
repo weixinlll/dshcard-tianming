@@ -14,23 +14,33 @@ export const WAR_SCREEN_STYLE = `
 .tm09-root.panning {
   cursor: grabbing;
 }
-.tm09-map-caption {
-  position:absolute;
-  color:#735531;
-  opacity:.6;
-  font:600 clamp(16px,1.65vw,25px) var(--tm-display);
-  letter-spacing:.27em;
-  pointer-events:none;
+.tm09-atlas, .tm09-routes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
 }
-.tm09-terrain-layer { opacity:.88; mix-blend-mode:multiply; }
-.tm09-terrain-water { fill:none; stroke:#4b8290; stroke-width:1.05; stroke-dasharray:2.2 1.5; opacity:.68; vector-effect:non-scaling-stroke; }
-.tm09-terrain-range { fill:none; stroke:#79654b; stroke-width:1.35; opacity:.38; vector-effect:non-scaling-stroke; }
-.tm09-terrain-wall { fill:none; stroke:#8d4f34; stroke-width:1.1; stroke-dasharray:1.5 1.5; opacity:.58; vector-effect:non-scaling-stroke; }
-.tm09-terrain-island { fill:#6a9384; fill-opacity:.2; stroke:#46776d; stroke-width:.8; vector-effect:non-scaling-stroke; }
-.tm09-terrain-label,.tm09-terrain-caption { font:600 2.4px var(--tm-display); letter-spacing:.18em; fill:#46727a; opacity:.68; paint-order:stroke; stroke:#f3e4c5; stroke-width:.35px; }
-.tm09-terrain-label.range { fill:#75634b; }
-.tm09-terrain-caption { font-size:2.8px; fill:#6d4f35; opacity:.72; }
-.tm09-map-caption:last-of-type { color:#235558; }
+.tm09-routes polyline, .tm09-routes line {
+  fill: none;
+  stroke: #392c1db8;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 5;
+  vector-effect: non-scaling-stroke;
+}
+.tm09-routes polyline.active { stroke: #922715; stroke-width: 2.5; stroke-dasharray: 7 4; }
+.tm09-routes line { stroke-dasharray: none; stroke: #3f291d; }
+.tm09-routes rect { fill: #5d2a1a; stroke: #ffecb2; stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.tm09-brief { display: grid; gap: 7px; }
+.tm09-brief > strong { font: 700 20px/1.3 var(--tm-display); color: #ffe5aa; }
+.tm09-brief p, .tm09-brief-details p { margin: 0; line-height: 1.55; font-size: 14px; }
+.tm09-intel-card .tm09-brief .tm09-cmd-btn { align-items: center; padding: 8px 6px; font-size: 14px; font-weight: 700; }
+.tm09-front-stats { display: flex; justify-content: space-between; font-size: 13px; color: #dec79a; }
+.tm09-front-stats b { color: #fff5d7; font-size: 14px; }
+.tm09-incoming, .tm09-battle-note { font-size: 13px; line-height: 1.5; color: #ffe0a0; }
+.tm09-details { cursor: pointer; padding: 6px; border: 0; background: #fff1c410; color: #ebd2a2; font: inherit; font-size: 13px; }
+.tm09-zone-status { color: #ead3a2; font-size: 11px; font-weight: 400; }
+.tm09-zone-status.danger { color: #ffce9c; font-weight: 700; }
 .tm09-viewport {
   position: absolute;
   inset: 0;
@@ -128,14 +138,6 @@ export const WAR_SCREEN_STYLE = `
   color: #FFF6E6;
   box-shadow: 0 2px 10px rgba(158, 34, 27, 0.48);
 }
-.tm09-zone-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #FF4838;
-  box-shadow: 0 0 8px #FF5848;
-  flex: none;
-}
 
 /* Expanded Left Theater Military Intelligence Card (战区军情与战力总览卡) */
 .tm09-intel-card {
@@ -145,8 +147,8 @@ export const WAR_SCREEN_STYLE = `
   width: clamp(246px, 21.8vw, 282px);
   max-height: calc(100% - 216px);
   overflow-y: auto;
-  scrollbar-width: none;
-  -ms-overflow-style: none;
+  scrollbar-width: thin;
+  scrollbar-color: #94784b transparent;
   z-index: 23;
   padding: 10px 11px;
   background: linear-gradient(180deg, rgba(28, 22, 16, 0.92) 0%, rgba(17, 13, 10, 0.95) 100%);
@@ -159,7 +161,6 @@ export const WAR_SCREEN_STYLE = `
   flex-direction: column;
   gap: 8px;
 }
-.tm09-intel-card::-webkit-scrollbar,
 .tm09-overseas-list::-webkit-scrollbar {
   display: none;
 }
@@ -226,36 +227,12 @@ export const WAR_SCREEN_STYLE = `
   border-color: rgba(240, 110, 96, 0.65);
   color: #FFC6BF;
 }
-.tm09-kpi-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-.tm09-kpi-box {
-  padding: 5px 8px;
-  background: rgba(244, 232, 206, 0.07);
-  border: 1px solid rgba(196, 160, 88, 0.28);
-  border-radius: 5px;
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-}
+
 .tm09-kpi-label {
   font-size: 10.5px;
   color: #CBB994;
 }
-.tm09-kpi-val {
-  font-size: 14px;
-  font-weight: 700;
-  color: #FFF4DC;
-  letter-spacing: 0.03em;
-}
-.tm09-kpi-val.danger {
-  color: #FF8C7E;
-}
-.tm09-kpi-val.warn {
-  color: #F4CB6A;
-}
+
 .tm09-equip-row {
   padding: 6px 8px;
   background: rgba(196, 160, 88, 0.11);
@@ -295,47 +272,7 @@ export const WAR_SCREEN_STYLE = `
   border-color: #FFF0BE;
   box-shadow: 0 0 6px rgba(242, 202, 108, 0.55);
 }
-.tm09-bars-col {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.tm09-bar-item {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
-}
-.tm09-bar-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 11px;
-  color: #E2D1AE;
-}
-.tm09-bar-head strong {
-  font-size: 11.5px;
-  color: #FFF3D8;
-}
-.tm09-bar-track {
-  height: 6px;
-  border-radius: 99px;
-  background: rgba(255, 244, 220, 0.13);
-  overflow: hidden;
-}
-.tm09-bar-fill {
-  height: 100%;
-  border-radius: 99px;
-  transition: width 220ms ease;
-}
-.tm09-bar-fill.gold {
-  background: linear-gradient(90deg, #B5822A, #F0CB72);
-}
-.tm09-bar-fill.jade {
-  background: linear-gradient(90deg, #27785E, #56C998);
-}
-.tm09-bar-fill.crimson {
-  background: linear-gradient(90deg, #9E241A, #EC5E50);
-}
+
 .tm09-forecast-box {
   padding: 7px 9px;
   border-radius: 6px;
@@ -407,35 +344,29 @@ export const WAR_SCREEN_STYLE = `
   filter: brightness(1.08);
   z-index: 24;
 }
-.tm09-chess-piece {
-  width: 34px;
-  height: 44px;
-  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.58));
+.tm09-fort {
+  width: 32px;
+  height: 24px;
+  background: linear-gradient(90deg,#362c21 42%,#e2bf7b 43% 57%,#362c21 58%);
+  clip-path: polygon(0 35%, 18% 28%, 32% 12%, 44% 10%, 50% 0, 56% 10%, 68% 12%, 82% 28%, 100% 35%, 78% 42%, 78% 64%, 94% 64%, 100% 100%, 0 100%, 6% 64%, 22% 64%, 22% 42%);
+}
+.tm09-garrison-pin { filter: drop-shadow(0 1px 1px #fff2bc) drop-shadow(0 3px 5px #25120455); }
+.tm09-garrison-pin.selected .tm09-fort {
+  background: linear-gradient(90deg,#9c261a 42%,#ffdd93 43% 57%,#9c261a 58%);
 }
 .tm09-pin-label {
-  padding: 1px 6px;
-  background: rgba(246, 238, 218, 0.72);
-  border: 1px solid rgba(112, 86, 52, 0.35);
-  border-radius: 3px;
-  color: #211810;
-  font-size: 12.5px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  background: #f6e6be;
+  color: #322517;
+  font: 700 clamp(14px,1.2vw,18px)/1.4 var(--tm-display);
+  border: 1px solid #6d4b2a;
+  outline: 1px solid #eddaab;
+  border-radius: 2px;
+  padding: 1px 10px;
+  letter-spacing: .06em;
   white-space: nowrap;
-  text-shadow: 0 1px 1px rgba(255, 250, 238, 0.9);
 }
-.tm09-pin-state {
-  background:#302116e8;color:#f6ddb0;font-size:12px;line-height:1.5;padding:0 6px;white-space:nowrap;border-radius:3px;
-}
-.tm09-pin-label {background:#f5e7c9; font-size:clamp(13px,1.1vw,18px);padding:2px 9px}
-.tm09-garrison-pin.selected .tm09-pin-label {
-  background: rgba(148, 32, 24, 0.94);
-  color: #FFF4E2;
-  border: 1px solid #EBC472;
-  border-radius: 3px;
-  text-shadow: none;
-  box-shadow: 0 2px 10px rgba(132, 28, 20, 0.5);
-}
+.tm09-pin-state { background: #233e36; color: #ffedc0; font-size: 13px; padding: 1px 8px; }
+.tm09-garrison-pin.selected .tm09-pin-label { color: #fff0cc; background: #8d241a; border-color: #dda859; }
 
 /* Northern Frontier Foreign Polities Strip & Canal Label (Flush Top Margin — Clear Map!) */
 .tm09-polity-strip {
@@ -563,11 +494,13 @@ export const WAR_SCREEN_STYLE = `
   min-width: 0;
   padding: 0 4px;
 }
+.tm09-cmd-btn.tm09-prepare { flex: 1 1 0; padding-inline: 14px; }
 .tm09-cmd-group.g-build { flex: 2.1 1 0; }
-.tm09-cmd-group.g-supply { flex: 2.7 1 0; border-left: 1px solid rgba(196, 160, 88, 0.28); padding-left: 8px; }
+.tm09-cmd-group.g-build + .tm09-cmd-group.g-supply { flex: 2.1 1 0; }
+.tm09-cmd-group.g-supply { flex: 1.1 1 0; border-left: 1px solid rgba(196, 160, 88, 0.28); padding-left: 8px; }
 .tm09-cmd-group.g-war { flex: 3.1 1 0; border-left: 1px solid rgba(196, 160, 88, 0.28); padding-left: 8px; }
 .tm09-cmd-group-label {
-  font-size: 10px;
+  font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.12em;
   color: #D7BA7F;
@@ -631,14 +564,14 @@ export const WAR_SCREEN_STYLE = `
   cursor: default;
 }
 .tm09-cmd-title {
-  font-size: 12.5px;
+  font-size: 14px;
   font-weight: 700;
   letter-spacing: 0.03em;
   line-height: 1.25;
   white-space: nowrap;
 }
 .tm09-cmd-sub {
-  font-size: 10.5px;
+  font-size: 12px;
   color: rgba(242, 228, 198, 0.88);
   letter-spacing: 0.01em;
   line-height: 1.25;

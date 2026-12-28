@@ -914,7 +914,13 @@ export function createTianmingUi({
                 },
                 '径赴御案阅续折'
               )
-            : null,
+            : navFocus?.returnWar && h('button', {
+                type: 'button', className: 'tm-lacquer-btn',
+                onClick: () => {
+                  setActiveOutcomeModal(null);
+                  handleReturnMap();
+                },
+              }, '收卷回军图'),
           onClose: () => {
             playSfx('scroll');
             setActiveOutcomeModal(null);

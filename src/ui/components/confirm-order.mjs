@@ -71,7 +71,8 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   }
   if (kind === 'LAUNCH_GARRISON_OFFENSIVE') {
     const town = military.garrisons[payload.garrisonId];
-    return [town.name + ' · 挥师出击', '消耗 10 日军粮，战斗会有伤亡。本月本战区不能再下驻防令。', '确认出兵'];
+    return [town.name + ' · 挥师出击', '预计胜率 ' + town.front.combat.winChance + '%，消耗 10 日军粮。' +
+      '交战会有伤亡，本月本战区不能再下驻防令。', '确认出兵'];
   }
   if (kind === 'WORLD_REGION_ACTION') {
     const mission = foreign.missionTerms[payload.missionKind || 'explore'];
@@ -102,6 +103,9 @@ export function orderConfirmation({ kind, payload = {} }, data) {
       const inFlight = military.courierQueue.filter(item => item.garrisonId === town.id && item.kind === 'grain_relief');
       const prior = inFlight.length ? '已有 ' + inFlight.length + ' 批在途。本次另从' : '';
       return ['运粮赴' + town.name, prior + orderTerms(data, ops).effect + '。', '确认运粮'];
+    }
+    if (direct?.type === 'SET_SEA_BAN_POLICY') {
+      return ['更改海贸政策', orderTerms(data, ops).effect + '，本周不能再次改令。', '确认改令'];
     }
     if (direct?.type === 'SIGN_FRONTIER_TRUCE') {
       const towns = Object.values(military.garrisons).filter(g => g.front.polityId === direct.polityId);

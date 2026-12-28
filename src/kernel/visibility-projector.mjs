@@ -10,7 +10,7 @@ import { weeklyLedger } from './weekly-actions.mjs';
 import { courtIsOpen } from './court-session.mjs';
 import { courtPortrait, envoyPortrait, palacePortraits } from './portraits.mjs';
 import { MISSION_META, computeExpeditionProfit } from '../data/mission-terms.mjs';
-import { frontStatus, previewPositions } from './frontier.mjs';
+import { combatForecast, frontStatus, previewPositions } from './frontier.mjs';
 import {
   MING_FRAMEWORK,
   MING_MACRO_MAP,
@@ -874,20 +874,16 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     },
     militaryView: (() => {
       const mil = structuredClone(state.military || {});
-      const defaultPressureMap = { liaodong: 76, xuanda: 62, shaanxi_three_borders: 58 };
+
       const garrisons = mil.garrisons && typeof mil.garrisons === 'object' ? mil.garrisons : {};
       for (const [gid, g] of Object.entries(garrisons)) {
         if (!g || typeof g !== 'object') continue;
-        g.front = frontStatus(state, gid);
-        g.scoutBonus = g.scoutedTurn === state.meta.turn ? g.scoutPower || 18 : 0;
-        g.training = clamp100(Math.round(Number(g.training ?? 55)));
-        g.equipmentLevel = Math.max(
-          1,
-          Math.min(4, Math.round(Number(g.equipmentLevel ?? (g.equippedCannons ? 3 : 1))))
-        );
-        g.enemyPressure = clamp100(
-          Math.round(Number(g.enemyPressure ?? defaultPressureMap[gid] ?? 55))
-        );
+        const combat = combatForecast(g, state.meta.turn);
+        g.scoutBonus = combat.scoutBonus;
+        g.training = combat.training;
+        g.equipmentLevel = combat.equipLvl;
+        g.enemyPressure = combat.enemyPressure;
+        g.front = { ...frontStatus(state, gid), combat };
         g.front.plans = previewPositions(g, mil.courierQueue || []);
       }
       mil.garrisons = garrisons;

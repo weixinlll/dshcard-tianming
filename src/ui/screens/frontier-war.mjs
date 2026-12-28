@@ -1,8 +1,10 @@
+import { WMS_ProceduralMapCanvas } from '../components/world-map-stage.mjs';
 import { createDispatchCouncil } from '../components/dispatch-council.mjs';
 import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
 import {
   warLayout,
-  warTerrain,
+  warBrief,
+  warPriority,
   WAR_V4_computeGarrisonCombat,
   WAR_V4_extractOverseasRegions,
  } from './palace-war-chronicle-data.mjs';
@@ -29,14 +31,13 @@ export function createFrontierWarScreen({
     const dip = data?.diplomacyView || { seaBanPolicy: 'strict', polities: {} };
     const garrisons = Object.values(mil.garrisons || {});
     const { towns, pins, mode } = warLayout(data.meta.scenarioId, garrisons);
-    const terrain = warTerrain(mode);
     const song = mode === 'song_1140';
     const jiajing = mode === 'ming_1542_jiajing';
-    const mapTitle = song ? '江淮军略 · 三路自由调度' : mode === 'ming_1582' ? '九边军略 · 九镇自由调度' : jiajing ? '蓟镇与东南海防 · 军路示意' : '九边军略 · 三大战区自由调度';
-    const polities = Object.values(dip.polities || {});
+    const mapTitle = song ? '江淮防务图' : mode === 'ming_1582' ? '蓟辽宣大边防图' : jiajing ? '蓟镇与浙闽海防图' : '九边军略图';
+    const polities = Object.values(dip.polities || {}).filter(p => garrisons.some(g => g.front.polityId === p.id));
 
     const [selectedGarrisonId, setSelectedGarrisonId] = React.useState(
-      focus?.garrisonId || garrisons[0]?.id || 'liaodong'
+      focus?.garrisonId || warPriority(garrisons, data.meta.turn)?.id || 'liaodong'
     );
     const [overseasDrawerOpen, setOverseasDrawerOpen] = React.useState(Boolean(focus?.overseasFilter));
     const [overseasFilter, setOverseasFilter] = React.useState(focus?.overseasFilter || 'all');
@@ -115,6 +116,7 @@ export function createFrontierWarScreen({
 
     const focusGarrisonCamera = garrisonId => {
       setChosenPost(null);
+      setDetailsOpen(false);
       setSelectedGarrisonId(garrisonId);
       const pin = pins[garrisonId];
       if (!pin) return;
@@ -201,6 +203,10 @@ export function createFrontierWarScreen({
 
     const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
     const front = selected?.front;
+    const brief = warBrief(selected, data.meta.turn);
+    const currentPost = (front.disposition && selected.orders?.post) || chosenPost || brief.plan?.post || front.posts[0];
+    const [detailsOpen, setDetailsOpen] = React.useState(false);
+    const [preparing, setPreparing] = React.useState(false);
     const weeklyIds = data.emperorView.weeklyActions.ids;
     const townDone = key => weeklyIds.includes(key + ':' + selected?.id);
     const seaDone = weeklyIds.includes('sea:policy');
@@ -238,7 +244,7 @@ export function createFrontierWarScreen({
           ? '存粮不足10日，请先紧急运粮'
           : selected.morale < 20
             ? '士气不足20，请先犒赏或练兵'
-            : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}）`);
+            : `预估胜率 ${combatStats.winChance}%（我军战力 ${combatStats.ourPower} · 敌军战力 ${combatStats.enemyPower}）`);
 
     const returnWar = { garrisonId: selected?.id, post: chosenPost, returnGazette: focus?.returnGazette,
       overseasFilter: overseasDrawerOpen ? overseasFilter : null };
@@ -253,52 +259,10 @@ export function createFrontierWarScreen({
       : embassy ? '使团在途 · 余 ' + embassy.monthsRemaining + ' 月'
       : front?.allyMonths ? '协防余 ' + front.allyMonths + ' 月 · 每月敌压 −5' : '问急援或半年盟约';
 
-    function WoodChessSvg({ active }) {
-      return h(
-        'svg',
-        { className: 'tm09-chess-piece', viewBox: '0 0 38 50', 'aria-hidden': 'true' },
-        h(
-          'defs',
-          null,
-          h(
-            'radialGradient',
-            { id: active ? 'tm09-cp-head-a' : 'tm09-cp-head-n', cx: '34%', cy: '30%', r: '68%' },
-            h('stop', { offset: '0%', stopColor: active ? '#CE3B2E' : '#6A513A' }),
-            h('stop', { offset: '62%', stopColor: active ? '#8E1D15' : '#3E2D1F' }),
-            h('stop', { offset: '100%', stopColor: active ? '#560E09' : '#231810' })
-          )
-        ),
-        h('ellipse', { cx: 19, cy: 44.5, rx: 13.5, ry: 4.4, fill: active ? '#7A1811' : '#261C13', stroke: active ? '#F2CE7E' : '#96784B', strokeWidth: 1.4 }),
-        h('path', {
-          d: 'M 10.5 42.5 L 13.5 23 L 24.5 23 L 27.5 42.5 Z',
-          fill: active ? '#661510' : '#37291C',
-          stroke: active ? '#E8C272' : '#927449',
-          strokeWidth: 1.3,
-        }),
-        h('ellipse', { cx: 19, cy: 23, rx: 6.4, ry: 2.1, fill: active ? '#D7AE5A' : '#8A6F46', opacity: 0.82 }),
-        h('circle', {
-          cx: 19,
-          cy: 13.5,
-          r: 9.2,
-          fill: `url(#${active ? 'tm09-cp-head-a' : 'tm09-cp-head-n'})`,
-          stroke: active ? '#F5D993' : '#AE8E5B',
-          strokeWidth: 1.5,
-        }),
-        h(
-          'text',
-          {
-            x: 19,
-            y: 14.3,
-            textAnchor: 'middle',
-            dominantBaseline: 'central',
-            fontSize: 9.5,
-            fontWeight: 700,
-            fill: active ? '#FCECC2' : '#E2CCA0',
-            fontFamily: 'var(--tm-ui-font, "Microsoft YaHei UI", "Noto Sans SC", "PingFang SC", sans-serif)',
-          },
-          active ? '帅' : '镇'
-        )
-      );
+    function issueSuggested() {
+      const { kind, post } = brief.plan;
+      const op = { type: 'SET_FRONTIER_ORDERS', garrisonId: selected.id, post, kind };
+      return onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [op] }), { sfx: 'drum' });
     }
 
     function renderScrollRoller(side) {
@@ -401,48 +365,26 @@ export function createFrontierWarScreen({
               transformOrigin: 'center center',
             },
           },
-          h('img', {
-            src: assetUrl('bg_24_chronicle_xuan_folio.jpg', props.resolveAssetUrl), alt: '',
-            draggable: false, style: { width: '100%', height: '100%', display: 'block', pointerEvents: 'none' },
-          }),
-          h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
-            className: 'tm09-terrain-layer', style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
-            terrain.water.map((line, index) => h('g', { key: 'water-' + index },
-              h('path', { d: line.d, className: 'tm09-terrain-water' }),
-              h('text', { x: String((index * 24 + 11) % 78 + 10), y: String(20 + index * 18), className: 'tm09-terrain-label' }, line.label))),
-            terrain.ranges.map((line, index) => h('g', { key: 'range-' + index },
-              h('path', { d: line.d, className: 'tm09-terrain-range' }),
-              h('text', { x: String(12 + index * 25), y: String(10 + index * 30), className: 'tm09-terrain-label range' }, line.label))),
-            terrain.walls.map((d, index) => h('path', { key: 'wall-' + index, d, className: 'tm09-terrain-wall' })),
-            (terrain.islands || []).map((d, index) => h('path', { key: 'island-' + index, d, className: 'tm09-terrain-island' })),
-            terrain.labels.map(([label, x, y]) => h('text', { key: label, x, y, className: 'tm09-terrain-caption' }, label))
-          ),
-          h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true,
-            style: { position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none' } },
-            jiajing && h('path', {
-              d: 'M 100 22 L 93 26 L 89 25 L 87 28 L 78 29 L 73 27 L 70 29 L 74 32 L 80 34 L 83 38 L 82 43 L 78 47 L 77 52 L 73 57 L 70 57 L 67 61 L 62 63 L 59 68 L 53 70 L 49 75 L 45 75 L 36 81 L 30 90 L 100 100 Z',
-              fill: '#46777a', fillOpacity: .2, stroke: '#326967', strokeOpacity: .48,
-              strokeWidth: 1.4, vectorEffect: 'non-scaling-stroke',
-            }),
+          h(WMS_ProceduralMapCanvas, { React, mode, zoom: warZoom, className: 'tm09-atlas' }),
+          h('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': true, className: 'tm09-routes' },
             garrisons.map(g => {
-              const points = towns.filter(t => t.id === g.id).sort((a, b) => a.top - b.top);
-              const active = selected?.id === g.id;
-              return h('polyline', { key: g.id, points: points.map(t => t.left + ',' + t.top).join(' '),
-                fill: 'none', stroke: active ? '#912a20' : '#5f4d36', strokeOpacity: active ? .8 : .52,
-                strokeWidth: active ? 2.5 : 2, strokeDasharray: active ? undefined : '6 5', vectorEffect: 'non-scaling-stroke' });
-            })),
-          jiajing && [['蓟镇边墙', 32, 27], ['浙江海防', 60, 42], ['福建水寨', 40, 50], ['东海', 84, 63]].map(([label, x, y]) =>
-            h('span', { key: label, 'aria-hidden': true, className: 'tm09-map-caption',
-              style: { left: x + '%', top: y + '%' } }, label)),
+              const points = towns.filter(t => t.id === g.id).sort((a, b) => a.x - b.x);
+              return h('polyline', { key: g.id, points: points.map(t => t.x + ',' + t.y).join(' '),
+                className: g.id === selected.id ? 'active' : '' });
+            }),
+            towns.map(t => h('g', { key: t.post },
+              h('line', { x1: t.x, y1: t.y, x2: t.left, y2: t.top }),
+              h('rect', { x: t.x - .28, y: t.y - .44, width: .56, height: .88 })))
+          ),
           towns.map(town => {
             const g = mil.garrisons[town.id];
             if (!g) return null;
-            const active = selected?.id === g.id && town.post === (chosenPost || g.orders?.post || g.front.posts[0]);
+            const active = selected?.id === g.id && town.post === currentPost;
             const ordered = g.front.disposition && g.orders.post === town.post;
             return h('button', {
               key: town.post, type: 'button', 'data-war-no-drag': 'true',
               className: 'tm09-garrison-pin' + (active ? ' selected' : ''),
-              title: g.name + ' · ' + town.post + ' · 点此召将',
+              title: g.name + ' · ' + town.post + ' · 点此召将', 'aria-pressed': active,
               style: { left: town.left + '%', top: town.top + '%', transform: 'translate(-50%,-50%) scale(' + pinInvScale + ')' },
               onClick: () => {
                 sound('click', props.playSfx);
@@ -450,9 +392,9 @@ export function createFrontierWarScreen({
                 setChosenPost(town.post);
                 setCouncilOpen(true);
               },
-            }, h(WoodChessSvg, { active }),
-            h('span', { className: 'tm09-pin-label' }, town.post + (ordered ? ' · ' + g.orders.label : '')),
-            h('span', { className: 'tm09-pin-state' }, g.front.truce ? '休兵' : g.enemyPressure >= 75 ? (jiajing && g.id !== 'shaanxi_three_borders' ? '海警告急' : '敌骑将至') : '敌压 ' + g.enemyPressure));
+            }, h('span', { className: 'tm09-fort', 'aria-hidden': true }),
+            h('span', { className: 'tm09-pin-label' }, town.post),
+            ordered && h('span', { className: 'tm09-pin-state' }, g.orders.label));
           })
         )
       ),
@@ -470,9 +412,7 @@ export function createFrontierWarScreen({
             h(
               'div',
               { className: 'tm09-header-sub' },
-              `战事 · ${selected.name}${selected.equippedCannons ? (song ? '（床弩列装）' : '（重炮列装）') : ''} ｜ 欠饷 ${selected.arrearsMonths} 月 ｜ 存粮 ${selected.supplyDays} 日 ｜ 守军 ${(selected.troops / 10000).toFixed(1)} 万 ｜ 漕运 ${canalPct}%${
-                deliveries.length > 0 ? ` ｜ 本镇在途军粮 ${deliveries.length} 批` : ''
-              }`
+              '点城镇召将 · 每个战区每月可驻防或出击一次'
             )
           )
         : null,
@@ -486,7 +426,7 @@ export function createFrontierWarScreen({
             garrisons.map(g => {
               const pin = pins[g.id];
               const isSel = selected && selected.id === g.id;
-              const isCritical = g.arrearsMonths >= 3 || g.supplyDays < 25 || g.morale < 50;
+              const zone = warBrief(g, data.meta.turn);
               return h(
                 'button',
                 {
@@ -501,8 +441,8 @@ export function createFrontierWarScreen({
                     focusGarrisonCamera(g.id);
                   },
                 },
-                isCritical ? h('span', { className: 'tm09-zone-dot', 'aria-hidden': 'true' }) : null,
-                h('span', null, pin?.short || g.name)
+                h('span', null, pin?.short || g.name),
+                h('span', { className: 'tm09-zone-status' + (zone.danger ? ' danger' : '') }, zone.status)
               );
             })
           )
@@ -551,18 +491,17 @@ export function createFrontierWarScreen({
         ? h(
             'aside',
             { className: 'tm09-intel-card', key: selected.id, 'data-war-no-drag': 'true', 'aria-label': `${selected.name}战区军情总览` },
-            h('button', {
-              type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, style: { width: '100%', marginBottom: '7px' },
-              onClick: () => setCouncilOpen(true),
-            }, h('strong', null, '召将问策 · 下军令'), h('small', null, front?.disposition ? selected.orders.post + '已令' + selected.orders.label : '守城 · 屯田 · 探哨')),
-            selected.id === 'liaodong' && joseon && h('button', {
-              type: 'button', className: 'tm09-region-btn explore', disabled: busy,
-              style: { width: '100%', fontSize: '13px', marginBottom: '6px', padding: '7px 0' },
-              onClick: () => openEmbassy('joseon', embassy?.missionKind ||
-                (joseon.warState === 'at_war' || front?.allyMonths ? 'ally' : 'urgent_aid'), true),
-            }, (song ? '高丽使臣 · ' : '朝鲜使臣 · ') + aid + ' ›'),
-            (selected.lastReport || front?.block) && h('p', { style: { color: '#ffe0a4', lineHeight: 1.5, margin: '3px 0 8px', fontSize: 13 } },
-              [front?.block, selected.lastReport].filter(Boolean).join(' · ')),
+            h('div', { className: 'tm09-brief', 'aria-live': 'polite' },
+              h('strong', null, brief.title),
+              selected.scoutBonus > 0 && !brief.done && h('small', null, '上月探哨 · 本月出击战力 +' + selected.scoutBonus),
+              h('p', null, brief.detail),
+              brief.plan && h('button', {
+                type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, onClick: issueSuggested,
+              }, '核对军令 · ' + brief.plan.post + brief.plan.label),
+              h('button', {
+                type: 'button', className: 'tm09-cmd-btn', onClick: () => setCouncilOpen(true),
+              }, brief.done ? '追问主将 · 查看军报' : '召将问策 · 比较三策')
+            ),
             h(
               'div',
               { className: 'tm09-intel-head' },
@@ -596,33 +535,28 @@ export function createFrontierWarScreen({
               )
             ),
 
-            h(
-              'div',
-              { className: 'tm09-kpi-pair' },
-              h(
-                'div',
-                { className: 'tm09-kpi-box' },
-                h('span', { className: 'tm09-kpi-label' }, '驻军兵力'),
-                h('span', { className: 'tm09-kpi-val' }, `${(selected.troops / 10000).toFixed(1)} 万`)
-              ),
-              h(
-                'div',
-                { className: 'tm09-kpi-box' },
-                h('span', { className: 'tm09-kpi-label' }, '存粮天数'),
-                h(
-                  'span',
-                  {
-                    className:
-                      'tm09-kpi-val' +
-                      (selected.supplyDays < 15 ? ' danger' : selected.supplyDays < 30 ? ' warn' : ''),
-                  },
-                  `${selected.supplyDays} 日`
-                ),
-                deliveries.length > 0 && h('small', { style: { color: '#ffdf97' } },
-                  deliveries.map(item => item.monthsRemaining + ' 月后增 ' + item.supplyDaysGain + ' 日').join('、'))
-              )
-            ),
-
+            h('div', { className: 'tm09-front-stats' },
+              h('span', null, '兵力 ', h('b', null, (selected.troops / 10000).toFixed(1) + '万')),
+              h('span', null, '存粮 ', h('b', null, selected.supplyDays + '日')),
+              h('span', null, '敌压 ', h('b', null, selected.enemyPressure))),
+            deliveries.length > 0 && h('div', { className: 'tm09-incoming' },
+              '军粮在途 · ' + deliveries.map(item => item.monthsRemaining + ' 月后增 ' + item.supplyDaysGain + ' 日').join('、')),
+            h('div', { className: 'tm09-front-stats' },
+              h('span', null, '军心 ', h('b', null, selected.morale)),
+              h('span', null, '训练 ', h('b', null, selected.training)),
+              h('span', null, '漕运 ', h('b', null, canalPct + '%'))),
+            h('div', { className: 'tm09-battle-note' }, front.block ||
+              '出击胜率 ' + combatStats.winChance + '% · ' + (selected.scoutBonus ? '已计探哨加成' : '当即交战，耗粮 10 日')),
+            selected.id === 'liaodong' && joseon && h('button', {
+              type: 'button', className: 'tm09-region-btn explore', disabled: busy,
+              style: { width: '100%', fontSize: '13px', padding: '7px 0' },
+              onClick: () => openEmbassy('joseon', embassy?.missionKind ||
+                (joseon.warState === 'at_war' || front?.allyMonths ? 'ally' : 'urgent_aid'), true),
+            }, (song ? '高丽使臣 · ' : '朝鲜使臣 · ') + aid + ' ›'),
+            h('button', { type: 'button', className: 'tm09-details', 'aria-expanded': detailsOpen,
+              onClick: () => setDetailsOpen(value => !value) }, detailsOpen ? '收起军情' : '查看装备与战力明细'),
+            detailsOpen && h('div', { className: 'tm09-brief-details' },
+              selected.lastReport && h('p', null, selected.lastReport),
             h(
               'div',
               { className: 'tm09-equip-row' },
@@ -630,11 +564,11 @@ export function createFrontierWarScreen({
                 'div',
                 { className: 'tm09-equip-left' },
                 h('span', { className: 'tm09-kpi-label' }, '武器装备'),
-                h('span', { className: 'tm09-equip-name' }, `Lv.${combatStats.equipLvl} ${combatStats.equipName}`)
+                h('span', { className: 'tm09-equip-name' }, `${combatStats.equipName} · ${combatStats.equipLvl} 级`)
               ),
               h(
                 'div',
-                { className: 'tm09-equip-pips', title: '最高可升至 Lv.4 天威精锐营' },
+                { className: 'tm09-equip-pips', title: '最高可升至四级' },
                 [1, 2, 3, 4].map(lvl =>
                   h('span', {
                     key: lvl,
@@ -643,50 +577,18 @@ export function createFrontierWarScreen({
                 )
               )
             ),
-
-            h(
-              'div',
-              { className: 'tm09-bars-col' },
-              h(
-                'div',
-                { className: 'tm09-bar-item' },
-                h('div', { className: 'tm09-bar-head' }, h('span', null, '军伍训练'), h('strong', null, `${combatStats.training} / 100`)),
-                h('div', { className: 'tm09-bar-track' }, h('div', { className: 'tm09-bar-fill gold', style: { width: `${combatStats.training}%` } }))
-              ),
-              h(
-                'div',
-                { className: 'tm09-bar-item' },
-                h('div', { className: 'tm09-bar-head' }, h('span', null, '三军士气'), h('strong', null, `${selected.morale} / 100`)),
-                h(
-                  'div',
-                  { className: 'tm09-bar-track' },
-                  h('div', {
-                    className:
-                      'tm09-bar-fill ' + (selected.morale >= 60 ? 'jade' : selected.morale >= 40 ? 'gold' : 'crimson'),
-                    style: { width: `${Math.max(0, Math.min(100, selected.morale))}%` },
-                  })
-                )
-              ),
-              h(
-                'div',
-                { className: 'tm09-bar-item' },
-                h('div', { className: 'tm09-bar-head' }, h('span', null, '敌军威胁'), h('strong', { style: { color: '#FF988D' } }, `敌压 ${combatStats.enemyPressure}`)),
-                h('div', { className: 'tm09-bar-track' }, h('div', { className: 'tm09-bar-fill crimson', style: { width: `${combatStats.enemyPressure}%` } }))
-              )
-            ),
-
             h(
               'div',
               { className: `tm09-forecast-box ${combatStats.winTone}` },
               h(
                 'div',
                 { className: 'tm09-forecast-top' },
-                h('span', { className: 'tm09-forecast-title' }, '⚔ 预估主动出击胜率'),
+                h('span', { className: 'tm09-forecast-title' }, '预估出击胜率'),
                 h('span', { className: `tm09-forecast-pct ${combatStats.winTone}` }, `${combatStats.winChance}%`)
               ),
               h('div', { className: 'tm09-forecast-power' }, `我军战力 ${combatStats.ourPower} vs 敌军战力 ${combatStats.enemyPower}`),
               h('div', { className: 'tm09-forecast-advice' }, front?.block || combatStats.advice)
-            )
+            ))
           )
         : null,
 
@@ -870,11 +772,14 @@ export function createFrontierWarScreen({
       h(
         'div',
         { className: 'tm09-command-bar', 'data-war-no-drag': 'true' },
-        // Group 1 — 强军扩兵
-        h(
+        h('button', { type: 'button', className: 'tm09-cmd-btn build tm09-prepare',
+          'aria-expanded': preparing, onClick: () => setPreparing(value => !value) },
+          h('strong', null, preparing ? '返回军令' : '整军备战'),
+          h('small', null, preparing ? '出击 · 议和' : '募兵 · 练兵 · 犒军')),
+        preparing && h(
           'div',
           { className: 'tm09-cmd-group g-build' },
-          h('div', { className: 'tm09-cmd-group-label' }, '强军扩兵'),
+          h('div', { className: 'tm09-cmd-group-label' }, '增强战力 · 本周每项一次'),
           h(
             'div',
             { className: 'tm09-cmd-group-btns' },
@@ -892,7 +797,7 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '🪖 招兵扩军'),
+              h('span', { className: 'tm09-cmd-title' }, '招兵扩军'),
               h('span', { className: 'tm09-cmd-sub' }, townDone('recruit') ? '本周已办理' : selected.troops >= 300000 ? '已满编' : '6万两·5万石 · 增兵' + Math.min(15000, 300000 - selected.troops))
             ),
             h(
@@ -909,7 +814,7 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '🔥 练兵列装'),
+              h('span', { className: 'tm09-cmd-title' }, '练兵列装'),
               h('span', { className: 'tm09-cmd-sub' }, townDone('train') ? '本周已办理' : trained ? '已练成' : '8 万两 · 训练 ' + selected.training + ' → ' + trainingTarget)
             )
           )
@@ -919,11 +824,11 @@ export function createFrontierWarScreen({
         h(
           'div',
           { className: 'tm09-cmd-group g-supply' },
-          h('div', { className: 'tm09-cmd-group-label' }, '粮草后勤'),
+          h('div', { className: 'tm09-cmd-group-label' }, preparing ? '军心与粮道' : '补给 · 可与军令同办'),
           h(
             'div',
             { className: 'tm09-cmd-group-btns' },
-            h(
+            !preparing && h(
               'button',
               {
                 type: 'button',
@@ -939,10 +844,10 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '🌾 紧急运粮'),
+              h('span', { className: 'tm09-cmd-title' }, '紧急运粮'),
               h('span', { className: 'tm09-cmd-sub' }, townDone('grain') ? '本周已办理' : '拨25万石 · 下月抵镇')
             ),
-            h(
+            preparing && h(
               'button',
               {
                 type: 'button',
@@ -961,16 +866,16 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '🥁 犒赏三军'),
+              h('span', { className: 'tm09-cmd-title' }, '犒赏本镇'),
               h('span', { className: 'tm09-cmd-sub' }, townDone('morale') ? '本周已办理' : selected.morale >= 100 ? '军心已满' : '花4万两 · 军心+' + Math.min(8, 100 - selected.morale))
             ),
-            h(
+            preparing && h(
               'button',
               {
                 type: 'button',
                 className: 'tm09-cmd-btn',
                 disabled: busy || canalDone || (mil.canalIntegrity || 0) >= 0.99,
-                title: '发夫挑浚京杭漕运水道 (+12% 漕运完好率)',
+                title: '疏通漕道，减少运粮损耗',
                 onClick: () => {
                   onIntent(
                     createPlayerIntent('EXECUTE_OPS', {
@@ -980,17 +885,17 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '⚓ 疏通漕运'),
-              h('span', { className: 'tm09-cmd-sub' }, canalDone ? '本周已办理' : '运河+12%')
+              h('span', { className: 'tm09-cmd-title' }, '疏通漕运'),
+              h('span', { className: 'tm09-cmd-sub' }, canalDone ? '本周已办理' : '漕运 ' + canalPct + '% → ' + Math.min(100, canalPct + 12) + '%')
             )
           )
         ),
 
         // Group 3 — 战和决断
-        h(
+        !preparing && h(
           'div',
           { className: 'tm09-cmd-group g-war' },
-          h('div', { className: 'tm09-cmd-group-label' }, '战和决断'),
+          h('div', { className: 'tm09-cmd-group-label' }, '本月战和 · 出击后不能驻防'),
           h(
             'div',
             { className: 'tm09-cmd-group-btns' },
@@ -998,7 +903,7 @@ export function createFrontierWarScreen({
               'button',
               {
                 type: 'button',
-                className: 'tm09-cmd-btn hero',
+                className: 'tm09-cmd-btn build',
                 disabled: busy || !canLaunchOffensive,
                 title: offensiveDisabledReason,
                 onClick: () => {
@@ -1008,7 +913,7 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '⚔ 挥师进攻'),
+              h('span', { className: 'tm09-cmd-title' }, '挥师进攻'),
               h('span', { className: 'tm09-cmd-sub' }, front?.block || `胜率 ${combatStats.winChance}% · 耗粮10日`)
             ),
             h(
@@ -1027,7 +932,7 @@ export function createFrontierWarScreen({
                   );
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '🕊 遣使议和'),
+              h('span', { className: 'tm09-cmd-title' }, '遣使议和'),
               h('span', { className: 'tm09-cmd-sub' }, front?.truce ? '休兵余 ' + front.truce + ' 月' : front?.opponent + ' · 半年')
             ),
             h(
@@ -1042,7 +947,7 @@ export function createFrontierWarScreen({
                   setOverseasDrawerOpen(v => !v);
                 },
               },
-              h('span', { className: 'tm09-cmd-title' }, '⛵ 海外出征'),
+              h('span', { className: 'tm09-cmd-title' }, '海外与使团'),
               h('span', { className: 'tm09-cmd-sub' }, overseasDrawerOpen ? '收起海外战局' : `万国战局 (${overseasRegions.length}域)`)
             )
           )
@@ -1051,7 +956,7 @@ export function createFrontierWarScreen({
     );
 
     return h(React.Fragment, null, board, councilOpen && selected && h(DispatchCouncil, {
-      key: selected.id, data, busy, garrison: selected, initialPost: chosenPost || selected.orders?.post,
+      key: selected.id, data, busy, garrison: selected, initialPost: currentPost,
       onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
     }));
   };

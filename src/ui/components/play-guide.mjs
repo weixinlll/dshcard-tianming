@@ -10,7 +10,7 @@ const SCREEN_GUIDES = {
   [V4_SCREENS.JINYIWEI_WEB]: ['厂卫密档', '先选人，再派缇骑暗查', '月报可直达密档。抄没先偿欠，留中换效力，同一案只能用一次。', '想核对户部账目，可先做「突击查账」。'],
   [V4_SCREENS.STAGE_AUDIENCE]: ['暖阁召对', '向一位臣子或宫眷追问', '点「换召臣妃」选人，下方输入问话。前文只显示此人的召对记录。', '右上方列出可办的政令。读清金额与去向，点「施行」核对后确认，每条只能批准一次。'],
   [V4_SCREENS.HAREM_JADE]: ['后宫玉牒', '点「翻牌子」挑人，也可随缘抽签', '重选免费。选一件想做的事，或选「随心相约」亲笔留话，赴约耗 1 点精力。', '点「她的心事」定下主意，安寝后从待办拆回信。选新人点「钦选秀女」。'],
-  [V4_SCREENS.FRONTIER_WAR]: ['九边战事', '先看军粮，再决定是否出兵', '点军镇问主将。运粮要等驿队抵达，点欠饷可去户部。同一战区的军镇共用军令，每月只能驻防或出击一次。', '辽东可请朝鲜协防。急援下月到，守三个月。盟约两个月后到，守半年。'],
+  [V4_SCREENS.FRONTIER_WAR]: ['九边战事', '选战区，核对军令，月末看军报', '守城免袭，屯田添粮，探哨让下月出战更有把握。点地图上的城镇可换驻地、问主将。每月每个战区驻防和出击只能选一项。点「整军备战」可另行募兵、练兵和犒军。', '辽东可请朝鲜协防。急援下月到，守三个月。盟约两个月后到，守半年。'],
   [V4_SCREENS.VERITABLE_RECORD]: ['本纪史册', '翻阅前卷，追查本月得失', '每月结算后查看政令、民情和战事记录。右页可对照各项国势。', '点「史官拟谥」查看史官对当前治绩的评议。'],
   [V4_SCREENS.INK_MAP]: ['山河舆图', '拖动缩放，点地名查看当地情况', '在坤舆万国点使务或选地名，先问使臣，再核对盘缠和航期。', '签发国书才会扣银。使团抵达后，从月报追问结果。'],
   [V4_SCREENS.AFTER_COURT]: ['紫禁城', '从左侧要务进入待办事项', '紫禁理政处理朝事，后宫与内廷安排私晤，出宫巡游探索京师与海外。密召聊天可以直接点名。', '安寝推进一周并恢复精力。每月四周，第四周安寝后结算。跳过余下周数会直接出月报。'],
@@ -29,7 +29,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     if (!guide) return null;
     const [title, lead, first, next] = data.meta.scenarioId === 'song_1140' ? guide.map(text => text
       .replaceAll('奉天殿', '垂拱殿').replaceAll('紫禁城', '临安行在').replaceAll('内阁', '都堂')
-      .replaceAll('厂卫', '皇城司').replaceAll('九边', '江淮').replace('辽东可请朝鲜协防', '京西可请高丽牵制金军')) :
+      .replaceAll('缇骑', '亲事官').replaceAll('厂卫', '皇城司').replaceAll('九边', '江淮').replace('辽东可请朝鲜协防', '京西可请高丽牵制金军')) :
       data.meta.scenarioId === 'ming_1582' ? guide.map(text => text.replace('辽东可请朝鲜协防', '蓟镇可请朝鲜协防')) :
       data.meta.scenarioId === 'ming_1542_jiajing' ? guide.map(text => text.replace('奉天殿', '无逸殿').replace('九边战事', '东南海防').replace('辽东可请朝鲜协防', '浙江可请朝鲜海哨通报倭踪')) : guide;
     const levels = audio.getState();
@@ -43,7 +43,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
     const count = data.courtView?.pendingMemorials?.length || 0;
     const { AFTER_COURT, COURT_DEBATE, MEMORIAL_DESK, COURT_SCROLL, HAREM_JADE, FRONTIER_WAR,
       PLUM_REFORM, INK_MAP, JINYIWEI_WEB, STAGE_AUDIENCE, AI_THEATER, VERITABLE_RECORD } = V4_SCREENS;
-    const frontier = Object.values(data.militaryView?.garrisons || {}).sort((a, b) => a.supplyDays - b.supplyDays)[0];
+
     const initial = data.courtView?.pendingMemorials?.find(personalMemorial);
     const arrears = Math.round((data.fiscalView?.arrearsReported || 0) / 1000) / 10;
     const hints = {
@@ -51,9 +51,9 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         ? '初次登基？点「新手入门」跟着走一遍问策、批折和月报。' : '退朝后下周再开朝会。可先查账、召见或批折。',
       [AFTER_COURT]: '第' + week + '周 · ' + (week === 4 ? '安寝后呈上本月奏报' : '安寝可恢复精力，推进到下一周'),
       [MEMORIAL_DESK]: count ? '待批 ' + count + ' 折 · ' + lead : '本月已阅毕，可回宫安排行程',
-      [FRONTIER_WAR]: frontier && frontier.name + '仅余 ' + frontier.supplyDays + ' 日粮 · 运粮需时，留意在途驿队',
+      [FRONTIER_WAR]: '点城镇比较守城、屯田和探哨。问策耗 1 点精力，核准后才下令。',
       [PLUM_REFORM]: '欠饷 ' + arrears + ' 万两 · ' + lead,
-      [JINYIWEI_WEB]: '缇骑已派 ' + (data.espionageView?.agentsActive || 0) + ' 人 · ' + lead,
+      [JINYIWEI_WEB]: (data.meta.scenarioId === 'song_1140' ? '亲事官已派 ' : '缇骑已派 ') + (data.espionageView?.agentsActive || 0) + ' 人 · ' + lead,
     };
     const links = {
       [AFTER_COURT]: count && [initial ? (initial.category === 'assignment_return' ? '查看复命' : '查看初任请示') : '批奏折 · ' + count, MEMORIAL_DESK],

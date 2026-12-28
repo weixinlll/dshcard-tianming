@@ -13,6 +13,7 @@
  * - Zero React/domain/host imports.
  */
 
+import { WMP_frontierRelief, WMP_zhoushanIslands } from './frontier-relief.mjs';
 import {
   WMG_QUANT,
   WMG_CENTER_LON,
@@ -89,6 +90,14 @@ export function WMP_shiftLon(lon, centerLon = WMG_CENTER_LON) {
  * Pure-code cartographic projections for all 3 map modes (`world`, `china`, `frontier`).
  * Every projection exposes `{ mode, width, height, project(lon, lat), unproject(x, y), wrapCut }`.
  */
+// [west, east, south, north]. Leave room for the command desk and the order bar.
+const FRONTIER_EXTENTS = {
+  frontier: [88, 125, 33, 44],
+  song_1140: [107, 122.6, 29.3, 35.9],
+  ming_1582: [106.5, 127.2, 36.2, 44.1],
+  ming_1542_jiajing: [105, 128, 16, 48],
+};
+
 export function WMP_createProjection(mode, width, height) {
   if (mode === 'china') {
     const lonMin = 66;
@@ -119,13 +128,8 @@ export function WMP_createProjection(mode, width, height) {
     };
   }
 
-  if (mode === 'frontier' || mode === 'song_1140' || mode === 'ming_1582') {
-    const song = mode === 'song_1140';
-    const wanli = mode === 'ming_1582';
-    const lonMin = song ? 104 : wanli ? 102 : 84;
-    const lonMax = song ? 124 : 129;
-    const latMin = song ? 29 : wanli ? 35 : 31.5;
-    const latMax = song ? 37 : 46;
+  if (Object.hasOwn(FRONTIER_EXTENTS, mode)) {
+    const [lonMin, lonMax, latMin, latMax] = FRONTIER_EXTENTS[mode];
     return {
       mode: 'frontier', reign: mode,
       width,
@@ -356,10 +360,9 @@ function WMP_evalSnowWeight(lon, lat) {
   return WMP_clamp(w, 0, 1);
 }
 
-function WMP_evalMountainElevation(lon, lat) {
+function WMP_evalMountainElevation(lon, lat, chains) {
   let e = 0;
-  for (let i = 0; i < WMG_MOUNTAINS.length; i++) {
-    const m = WMG_MOUNTAINS[i];
+  for (const m of chains) {
     const pts = m.pts;
     for (let j = 0; j < pts.length - 2; j += 2) {
       const x1 = pts[j];
@@ -411,7 +414,7 @@ function WMP_smoothRange(val, lo, hi, feather = 3.0) {
 
 // Broad continuous terrain relief field (`[lon, lat] -> 0..1+`) combining domain-warped ridged FBM + real mountain chains!
 // 100% C1 continuous everywhere — ZERO step-function box seams in Sobel hillshade!
-function WMP_sampleReliefField(lon, lat, mode) {
+function WMP_sampleReliefField(lon, lat, mode, mountain) {
   const freq = mode === 'frontier' ? 0.56 : mode === 'china' ? 0.27 : 0.135;
   // Domain warp for organic geological folds & flowing Song-Ming ink-wash curves!
   const wx = WMP_fbm(lon * freq * 0.58 + 3.1, lat * freq * 0.58 + 7.4, 2, 1301) - 0.5;
@@ -419,7 +422,7 @@ function WMP_sampleReliefField(lon, lat, mode) {
   const ridge = WMP_ridgedFbm(lon * freq + wx * 1.65, lat * freq + wy * 1.65, 4, 4219);
   const fine = WMP_ridgedFbm(lon * freq * 2.6 + wy * 0.65, lat * freq * 2.6 + wx * 0.65, 2, 7109);
 
-  let chain = WMP_evalMountainElevation(lon, lat);
+  let chain = mountain;
   // Extra lush sculptural mountain massifs framing Southern China (`china` mode) & Great Wall (`frontier` mode)!
   if (mode === 'china') {
     const southMask = WMP_smoothRange(lon, 96, 119.5, 4.5) * WMP_smoothRange(lat, 21, 34, 3.8);
@@ -473,6 +476,15 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
   const isWorld = proj.mode === 'world';
 
   // Build elevation + raw ridged-crest grids first so NW hillshade, cunfa brush grain & crystalline snow veins are razor-sharp!
+  // Cull distant ranges once, and share each sample between relief and snow tint.
+  const chains = WMG_MOUNTAINS.filter(({ pts }) => {
+    if (isWorld) return true;
+    const lngs = pts.filter((_, i) => !(i % 2));
+    const lats = pts.filter((_, i) => i % 2);
+    return Math.max(...lngs) >= proj.lonMin - 5 && Math.min(...lngs) <= proj.lonMax + 5 &&
+      Math.max(...lats) >= proj.latMin - 5 && Math.min(...lats) <= proj.latMax + 5;
+  });
+  const mountainGrid = new Float32Array(cw * ch);
   const elevGrid = new Float32Array(cw * ch);
   const ridgeGrid = new Float32Array(cw * ch);
   const lonGrid = new Float32Array(cw * ch);
@@ -487,7 +499,8 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
       const [lon, lat] = proj.unproject(sx, sy);
       lonGrid[i] = lon;
       latGrid[i] = lat;
-      elevGrid[i] = WMP_sampleReliefField(lon, lat, proj.mode);
+      mountainGrid[i] = WMP_evalMountainElevation(lon, lat, chains);
+      elevGrid[i] = WMP_sampleReliefField(lon, lat, proj.mode, mountainGrid[i]);
       // High-frequency crisp fractal crest spine used for crystalline snow-veins & ink ridge accents
       ridgeGrid[i] = WMP_ridgedFbm(lon * freq * 1.45 + 1.9, lat * freq * 1.45 - 2.3, 3, 6199);
     }
@@ -555,7 +568,7 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
         const nwLight = WMP_clamp((-dx - dy) * (isWorld ? 5.2 : isChina ? 5.8 : 5.6), -0.44, 0.48);
 
         const noiseVar = (mid - 0.5) * 0.24;
-        const mtnElev = WMP_evalMountainElevation(lon, lat);
+        const mtnElev = mountainGrid[i];
         const arid = WMP_clamp(WMP_evalAridWeight(lon, lat) + noiseVar * 0.55, 0, 1);
 
         // Crystalline ridge-vein snow mask: snow clings sharply to fractal crests & NW faces (ZERO muddy grey blob!)
@@ -675,9 +688,9 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
       } else if (isFrontier) {
         // Unified antique shoal celadon wash on Bohai Sea (blends seamlessly with world & china!)
         const seaDepth = WMP_fbm(nx * 7.5, ny * 7.5, 3, 2131);
-        r = WMP_lerp(r, 148, 0.24 + seaDepth * 0.16);
-        g = WMP_lerp(g, 174, 0.27 + seaDepth * 0.16);
-        b = WMP_lerp(b, 162, 0.27 + seaDepth * 0.16);
+        r = WMP_lerp(r, 70, 0.60 + seaDepth * 0.19);
+        g = WMP_lerp(g, 134, 0.52 + seaDepth * 0.18);
+        b = WMP_lerp(b, 147, 0.54 + seaDepth * 0.20);
       }
 
       if (tooth > 0.9968 && vig > 0.22) {
@@ -759,7 +772,7 @@ function WMP_drawGraticule(ctx, proj) {
       ]
     : proj.mode === 'china'
       ? [{ lon: 132.5, lat: 24.5, r: 24, rayLen: 380, showNorth: true }]
-      : [{ lon: 121.0, lat: 37.8, r: 18, rayLen: 260, showNorth: false }];
+      : [];
 
   for (const rose of roses) {
     const [cx, cy] = proj.project(rose.lon, rose.lat);
@@ -1099,11 +1112,22 @@ function WMP_drawHydrography(ctx, proj) {
   WMP_traceAllLand(ctx, proj, false);
   ctx.clip('evenodd');
   let rIdx = 0;
-  for (const [id, flat] of Object.entries(WMG_RIVERS)) {
+  const easternRivers = {
+    ...WMG_RIVERS,
+    // 黄河夺淮时期，下游在汴、徐一带东南行，不能用今天入渤海的河道。
+    yellow: [...WMG_RIVERS.yellow.slice(0, 30), 114.45, 34.62, 115.7, 34.5, 117.18, 34.27, 118.9, 33.62, 120.3, 33.68],
+    han: [106.8, 33.1, 109.0, 32.8, 110.6, 32.7, 112.14, 32.04, 112.55, 31.2, 112.7, 30.52, 114.3, 30.6],
+    ying: [112.7, 34.4, 113.5, 33.9, 114.6, 33.54, 115.82, 32.9, 116.25, 32.56],
+    min: [117.2, 26.8, 118.17, 26.64, 118.75, 26.12, 119.3, 26.07, 119.8, 26],
+    qiantang: [117.9, 29.7, 119.3, 29.48, 120.2, 30.16, 121.35, 30.35],
+    fen: [112.1, 38.8, 112.55, 37.87, 111.6, 36.2, 110.5, 35.3],
+  };
+  for (const [id, flat] of Object.entries(isFrontier ? easternRivers : WMG_RIVERS)) {
     rIdx += 1;
     const isMajorEast = id === 'yellow' || id === 'yangtze' || id === 'pearl' || id === 'liao' || id === 'hai';
     const isMajorWorld = isMajorEast || ['nile', 'amazon', 'mississippi', 'ganges', 'mekong', 'danube', 'volga', 'indus'].includes(id);
-    if (isFrontier && proj.reign !== 'song_1140' && !['yellow', 'liao', 'hai', 'wei', 'huai'].includes(id)) continue;
+    if (isFrontier && !['yellow', 'liao', 'hai', 'wei', 'huai', 'yangtze', 'han', 'ying', 'min', 'qiantang', 'fen'].includes(id)) continue;
+    if (isFrontier && id === 'yellow' && proj.reign === 'song_1140') continue;
     const isYellow = id === 'yellow' || id === 'wei';
     // Warm Song-Ming antique-gold riverbank shimmer on major China & Frontier rivers!
     const goldEdge = (isChina || isFrontier) && isMajorEast
@@ -1135,7 +1159,7 @@ function WMP_drawHydrography(ctx, proj) {
   ctx.restore();
 
   // Interior China Lakes (Taihu, Poyang, Dongting, Qinghai) with delicate gilt shore & celadon inner gleam
-  if (isChina || proj.mode === 'world') {
+  if (!isFrontier || proj.reign === 'song_1140' || proj.reign === 'ming_1542_jiajing') {
     for (const lake of WMG_CHINA_LAKES) {
       ctx.beginPath();
       for (let i = 0; i < lake.length; i += 2) {
@@ -1417,7 +1441,16 @@ function WMP_drawClassicalLabels(ctx, proj) {
           { text: '大   漠', lon: 103.5, lat: 45.2, size: 20, alpha: 0.26 },
           { text: '西   域', lon: 83.2, lat: 40.4, size: 20, alpha: 0.26 },
         ]
-      : [
+      : proj.reign === 'song_1140' ? [
+          { text: '淮   水', lon: 117.1, lat: 32.55, size: 21, alpha: 0.60 },
+          { text: '汉   水', lon: 111.05, lat: 32.97, size: 19, alpha: 0.56 },
+          { text: '长   江', lon: 118.6, lat: 31.4, size: 24, alpha: 0.60 },
+          { text: '大 别 山', lon: 115.8, lat: 31.6, size: 23, alpha: 0.50 },
+        ] : proj.reign === 'ming_1542_jiajing' ? [
+          { text: '东   海', lon: 125, lat: 29, size: 32, alpha: 0.55 },
+          { text: '武 夷 山', lon: 116.2, lat: 27.5, size: 19, alpha: 0.55 },
+          { text: '燕   山', lon: 116.77, lat: 42.7, size: 22, alpha: 0.54 },
+        ] : [
           { text: '渤   海', lon: 119.9, lat: 38.7, size: 20, alpha: 0.30 },
           { text: '黄   海', lon: 124.2, lat: 36.2, size: 20, alpha: 0.28 },
           { text: '漠   南', lon: 111.8, lat: 42.6, size: 20, alpha: 0.26 },
@@ -1428,6 +1461,7 @@ function WMP_drawClassicalLabels(ctx, proj) {
   ctx.textBaseline = 'middle';
   for (const lb of labels) {
     const [x, y] = proj.project(lb.lon, lb.lat);
+    if (proj.mode === 'frontier' && (Math.min(x, proj.width - x) < lb.size * 2 || Math.min(y, proj.height - y) < lb.size)) continue;
     ctx.font = `700 ${lb.size}px "KaiTi", "STKaiti", "Microsoft YaHei", "Noto Sans SC", sans-serif`;
     // Soft parchment breathing halo
     ctx.strokeStyle = 'rgba(242, 232, 206, 0.45)';
@@ -1541,18 +1575,12 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
       { name: '临安行在', lon: 120.16, lat: 30.25, kind: 'capital', dx: 0, dy: 20 },
       { name: '汴京', lon: 114.31, lat: 34.8, kind: 'rival', dx: 0, dy: -18 },
       { name: '鄂州', lon: 114.31, lat: 30.55, kind: 'port', dx: -20, dy: 15 },
+    ] : proj.reign === 'ming_1542_jiajing' ? [
+      { name: '南京', lon: 118.79, lat: 32.05, kind: 'capital', dx: -26, dy: -6 },
+      { name: '杭州', lon: 120.16, lat: 30.25, kind: 'port', dx: -18, dy: 12 },
     ] : [
-      { name: '顺天京师', lon: 116.4, lat: 39.9, kind: 'capital', dx: 0, dy: 18 },
-      { name: '山海关', lon: 119.75, lat: 40.0, kind: 'pass', dx: 12, dy: -13 },
-      { name: '居庸关', lon: 116.05, lat: 40.35, kind: 'pass', dx: -16, dy: -13 },
-      { name: '蓟镇', lon: 117.95, lat: 40.2, kind: 'pass', dx: 0, dy: -14 },
-      { name: '嘉峪关', lon: 98.2, lat: 39.8, kind: 'pass', dx: -15, dy: -14 },
-      { name: '河西走廊', lon: 101.8, lat: 38.2, kind: 'pass', dx: -12, dy: 18 },
-      { name: '榆林', lon: 109.7, lat: 38.3, kind: 'pass', dx: 0, dy: -13 },
-      { name: '天津卫', lon: 117.2, lat: 39.1, kind: 'port', dx: 22, dy: -8 },
-      { name: '登州水师', lon: 120.75, lat: 37.8, kind: 'port', dx: 4, dy: 16 },
-      { name: '旅顺', lon: 121.25, lat: 38.8, kind: 'port', dx: 16, dy: 6 },
-      { name: proj.reign === 'ming_1582' ? '沈阳' : '盛京', lon: 123.4, lat: 41.8, kind: 'rival', dx: 16, dy: 4 },
+      { name: '京师', lon: 116.4, lat: 39.9, kind: 'capital', dx: 0, dy: 18 },
+      { name: '登州', lon: 120.75, lat: 37.8, kind: 'port', dx: 4, dy: 16 },
     ];
     ctx.save();
     ctx.textAlign = 'center';
@@ -1645,9 +1673,6 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
     WMP_drawNotchedCartouche(ctx, proj.width * 0.635, proj.height * 0.77, 108, 31, '坤 舆 万 国 全 图', '御览舆图 · 四海同风');
   } else if (proj.mode === 'china') {
     WMP_drawNotchedCartouche(ctx, proj.width * 0.77, proj.height * 0.80, 96, 28, '九 州 山 河 舆 图', '九州一统 · 锦绣皇舆');
-  } else if (proj.mode === 'frontier') {
-    WMP_drawNotchedCartouche(ctx, proj.width * 0.82, proj.height * 0.84, 98, 28, proj.reign === 'song_1140' ? '江 淮 防 务 图' : '大 明 北 疆 图',
-      proj.reign === 'song_1140' ? '京西 · 淮西 · 淮东' : '西起宣大 · 东抵辽海');
   }
 
   // Delicate outer parchment hairline halo frame + vintage copperplate latitude/longitude degree ticks!
@@ -1678,7 +1703,7 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
 const WMP_CACHE = new Map();
 
 export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height = 1080) {
-  const safeMode = ['china', 'frontier', 'song_1140', 'ming_1582'].includes(mode) ? mode : 'world';
+  const safeMode = mode === 'china' || Object.hasOwn(FRONTIER_EXTENTS, mode) ? mode : 'world';
   const key = `${safeMode}:${width}x${height}`;
   if (WMP_CACHE.has(key)) return WMP_CACHE.get(key);
 
@@ -1689,7 +1714,7 @@ export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height 
   const ctx = canvas.getContext('2d');
 
   // 1. Procedural parchment + ridged-FBM ink-wash terrain + NW hillshade pixel shader (high resolution!)
-  const pixelCanvas = WMP_buildBasePixelCanvas(proj, safeMode === 'world' ? 1.5 : 1.25);
+  const pixelCanvas = WMP_buildBasePixelCanvas(proj, proj.mode === 'frontier' ? 2 : safeMode === 'world' ? 1.5 : 1.25);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(pixelCanvas, 0, 0, width, height);
 
@@ -1703,7 +1728,15 @@ export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height 
   WMP_fillAntarcticaBand(ctx, proj);
 
   // 5. Hand-drawn shaded relief mountain ridges & snow-capped peaks
-  WMP_drawMountainRanges(ctx, proj);
+  if (proj.mode === 'frontier') {
+    ctx.save();
+    WMP_traceAllLand(ctx, proj, false);
+    ctx.clip('evenodd');
+    WMP_frontierRelief(ctx, proj, WMP_hash2);
+    ctx.restore();
+  } else {
+    WMP_drawMountainRanges(ctx, proj);
+  }
 
   // 6. Tapering river networks & interior Chinese lakes
   WMP_drawHydrography(ctx, proj);
@@ -1713,6 +1746,7 @@ export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height 
 
   // 8. Crisp hand-drawn ink coastlines & faint borders
   WMP_drawCoastlinesAndBorders(ctx, proj);
+  if (proj.reign === 'ming_1542_jiajing') WMP_zhoushanIslands(ctx, proj);
 
   // 9. Stylized vintage curling cloud borders around corners & polar edges
   WMP_drawCloudBorders(ctx, proj);

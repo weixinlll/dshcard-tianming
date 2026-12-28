@@ -1,5 +1,5 @@
 import { courtPortrait } from './portraits.mjs';
-import { clamp100 } from './invariants.mjs';
+import { clamp, clamp100 } from './invariants.mjs';
 
 // Each of the three commands covers three historical defence sectors.
 // A campaign allocates the command's existing manpower, never three copies of it.
@@ -21,16 +21,33 @@ export const SECTORS = {
   },
 };
 
+export function enemyPressureOf(g) {
+  if (Number.isFinite(g.enemyPressure)) return clamp100(Math.round(g.enemyPressure));
+  return { liaodong: 76, xuanda: 62 }[g.id] ?? 58;
+}
+
+export function combatForecast(g, turn) {
+  const equipLvl = Number.isFinite(g.equipmentLevel) ? clamp(Math.round(g.equipmentLevel), 1, 4) : g.equippedCannons ? 3 : 1;
+  const training = clamp100(Math.round(g.training ?? 55));
+  const enemyPressure = enemyPressureOf(g);
+  const scoutBonus = g.scoutedTurn === turn ? g.scoutPower || 18 : 0;
+  const ourPower = Math.round(g.troops / 1000 * 0.45 + training * 0.55 + equipLvl * 16 +
+    g.morale * 0.45 + (g.generalLoyalty ?? 70) * 0.15 + scoutBonus);
+  const enemyPower = Math.round(enemyPressure * 1.65 + 32);
+  const winChance = clamp(Math.round(50 + (ourPower - enemyPower) * 0.65), 12, 92);
+  return { equipLvl, training, enemyPressure, scoutBonus, ourPower, enemyPower, winChance };
+}
+
 export function frontStatus(state, id) {
   const assignment = state.military.garrisons[id]?.sector;
   const commander = assignment && state.court.ministers[assignment.personaId];
   const sector = commander?.imprisoned || commander?.disgraced
     ? { ...assignment, personaId: state.meta.scenarioId + '.acting.' + id, name: '署理副将',
       title: '暂领军务', voice: '接掌军务，先核兵册粮道。', sprite: 'sprite_war_general.webp' }
-    : assignment ? { ...assignment, sprite: courtPortrait(assignment.personaId, commander?.spriteKey || assignment.sprite),
-      polityId: assignment.polityId === 'japanese_pirates' ? 'later_jin' : assignment.polityId } : SECTORS[id];
+    : assignment ? { ...assignment, sprite: courtPortrait(assignment.personaId, commander?.spriteKey || assignment.sprite) } : SECTORS[id];
   const g = state.military.garrisons[id];
-  const opponent = state.diplomacy?.polities?.[sector?.polityId];
+  const polityId = sector?.polityId === 'japanese_pirates' ? 'later_jin' : sector?.polityId;
+  const opponent = state.diplomacy?.polities?.[polityId];
   const allyMonths = id === 'liaodong' ? state.diplomacy?.worldNodes?.joseon?.pactMonths || 0 : 0;
   const truce = opponent?.truceMonths || 0;
   const deployed = g.lastBattle?.turn === state.meta.turn;
@@ -41,7 +58,8 @@ export function frontStatus(state, id) {
     : g.troops < 15000 ? '兵力不足一万五千'
     : g.morale < 20 ? '军心不足二十，请先犒军' : '';
   return {
-    ...sector, allyMonths, truce, opponent: opponent?.name || '', block,
+    ...sector, polityId, allyMonths, truce, opponent: opponent?.name || '', block,
+    suggestedOrder: g.supplyDays < 8 || truce ? 'farm' : enemyPressureOf(g) >= 75 ? 'guard' : g.supplyDays < 20 ? 'farm' : 'scout',
     pressureDrift: (truce ? -3 : opponent?.hostility >= 85 ? 4 : 2) - (allyMonths > 0 ? 5 : 0),
     disposition,
   };
@@ -82,7 +100,7 @@ export function previewPositions(g, queue) {
         result.scoutPower && '下月战力+' + result.scoutPower,
       ].filter(Boolean);
       plans.push({
-        post, kind, label, preferred: specialty === index,
+        post, kind, label, preferred: specialty === index, loss: result.loss,
         available: kind === 'farm' || g.supplyDays >= 8,
         cost: '月末预计' + effects.join(' · '),
       });

@@ -7,14 +7,14 @@ import { writeScene } from './writing-strategies.mjs';
 
 function commandBrief(view, id) {
   const g = view.militaryView.garrisons[id];
-  if (!g?.front?.name) throw new Error('请选择九边驻军');
+  if (!g?.front?.name) throw new Error('请选择驻军');
   const front = g.front;
   const convoys = view.militaryView.courierQueue.filter(item => item.garrisonId === id);
   const convoy = convoys.map(q => q.monthsRemaining + '月后到粮' + q.supplyDaysGain + '日').join('，');
   const status = [
     g.name + '兵' + g.troops + '人，存粮' + g.supplyDays + '日，军心' + g.morale + '，敌压' + g.enemyPressure,
     '积欠' + g.arrearsMonths + '月，' + (convoy || '尚无粮队在途'),
-    front.block || '本月可出兵',
+    front.block || '本月可出击，预计胜率' + front.combat.winChance + '%，耗军粮十日',
     front.truce && '休兵中，不得出战',
     front.disposition && g.orders.post + '已奉令' + g.orders.label,
     g.scoutBonus && '探哨回报已到，本月出战战力加' + g.scoutBonus,
@@ -22,9 +22,9 @@ function commandBrief(view, id) {
     g.lastReport,
   ].filter(Boolean).join('。');
   const options = commandOptions(g, view.meta.turn);
-  const preferred = g.enemyPressure >= 75 ? 'guard' : front.truce || g.supplyDays < 20 ? 'farm' : 'scout';
+  const preferred = front.suggestedOrder;
   const suggestion = options.find(option => option.ops[0].kind === preferred) || options[0];
-  const advice = suggestion ? '请在' + suggestion.label + '，' + suggestion.cost + '。'
+  const advice = suggestion ? '若要驻防，请在' + suggestion.label + '，' + suggestion.cost + '。'
     : '本月已调兵，须等军报再作打算。';
   return {
     options, suggestion, scene: 'frontier',

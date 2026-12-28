@@ -34,7 +34,7 @@ export function createDispatchCouncil(React) {
       button?.focus?.({ preventScroll: true });
       return () => previous?.focus?.({ preventScroll: true });
     }, []);
-    const [post, setPost] = React.useState(initialPost || front?.posts[0]);
+    const [post, setPost] = React.useState(front?.posts.includes(initialPost) ? initialPost : front?.posts[0]);
     const trip = region && data.diplomacyView.expeditions.find(item => item.regionId === region.id);
     const port = region && data.diplomacyView.worldNodes[region.id];
     const target = data.diplomacyView.aidFront || '辽东';
@@ -99,18 +99,19 @@ export function createDispatchCouncil(React) {
         h('form', { onSubmit: ask },
           h('input', { value: text, disabled: busy, onChange: e => setText(e.target.value), maxLength: 320,
             placeholder: suggestion, 'aria-label': '御前问策' }),
-          h('button', { type: 'submit', disabled: busy }, busy ? '候答…' : last ? '再问' : '问策')),
-        h('small', null, busy ? '可先返回，答复会记入故人记忆。' : '留空按提示问。下令或遣使后才生效。'),
+          h('button', { type: 'submit', disabled: busy }, busy ? '候答…' : last ? '再问 · 1 精力' : '问策 · 1 精力')),
+        h('small', null, busy ? '可先返回，答复会记入故人记忆。' : front ? '可直接选下方军令，或先问主将。问策后点「依议下令」核准。' : '可按提示问使臣。将建议拟入国书，签发后使团才出发。'),
         front && h('section', null,
           h('nav', null, h('strong', null, '本月驻防'), front.posts.map((place, index) => h('button', { key: place,
             type: 'button', disabled: busy || !!engaged, onClick: () => setPost(place), 'aria-pressed': place === post }, place + [' · 宜守', ' · 宜屯', ' · 宜探', ' · 省粮'][index]))),
           engaged ? h('p', null, front.disposition ? garrison.orders.post + ' · 已令' + garrison.orders.label + '，月底回报。' : '本月已出击，下月可再调兵。')
           : h(React.Fragment, null,
-              h('p', null, '本战区共用兵粮，每月驻防或出击一次。预估含例耗、到粮与协防。'),
+              h('p', null, '三选一，确认后本战区本月不能改令或出击。各城共用兵粮。'),
               h('div', { className: 'tm-plans' }, front.plans.filter(plan => plan.post === post)
                 .map(({ kind, label, cost, available }) => h('button', { key: kind, type: 'button',
                 disabled: busy || !available, onClick: () => issue(kind) },
-                h('b', null, '下令 · ' + label), h('small', null, available ? cost : '不足八日粮，请先屯田')))))),
+                h('b', null, label + ' · ' + { guard: '防遭袭', farm: '补军粮', scout: '备下月出击' }[kind]),
+                h('small', null, available ? cost : '不足八日粮，请先屯田')))))),
       )
     );
   };

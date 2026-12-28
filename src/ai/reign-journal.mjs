@@ -132,7 +132,7 @@ export function recordReignAction(before, result, kind, payload) {
     title = '退朝';
     text = '本周朝会已散，奏折仍可在御案续批。';
   } else if (op?.type === 'SET_FRONTIER_ORDERS') {
-    title = '九边军令';
+    title = before.meta.scenarioId === 'song_1140' ? '江淮军令' : before.meta.scenarioId === 'ming_1542_jiajing' ? '海防与蓟镇军令' : '九边军令';
     text = town.orders.post + ' · ' + town.orders.label;
     status = '已传令 · 月底回报';
   } else if (kind === 'WORLD_REGION_ACTION' || op?.type === 'ALLOCATE_EMERGENCY_SUPPLY' || payload.action?.startsWith?.('grain_')) {

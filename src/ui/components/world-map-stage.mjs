@@ -1252,7 +1252,7 @@ function WMS_renderCompassRose(h, cx, cy, radius) {
   );
 }
 
-function WMS_ProceduralMapCanvas({ React, mode, zoom = 1 }) {
+export function WMS_ProceduralMapCanvas({ React, mode, zoom = 1, className = 'wms-backdrop-img' }) {
   const canvasRef = React.useRef(null);
   const baseW = mode === 'world' ? 1920 : 1600;
   const baseH = mode === 'world' ? 1080 : 900;
@@ -1276,7 +1276,7 @@ function WMS_ProceduralMapCanvas({ React, mode, zoom = 1 }) {
     ref: canvasRef,
     width: baseW,
     height: baseH,
-    className: 'wms-backdrop-img',
+    className,
     'data-wms-pure-code': 'true',
     'data-wms-map-mode': mode,
     'data-wms-zoom': Number(zoom || 1).toFixed(2),

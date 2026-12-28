@@ -1,5 +1,5 @@
 import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
-import { frontStatus, resolvePosition, SECTORS } from '../../kernel/frontier.mjs';
+import { combatForecast, enemyPressureOf, frontStatus, resolvePosition, SECTORS } from '../../kernel/frontier.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
 
@@ -15,14 +15,6 @@ const MIL_EQUIPMENT_TIER_NAMES = Object.freeze({
   4: '天威精锐营',
 });
 
-function milDefaultEnemyPressure(garrison) {
-  if (typeof garrison?.enemyPressure === 'number' && Number.isFinite(garrison.enemyPressure)) {
-    return clamp100(Math.round(garrison.enemyPressure));
-  }
-  if (garrison?.id === 'liaodong') return 76;
-  if (garrison?.id === 'xuanda') return 62;
-  return 58;
-}
 
 function milResolveEquipLevel(garrison) {
   if (typeof garrison?.equipmentLevel === 'number' && Number.isFinite(garrison.equipmentLevel)) {
@@ -94,9 +86,9 @@ export const MilitaryLogisticsModule = Object.freeze({
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
       validate(state) {
         if (state.military.canalIntegrity >= 0.99) {
-          return { ok: false, code: 'CANAL_ALREADY_OPTIMAL', reason: '京杭漕道目下畅通无阻' };
+          return { ok: false, code: 'CANAL_ALREADY_OPTIMAL', reason: '漕道目下畅通无阻' };
         }
-        return { ok: true, summary: '发夫挑浚淮黄清口与京杭运河淤塞，降低北运漕粮损耗' };
+        return { ok: true, summary: '疏浚漕道，降低运粮损耗' };
       },
       apply(state, _op, { balanceConfig }) {
         const military = structuredClone(state.military);
@@ -104,7 +96,7 @@ export const MilitaryLogisticsModule = Object.freeze({
         military.canalIntegrity = Number(clamp(military.canalIntegrity + gain, 0.2, 1.0).toFixed(2));
         return {
           slicePatches: { military },
-          summary: `漕道浚通，京杭漕运完好率升至 ${Math.round(military.canalIntegrity * 100)}%`,
+          summary: `漕道浚通，漕运完好率升至 ${Math.round(military.canalIntegrity * 100)}%`,
           events: [
             {
               type: 'GRAND_CANAL_DREDGED',
@@ -142,7 +134,7 @@ export const MilitaryLogisticsModule = Object.freeze({
       validate(state, op) {
         if (op.garrisonId && !state.military.garrisons[op.garrisonId]) return { ok: false, reason: '查无此镇' };
         if (op.garrisonId && state.military.garrisons[op.garrisonId].morale >= 100) return { ok: false, reason: '军心已满' };
-        return { ok: true, summary: '传旨宣捷犒赏九边将士，提振军心' };
+        return { ok: true, summary: '传旨犒赏将士，提振军心' };
       },
       apply(state, op) {
         const military = structuredClone(state.military);
@@ -288,18 +280,7 @@ export const MilitaryLogisticsModule = Object.freeze({
         const military = structuredClone(state.military);
         const garrison = military.garrisons[op.garrisonId];
 
-        const equipLvl = milResolveEquipLevel(garrison);
-        const training = clamp100(Math.round(garrison.training ?? 55));
-        const enemyPressure = milDefaultEnemyPressure(garrison);
-        const ourPower = Math.round(
-          (garrison.troops / 1000) * 0.45 +
-            training * 0.55 +
-            equipLvl * 16 +
-            garrison.morale * 0.45 +
-            (garrison.generalLoyalty ?? 70) * 0.15 + (garrison.scoutedTurn === state.meta.turn ? garrison.scoutPower || 18 : 0)
-        );
-        const enemyPower = Math.round(enemyPressure * 1.65 + 32);
-        const winChance = clamp(Math.round(50 + (ourPower - enemyPower) * 0.65), 12, 92);
+        const { equipLvl, training, enemyPressure, ourPower, enemyPower, winChance } = combatForecast(garrison, state.meta.turn);
 
         const turnNum = Number(state.meta?.turn) || 1;
         const hashVal = Math.abs(Math.trunc(turnNum * 37 + garrison.troops + garrison.morale));
@@ -440,7 +421,7 @@ export const MilitaryLogisticsModule = Object.freeze({
           g.equipmentLevel = milResolveEquipLevel(g);
         }
         if (typeof g.enemyPressure !== 'number' || !Number.isFinite(g.enemyPressure)) {
-          g.enemyPressure = milDefaultEnemyPressure(g);
+          g.enemyPressure = enemyPressureOf(g);
         }
 
         if (cannonJustCompleted) {
@@ -465,8 +446,10 @@ export const MilitaryLogisticsModule = Object.freeze({
         g.troops -= loss;
         if (loss) g.morale = clamp100(g.morale - 3);
         if (kind || threatened || front.truce || front.allyMonths) {
-          const lead = kind ? g.orders.post + g.orders.label : front.truce ? '两军休兵' : threatened ? '敌骑袭边' : '边关巡防';
-          const detail = loss ? '，折兵' + loss + '人' : kind === 'guard' && threatened ? '，击退敌骑，折兵0人' : '，折兵0人';
+          const enemy = state.meta.scenarioId === 'ming_1542_jiajing' && g.id !== 'shaanxi_three_borders' ? '倭船' :
+            state.meta.scenarioId === 'song_1140' ? '金兵' : '敌骑';
+          const lead = kind ? g.orders.post + g.orders.label : front.truce ? '两军休兵' : threatened ? enemy + '来袭' : '边关巡防';
+          const detail = loss ? '，折兵' + loss + '人' : kind === 'guard' && threatened ? '，击退' + enemy + '，折兵0人' : '，折兵0人';
           g.lastReport = lead + '，敌压' + previousPressure + '→' + g.enemyPressure +
             '，存粮' + previousSupply + '→' + g.supplyDays + '日' + detail +
             (front.allyMonths ? (state.meta.scenarioId === 'song_1140' ? '，高丽牵制减敌压5' :

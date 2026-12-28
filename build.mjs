@@ -15,6 +15,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/components/atmosphere-fx.mjs',
   'src/ui/components/plum-policy-tree.mjs',
   'src/ui/map-engine/world-geo-data.mjs',
+  'src/ui/map-engine/frontier-relief.mjs',
   'src/ui/map-engine/parchment-renderer.mjs',
   'src/ui/components/dispatch-council.mjs',
   'src/ui/components/envoy-routes.mjs',
