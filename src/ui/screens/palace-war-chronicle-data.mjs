@@ -68,11 +68,12 @@ export function warBrief(town, turn) {
     detail = '敌压 ' + town.enemyPressure + '，已达来袭门槛 75。' + (loss ? '若按兵不动，预计折兵 ' + loss + ' 人。' : '') + '守城可免袭。';
   } else if (kind === 'farm') detail = town.supplyDays < 8 ? '军粮不足八日，守城与探哨受限。屯田能补粮，但会提高敌压。' :
     front.truce ? '休兵还余 ' + front.truce + ' 个月。趁此屯粮，备战时多一份余地。' : '存粮不足二十日。屯田能补粮，但会提高敌压。';
-  else if (town.scoutBonus && !front.block) detail = '上月已探明敌情，出击胜率 ' + front.combat.winChance + '%。要出战就点下方「挥师进攻」，继续探哨则留待下月。';
+  else if (front.scoutWindow) detail = '胜率 ' + front.combat.winChance + '%，耗粮十日。' +
+    (front.combat.winChance < 50 ? '可先在「整军备战」练兵，再看胜算。' : '本月出击可用上哨报。也能召将改选驻防。');
   else detail = '本月敌压低于 75，可先探清敌情。下月出击时战力提高，过期失效。';
   return {
     status: danger ? '告急' : front.truce ? '休兵' : scarce ? '缺粮' : '待令',
-    title: '可先' + plan.label + ' · ' + plan.post, detail, plan, danger,
+    title: front.scoutWindow ? '哨报已到 · 本月有效' : '可先' + plan.label + ' · ' + plan.post, detail, plan, danger,
   };
 }
 

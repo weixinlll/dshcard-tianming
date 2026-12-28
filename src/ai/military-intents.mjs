@@ -1,3 +1,4 @@
+import { frontStatus } from '../kernel/frontier.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { INTENT_KINDS } from './intent-kinds.mjs';
 
@@ -85,7 +86,7 @@ export async function launchOffensive({ engine, workingState, kind, payload }) {
         narrative: narrativeMap[evt.tier] || res.receipts?.[0]?.summary || '边关战报已星夜递至御前。',
         effectsSummary: effectsParts.join(' · '),
         courtReaction: {
-          speaker: garrison.sector?.name || garrison.commanderName || '前线主将',
+          speaker: frontStatus(workingState, garrisonId).name,
           title: `${evt.garrisonName}主将`,
           line:
             evt.tier === '大捷' || evt.tier === '险胜'

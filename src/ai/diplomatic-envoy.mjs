@@ -5,7 +5,24 @@ import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { buildPersonaCallArgs, cleanPureProseText } from './agent-runtime.mjs';
 import { writeScene } from './writing-strategies.mjs';
 
-function commandBrief(view, id) {
+function fieldReport(g, question, convoy, turn) {
+  const { front, lastBattle } = g;
+  if (/上回|上次|上月|战果|损失|折兵|伤亡|前次/.test(question)) {
+    if (lastBattle && (lastBattle.turn === turn || /出战|出击|进攻/.test(question))) {
+      return '上次出击' + lastBattle.tier + '，折兵' + lastBattle.casualties + '人，战后敌压' + lastBattle.enemyPressureAfter + '。';
+    }
+    if (g.lastReport) {
+      const dispatch = g.lastReport.replace(/，下月出战战力加\d+。$/, '。');
+      return '上次军报记的是「' + dispatch + '」';
+    }
+  }
+  if (/欠饷|军饷/.test(question)) return g.name + '欠饷' + g.arrearsMonths + '月，军心' + g.morale + '。';
+  if (/粮|援军/.test(question)) return g.name + '存粮' + g.supplyDays + '日，' + (convoy || '眼下还没有粮队在路上') + '。';
+  return g.name + '敌压' + g.enemyPressure + '，' + (front.block ||
+    '本月若出击，胜算约' + front.combat.winChance + '%，要耗十日粮') + '。';
+}
+
+function commandBrief(view, id, question) {
   const g = view.militaryView.garrisons[id];
   if (!g?.front?.name) throw new Error('请选择驻军');
   const front = g.front;
@@ -19,18 +36,25 @@ function commandBrief(view, id) {
     front.disposition && g.orders.post + '已奉令' + g.orders.label,
     g.scoutBonus && '探哨回报已到，本月出战战力加' + g.scoutBonus,
     front.allyMonths && '盟援尚余' + front.allyMonths + '月',
+    g.lastBattle && '上次出战' + g.lastBattle.tier + '，折兵' + g.lastBattle.casualties + '人',
     g.lastReport,
   ].filter(Boolean).join('。');
   const options = commandOptions(g, view.meta.turn);
   const preferred = front.suggestedOrder;
-  const suggestion = options.find(option => option.ops[0].kind === preferred) || options[0];
-  const advice = suggestion ? '若要驻防，请在' + suggestion.label + '，' + suggestion.cost + '。'
-    : '本月已调兵，须等军报再作打算。';
+  const suggestion = front.scoutWindow ? null : options.find(option => option.ops[0].kind === preferred) || options[0];
+  const report = fieldReport(g, question, convoy, view.meta.turn);
+  const order = front.disposition ? g.orders.post + '已奉令' + g.orders.label + '，月底再报。' : '本月已出战，下月再调兵。';
+  const reason = preferred === 'guard' ? '可挡住来袭，代价是本月不能再出击。'
+    : preferred === 'farm' ? '先补军粮，但敌压会升高。' : '摸清敌情，下月出击更有把握。';
+  const advice = front.scoutWindow
+    ? '哨报只在本月有用，出击胜算' + front.combat.winChance + '%，耗粮十日。' +
+      (front.combat.winChance < 50 ? '臣请先练兵，再看胜算。' : '要战就趁此时，出兵后本月不能再设防。')
+    : suggestion ? '臣请' + suggestion.label + '，' + reason : order;
   return {
     options, suggestion, scene: 'frontier',
     id: 'front.' + id, personaId: front.personaId, name: front.name, title: front.title,
     role: front.voice + '全镇各堡共用兵粮，月耗粮五日；敌压达75且未休兵，月末不守城有折兵风险。你只管' + g.name + '，不得替别镇许诺。问到旧战，先核实战损。军令尚待天子亲自颁下。只许引用可选军令列明的代价和时限，不可编造商路、伤亡、调兵或额外支出。若正休兵，说明当月优先什么。',
-    status, fallback: '臣' + front.name + '奏，' + status + '。' + advice,
+    status, fallback: front.scoutWindow && report.includes('胜算') ? advice : report + advice,
   };
 }
 
@@ -123,9 +147,13 @@ function envoyBrief(view, id, expedition, question = '') {
 
 async function speak(person, text, view, agent, acceptAgent, useConversation, hostStoryPrefix) {
   const cfg = view.emperorView.aiConfig;
-  const history = view.chronicleView.audienceLines.filter(l => l.subjectId === person.id).slice(-6);
+  const log = view.chronicleView.audienceLines.filter(l => l.subjectId === person.id);
+  const handover = log.findLastIndex(line => line.dialogueRole === 'reply' && line.speaker !== person.name);
+  const history = log.slice(handover + 1).slice(-6);
   if (agent) {
-    const memory = view.emperorView.npcMemories?.[person.id];
+    const memories = view.emperorView.npcMemories;
+    const former = memories?.[person.id];
+    const memory = memories?.[person.personaId] || (former?.name === person.name ? former : null);
     const args = buildPersonaCallArgs({
       personId: person.personaId || person.id, personName: person.name, roleTitle: person.title, chapter: person.title + ' · 御前问答',
       aiConfig: cfg, useConversation, hostStoryPrefix,
@@ -157,16 +185,16 @@ async function speak(person, text, view, agent, acceptAgent, useConversation, ho
   }
   const prior = history.at(-2)?.text;
   const decree = person.personaId && view.chapter?.decisions.at(-1);
-  const recall = /前旨|上次|记得|上回|上道|前次/.test(text);
-  const lead = decree && recall ? '上道御旨「' + (decree.rescript || decree.label) + '」。' + decree.result :
-    prior && recall ? '上回问的是「' + prior.slice(0, 38) + '」。' : '';
+  const lead = decree && /前旨|上道|圣旨|朱批/.test(text)
+    ? '上道御旨「' + (decree.rescript || decree.label) + '」。' + decree.result
+    : prior && /上回问|还记得|上次问/.test(text) ? '上回问的是「' + prior.slice(0, 38) + '」。' : '';
   return { reply: lead + person.fallback, suggestion: person.suggestion, source: 'offline' };
 }
 
 function record(person, question, answer) {
   return [
     {
-      type: 'UPDATE_NPC_MEMORY', personId: person.id, name: person.name, kind: person.scene,
+      type: 'UPDATE_NPC_MEMORY', personId: person.personaId || person.id, name: person.name, kind: person.personaId ? 'minister' : person.scene,
       title: person.title, lastTopic: question, rememberedQuote: question, lastReply: answer.reply,
     },
     { type: 'RECORD_AUDIENCE_LINE', subjectId: person.id, speaker: '天子', dialogueRole: 'question', text: question },
@@ -178,7 +206,7 @@ export async function consultFrontier({ engine, workingState, payload, agent, ac
   const text = String(payload.text || '').trim().slice(0, 320);
   if (!text) throw new Error('请写下要问的话');
   const view = engine.project(workingState, { latestOnly: true });
-  const person = payload.garrisonId ? commandBrief(view, payload.garrisonId) : envoyBrief(view, payload.regionId, null, text);
+  const person = payload.garrisonId ? commandBrief(view, payload.garrisonId, text) : envoyBrief(view, payload.regionId, null, text);
   const answer = await speak(person, text, view, agent, acceptAgent, useConversation, safeHostPrefix);
   const result = engine.executeOperations(workingState, record(person, text, answer), { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
   if (!result.committed) throw new Error('问答未能入册');

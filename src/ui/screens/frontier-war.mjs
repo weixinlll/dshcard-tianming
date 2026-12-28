@@ -259,6 +259,11 @@ export function createFrontierWarScreen({
       : embassy ? '使团在途 · 余 ' + embassy.monthsRemaining + ' 月'
       : front?.allyMonths ? '协防余 ' + front.allyMonths + ' 月 · 每月敌压 −5' : '问急援或半年盟约';
 
+    function attack() {
+      return onIntent(createPlayerIntent('LAUNCH_GARRISON_OFFENSIVE', { garrisonId: selected.id }),
+        { sfx: 'drum', sealText: '挥师进攻' });
+    }
+
     function issueSuggested() {
       const { kind, post } = brief.plan;
       const op = { type: 'SET_FRONTIER_ORDERS', garrisonId: selected.id, post, kind };
@@ -496,8 +501,8 @@ export function createFrontierWarScreen({
               selected.scoutBonus > 0 && !brief.done && h('small', null, '上月探哨 · 本月出击战力 +' + selected.scoutBonus),
               h('p', null, brief.detail),
               brief.plan && h('button', {
-                type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, onClick: issueSuggested,
-              }, '核对军令 · ' + brief.plan.post + brief.plan.label),
+                type: 'button', className: 'tm09-cmd-btn hero', disabled: busy, onClick: front.scoutWindow ? attack : issueSuggested,
+              }, front.scoutWindow ? '核对出击 · 胜率 ' + front.combat.winChance + '%' : '核对军令 · ' + brief.plan.post + brief.plan.label),
               h('button', {
                 type: 'button', className: 'tm09-cmd-btn', 'data-teach': brief.done ? 'deployed' : 'general', onClick: () => setCouncilOpen(true),
               }, brief.done ? '追问主将 · 查看军报' : '召将问策 · 比较三策')
@@ -906,12 +911,7 @@ export function createFrontierWarScreen({
                 className: 'tm09-cmd-btn build',
                 disabled: busy || !canLaunchOffensive,
                 title: offensiveDisabledReason,
-                onClick: () => {
-                  onIntent(
-                    createPlayerIntent('LAUNCH_GARRISON_OFFENSIVE', { garrisonId: selected.id }),
-                    { sfx: 'drum', sealText: '挥师进攻' }
-                  );
-                },
+                onClick: attack,
               },
               h('span', { className: 'tm09-cmd-title' }, '挥师进攻'),
               h('span', { className: 'tm09-cmd-sub' }, front?.block || `胜率 ${combatStats.winChance}% · 耗粮10日`)
@@ -957,7 +957,7 @@ export function createFrontierWarScreen({
 
     return h(React.Fragment, null, board, councilOpen && selected && h(DispatchCouncil, {
       key: selected.id, data, busy, garrison: selected, initialPost: currentPost,
-      onIntent, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
+      onIntent, onAttack: attack, portrait: generalPortraitUrl, onClose: () => setCouncilOpen(false),
     }));
   };
 }

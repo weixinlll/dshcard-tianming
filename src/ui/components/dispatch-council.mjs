@@ -21,11 +21,11 @@ const DISPATCH_STYLE = `
 
 export function createDispatchCouncil(React) {
   const h = React.createElement;
-  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, busy, portrait, onDraft, initialPost, mission }) {
+  return function DispatchCouncil({ data, garrison, region, onIntent, onClose, onAttack, busy, portrait, onDraft, initialPost, mission }) {
     const front = garrison?.front;
     const id = front ? 'front.' + garrison.id : 'envoy.' + region.id;
     const lines = data.chronicleView.audienceLines.filter(line => line.subjectId === id);
-    const last = lines.at(-1);
+    const last = front && lines.at(-1)?.speaker !== front.name ? null : lines.at(-1);
     const [text, setText] = React.useState('');
     const closeRef = React.useRef(null);
     React.useEffect(() => {
@@ -91,6 +91,11 @@ export function createDispatchCouncil(React) {
           h('small', null, (last.eraLabel || '') + ' · ' + lines.at(-2)?.text),
           h('p', null, last.speaker + '「' + last.text + '」'),
           h('small', null, result),
+          front?.scoutWindow && onAttack && h('button', {
+            type: 'button', 'data-teach': 'attack', disabled: busy, onClick: async () => {
+              if (await onAttack() !== false) onClose();
+            },
+          }, '核对出击 · 胜率 ' + front.combat.winChance + '%', h('small', null, '哨报仅本月有效 · 耗粮十日')),
           proposal?.ops && h('button', { type: 'button', 'data-teach': 'use-order', disabled: busy || !!proposalBlocked, onClick: adopt },
             (proposalBlocked || '依议下令') + ' · ' + proposal.label, h('small', null, proposal.cost)),
           proposal?.draft && onDraft && h('button', { type: 'button', 'data-teach': 'draft', disabled: busy, onClick: () => onDraft(proposal) },
@@ -100,7 +105,7 @@ export function createDispatchCouncil(React) {
           h('input', { value: text, disabled: busy, onChange: e => setText(e.target.value), maxLength: 320,
             placeholder: suggestion, 'aria-label': '御前问策' }),
           h('button', { type: 'submit', 'data-teach': 'ask', disabled: busy }, busy ? '候答…' : last ? '再问 · 1 精力' : '问策 · 1 精力')),
-        h('small', null, busy ? '可先返回，答复会记入故人记忆。' : front ? '可直接选下方军令，或先问主将。问策后点「依议下令」核准。' : '可按提示问使臣。将建议拟入国书，签发后使团才出发。'),
+        h('small', null, busy ? '可先返回，答复会记入故人记忆。' : front ? (engaged ? '本月军令已定。可以再问粮饷和战果。' : '可在下方直接选军令。主将有提议时，也可以点「依议下令」。') : '可按提示问使臣。将建议拟入国书，签发后使团才出发。'),
         front && h('section', null,
           h('nav', null, h('strong', null, '本月驻防'), front.posts.map((place, index) => h('button', { key: place,
             type: 'button', disabled: busy || !!engaged, onClick: () => setPost(place), 'aria-pressed': place === post }, place + [' · 宜守', ' · 宜屯', ' · 宜探', ' · 省粮'][index]))),
