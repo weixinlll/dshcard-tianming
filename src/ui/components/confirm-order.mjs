@@ -1,5 +1,5 @@
 import { envoyPlan } from './envoy-routes.mjs';
-import { orderTerms, personalMemorial } from '../../kernel/order-terms.mjs';
+import { orderTerms, requiresImperialReview } from '../../kernel/order-terms.mjs';
 
 // Viewing a dossier and asking a question are reversible. Reserve this prompt for commitments.
 export function orderConfirmation({ kind, payload = {} }, data) {
@@ -35,10 +35,11 @@ export function orderConfirmation({ kind, payload = {} }, data) {
       '晋升一阶，恩宠 +14、亲密 +6。其余妃嫔嫉妒上升。', '确认晋封'];
   }
   if (kind === 'DELEGATE_COURT_GOVERNANCE' && payload.mode !== 'personal') {
-    const official = payload.mode === 'eunuch' ? '司礼监' : '内阁首辅';
-    const count = data.courtView.pendingMemorials.filter(item => !personalMemorial(item)).length;
-    return ['委托' + official + '代批', (payload.handlePendingNow === false ? '' : '即刻代批 ' + count + ' 折。初任和复命折由你亲批。') +
-      (payload.permanent === false ? '仅代行此次。' : '此后每月自动代政，直至收回。'), '确认委政'];
+    const song = data.meta.scenarioId === 'song_1140';
+    const official = payload.mode === 'eunuch' ? (song ? '内侍省' : '司礼监') : (song ? '宰相' : '内阁首辅');
+    const count = data.courtView.pendingMemorials.filter(item => !requiresImperialReview(item)).length;
+    return ['委托' + official + '代批', (payload.handlePendingNow === false ? '' : '即刻代批 ' + count + ' 折。初任、复命和御前回奏由你亲批。') +
+      (payload.permanent === false ? '仅代行此次。' : '每月自动代政，最早下周收回。'), '确认委政'];
   }
   const pending = data.chapter?.closes === data.calendar.month && data.chapter.serial <= 6 && !data.chapter.due
     ? '本月尚有急奏待呈，跳过后将留中。'
@@ -84,7 +85,12 @@ export function orderConfirmation({ kind, payload = {} }, data) {
   if (kind === 'EXECUTE_OPS') {
     const line = payload.counselLineId && data.chronicleView.audienceLines.find(row => row.id === payload.counselLineId);
     const offered = line?.suggestion;
+    if (payload.debateId) {
+      const ruling = data.courtView.activeDebate?.rulings?.[payload.rulingIndex];
+      if (ruling) return [ruling.label, orderTerms(data, ruling.ops).effect + '。本议只能择一颁行。', '确认颁诏'];
+    }
     const ops = offered?.ops || payload.ops || [];
+    if (payload.courtProposal) return [payload.courtProposal, orderTerms(data, ops).effect, '确认颁诏'];
     const op = ops.find(item => item.type === 'SET_FRONTIER_ORDERS');
     if (op) {
       const plan = military.garrisons[op.garrisonId].front.plans.find(p => p.post === op.post && p.kind === op.kind);

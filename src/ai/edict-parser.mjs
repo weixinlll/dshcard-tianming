@@ -1,3 +1,4 @@
+import { supplyTarget } from './fiscal-dialogue.mjs';
 import { buildLogicCallArgs, invokeAgentWithTimeout, extractJsonObject } from './agent-runtime.mjs';
 import { buildScopedStateDigest } from './state-digest.mjs';
 
@@ -18,7 +19,7 @@ export function interpretFreeformEdictOffline(text, perceivedView) {
       }
     }
   }
-  if (/暗查|密查|锦衣卫|镇抚司|缇骑/.test(raw)) {
+  if (/暗查|密查|锦衣卫|镇抚司|缇骑|皇城司|亲事官/.test(raw)) {
     let matchedAny = false;
     for (const m of Object.values(perceivedView.courtView.ministers)) {
       if (raw.includes(m.name)) {
@@ -39,19 +40,20 @@ export function interpretFreeformEdictOffline(text, perceivedView) {
       amount: Math.min(200000, Math.max(50000, perceivedView.fiscalView.innerTreasury)),
     });
   }
-  if (/考成/.test(raw)) {
+  if (/考成|磨勘法/.test(raw)) {
     proposedOps.push({ type: 'START_REFORM', reformId: 'kaocheng' });
   }
   if (/清丈|丈量田亩/.test(raw)) {
     proposedOps.push({ type: 'START_REFORM', reformId: 'land_survey' });
   }
-  if (/红夷|火器|大炮/.test(raw)) {
+  if (/红夷|火器|大炮|床弩|佛郎机/.test(raw)) {
     proposedOps.push({ type: 'START_REFORM', reformId: 'red_barbarian_cannon' });
   }
-  if (/开海|通商|月港/.test(raw)) {
+  if (/禁海|片板不许|禁止通商|不许开海|重申海禁|严守海禁/.test(raw)) {
+    proposedOps.push({ type: 'SET_SEA_BAN_POLICY', policy: 'strict' });
+  } else if (/开海|通商|弛禁|解除海禁|月港给引|开放市舶/.test(raw)) {
     proposedOps.push({ type: 'SET_SEA_BAN_POLICY', policy: 'licensed_trade' });
-  }
-  if (/禁海|海禁|片板不许/.test(raw)) {
+  } else if (/海禁/.test(raw)) {
     proposedOps.push({ type: 'SET_SEA_BAN_POLICY', policy: 'strict' });
   }
   if (/挑浚|疏浚|运河|漕运/.test(raw)) {
@@ -83,9 +85,8 @@ export function interpretFreeformEdictOffline(text, perceivedView) {
       value: Math.min(90, perceivedView.fiscalView.levers.landTaxRate + 10),
     });
   }
-  if (/发粮|赈济|驰援|军粮/.test(raw)) {
-    const garrisons = Object.values(perceivedView.militaryView.garrisons || {});
-    const matched = garrisons.find(g => raw.includes(g.name.slice(0, 2))) || garrisons[0];
+  if (/发粮|调粮|运粮|拨粮|赈济|驰援|军粮/.test(raw)) {
+    const matched = supplyTarget(perceivedView, raw);
     if (matched) {
       proposedOps.push({ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: matched.id });
     }

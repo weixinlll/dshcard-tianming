@@ -1,3 +1,4 @@
+import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { createPlayerIntent, V4_SCREENS } from '../contracts.mjs';
 import {
   EMPEROR_LIFE_DEFAULT_VENUES,
@@ -169,6 +170,7 @@ export function createAiDramaTheaterScreen({
       '「陛下驾临，实乃意外之喜。不知圣意此来，有何垂询？」';
 
     const counsel = scene.counselLineId && data.chronicleView?.audienceLines.find(line => line.id === scene.counselLineId);
+    const counselBlocked = weeklyOrderBlocked(data, counsel?.suggestion?.ops);
     const innerThought = scene.innerThought || latestTurn?.innerThought || '';
     const insightRevealed = Boolean(
       scene.insightUnlocked ||
@@ -491,10 +493,10 @@ export function createAiDramaTheaterScreen({
 
                   isLatest && counsel?.suggestion && h('div', { className: 'tm12-impact-strip' },
                     h('button', {
-                      type: 'button', className: 'tm12-paper-link active', disabled: busy || !!counsel.adopted,
+                      type: 'button', className: 'tm12-paper-link active', disabled: busy || !!counsel.adopted || !!counselBlocked,
                       onClick: () => props.onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: counsel.id })),
                     }, (counsel.adopted ? '已办 · ' : '核对用度 · ') + counsel.suggestion.label),
-                    !counsel.adopted && h('small', null, '仅是提议，确认后办理')),
+                    !counsel.adopted && h('small', null, counselBlocked || '仅是提议，确认后办理')),
 
                   // Micro-Tools right under the latest reply
                   isLatest && !isConcluded && !editingProse

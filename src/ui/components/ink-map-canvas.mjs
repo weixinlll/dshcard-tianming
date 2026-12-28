@@ -712,6 +712,9 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
     });
     const selectedLandmark = landmarks.find(lm => lm.regionId === selectedLandmarkId) || null;
     const selectedRegion = selectedLandmark ? regionById[selectedLandmark.regionId] || null : null;
+    const weeklyIds = data.emperorView.weeklyActions.ids;
+    const grainDone = weeklyIds.includes('grain:' + selectedRegion?.garrisonSummary?.id);
+    const canalDone = weeklyIds.includes('canal:dredge');
 
     const BeaconMarker = atmosphereFx?.BeaconFireMarker || null;
 
@@ -926,10 +929,10 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
                       type: 'button',
                       className: 'tm-crimson-btn',
                       style: { flex: 1, padding: '6px 10px', fontSize: '12.5px' },
-                      disabled: busy,
+                      disabled: busy || grainDone,
                       onClick: () => handleSupplyDispatch(selectedRegion.garrisonSummary.id),
                     },
-                    '调粮驰援'
+                    grainDone ? '本周已运粮' : '调粮驰援'
                   )
                 : selectedLandmark.regionId === 'nanzhili' && (data.mapView?.canalIntegrity ?? 1) < 0.98
                   ? h(
@@ -938,10 +941,10 @@ export function createInkMapCanvas({ React, primitives, atmosphereFx = null, res
                         type: 'button',
                         className: 'tm-jade-btn',
                         style: { flex: 1, padding: '6px 10px', fontSize: '12.5px' },
-                        disabled: busy,
+                        disabled: busy || canalDone,
                         onClick: handleDredgeCanal,
                       },
-                      '挑浚漕河'
+                      canalDone ? '本周已疏浚' : '挑浚漕河'
                     )
                   : null,
               selectedLandmark.secondaryScreen

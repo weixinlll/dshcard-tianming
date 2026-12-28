@@ -3,6 +3,7 @@ import { WANLI } from '../data/scenarios/wanli.mjs';
 import { JIAJING } from '../data/scenarios/jiajing.mjs';
 
 import { courtPortrait } from './portraits.mjs';
+import { weeklyLedger, markWeeklyAction } from './weekly-actions.mjs';
 import { REIGN_BOOKS, applyReignStats, reignStats } from './reign-world.mjs';
 import { activeReignPolicy, enactReignOrder, orderConsequence, reignIssue } from './reign-calendar.mjs';
 
@@ -46,6 +47,9 @@ function forecast(book, state, option, chosen) {
   const notes = [];
   const turn = reignIssue(state).serial;
   let blocked = '';
+  if (['licensed_sea', 'strict_sea'].includes(option.id) && weeklyLedger(state).ids.includes('sea:policy')) {
+    blocked = '本周已办理海务，下周再议';
+  }
   if (book === SHAOXING && turn <= book.sessions.length) {
     if (delta.grain < 0 && stats.grain + delta.grain <= 0) {
       delta.grain = -stats.grain;
@@ -170,7 +174,7 @@ export function sealCampaignOrder(state, payload) {
   const selected = view.choices.find(item => item.id === payload.choice);
   if (!selected || payload.turn !== issue.serial) throw new Error('此议已经结束，或当前无法办理');
   if (selected.blocked) throw new Error(selected.blocked);
-  const next = structuredClone(state);
+  let next = structuredClone(state);
   const result = issue.session.choices.find(item => item.id === selected.id).result;
   const record = {
     turn: issue.serial, date: issue.date, title: issue.session.title, id: selected.id, label: selected.label,
@@ -180,6 +184,7 @@ export function sealCampaignOrder(state, payload) {
   next.fiscal.innerTreasury -= selected.innerCost;
   if (selected.influence) next.court.factions[selected.influence.id].power = selected.influence.power;
   enactReignOrder(next, selected.id);
+  if (['licensed_sea', 'strict_sea'].includes(selected.id)) next = markWeeklyAction(next, 'sea:policy');
   const campaign = next.campaign;
   campaign.decisions.push(record);
   if (campaign.index < book.sessions.length) {

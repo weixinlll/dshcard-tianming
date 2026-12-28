@@ -201,6 +201,10 @@ export function createFrontierWarScreen({
 
     const selected = mil.garrisons?.[selectedGarrisonId] || garrisons[0] || null;
     const front = selected?.front;
+    const weeklyIds = data.emperorView.weeklyActions.ids;
+    const townDone = key => weeklyIds.includes(key + ':' + selected?.id);
+    const seaDone = weeklyIds.includes('sea:policy');
+    const canalDone = weeklyIds.includes('canal:dredge');
     const generalPortraitUrl = assetUrl(selected?.front?.sprite || 'portrait_war_general.jpg', props.resolveAssetUrl);
     const canalPct = Math.round((mil.canalIntegrity ?? 0.8) * 100);
     const seaOpen = dip.seaBanPolicy === 'licensed_trade';
@@ -528,7 +532,7 @@ export function createFrontierWarScreen({
             type: 'button',
             className: 'tm09-polity-tag',
             style: { cursor: 'pointer' },
-            disabled: busy,
+            disabled: busy || seaDone,
             onClick: () => {
               onIntent(
                 createPlayerIntent('EXECUTE_OPS', {
@@ -538,7 +542,7 @@ export function createFrontierWarScreen({
               );
             },
           },
-          seaOpen ? (song || jiajing ? '泉州通舶（点改严禁）' : '月港开海纳银（点改严禁）') : '海禁严守（点准开海）'
+          seaDone ? (seaOpen ? '已准通商 · 本周已办' : '已收紧海口 · 本周已办') : seaOpen ? (song || jiajing ? '泉州通舶（点改严禁）' : '月港开海纳银（点改严禁）') : '海禁严守（点准开海）'
         )
       ),
 
@@ -879,7 +883,7 @@ export function createFrontierWarScreen({
               {
                 type: 'button',
                 className: 'tm09-cmd-btn build',
-                disabled: busy || !selected || selected.troops >= 300000,
+                disabled: busy || !selected || townDone('recruit') || selected.troops >= 300000,
                 title: '花6万两·5万石，为当前军镇召募精兵 +1.5 万',
                 onClick: () => {
                   onIntent(
@@ -889,14 +893,14 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🪖 招兵扩军'),
-              h('span', { className: 'tm09-cmd-sub' }, selected.troops >= 300000 ? '已满编' : '6万两·5万石 · 增兵' + Math.min(15000, 300000 - selected.troops))
+              h('span', { className: 'tm09-cmd-sub' }, townDone('recruit') ? '本周已办理' : selected.troops >= 300000 ? '已满编' : '6万两·5万石 · 增兵' + Math.min(15000, 300000 - selected.troops))
             ),
             h(
               'button',
               {
                 type: 'button',
                 className: 'tm09-cmd-btn build',
-                disabled: busy || !selected || trained,
+                disabled: busy || !selected || townDone('train') || trained,
                 title: '花 8 万两，训练升至 ' + trainingTarget + '，军心 +7，军械最高四级',
                 onClick: () => {
                   onIntent(
@@ -906,7 +910,7 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🔥 练兵列装'),
-              h('span', { className: 'tm09-cmd-sub' }, trained ? '已练成' : '8 万两 · 训练 ' + selected.training + ' → ' + trainingTarget)
+              h('span', { className: 'tm09-cmd-sub' }, townDone('train') ? '本周已办理' : trained ? '已练成' : '8 万两 · 训练 ' + selected.training + ' → ' + trainingTarget)
             )
           )
         ),
@@ -924,7 +928,7 @@ export function createFrontierWarScreen({
               {
                 type: 'button',
                 className: 'tm09-cmd-btn',
-                disabled: busy || !selected,
+                disabled: busy || !selected || townDone('grain'),
                 title: '八百里加急拨漕粮二十五万石驰援当前军镇',
                 onClick: () => {
                   onIntent(
@@ -936,14 +940,14 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🌾 紧急运粮'),
-              h('span', { className: 'tm09-cmd-sub' }, '拨25万石 · 下月抵镇')
+              h('span', { className: 'tm09-cmd-sub' }, townDone('grain') ? '本周已办理' : '拨25万石 · 下月抵镇')
             ),
             h(
               'button',
               {
                 type: 'button',
                 className: 'tm09-cmd-btn',
-                disabled: busy || !selected || selected.morale >= 100,
+                disabled: busy || !selected || townDone('morale') || selected.morale >= 100,
                 title: '花4万两传旨犒赏当前军镇将士，提振军心+8',
                 onClick: () => {
                   onIntent(
@@ -958,14 +962,14 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '🥁 犒赏三军'),
-              h('span', { className: 'tm09-cmd-sub' }, selected.morale >= 100 ? '军心已满' : '花4万两 · 军心+' + Math.min(8, 100 - selected.morale))
+              h('span', { className: 'tm09-cmd-sub' }, townDone('morale') ? '本周已办理' : selected.morale >= 100 ? '军心已满' : '花4万两 · 军心+' + Math.min(8, 100 - selected.morale))
             ),
             h(
               'button',
               {
                 type: 'button',
                 className: 'tm09-cmd-btn',
-                disabled: busy || (mil.canalIntegrity || 0) >= 0.99,
+                disabled: busy || canalDone || (mil.canalIntegrity || 0) >= 0.99,
                 title: '发夫挑浚京杭漕运水道 (+12% 漕运完好率)',
                 onClick: () => {
                   onIntent(
@@ -977,7 +981,7 @@ export function createFrontierWarScreen({
                 },
               },
               h('span', { className: 'tm09-cmd-title' }, '⚓ 疏通漕运'),
-              h('span', { className: 'tm09-cmd-sub' }, '运河+12%')
+              h('span', { className: 'tm09-cmd-sub' }, canalDone ? '本周已办理' : '运河+12%')
             )
           )
         ),

@@ -1,5 +1,11 @@
+import { weeklyOrderBlocked } from './weekly-actions.mjs';
+
 export function personalMemorial(item) {
   return item?.category === 'first_assignment' || item?.category === 'assignment_return';
+}
+
+export function requiresImperialReview(item) {
+  return personalMemorial(item) || item?.category === 'reign_return';
 }
 
 export function memorialSubjectId(item) {
@@ -20,6 +26,8 @@ function orderChange(name, value, unit = '') {
 
 export function orderTerms(data, ops) {
   const fiscal = data.fiscalView;
+  const song = data.meta?.scenarioId === 'song_1140';
+  const investigator = song ? '亲事官' : '缇骑';
   const plans = data.courtView.plans;
   let debt = fiscal.arrearsReported;
   const effects = [];
@@ -59,10 +67,10 @@ export function orderTerms(data, ops) {
         break;
       }
       case 'DISPATCH_JINYIWEI_INVESTIGATION':
-        if (agentBusy) blocked = '缇骑已全部出勤';
-        if (data.espionageView.missions.some(m => m.targetMinisterId === op.targetMinisterId)) blocked = '已派缇骑';
+        if (agentBusy) blocked = investigator + '已全部出勤';
+        if (data.espionageView.missions.some(m => m.targetMinisterId === op.targetMinisterId)) blocked = '已派' + investigator;
         if (data.espionageView.hooks[op.targetMinisterId]?.investigated) blocked = '已有密档';
-        effects.push('派一名缇骑密查' + (data.courtView.ministers[op.targetMinisterId]?.name || '涉事官员') + '，等候回报');
+        effects.push('派一名' + investigator + '密查' + (data.courtView.ministers[op.targetMinisterId]?.name || '涉事官员') + '，等候回报');
         break;
       case 'TIGHTEN_AUDIT_SWEEP':
         blocked ||= plans.audit.blocked;
@@ -103,10 +111,10 @@ export function orderTerms(data, ops) {
         effects.push(orderChange((data.militaryView.garrisons[op.garrisonId]?.name || '各镇') + '军心', op.bonus || 8));
         break;
       case 'SET_SEA_BAN_POLICY':
-        effects.push(op.policy === 'licensed_trade' ? '改为持照通商' : '重申海禁');
+        effects.push(op.policy === 'licensed_trade' ? '准许持照通商' : '暂停海贸税收');
         break;
       case 'QUEUE_EDICT':
-        effects.push('交内阁议行，月末看回报');
+        effects.push('交' + (song ? '都堂' : '内阁') + '议行，月末看回报');
         break;
       default:
         effects.push({
@@ -123,7 +131,7 @@ export function orderTerms(data, ops) {
         }[op.type] || op.reason);
     }
   }
-  return { effect: [...new Set(effects.filter(Boolean))].join(' · '), blocked };
+  return { effect: [...new Set(effects.filter(Boolean))].join(' · '), blocked: weeklyOrderBlocked(data, ops) || blocked };
 }
 
 export function edictPreviewText(data, preview) {

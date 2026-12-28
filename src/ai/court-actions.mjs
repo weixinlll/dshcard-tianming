@@ -1,4 +1,6 @@
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
 import { courtReliefAmount } from '../kernel/court-plans.mjs';
+import { courtActionId, markWeeklyAction } from '../kernel/weekly-actions.mjs';
 
 export function morningAttendance(state) {
   return state.emperor?.dayPhase === 'dawn_wake'
@@ -116,11 +118,13 @@ export function resolveMorningCourtAction(engine, state, payload) {
     throw new Error('未识别的早朝政令');
   }
 
+  const decree = ops.find(op => op.type === 'RECORD_DECREE_OUTCOME');
+  if (decree) decree.outcome = eraTemplate(state.meta.scenarioId, decree.outcome);
   const res = engine.executeOperations(state, ops, { atomic: true });
   if (!res.committed) {
     throw new Error(res.receipts.find(r => r.reason)?.reason || '早朝政令未能施行');
   }
-  const chronicle = { ...res.state.chronicle };
+  const chronicle = markWeeklyAction(res.state, courtActionId(action)).chronicle;
   if (action === 'crackdown') chronicle.lastRecoveryDay = state.emperor.dayNumber;
   if (payload.debateId) {
     const effectsSummary = [chronicle.latestDecreeOutcome.effectsSummary];

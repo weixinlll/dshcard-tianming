@@ -1,5 +1,6 @@
 import { ACTOR_ROLES } from './contracts.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
+import { weeklyLedger, weeklyOrderId, WEEKLY_DONE } from './weekly-actions.mjs';
 
 /**
  * Layer 1 Typed StateOp Command Bus
@@ -71,6 +72,12 @@ export class CommandBus {
         continue;
       }
 
+      const weeklyId = actorRole === ACTOR_ROLES.PLAYER && weeklyOrderId(op);
+      const ledger = weeklyId && weeklyLedger(draft);
+      if (ledger && ledger.ids.includes(weeklyId)) {
+        receipts.push({ op, status: 'rejected', code: 'ALREADY_HANDLED', reason: WEEKLY_DONE + '，安寝至下周再议' });
+        continue;
+      }
       const charge = this.#charges.get(op.type);
       const context = { balanceConfig, actorRole };
       let verdict = entry.validate(draft, op, context);
@@ -91,6 +98,10 @@ export class CommandBus {
         emittedEvents.push(...payment.events);
       }
       const result = this.#applySingleToDraft(draft, op, entry, balanceConfig, emittedEvents.length);
+      if (ledger) {
+        ledger.ids.push(weeklyId);
+        draft.chronicle.weeklyActions = ledger;
+      }
       emittedEvents.push(...result.events);
       receipts.push({
         op,

@@ -1,4 +1,5 @@
-import { personalMemorial } from '../kernel/order-terms.mjs';
+import { eraTemplate } from '../data/scenarios/reign-language.mjs';
+import { requiresImperialReview } from '../kernel/order-terms.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { resolveMorningCourtAction } from './court-actions.mjs';
 
@@ -8,6 +9,9 @@ export async function delegateCourt({ engine, workingState, payload }) {
   const permanent = payload.permanent !== false;
   const court = workingState.court || {};
   const ops = [];
+  if ((mode === 'personal' || permanent) && (court.governanceMode || 'personal') === mode) {
+    throw new Error('已按此例理政');
+  }
 
   if (mode === 'personal') {
     ops.push({ type: 'SET_GOVERNANCE_MODE', mode: 'personal' });
@@ -35,15 +39,17 @@ export async function delegateCourt({ engine, workingState, payload }) {
     const isEunuch = mode === 'eunuch';
     const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
     const holderId = court.offices?.[officeKey];
-    const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
-    const holderName = holder?.name || (isEunuch ? '司礼监掌印' : '内阁首辅');
-    const roleTitle = isEunuch ? '司礼监掌印' : '内阁首辅';
-    const pendingCount = (court.pendingMemorials || []).filter(m => !personalMemorial(m)).length;
+    const holder = court.ministers?.[holderId];
+    if (!holder) throw new Error('此职空缺，请先任命');
+    const holderName = holder.name;
+    const roleTitle = holder.officeTitle || (isEunuch ? '司礼监掌印' : '内阁首辅');
+    const pendingCount = (court.pendingMemorials || []).filter(m => !requiresImperialReview(m)).length;
+    if (!permanent && (!handlePendingNow || !pendingCount)) throw new Error('眼下没有可交办的常折');
 
     if (permanent) {
       ops.push({ type: 'SET_GOVERNANCE_MODE', mode });
     }
-    if (handlePendingNow) {
+    if (handlePendingNow && pendingCount) {
       ops.push({ type: 'DELEGATE_RESOLVE_MEMORIALS', delegateRole: mode });
     }
 
@@ -59,7 +65,7 @@ export async function delegateCourt({ engine, workingState, payload }) {
         type: 'APPLY_FISCAL_OUTCOME',
         innerTreasuryDelta: 65000,
         corruptionDelta: 2,
-        reason: `${holderName}代行批红并催缴矿税充实内帑`,
+        reason: `${holderName}代行批红并催缴商税充实内帑`,
       });
       ops.push({ type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: -4 });
       ops.push({
@@ -77,7 +83,7 @@ export async function delegateCourt({ engine, workingState, payload }) {
         '司礼势力上升',
         '贪腐 +2'
       );
-      narrative = `你将朱笔与批红之权暂托${roleTitle}·${holderName}。内廷办事雷厉风行，不仅代批了御案积折，更借矿税榷关替你搜罗了一笔内帑私银；然东林清流私下颇有微词，内廷权焰亦随之高涨。`;
+      narrative = `你将朱笔与批红之权暂托${roleTitle}·${holderName}。内廷办事雷厉风行，不仅代批了御案积折，更借榷关替你搜罗了一笔内帑私银；然东林清流私下颇有微词，内廷权焰亦随之高涨。`;
     } else if (gov >= 72 && integ >= 62) {
       ops.push({
         type: 'APPLY_FISCAL_OUTCOME',
@@ -133,10 +139,10 @@ export async function delegateCourt({ engine, workingState, payload }) {
       outcome: {
         headline: permanent
           ? `【长期委政】${roleTitle}·${holderName}受命总揽常政！`
-          : `【本月代政】${roleTitle}·${holderName}已代毕本月章奏`,
+          : `【本月代政】${roleTitle}·${holderName}已批本次常折`,
         decreeText: permanent
           ? `着${roleTitle}${holderName}总领日常票拟批办，朕垂拱而治，紧要军国大事仍须密奏！`
-          : `本月常折着交${roleTitle}${holderName}妥为拟办，朕今日退朝休养。`,
+          : `本月常折着交${roleTitle}${holderName}妥为拟办，其余留待朕亲裁。`,
         outcomeTier,
         narrative,
         effectsSummary: effectsParts.join(' · '),
@@ -150,7 +156,10 @@ export async function delegateCourt({ engine, workingState, payload }) {
     });
   }
 
-  const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.SYSTEM });
+  const decree = ops.find(op => op.type === 'RECORD_DECREE_OUTCOME');
+  decree.outcome = eraTemplate(workingState.meta.scenarioId, decree.outcome);
+  const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+  if (!res.committed) throw new Error(res.receipts.find(item => item.reason)?.reason || '委政未成');
   return {
     state: res.state,
     events: res.events,

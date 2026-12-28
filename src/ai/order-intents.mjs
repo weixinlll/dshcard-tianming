@@ -1,10 +1,24 @@
+import { courtIsOpen } from '../kernel/court-session.mjs';
 import { assignmentDecision, assignmentReply } from './first-assignment.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { resolveFreeformEdictWithTwist } from './ports.mjs';
 
 export async function applyOrders({ engine, workingState, payload }) {
   let ops = Array.isArray(payload.ops) ? payload.ops : [];
-  if (payload.counselLineId) {
+  const debate = workingState.chronicle.activeDebate;
+  if (payload.debateId) {
+    if (!courtIsOpen(workingState.emperor)) throw new Error('本周已经退朝，安寝至下周再议');
+    if (debate?.kind !== 'formal' || debate.id !== payload.debateId || debate.adoptedIndex != null ||
+        debate.turn !== workingState.meta.turn || debate.dayNumber !== workingState.emperor.dayNumber) {
+      throw new Error('此议已办或已过时，请重新廷议');
+    }
+    const ruling = debate.rulings[payload.rulingIndex];
+    if (!Number.isInteger(payload.rulingIndex) || !ruling?.ops?.length) throw new Error('此议尚无可执行的政令');
+    ops = [...ruling.ops];
+    if (!ops.some(op => op.type === 'QUEUE_EDICT')) {
+      ops.push({ type: 'QUEUE_EDICT', title: ruling.label, handlerId: debate.speeches[payload.rulingIndex].speakerId });
+    }
+  } else if (payload.counselLineId) {
     const lines = workingState.chronicle.audienceLines;
     const line = lines.find(item => item.id === payload.counselLineId);
     if (!line?.suggestion?.ops?.length || line.adopted) throw new Error('此议已办或已失效');
@@ -23,6 +37,9 @@ export async function applyOrders({ engine, workingState, payload }) {
   if (!res.committed) {
     const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '政令前置条件未满足';
     throw new Error(reason);
+  }
+  if (payload.debateId) {
+    res.state.chronicle.activeDebate = { ...debate, adoptedIndex: payload.rulingIndex };
   }
   return {
     state: res.state,

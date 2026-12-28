@@ -80,11 +80,12 @@ export function recordReignAction(before, result, kind, payload) {
   const previousIds = new Set(oldLines.map(line => line.id));
   const lines = (history.audienceLines || []).filter(line => !previousIds.has(line.id));
   const counsel = payload.counselLineId && oldLines.find(line => line.id === payload.counselLineId);
-  const applied = counsel?.suggestion?.ops || payload.ops || [];
+  const ruling = kind === 'EXECUTE_OPS' && payload.debateId ? history.activeDebate?.rulings[payload.rulingIndex] : null;
+  const applied = ruling?.ops || counsel?.suggestion?.ops || payload.ops || [];
   const op = applied.find(item => item.garrisonId) || applied[0];
   const garrisonId = op?.garrisonId || payload.garrisonId;
   const town = after.military.garrisons[garrisonId];
-  const approval = payload.debateId ? history.activeDebate?.history?.at(-1) : null;
+  const approval = kind === 'MORNING_COURT_ACTION' && payload.debateId ? history.activeDebate?.history?.at(-1) : null;
   const court = approval || result.morningCourtTurn;
   const memorial = before.court.pendingMemorials.find(item => item.id === payload.memorialId);
   const option = memorial?.options?.find(item => item.id === payload.optionId);
@@ -93,7 +94,7 @@ export function recordReignAction(before, result, kind, payload) {
   const decree = kind === 'SEAL_CAMPAIGN_ORDER' && after.campaign.decisions.at(-1);
   const exchange = kind === 'CONSULT_CAMPAIGN' && after.campaign.exchanges.at(-1);
   const question = kind === 'HAREM_CHAMBER_INTIMATE' ? payload.playerNote || payload.note : exchange?.question || decree?.rescript || scene?.lastPlayerInput || payload.customTopic || court?.emperorLine || payload.rescriptText || option?.rescriptText ||
-    payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
+    ruling?.label || payload.text || payload.topic || payload.prompt || payload.ideaText || outcome?.decreeText;
   const replies = exchange ? [{ speaker: exchange.name, text: exchange.reply }] : scene ? [{ speaker: scene.partner?.name, text: scene.npcSpeech }] : court ? court.speeches : lines.filter(line => line.dialogueRole === 'reply');
   const recruited = result.events?.find(event => ['EXAM_MINISTER_RECRUITED', 'CONSORT_INDUCTED'].includes(event.type))?.payload;
   const officialId = op?.targetMinisterId || op?.ministerId;

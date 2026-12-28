@@ -320,7 +320,7 @@ export function createPlumReformScreen({
                     );
                   },
                 },
-                '发帑补饷'
+                data.courtView.plans.inner_fund.blocked || '发帑补饷'
               )
             )
           ),

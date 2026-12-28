@@ -8,7 +8,7 @@ export function asksForContribution(words) {
 }
 
 export function fiscalTopic(text) {
-  if (/存粮|粮草|军粮|运粮|京仓|粮道|粮仓/.test(text)) return 'grain';
+  if (/存粮|缺粮|粮尽|调粮|断粮|粮草|军粮|运粮|京仓|粮道|粮仓/.test(text)) return 'grain';
   if (/商税|丝课|海税|田赋|税银|收不上|征不上|实征|钞关|加派|榷场/.test(text)) return 'tax';
   if (/欠饷|边饷|军饷|积欠|内帑|发帑|筹饷/.test(text)) return 'arrears';
   if (/库银|太仓|银两|钱粮|私蓄|银子|存银|现银|国库/.test(text)) return 'silver';

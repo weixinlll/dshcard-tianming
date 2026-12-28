@@ -19,7 +19,11 @@ export async function debateAtCourt({ engine, workingState, payload, gameId, age
   const prevHistory = Array.isArray(workingState.chronicle?.activeDebate?.history)
     ? workingState.chronicle.activeDebate.history
     : [];
-  const debateToStore = { ...debate, history: prevHistory };
+  const debateToStore = {
+    ...debate, history: prevHistory, kind: 'formal',
+    id: 'debate:' + workingState.meta.turn + ':' + ((workingState.chronicle.journalSeq || 0) + 1),
+    dayNumber: workingState.emperor.dayNumber, turn: workingState.meta.turn,
+  };
   const systemOps = [
     { type: 'RECORD_COURT_DEBATE', debate: debateToStore },
     ...debate.speeches.map(sp => ({
@@ -99,7 +103,6 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
     {
       type: 'RECORD_COURT_DEBATE',
       debate: {
-        ...(prevDebate && typeof prevDebate === 'object' ? prevDebate : {}),
         kind: 'morning_court',
         topic: turnEntry.topicSummary,
         emperorLine: turnEntry.emperorLine,

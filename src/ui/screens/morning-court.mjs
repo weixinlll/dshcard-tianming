@@ -1,4 +1,4 @@
-import { edictPreviewText } from '../../kernel/order-terms.mjs';
+import { edictPreviewText, orderTerms, requiresImperialReview } from '../../kernel/order-terms.mjs';
 import { createCourtFloor } from '../components/court-floor.mjs';
 import {
   V4_SCREENS,
@@ -37,11 +37,16 @@ export function createCourtDebateScreen({
     const chief = song ? '宰相' : '首辅';
     const privy = song ? '内侍省' : '司礼监';
     const topics = data?.debateTopics || [];
-    const activeDebate = data?.courtView?.activeDebate || null;
+    const savedDebate = data.courtView.activeDebate;
+    const activeDebate = savedDebate?.kind === 'formal' && savedDebate.turn === data.meta.turn &&
+      savedDebate.dayNumber === data.emperorView.dayNumber ? savedDebate : null;
+    const adoptedIndex = activeDebate?.adoptedIndex;
+    const palace = song ? '临安行宫' : jiajing ? '西苑' : '紫禁皇城';
     const officesMap = data?.courtView?.offices || {};
     const ministersMap = data?.courtView?.ministers || {};
     const allMinisters = Object.values(ministersMap);
     const pendingMemorials = data?.courtView?.pendingMemorials || [];
+    const routineCount = pendingMemorials.filter(item => !requiresImperialReview(item)).length;
     const governanceMode = data?.courtView?.governanceMode || 'personal';
     const delegatedMonths = Number(data?.courtView?.delegatedMonths || 0);
 
@@ -81,10 +86,10 @@ export function createCourtDebateScreen({
       assetUrl(song ? 'bg_03_court_palace.jpg' : 'bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
       assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
 
-    const pillarCabinet = ministersMap[officesMap.grand_secretary] || allMinisters[0] || null;
+    const pillarCabinet = ministersMap[officesMap.grand_secretary] || null;
     const pillarRevenue = ministersMap[officesMap.ministry_revenue] || pillarCabinet;
     const pillarWar = ministersMap[officesMap.ministry_war] || allMinisters[1] || pillarCabinet;
-    const pillarEunuch = ministersMap[officesMap.ceremonial_eunuch] || allMinisters[2] || pillarWar;
+    const pillarEunuch = ministersMap[officesMap.ceremonial_eunuch] || null;
 
     const cal = data?.calendar || {};
     const eraName = cal.eraName || '崇祯';
@@ -98,7 +103,16 @@ export function createCourtDebateScreen({
         : Math.min(4, Math.floor((dayNumber - 1) / 7) + 1);
     const weeklyIds = new Set(data?.emperorView?.weeklyActions?.ids || []);
     const weeklyDone = id => weeklyIds.has(id);
-    const weeklyLabel = (id, text) => weeklyDone(id) ? '本周已办理 · 安寝后再议' : text;
+    const governanceDone = weeklyDone('governance');
+    const routineNote = governanceDone ? '本周已委政，下周可改' : routineCount ? '代批 ' + routineCount + ' 份常折' : '暂无可交办的常折';
+    function courtOrder(action, title, sfx = 'seal') {
+      const plan = data.courtView.plans[action];
+      return h('button', {
+        type: 'button', className: 'tm04-order-btn', disabled: busy || !!plan.blocked,
+        onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action, terms: plan.effect }),
+          { sfx, sealText: plan.label }),
+      }, h('strong', null, title || plan.label), h('small', null, plan.blocked || plan.effect));
+    }
 
     const treasuryReported = Number(data?.fiscalView?.treasuryReported);
     const granaryReported = Number(data?.fiscalView?.granaryReported);
@@ -174,22 +188,22 @@ export function createCourtDebateScreen({
 
     const fallbackScrolls = [
       {
-        speaker: pillarCabinet?.name || '韩爌',
+        speaker: pillarCabinet?.name || chief,
         minister: pillarCabinet,
         officeTitle: pillarCabinet?.officeTitle || '内阁首辅',
-        stance: '主和缓征',
+        stance: '宽农缓征',
         text: data.fiscalView.budgetInputs?.collection?.problem || '缓征灾田，给流民留一条归乡的路。',
         ruling: {
           id: 'default_r0',
-          label: '轻徭宽农 · 田赋调至四成五',
-          ops: [{ type: 'ADJUST_FISCAL_LEVER', lever: 'landTaxRate', value: 45 }],
+          label: '轻徭宽农 · 田赋降五档',
+          ops: [{ type: 'ADJUST_FISCAL_LEVER', lever: 'landTaxRate', value: Math.max(10, data.fiscalView.levers.landTaxRate - 5) }],
         },
       },
       {
-        speaker: pillarWar?.name || '袁崇焕',
+        speaker: pillarWar?.name || '兵部',
         minister: pillarWar,
         officeTitle: pillarWar?.officeTitle || '兵部尚书',
-        stance: '主战加饷',
+        stance: '接济军粮',
         text: '前线尚有粮 ' + data.militaryView.garrisons.liaodong.supplyDays + ' 日，请早定接济之策。',
         ruling: {
           id: 'default_r1',
@@ -198,15 +212,15 @@ export function createCourtDebateScreen({
         },
       },
       {
-        speaker: pillarEunuch?.name || '王承恩',
+        speaker: pillarEunuch?.name || privy,
         minister: pillarEunuch,
         officeTitle: pillarEunuch?.officeTitle || '司礼掌印',
         stance: '内库挪补',
         text: '暂发内帑，先清各镇旧欠，余银解入国库。',
         ruling: {
           id: 'default_r2',
-          label: '发内帑' + formatSilverWan(Math.min(200000, innerTreasury)) + '，先清旧欠',
-          ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, innerTreasury || 200000) }],
+          label: '发内帑，先清旧欠',
+          ops: [{ type: 'TRANSFER_INNER_TREASURY', amount: Math.min(200000, Math.max(50000, innerTreasury)) }],
         },
       },
     ];
@@ -215,23 +229,26 @@ export function createCourtDebateScreen({
       activeDebate && Array.isArray(activeDebate.speeches) && activeDebate.speeches.length > 0
         ? activeDebate.speeches.slice(0, 3).map((sp, idx) => {
             const matchedMin =
-              allMinisters.find(m => m.name === sp.speaker || m.officeTitle === sp.officeTitle) ||
-              fallbackScrolls[idx]?.minister;
+              ministersMap[sp.speakerId] || allMinisters.find(m => m.name === sp.speaker);
             return {
               speaker: sp.speaker,
               minister: matchedMin,
               officeTitle: sp.officeTitle || matchedMin?.officeTitle || '朝堂重臣',
               stance: sp.stance || '廷议奏对',
               text: sp.text,
-              ruling: activeDebate.rulings?.[idx] || fallbackScrolls[idx]?.ruling,
+              ruling: activeDebate.rulings?.[idx],
             };
           })
         : fallbackScrolls;
 
-    const safeIdx = Math.min(Math.max(0, Number(selectedScrollIdx) || 0), Math.max(0, scrolls.length - 1));
+    const safeIdx = Math.min(Math.max(0, Number(adoptedIndex ?? selectedScrollIdx) || 0), Math.max(0, scrolls.length - 1));
     const chosenScroll = scrolls[safeIdx] || scrolls[0];
+    const chosenTerms = orderTerms(data, chosenScroll.ruling?.ops);
+    const chosenBlocked = adoptedIndex != null ? '已颁诏' : !chosenScroll.ruling?.ops?.length ? '仅供参议' : chosenTerms.blocked;
     const seaOpen = data?.diplomacyView?.seaBanPolicy === 'licensed_trade';
 
+    const seaTitle = weeklyDone('sea:policy') ? (seaOpen ? '已准通商' : '已收紧海口') :
+      seaOpen ? '收紧海口' : '给引通商';
     const quickDispatches = [
       {
         id: 'inner_silver',
@@ -240,7 +257,7 @@ export function createCourtDebateScreen({
       },
       {
         id: 'sea_policy',
-        label: seaOpen ? '重申海禁' : '开海通商',
+        label: seaTitle,
         ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }],
       },
       {
@@ -248,8 +265,7 @@ export function createCourtDebateScreen({
         label: '招抚流民',
         ops: [{ type: 'RESETTLE_VAGRANTS' }],
       },
-    ];
-    const activeDispatch = quickDispatches.find(d => d.id === selectedDispatchId) || null;
+    ].map(item => ({ ...item, ...orderTerms(data, item.ops) }));
 
     const handler = chosenScroll?.minister || pillarCabinet;
     const conveneDebate = async topicPrompt => {
@@ -257,6 +273,7 @@ export function createCourtDebateScreen({
       await onIntent(createPlayerIntent('CONVENE_COURT_DEBATE', { topic: String(topicPrompt).trim() }), {
         sfx: 'bell',
       });
+      setSelectedScrollIdx(0);
       setShowCustomTopic(false);
     };
 
@@ -274,30 +291,21 @@ export function createCourtDebateScreen({
         return;
       }
 
-      const ops = [];
-      if (chosenScroll?.ruling?.ops?.length) {
-        ops.push(...chosenScroll.ruling.ops);
-      } else if (activeDispatch?.ops?.length) {
-        ops.push(...activeDispatch.ops);
-      }
-      if (handler?.id) {
-        ops.push({
-          type: 'QUEUE_EDICT',
-          title: chosenScroll?.ruling?.label || `${chosenScroll?.stance || '廷议'}圣裁诏`,
-          handlerId: handler.id,
-          cabinetStance: safeIdx === 0 ? 'endorse' : 'neutral',
-        });
-      }
-      await onIntent(createPlayerIntent('EXECUTE_OPS', { ops }), { sfx: 'seal', sealText: '用宝颁诏' });
+      if (chosenBlocked) return;
+      const proposal = activeDebate
+        ? { debateId: activeDebate.id, rulingIndex: safeIdx }
+        : { ops: [...chosenScroll.ruling.ops, { type: 'QUEUE_EDICT', title: chosenScroll.ruling.label, handlerId: handler?.id }],
+            courtProposal: chosenScroll.ruling.label };
+      await onIntent(createPlayerIntent('EXECUTE_OPS', proposal), { sfx: 'seal', sealText: '用宝颁诏' });
     };
 
     const handleQuickDispatch = async d => {
       setSelectedDispatchId(d.id);
-      if (busy) return;
-      await onIntent(createPlayerIntent('EXECUTE_OPS', { ops: d.ops }), { sfx: 'seal', sealText: d.label });
+      if (busy || d.blocked) return;
+      await onIntent(createPlayerIntent('EXECUTE_OPS', { ops: d.ops, courtProposal: d.label }), { sfx: 'seal', sealText: d.label });
     };
 
-    const headingTopic = activeDebate?.topic ? activeDebate.topic.slice(0, 16) : hall + '廷议国策';
+    const headingTopic = activeDebate?.topic ? activeDebate.topic.slice(0, 16) : '常备三策 · 选议题召集廷议';
     const formatTopicShort = rawTitle => {
       const clean = String(rawTitle || '')
         .split(/[：:]/)[0]
@@ -369,7 +377,7 @@ export function createCourtDebateScreen({
         h(
           'div',
           { className: 'tm04-ritual-brand' },
-          h('div', { className: 'tm04-imperial-seal-mini', 'aria-hidden': 'true' }, h('span', null, '奉天')),
+          h('div', { className: 'tm04-imperial-seal-mini', 'aria-hidden': 'true' }, h('span', null, song ? '御前' : '奉天')),
           h(
             'div',
             { className: 'tm04-ritual-title-col' },
@@ -567,39 +575,13 @@ export function createCourtDebateScreen({
                           h('h3', { className: 'tm04-lacquer-card-title' }, '💰 户部司务 · 钱粮与国策'),
                           h('span', { className: 'tm04-lacquer-meta' }, `库银 ${formatSilverWan(treasuryReported)}`)
                         ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy || weeklyDone('court:tax_relief'),
-                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'tax_relief' }), { sfx: 'seal', sealText: '减税赈荒' }),
-                          },
-                          h('strong', null, '当廷减税赈荒安民'),
-                          h('small', null, weeklyLabel('court:tax_relief', '拨银 4万两 · 自耕农+7 · 流民+6 · 圣望+5'))
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy || innerTreasury < 50000 || weeklyDone('court:inner_fund'),
-                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'inner_fund' }), { sfx: 'seal', sealText: '发帑济国' }),
-                          },
-                          h('strong', null, '发皇帝内帑补贴太仓'),
-                          h('small', null, weeklyLabel('court:inner_fund', `将大内私银转入国库太仓（内帑现存 ${formatSilverWan(innerTreasury)}）`))
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy || weeklyDone('sea:policy'),
-                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'SET_SEA_BAN_POLICY', policy: seaOpen ? 'strict' : 'licensed_trade' }] }), { sfx: 'seal', sealText: seaOpen ? '重申海禁' : '开海通商' }),
-                          },
-                          h('strong', null, seaOpen ? '重申海禁 · 整饬海防' : '弛禁开海 · 市舶抽税'),
-                          h('small', null, weeklyLabel('sea:policy', seaOpen ? '当前已开海，可收紧海禁稳固士绅' : '开放东南海贸赚取美洲白银与商税'))
-                        ),
+                        courtOrder('tax_relief', '当廷减税赈荒安民'),
+                        courtOrder('inner_fund', '发皇帝内帑补贴太仓'),
+                        h('button', {
+                          type: 'button', className: 'tm04-order-btn', disabled: busy || !!quickDispatches[1].blocked,
+                          onClick: () => handleQuickDispatch(quickDispatches[1]),
+                        }, h('strong', null, seaTitle), h('small', null, quickDispatches[1].blocked ||
+                          (seaOpen ? '暂停海贸税收，商货转走内销' : '准商船持照出海，按月征收海贸税'))),
                         h(
                           'button',
                           {
@@ -632,42 +614,15 @@ export function createCourtDebateScreen({
                             })()}%`
                           )
                         ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy,
-                            disabled: busy || weeklyDone('court:military_aid'),
-                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'military_aid' }), { sfx: 'drum', sealText: '犒赏三军' }),
-                          },
-                          h('strong', null, '当廷拨银犒赏三军'),
-                          h('small', null, '拨银 6万两 · 全军军心+10 · 军户+6，力防哗变')
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy,
-                            disabled: busy || weeklyDone('grain:liaodong'),
-                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' }] }), { sfx: 'drum', sealText: '星夜援辽' }),
-                          },
-                          h('strong', null, '星夜调粮驰援' + data.militaryView.garrisons.liaodong.name),
-                          h('small', null, '拨粮 25 万石，下月抵镇后增加军粮和士气')
-                        ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy,
-                            disabled: busy || weeklyDone('canal:dredge'),
-                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'DREDGE_GRAND_CANAL' }] }), { sfx: 'seal', sealText: '疏浚运河' }),
-                          },
-                          h('strong', null, '敕令工部疏浚京杭漕运'),
-                          h('small', null, '恢复南北粮道通畅，保障京师与边关补给')
-                        ),
+                        courtOrder('military_aid', '当廷拨银犒赏三军', 'drum'),
+                        courtOrder('grain_liaodong', '星夜调粮驰援' + data.militaryView.garrisons.liaodong.name, 'drum'),
+                        h('button', {
+                          type: 'button', className: 'tm04-order-btn',
+                          disabled: busy || weeklyDone('canal:dredge') || data.militaryView.canalIntegrity >= 0.99,
+                          onClick: () => handleQuickDispatch({ label: '疏浚漕河', ops: [{ type: 'DREDGE_GRAND_CANAL' }] }),
+                        }, h('strong', null, song ? '疏浚江淮漕道' : '疏浚京杭漕运'),
+                        h('small', null, weeklyDone('canal:dredge') ? '本周已办理' : data.militaryView.canalIntegrity >= 0.99
+                          ? '漕道畅通' : '改善漕运，增加抵镇军粮')),
                         h(
                           'button',
                           {
@@ -690,21 +645,10 @@ export function createCourtDebateScreen({
                         h(
                           'div',
                           { className: 'tm04-lacquer-card-head' },
-                          h('h3', { className: 'tm04-lacquer-card-title' }, '⚖️ 吏部与厂卫 · 考成肃贪'),
+                          h('h3', { className: 'tm04-lacquer-card-title' }, song ? '⚖️ 吏部与皇城司 · 磨勘肃贪' : '⚖️ 吏部与厂卫 · 考成肃贪'),
                           h('span', { className: 'tm04-lacquer-meta' }, `在朝 ${allMinisters.length} 位重臣`)
                         ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy,
-                            disabled: busy || weeklyDone('court:crackdown'),
-                            onClick: () => onIntent(createPlayerIntent('MORNING_COURT_ACTION', { action: 'crackdown' }), { sfx: 'seal', sealText: '考成肃贪' }),
-                          },
-                          h('strong', null, hall + '当廷考成 · 铁腕肃贪'),
-                          h('small', null, '追赃 +5万两 · 贪腐-5 · 帝威+6 · 劳心+6')
-                        ),
+                        courtOrder('crackdown', '当廷追缴亏空'),
                         h(
                           'button',
                           {
@@ -716,18 +660,7 @@ export function createCourtDebateScreen({
                           h('strong', null, '诏开恩科 · 殿试拔才'),
                           h('small', null, '阅三份策论，可当面出题，亲点一人为状元')
                         ),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm04-order-btn',
-                            disabled: busy,
-                            disabled: busy || weeklyDone('audit:sweep'),
-                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TIGHTEN_AUDIT_SWEEP' }] }), { sfx: 'whisper', sealText: '厂卫核账' }),
-                          },
-                          h('strong', null, song ? '遣皇城司清核暗账' : '遣锦衣卫全朝清核暗账'),
-                          h('small', null, '提升暗账核查覆盖率，揭露户部虚报与官员私心')
-                        ),
+                        courtOrder('audit', song ? '遣皇城司清核暗账' : '遣锦衣卫全朝清核暗账', 'whisper'),
                         h(
                           'button',
                           {
@@ -769,14 +702,14 @@ export function createCourtDebateScreen({
                                 'div',
                                 null,
                                 h('strong', { style: { fontSize: '15px', color: '#FFE4BA' } }, `当前处于「${govModeBadge}」状态`),
-                                h('div', { style: { fontSize: '12.5px', color: '#E8D5B4', marginTop: '3px' } }, '您随时可以收回大权恢复亲政，防止权臣或阉党尾大不掉！')
+                                h('div', { style: { fontSize: '12.5px', color: '#E8D5B4', marginTop: '3px' } }, governanceDone ? '本周已委政，下周可收回亲政。' : '收回亲政后，由你亲批各部常折。')
                               ),
                               h(
                                 'button',
                                 {
                                   type: 'button',
                                   className: 'tm04-proclaim-btn',
-                                  disabled: busy,
+                                disabled: busy || governanceDone,
                                   onClick: () =>
                                     onIntent(createPlayerIntent('DELEGATE_COURT_GOVERNANCE', { mode: 'personal', permanent: true, handlePendingNow: false }), {
                                       sfx: 'bell',
@@ -810,7 +743,7 @@ export function createCourtDebateScreen({
                               {
                                 type: 'button',
                                 className: 'tm04-order-btn primary',
-                                disabled: busy,
+                                disabled: busy || governanceDone || !routineCount || !pillarCabinet,
                                 onClick: () =>
                                   onIntent(
                                     createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
@@ -822,14 +755,14 @@ export function createCourtDebateScreen({
                                   ),
                               },
                               h('strong', null, `本月交给${chief}「${pillarCabinet?.name || '首辅'}」全权处理`),
-                              h('small', null, `立刻代批当前全部 ${pendingMemorials.length} 份奏折 · 劳心 -14 · 留出精力去后宫/出宫`)
+                              h('small', null, routineNote)
                             ),
                             h(
                               'button',
                               {
                                 type: 'button',
                                 className: 'tm04-order-btn',
-                                disabled: busy,
+                                disabled: busy || governanceDone || !pillarCabinet || governanceMode === 'chancellor',
                                 onClick: () =>
                                   onIntent(
                                     createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
@@ -841,7 +774,7 @@ export function createCourtDebateScreen({
                                   ),
                               },
                               h('strong', null, '长期委政' + chief),
-                              h('small', null, '每月代行常政，安寝后从宫中开始')
+                              h('small', null, governanceDone ? '本周已办理' : '每月代行常政，最早下周收回')
                             )
                           ),
 
@@ -865,7 +798,7 @@ export function createCourtDebateScreen({
                               {
                                 type: 'button',
                                 className: 'tm04-order-btn primary',
-                                disabled: busy,
+                                disabled: busy || governanceDone || !routineCount || !pillarEunuch,
                                 onClick: () =>
                                   onIntent(
                                     createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
@@ -877,14 +810,14 @@ export function createCourtDebateScreen({
                                   ),
                               },
                               h('strong', null, `本月交${privy}「${pillarEunuch?.name || '掌印'}」代批`),
-                              h('small', null, `立刻代决全部 ${pendingMemorials.length} 份奏折 · 内帑 +6.5万两 · 压制清流`)
+                              h('small', null, routineNote)
                             ),
                             h(
                               'button',
                               {
                                 type: 'button',
                                 className: 'tm04-order-btn',
-                                disabled: busy,
+                                disabled: busy || governanceDone || !pillarEunuch || governanceMode === 'eunuch',
                                 onClick: () =>
                                   onIntent(
                                     createPlayerIntent('DELEGATE_COURT_GOVERNANCE', {
@@ -896,7 +829,7 @@ export function createCourtDebateScreen({
                                   ),
                               },
                               h('strong', null, '长期交' + privy + '代批'),
-                              h('small', null, '效仿深宫垂拱之制，以内廷压制外朝文官')
+                              h('small', null, governanceDone ? '本周已办理' : '每月代行常政，最早下周收回')
                             )
                           ),
 
@@ -913,7 +846,7 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
-                              `今日朝议已毕，或倦听百官争吵？可传旨退朝回${jiajing ? '西苑' : '紫禁皇城'}，亦可径入坤宁宫翻牌侍寝或微服出宫巡游，全凭圣心做主。`
+                              '一旦退朝，本周就不能再上朝。可回' + palace + '续批奏折，召见臣妃或出宫巡游。'
                             ),
                             h(
                               'button',
@@ -923,7 +856,7 @@ export function createCourtDebateScreen({
                                 disabled: busy,
                                 onClick: returnToPalaceHub,
                               },
-                              h('strong', null, `🏛 礼毕退朝 · 返回${jiajing ? '西苑' : '紫禁皇城'}主殿`),
+                              h('strong', null, `🏛 礼毕退朝 · 返回${palace}主殿`),
                               h('small', null, '正常结束早朝仪程，展开九殿理政、后宫或出宫巡游')
                             ),
                             h(
@@ -958,7 +891,7 @@ export function createCourtDebateScreen({
                                 },
                               },
                               h('strong', null, '🐎 今日免朝 · 出宫巡游微服'),
-                              h('small', null, '换上常服出宫逛京师东市、秋狝围猎或访奇才')
+                              h('small', null, '微服逛市、围猎或寻访奇才')
                             )
                           )
                         )
@@ -1110,7 +1043,7 @@ export function createCourtDebateScreen({
                                         setSelectedScrollIdx(idx);
                                       },
                                     },
-                                    isSel ? '已采此议' : '采纳此议'
+                                    adoptedIndex != null ? (isSel ? '已颁诏' : '未采纳') : !sc.ruling ? '仅供参议' : isSel ? '已选 · 待用印' : '选择此议'
                                   )
                                 )
                               );
@@ -1124,20 +1057,20 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               null,
-                              h('div', { className: 'tm04-step-title' }, '壹 · 批答奏疏'),
+                              h('div', { className: 'tm04-step-title' }, '壹 · 选一策，核对用度'),
                               h(
                                 'div',
                                 { className: 'tm04-step-box' },
                                 h('div', { style: { fontWeight: 700, marginBottom: '2px' } }, chosenScroll?.ruling?.label || headingTopic),
-                                h('div', { style: { fontSize: '12px', color: '#5A4326' } }, `主议：${chosenScroll?.speaker}（${chosenScroll?.stance}）`),
-                                h('span', { className: 'tm04-red-stamp-tag' }, '已批红')
+                                h('div', { style: { fontSize: '12px', color: '#5A4326' } }, chosenTerms.effect || '此项仅供参议，可另拟手旨。'),
+                                h('span', { className: 'tm04-red-stamp-tag' }, chosenBlocked || '待用印')
                               )
                             ),
 
                             h(
                               'div',
                               null,
-                              h('div', { className: 'tm04-step-title' }, '贰 · 政令调度'),
+                              h('div', { className: 'tm04-step-title' }, '另办政令 · 单独用印'),
                               h(
                                 'div',
                                 { className: 'tm04-dispatch-row' },
@@ -1148,12 +1081,10 @@ export function createCourtDebateScreen({
                                       key: d.id,
                                       type: 'button',
                                       className: 'tm04-dispatch-pill' + (selectedDispatchId === d.id ? ' active' : ''),
-                                      disabled: busy || weeklyDone(d.id === 'inner_silver' ? 'inner:transfer' : d.id === 'sea_policy' ? 'sea:policy' : ''),
+                                      disabled: busy || !!d.blocked,
                                       onClick: () => handleQuickDispatch(d),
                                     },
-                                    weeklyDone(d.id === 'inner_silver' ? 'inner:transfer' : d.id === 'sea_policy' ? 'sea:policy' : '')
-                                      ? '本周已办理'
-                                      : d.label
+                                    d.blocked ? d.label + ' · ' + d.blocked : d.label
                                   )
                                 )
                               )
@@ -1162,14 +1093,14 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               null,
-                              h('div', { className: 'tm04-step-title' }, '叁 · 御笔敕令'),
+                              h('div', { className: 'tm04-step-title' }, '自拟手旨 · 填写后只办手旨'),
                               h('input', {
                                 type: 'text',
                                 className: 'tm04-edict-input',
                                 value: customEdict,
                                 disabled: busy,
-                                placeholder: '御笔亲拟任意圣旨（留空则依所采廷议颁诏）…',
-                                'aria-label': '御笔亲拟补充圣旨',
+                                placeholder: '留空则颁行所选方案',
+                                'aria-label': '另拟手旨',
                                 onChange: e => setCustomEdict(e.target.value),
                                 onKeyDown: e => {
                                   if (e.key === 'Enter') handlePromulgate();
@@ -1180,7 +1111,7 @@ export function createCourtDebateScreen({
                                 { className: 'tm04-preview-line' },
                                 previewNote
                                   ? `预核回执：${previewNote}`
-                                  : `预核回执：交 ${handler?.name || '首辅'} 奉行 · 太仓 ${formatSilverWan(treasuryReported)}`
+                                  : customEdict.trim() ? '依手旨另办' : chosenBlocked || '用印后交' + (handler?.name || chief) + '奉行'
                               )
                             ),
 
@@ -1192,7 +1123,7 @@ export function createCourtDebateScreen({
                                 {
                                   type: 'button',
                                   className: 'tm04-seal-submit',
-                                  disabled: busy,
+                                  disabled: busy || (!customEdict.trim() && !!chosenBlocked),
                                   onClick: handlePromulgate,
                                   title: '钤盖御宝颁降圣旨',
                                 },

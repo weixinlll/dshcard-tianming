@@ -1,3 +1,4 @@
+import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { audienceForSubject, createPlayerIntent, V4_SCREENS } from '../contracts.mjs';
 
 export function createStageAudienceScreen({
@@ -65,6 +66,7 @@ export function createStageAudienceScreen({
       : subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
       : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
       : '此事若交给你，几时可有回音？谁会从中阻挠？';
+    const counselBlocked = weeklyOrderBlocked(data, latestLine?.suggestion?.ops);
     const latestCounsel = !reviewing && latestLine?.suggestion && Array.isArray(latestLine.suggestion.ops) ? latestLine.suggestion : null;
 
     const cal = data?.calendar || { eraName: '崇祯', eraYear: 1, season: '冬' };
@@ -281,7 +283,7 @@ export function createStageAudienceScreen({
                       type: 'button',
                       className: 'tm07-drawer-tab active',
                       style: { padding: '2px 9px' },
-                      disabled: busy || latestLine.adopted,
+                      disabled: busy || latestLine.adopted || !!counselBlocked,
                       title: latestCounsel.label,
                       onClick: () => {
                         onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: latestLine.id }), {
@@ -290,7 +292,7 @@ export function createStageAudienceScreen({
                         });
                       },
                     },
-                    (latestLine.adopted ? '已办 · ' : '施行 · ') + latestCounsel.label.replace(/^(准奏|准其密策)：/, '')
+                    (latestLine.adopted ? '已办 · ' : counselBlocked ? counselBlocked + ' · ' : '施行 · ') + latestCounsel.label.replace(/^(准奏|准其密策)：/, '')
                   )
                 : null,
               hasHook

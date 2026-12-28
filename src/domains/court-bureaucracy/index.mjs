@@ -1,5 +1,5 @@
 import { eraTemplate } from '../../data/scenarios/reign-language.mjs';
-import { personalMemorial } from '../../kernel/order-terms.mjs';
+import { requiresImperialReview } from '../../kernel/order-terms.mjs';
 import { MEMORIAL_CATALOG, MING_FRAMEWORK } from '../../data/index.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
@@ -44,7 +44,7 @@ const SAFE_EMERGENT_OPTION_OPS = new Set([
 
 function makeRoomForMemorial(court, index) {
   const [removed] = court.pendingMemorials.splice(index, 1);
-  if (personalMemorial(removed)) {
+  if (requiresImperialReview(removed)) {
     court.scheduledMemorials ??= [];
     court.scheduledMemorials.unshift(removed);
   }
@@ -627,14 +627,14 @@ export const CourtBureaucracyModule = Object.freeze({
           let dropIdx = -1;
           for (let i = court.pendingMemorials.length - 1; i >= 0; i--) {
             const m = court.pendingMemorials[i];
-            if (m.templateId !== 'tpl_hook_confiscation' && m.urgency !== 'urgent' && !personalMemorial(m)) {
+            if (m.templateId !== 'tpl_hook_confiscation' && m.urgency !== 'urgent' && !requiresImperialReview(m)) {
               dropIdx = i;
               break;
             }
           }
           if (dropIdx < 0) {
             for (let i = court.pendingMemorials.length - 1; i >= 0; i--) {
-              if (court.pendingMemorials[i].templateId !== 'tpl_hook_confiscation' && !personalMemorial(court.pendingMemorials[i])) {
+              if (court.pendingMemorials[i].templateId !== 'tpl_hook_confiscation' && !requiresImperialReview(court.pendingMemorials[i])) {
                 dropIdx = i;
                 break;
               }
@@ -934,7 +934,9 @@ export const CourtBureaucracyModule = Object.freeze({
 
     DELEGATE_RESOLVE_MEMORIALS: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SYSTEM],
-      validate(_state, op) {
+      validate(state, op) {
+        const office = op.delegateRole === 'eunuch' ? 'ceremonial_eunuch' : 'grand_secretary';
+        if (!state.court.ministers[state.court.offices[office]]) return { ok: false, reason: '此职空缺，请先任命' };
         if (!['chancellor', 'eunuch'].includes(op.delegateRole)) {
           return { ok: false, code: 'INVALID_DELEGATE_ROLE', reason: '须指定首辅或司礼监代为批阅' };
         }
@@ -945,11 +947,10 @@ export const CourtBureaucracyModule = Object.freeze({
         const isEunuch = op.delegateRole === 'eunuch';
         const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
         const holderId = court.offices?.[officeKey];
-        const delegate = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
+        const delegate = court.ministers[holderId];
         const pending = Array.isArray(court.pendingMemorials) ? court.pendingMemorials : [];
-        const resolvedTitles = pending.filter(m => !personalMemorial(m)).map(m => m.title);
-        court.pendingMemorials = pending.filter(personalMemorial);
-        court.delegatedMonths = Number(court.delegatedMonths || 0) + 1;
+        const resolvedTitles = pending.filter(m => !requiresImperialReview(m)).map(m => m.title);
+        court.pendingMemorials = pending.filter(requiresImperialReview);
 
         if (delegate) {
           const faction = court.factions?.[delegate.factionId];
@@ -1057,12 +1058,17 @@ export const CourtBureaucracyModule = Object.freeze({
         const isEunuch = govMode === 'eunuch';
         const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
         const holderId = court.offices?.[officeKey];
-        const holder = (holderId && court.ministers?.[holderId]) || Object.values(court.ministers || {})[0] || null;
+        const holder = court.ministers[holderId];
+        if (!holder) {
+          court.governanceMode = 'personal';
+          court.delegatedMonths = 0;
+          return { slicePatches: { court }, events };
+        }
         court.delegatedMonths = Number(court.delegatedMonths || 0) + 1;
         const autoHandledCount = Math.min(2, court.pendingMemorials.length);
         const autoTitles = [];
         for (let i = 0; i < autoHandledCount; i++) {
-          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent' && !personalMemorial(m));
+          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent' && !requiresImperialReview(m));
           if (dropIdx >= 0) {
             const [removed] = court.pendingMemorials.splice(dropIdx, 1);
             if (removed?.title) autoTitles.push(removed.title);
@@ -1111,7 +1117,7 @@ export const CourtBureaucracyModule = Object.freeze({
       if (hookIdx >= 0) {
         const [urgentHookTpl] = pool.splice(hookIdx, 1);
         if (court.pendingMemorials.length >= maxCap) {
-          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent' && !personalMemorial(m));
+          const dropIdx = court.pendingMemorials.findIndex(m => m.urgency !== 'urgent' && !requiresImperialReview(m));
           makeRoomForMemorial(court, dropIdx >= 0 ? dropIdx : 0);
         }
         const mem = instantiateDynamicMemorial(urgentHookTpl, state, turn + 1);
@@ -1127,7 +1133,7 @@ export const CourtBureaucracyModule = Object.freeze({
       // New appointments receive a first assignment before routine paperwork.
       while (court.scheduledMemorials?.length) {
         if (court.pendingMemorials.length >= maxCap) {
-          const routine = court.pendingMemorials.findLastIndex(m => m.urgency !== 'urgent' && !personalMemorial(m));
+          const routine = court.pendingMemorials.findLastIndex(m => m.urgency !== 'urgent' && !requiresImperialReview(m));
           if (routine < 0) break;
           court.pendingMemorials.splice(routine, 1);
         }

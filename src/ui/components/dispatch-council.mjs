@@ -1,3 +1,4 @@
+import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { createPlayerIntent } from '../contracts.mjs';
 
 const DISPATCH_STYLE = `
@@ -65,6 +66,7 @@ export function createDispatchCouncil(React) {
       : front ? (engaged || last?.adopted ? '本月军令已定' : '仅问策 · 尚未下令')
       : trip ? '使团已启程，抵达后回报' : '仅交涉 · 尚未派遣';
     const proposal = last?.turn === data.meta.turn && !last.adopted && !engaged && !trip ? last?.suggestion : null;
+    const proposalBlocked = weeklyOrderBlocked(data, proposal?.ops);
     const adopt = async () => {
       const ok = await onIntent(createPlayerIntent('EXECUTE_OPS', { counselLineId: last.id }), { sfx: 'drum' });
       if (ok !== false) onClose();
@@ -89,8 +91,8 @@ export function createDispatchCouncil(React) {
           h('small', null, (last.eraLabel || '') + ' · ' + lines.at(-2)?.text),
           h('p', null, last.speaker + '「' + last.text + '」'),
           h('small', null, result),
-          proposal?.ops && h('button', { type: 'button', disabled: busy, onClick: adopt },
-            '依议下令 · ' + proposal.label, h('small', null, proposal.cost)),
+          proposal?.ops && h('button', { type: 'button', disabled: busy || !!proposalBlocked, onClick: adopt },
+            (proposalBlocked || '依议下令') + ' · ' + proposal.label, h('small', null, proposal.cost)),
           proposal?.draft && onDraft && h('button', { type: 'button', disabled: busy, onClick: () => onDraft(proposal) },
             '拟入国书 · ' + proposal.label + ' · ' + proposal.cost,
             h('small', null, proposal.draft))),

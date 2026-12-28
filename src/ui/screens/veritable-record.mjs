@@ -279,7 +279,7 @@ export function createVeritableRecordScreen({
                 {
                   type: 'button',
                   className: 'tm10-resettle-seal',
-                  disabled: busy || vagrantsCount <= 50,
+                  disabled: busy || vagrantsCount <= 50 || data.emperorView.weeklyActions.ids.includes('resettle'),
                   title: '开仓散粮招抚四境流民编户归农',
                   onClick: () => {
                     onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'RESETTLE_VAGRANTS' }] }), {
@@ -288,7 +288,7 @@ export function createVeritableRecordScreen({
                     });
                   },
                 },
-                '开仓招抚流民'
+                  data.emperorView.weeklyActions.ids.includes('resettle') ? '本周已招抚' : '开仓招抚流民'
               )
             ),
             h(

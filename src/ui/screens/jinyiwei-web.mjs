@@ -132,7 +132,7 @@ export function createJinyiweiWebScreen({
             {
               type: 'button',
               className: 'tm06-audit-btn',
-              disabled: busy || idleAgents <= 0 || (esp.auditCoverage || 0) >= 0.95,
+              disabled: busy || !!data.courtView.plans.audit.blocked,
               title: data.courtView.plans.audit.effect,
               onClick: () => {
                 onIntent(
@@ -143,7 +143,7 @@ export function createJinyiweiWebScreen({
                 );
               },
             },
-            '查账 +' + data.emperorView.benefits.auditPoints + ' 个百分点'
+            data.courtView.plans.audit.blocked || '查账 +' + data.emperorView.benefits.auditPoints + ' 个百分点'
           ),
           renderReturnSeal({ label: props.returnLabel || '回紫禁城', variant: 'inline', onClick: () => goBackMap(props) })
         )

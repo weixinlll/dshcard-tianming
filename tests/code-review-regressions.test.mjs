@@ -251,10 +251,48 @@ test('本周朝堂事务幂等，重复点击不重复扣精力，下周恢复�
   await assert.rejects(dispatchPlayerIntent({ engine, state: first.state, intent }), /本周已办理/);
   assert.equal(first.state.emperor.energy, state.emperor.energy - 1);
   state = (await dispatchPlayerIntent({ engine, state: first.state, intent: { kind: INTENT_KINDS.SLEEP_END_DAY } })).state;
-  state = (await dispatchPlayerIntent({ engine, state, intent: { kind: INTENT_KINDS.SLEEP_END_DAY } })).state;
-  assert.equal(state.emperor.weekOfMonth, 3);
+  assert.equal(state.emperor.weekOfMonth, 2);
   const next = await dispatchPlayerIntent({ engine, state, intent });
   assert.equal(next.state.emperor.energy, state.emperor.energy - 1);
+});
+
+test('廷议选一案，跨入口合办遇重复时整笔退回，异镇仍可调粮', async () => {
+  const engine = createTianmingEngine();
+  let state = engine.createScenarioGame({ mode: 'historical', scenarioId: 'song_1140', seed: 196 });
+  const step = async (kind, payload) => {
+    const result = await dispatchPlayerIntent({ engine, state, intent: { kind, payload } });
+    state = result.state;
+  };
+  await step('CONVENE_COURT_DEBATE', { topic: '军饷' });
+  const debate = state.chronicle.activeDebate;
+  assert.equal(debate.speeches[1].stance, '内帑济急');
+  const grain = { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: 'liaodong' };
+  await step('EXECUTE_OPS', { debateId: debate.id, rulingIndex: 1, ops: [grain] });
+  assert.equal(state.military.courierQueue.length, 0);
+  assert.equal(state.chronicle.activeDebate.adoptedIndex, 1);
+  const energy = state.emperor.energy;
+  await assert.rejects(step('EXECUTE_OPS', { debateId: debate.id, rulingIndex: 2 }), /已办/);
+  await assert.rejects(step('MORNING_COURT_ACTION', { action: 'inner_fund' }), /本周已办理/);
+  await assert.rejects(step('EXECUTE_OPS', { ops: [grain, ...debate.rulings[1].ops] }), /本周已办理/);
+  assert.equal(state.emperor.energy, energy);
+  assert.equal(state.military.courierQueue.length, 0);
+  await step('MORNING_COURT_ACTION', { action: 'grain_liaodong' });
+  await assert.rejects(step('EXECUTE_OPS', { ops: [grain] }), /本周已办理/);
+  await step('EXECUTE_OPS', { ops: [{ ...grain, garrisonId: 'xuanda' }] });
+  assert.equal(state.military.courierQueue.length, 2);
+});
+
+test('委政保留御前回奏，空折不能领代批收益', async () => {
+  const engine = createTianmingEngine();
+  const state = engine.createScenarioGame({ mode: 'historical', scenarioId: 'ming_1542_jiajing', seed: 33 });
+  state.court.pendingMemorials = [{ id: 'follow', category: 'reign_return', title: '御前回奏' }];
+  const kind = 'DELEGATE_COURT_GOVERNANCE';
+  await assert.rejects(dispatchPlayerIntent({ engine, state,
+    intent: { kind, payload: { mode: 'eunuch', permanent: false } } }), /常折/);
+  state.court.pendingMemorials.push({ id: 'other', title: '常折' });
+  const result = await dispatchPlayerIntent({ engine, state, intent: { kind, payload: { mode: 'chancellor' } } });
+  assert.deepEqual(result.state.court.pendingMemorials.map(item => item.id), ['follow']);
+  assert.equal(result.state.court.delegatedMonths, 1);
 });
 
 test('Regression 3 (P1/P2): Monotonic outcome IDs, no absentCourtStreak double-count, NaN-safe extractor, folk summons & chosenName', async () => {
