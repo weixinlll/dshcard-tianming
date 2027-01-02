@@ -1,5 +1,5 @@
 import { meetingHint } from '../../kernel/action-cost.mjs';
-import { letterSummary } from '../../kernel/palace-nights.mjs';
+import { letterSummary } from '../../kernel/letter-summary.mjs';
 import { assignmentsFor } from '../../kernel/order-terms.mjs';
 import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { audienceForSubject, createPlayerIntent, V4_SCREENS } from '../contracts.mjs';

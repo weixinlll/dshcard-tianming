@@ -1,6 +1,7 @@
 import { mkdir, readFile, readdir, stat, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CLIENT_KERNEL_MODULES } from './lib/client-modules.mjs';
 import { pluginManifestProblem } from './lib/plugin-manifest.mjs';
 import { writeZipEntries, readZipEntries } from './lib/zip-entries.mjs';
 import { GAME_MODE_NAME, PLUGIN_PACKAGE_NAME } from './src/host/game-mode-controller.mjs';
@@ -21,11 +22,7 @@ export const UI_BUNDLE_ORDER = [
   'src/ui/components/envoy-routes.mjs',
   'src/ui/components/world-map-stage.mjs',
   'src/ui/components/primitives.mjs',
-  'src/kernel/action-cost.mjs',
-  'src/kernel/weekly-actions.mjs',
-  'src/kernel/reign-finance.mjs',
-  'src/kernel/monthly-budget.mjs',
-  'src/kernel/order-terms.mjs',
+  ...CLIENT_KERNEL_MODULES,
   'src/ui/components/confirm-order.mjs',
   'src/ui/components/reply-tray.mjs',
   'src/ui/components/first-week.mjs',

@@ -2,11 +2,13 @@ import { createServer } from 'node:http';
 import { readFile, stat } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, normalize, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CLIENT_KERNEL_MODULES } from '../lib/client-modules.mjs';
 import { createGameModeController } from '../src/host/game-mode-controller.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const projectRoot = resolve(here, '..');
 const uiRoot = resolve(projectRoot, 'src/ui');
+const sharedModulePaths = new Set(['/src/data/writing-cases.mjs', ...CLIENT_KERNEL_MODULES.map(file => '/' + file)]);
 const assetsRoot = resolve(projectRoot, 'assets');
 
 const ASSET_MIME_TYPES = Object.freeze({
@@ -825,7 +827,7 @@ export async function startDevServer({
         return;
       }
 
-      if (req.method === 'GET' && ['/src/data/writing-cases.mjs', '/src/kernel/order-terms.mjs', '/src/kernel/weekly-actions.mjs', '/src/kernel/action-cost.mjs', '/src/kernel/monthly-budget.mjs', '/src/kernel/reign-finance.mjs'].includes(url.pathname)) {
+      if (req.method === 'GET' && sharedModulePaths.has(url.pathname)) {
         const code = await readFile(resolve(projectRoot, url.pathname.slice(1)), 'utf8');
         res.writeHead(200, { 'Content-Type': 'text/javascript; charset=utf-8' });
         res.end(code);

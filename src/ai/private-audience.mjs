@@ -1,5 +1,5 @@
 import { previousAudience } from './reign-recall.mjs';
-import { letterSummary } from '../kernel/palace-nights.mjs';
+import { letterSummary } from '../kernel/letter-summary.mjs';
 import { assignmentsFor } from '../kernel/order-terms.mjs';
 import { petitionContext, petitionAnswer } from './petition-dialogue.mjs';
 import { assignmentReply } from './first-assignment.mjs';

@@ -6,6 +6,7 @@ import { dispatchPlayerIntent, INTENT_KINDS } from '../src/ai/intent-router.mjs'
 import { apply as applyDshPlugin } from '../src/host/dsh-plugin-index.mjs';
 import { compileClassicalEventSentence } from '../src/domains/calendar-chronicle/index.mjs';
 import { ACTOR_ROLES } from '../src/kernel/contracts.mjs';
+import { letterSummary } from '../src/kernel/letter-summary.mjs';
 
 function requireNonEmptyGameId(args) {
   if (!args || typeof args.gameId !== 'string' || !args.gameId.trim()) {
@@ -1189,6 +1190,7 @@ test('宫中来信隔周送到，留话和账目随人保存，旧笺仅能办�
   let state = engine.createScenarioGame({ mode: 'historical' });
   const consortId = 'c_empress_zhou';
   const matter = () => engine.project(state).haremView.consorts[consortId].evening.matter;
+  const history = () => letterSummary(engine.project(state).haremView.consorts[consortId].evening.cases.at(-1));
   const send = async (kind, payload = {}) => {
     const result = await dispatchPlayerIntent({ engine, state, intent: { kind, payload } });
     state = result.state;
@@ -1200,12 +1202,15 @@ test('宫中来信隔周送到，留话和账目随人保存，旧笺仅能办�
   assert.equal(state.fiscal.innerTreasury, start.fiscal.innerTreasury - 6000);
   assert.equal(matter().stage, 'waiting');
   assert.equal(matter().actions.length, 0);
+  assert.match(history(), /先照顾织户.*6000.*下周回信/);
+  assert.doesNotMatch(history(), /借据/);
   await send('SCENE_INTERACT', { speech: '从哪里看出蹊跷？' });
   assert.match(state.emperor.activeScene.npcSpeech, /当票/);
   await send('CONCLUDE_SCENE');
   await send('SLEEP_END_DAY');
   assert.equal(matter().promise, playerNote);
   assert.match(matter().message, /借据/);
+  assert.match(history(), /先照顾织户.*6000.*借据/);
   const order = { consortId, action: 'answer', choice: 0, caseKey: matter().key };
   const poor = { ...state, fiscal: { ...state.fiscal, innerTreasury: 10 } };
   const failed = engine.executeOperations(poor, [{ ...order, type: 'INTIMATE_CHAMBER_ACTION' }]);
@@ -1214,6 +1219,7 @@ test('宫中来信隔周送到，留话和账目随人保存，旧笺仅能办�
   await send('HAREM_CHAMBER_INTIMATE', order);
   assert.equal(matter(), null);
   assert.equal(state.fiscal.innerTreasury, start.fiscal.innerTreasury - 18000);
+  assert.match(history(), /借据.*另支 12000 两/);
   assert.equal(state.strata.groups.yeoman.satisfaction, start.strata.groups.yeoman.satisfaction + 5);
   assert.equal(state.fiscal.corruptionIndex, start.fiscal.corruptionIndex - 2);
   await send('CONCLUDE_SCENE');

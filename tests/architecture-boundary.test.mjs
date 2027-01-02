@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { UI_BUNDLE_ORDER } from '../build.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const srcRoot = resolve(here, '../src');
@@ -29,6 +30,16 @@ function extractImports(sourceText) {
   while ((m = dynamicRegex.exec(sourceText)) !== null) specs.push(m[1]);
   return specs;
 }
+
+test('卡包客户端包含界面静态引用的全部本地模块', () => {
+  const files = new Set(UI_BUNDLE_ORDER.map(file => resolve(here, '..', file)));
+  for (const file of files) {
+    for (const spec of extractImports(readFileSync(file, 'utf8'))) {
+      if (!spec.startsWith('.')) continue;
+      assert.ok(files.has(resolve(dirname(file), spec)), relative(srcRoot, file) + ' 缺少打包依赖 ' + spec);
+    }
+  }
+});
 
 function classifyPath(absPath) {
   const rel = relative(srcRoot, absPath).split(sep);
