@@ -1,4 +1,5 @@
 import { createPalaceInvitation } from '../components/palace-invitation.mjs';
+import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { V4_SCREENS, createPlayerIntent, formatSilverWan } from '../contracts.mjs';
 import { HAREM_V4_RANK_TABS } from './palace-war-chronicle-data.mjs';
 
@@ -273,17 +274,16 @@ export function createHaremJadeScreen({
                         h('button', { type: 'button', className: 'tm08-curb-seal', disabled: busy, onClick: () => runChamberAction('gift', 'bell', '赏赐珠翠') }, '赏赐珠翠'),
                         h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#9C7328' }, disabled: busy || selected.confined || ['empress', 'imperial_noble_consort'].includes(selected.rankId), onClick: () => runChamberAction('promote', 'seal', '晋封位分') }, '晋封位分'),
                         h('button', { type: 'button', className: 'tm08-curb-seal', style: { background: '#3F5266' }, disabled: busy || selected.confined, onClick: () => runChamberAction('cold_palace', 'drum', '禁足冷宫') }, '禁足冷宫'),
-                        h(
-                          'button',
-                          {
-                            type: 'button',
-                            className: 'tm08-curb-seal',
+                        ...heirs.map(child => {
+                          const ops = [{ type: 'TUTOR_IMPERIAL_HEIR', heirId: child.id }];
+                          const done = weeklyOrderBlocked(data, ops);
+                          return h('button', {
+                            key: child.id, type: 'button', className: 'tm08-curb-seal',
                             style: { background: '#2E564C' },
-                            disabled: busy || !heirs.length || heirs[0].talent >= 100,
-                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }] }), { sfx: 'brush' }),
-                          },
-                          heirs.length ? '经筵育储' : '尚无皇嗣'
-                        ),
+                            disabled: busy || child.talent >= 100 || Boolean(done),
+                            onClick: () => onIntent(createPlayerIntent('EXECUTE_OPS', { ops }), { sfx: 'brush' }),
+                          }, child.name + ' · ' + (child.talent >= 100 ? '器识已满' : done || '开经筵'));
+                        }),
                         h(
                           'button',
                           {

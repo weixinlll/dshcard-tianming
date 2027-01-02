@@ -299,6 +299,8 @@ export const THEATER_SCREEN_STYLE = `
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   padding: 14px 18px;
   display: flex;
   flex-direction: column;
@@ -462,6 +464,151 @@ export const THEATER_SCREEN_STYLE = `
   .tm12-minimal-shell {
     grid-template-columns: minmax(210px, 38%) minmax(0, 1fr);
     padding: 12px 14px;
+  }
+}
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .tm12-stage-plaque,
+  .tm12-stage-footplate {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(16, 12, 9, 0.94);
+  }
+  .tm12-sprite-standalone {
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.6));
+  }
+}
+@media (max-width: 780px) {
+  .tm12-minimal-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: 108px minmax(0, 1fr);
+    gap: 8px;
+    padding: max(8px, env(safe-area-inset-top, 8px)) 8px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm12-stage-left {
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .tm12-stage-plaque,
+  .tm12-stage-footplate {
+    max-width: 65%;
+    padding: 5px 8px;
+  }
+  .tm12-stage-figure {
+    left: auto;
+    right: 4px;
+    bottom: -8px;
+    transform: none;
+    height: 114px;
+  }
+  .tm12-sprite-standalone {
+    max-width: 35vw;
+  }
+  .tm12-scroll-book {
+    padding: 6px;
+  }
+  .tm12-scroll-book::before,
+  .tm12-scroll-book::after {
+    display: none;
+  }
+  .tm12-scroll-head {
+    padding: 7px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tm12-story-stream {
+    padding: 10px 11px;
+  }
+  .tm12-replies button,
+  .tm12-tone {
+    font-size: 12.5px;
+    padding: 5px 8px;
+  }
+  .tm12-compose-bar {
+    padding: 7px 9px;
+    gap: 6px;
+  }
+  .tm12-compose-input {
+    font-size: 16px;
+    padding: 7px 10px;
+  }
+  .tm12-compose-send {
+    padding: 7px 13px;
+    font-size: 13px;
+  }
+}
+@media (max-height: 540px) {
+  .tm12-minimal-shell {
+    grid-template-columns: minmax(150px, 26%) minmax(0, 1fr);
+    grid-template-rows: 1fr;
+    gap: 8px;
+    padding: 6px 10px;
+  }
+  .tm12-stage-left {
+    flex-direction: column;
+    justify-content: space-between;
+    overflow: hidden;
+  }
+  .tm12-stage-plaque,
+  .tm12-stage-footplate {
+    max-width: 100%;
+    padding: 4px 8px;
+    font-size: 11.5px;
+  }
+  .tm12-stage-figure {
+    left: 50%;
+    right: auto;
+    bottom: -10px;
+    transform: translateX(-50%);
+    height: 84%;
+  }
+  .tm12-sprite-standalone {
+    max-width: 100%;
+  }
+  .tm12-scroll-book {
+    padding: 5px 6px;
+  }
+  .tm12-scroll-book::before,
+  .tm12-scroll-book::after {
+    display: none;
+  }
+  .tm12-scroll-head {
+    padding: 5px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .tm12-story-stream {
+    padding: 7px 10px;
+    gap: 6px;
+  }
+  .tm12-prose-body {
+    font-size: 13.5px;
+    line-height: 1.62;
+  }
+  .tm12-prose-stage {
+    font-size: 12.5px;
+    line-height: 1.4;
+  }
+  .tm12-replies {
+    margin: 5px 0;
+    gap: 4px;
+  }
+  .tm12-replies button,
+  .tm12-tone {
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+  .tm12-compose-bar {
+    padding: 5px 8px;
+    gap: 6px;
+  }
+  .tm12-compose-input {
+    padding: 6px 9px;
+    font-size: 13px;
+  }
+  .tm12-compose-send {
+    padding: 6px 12px;
+    font-size: 12.5px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

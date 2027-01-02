@@ -42,8 +42,12 @@ export function createFrontierWarScreen({
     const [overseasDrawerOpen, setOverseasDrawerOpen] = React.useState(Boolean(focus?.overseasFilter));
     const [overseasFilter, setOverseasFilter] = React.useState(focus?.overseasFilter || 'all');
 
-    // Smooth Pan & Zoom state + refs for the War Map
+    // Smooth Pan & Zoom state + refs for the War Map (with Mobile Two-Finger Pinch & RAF Coalescing!)
     const warViewportRef = React.useRef(null);
+    const warPanzoomRef = React.useRef(null);
+    const warPointersRef = React.useRef(new Map());
+    const warPinchRef = React.useRef(null);
+    const warRafRef = React.useRef(0);
     const warZoomRef = React.useRef(1);
     const warPanRef = React.useRef({ x: 0, y: 0 });
     const warDragRef = React.useRef({
@@ -62,6 +66,40 @@ export function createFrontierWarScreen({
 
     warZoomRef.current = warZoom;
     warPanRef.current = warPan;
+
+    const syncWarTransformDom = (nextPan, nextZoom) => {
+      const el = warPanzoomRef.current;
+      if (el && el.style) {
+        el.style.transform = `translate3d(${nextPan.x.toFixed(1)}px, ${nextPan.y.toFixed(1)}px, 0) scale(${nextZoom})`;
+      }
+    };
+
+    const scheduleWarTransformCommit = (immediate = false) => {
+      if (immediate || typeof requestAnimationFrame !== 'function') {
+        if (warRafRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(warRafRef.current);
+          warRafRef.current = 0;
+        }
+        setWarZoom(warZoomRef.current);
+        setWarPan({ x: warPanRef.current.x, y: warPanRef.current.y });
+        return;
+      }
+      if (warRafRef.current) return;
+      warRafRef.current = requestAnimationFrame(() => {
+        warRafRef.current = 0;
+        setWarZoom(warZoomRef.current);
+        setWarPan({ x: warPanRef.current.x, y: warPanRef.current.y });
+      });
+    };
+
+    React.useEffect(() => {
+      return () => {
+        if (warRafRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(warRafRef.current);
+          warRafRef.current = 0;
+        }
+      };
+    }, []);
 
     React.useEffect(() => {
       if (focus?.garrisonId && mil.garrisons?.[focus.garrisonId]) {
@@ -101,8 +139,12 @@ export function createFrontierWarScreen({
       warZoomRef.current = nextZoom;
       warPanRef.current = nextPan;
       setSmoothZoom(smooth);
-      setWarZoom(nextZoom);
-      setWarPan(nextPan);
+      if (smooth) {
+        scheduleWarTransformCommit(true);
+      } else {
+        syncWarTransformDom(nextPan, nextZoom);
+        scheduleWarTransformCommit(false);
+      }
     };
 
     const resetWarView = () => {
@@ -155,23 +197,82 @@ export function createFrontierWarScreen({
     const handleWarPointerDown = e => {
       if (e.button !== undefined && e.button !== 0) return;
       if (e.target?.closest?.('[data-war-no-drag="true"]')) return;
+      const pid = e.pointerId ?? 1;
+      const cx = e.clientX ?? 0;
+      const cy = e.clientY ?? 0;
+      warPointersRef.current.set(pid, { x: cx, y: cy });
+      setSmoothZoom(false);
+
+      if (warPointersRef.current.size === 2) {
+        const pts = Array.from(warPointersRef.current.values());
+        const startDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        warPinchRef.current = {
+          startDist,
+          startZoom: warZoomRef.current,
+          lastMidX: (pts[0].x + pts[1].x) * 0.5,
+          lastMidY: (pts[0].y + pts[1].y) * 0.5,
+        };
+        warDragRef.current.moved = 10;
+        if (!isPanning) setIsPanning(true);
+        return;
+      }
+
+      warPinchRef.current = null;
       warDragRef.current = {
         active: true,
-        pointerId: e.pointerId ?? 1,
-        startX: e.clientX ?? 0,
-        startY: e.clientY ?? 0,
+        pointerId: pid,
+        startX: cx,
+        startY: cy,
         originX: warPanRef.current.x,
         originY: warPanRef.current.y,
         moved: 0,
       };
-      setSmoothZoom(false);
     };
 
     const handleWarPointerMove = e => {
+      const pid = e.pointerId ?? 1;
+      const cx = e.clientX ?? 0;
+      const cy = e.clientY ?? 0;
+      if (warPointersRef.current.has(pid)) {
+        warPointersRef.current.set(pid, { x: cx, y: cy });
+      }
+
+      if (warPointersRef.current.size >= 2 && warPinchRef.current) {
+        const pts = Array.from(warPointersRef.current.values());
+        const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        const p = warPinchRef.current;
+        const nextZoom = Math.max(1, Math.min(3.5, Number((p.startZoom * (dist / p.startDist)).toFixed(3))));
+        const prevZoom = warZoomRef.current;
+        const rect = warViewportRef.current?.getBoundingClientRect?.();
+        const centerX = rect ? rect.left + rect.width / 2 : 0;
+        const centerY = rect ? rect.top + rect.height / 2 : 0;
+        const px = midX - centerX;
+        const py = midY - centerY;
+        const ratio = nextZoom / prevZoom;
+        const panAfterMidX = warPanRef.current.x + (midX - p.lastMidX);
+        const panAfterMidY = warPanRef.current.y + (midY - p.lastMidY);
+        const rawX = px - (px - panAfterMidX) * ratio;
+        const rawY = py - (py - panAfterMidY) * ratio;
+        const bounds = computeWarBounds(nextZoom);
+        const nextPan = {
+          x: Math.max(-bounds.maxX, Math.min(bounds.maxX, rawX)),
+          y: Math.max(-bounds.maxY, Math.min(bounds.maxY, rawY)),
+        };
+        p.lastMidX = midX;
+        p.lastMidY = midY;
+        warZoomRef.current = nextZoom;
+        warPanRef.current = nextPan;
+        syncWarTransformDom(nextPan, nextZoom);
+        scheduleWarTransformCommit(false);
+        return;
+      }
+
       const d = warDragRef.current;
-      if (!d.active) return;
-      const dx = (e.clientX ?? 0) - d.startX;
-      const dy = (e.clientY ?? 0) - d.startY;
+      if (!d.active || (d.pointerId !== null && d.pointerId !== pid)) return;
+      const dx = cx - d.startX;
+      const dy = cy - d.startY;
       const dist = Math.hypot(dx, dy);
       if (dist > d.moved) d.moved = dist;
       if (dist >= 6 && !isPanning) setIsPanning(true);
@@ -181,14 +282,42 @@ export function createFrontierWarScreen({
         y: Math.max(-bounds.maxY, Math.min(bounds.maxY, d.originY + dy)),
       };
       warPanRef.current = nextPan;
-      setWarPan(nextPan);
+      syncWarTransformDom(nextPan, warZoomRef.current);
+      scheduleWarTransformCommit(false);
     };
 
-    const finishWarDrag = () => {
-      if (!warDragRef.current.active) return;
-      warDragRef.current.active = false;
-      warDragRef.current.pointerId = null;
-      setIsPanning(false);
+    const finishWarDrag = e => {
+      const pid = e?.pointerId ?? warDragRef.current.pointerId;
+      if (e?.type === 'pointerleave' && e?.pointerType && e.pointerType !== 'mouse') {
+        return;
+      }
+      if (pid !== null && pid !== undefined) {
+        warPointersRef.current.delete(pid);
+      } else {
+        warPointersRef.current.clear();
+      }
+      if (warPointersRef.current.size === 1) {
+        const [[remId, remPt]] = Array.from(warPointersRef.current.entries());
+        warPinchRef.current = null;
+        warDragRef.current = {
+          active: true,
+          pointerId: remId,
+          startX: remPt.x,
+          startY: remPt.y,
+          originX: warPanRef.current.x,
+          originY: warPanRef.current.y,
+          moved: 10,
+        };
+        return;
+      }
+      if (warPointersRef.current.size === 0) {
+        warPinchRef.current = null;
+        if (!warDragRef.current.active && !isPanning) return;
+        warDragRef.current.active = false;
+        warDragRef.current.pointerId = null;
+        setIsPanning(false);
+        scheduleWarTransformCommit(true);
+      }
     };
 
     const handleWarDoubleClick = e => {
@@ -206,6 +335,7 @@ export function createFrontierWarScreen({
     const brief = warBrief(selected, data.meta.turn);
     const currentPost = (front.disposition && selected.orders?.post) || chosenPost || brief.plan?.post || front.posts[0];
     const [detailsOpen, setDetailsOpen] = React.useState(false);
+    const [intelCollapsed, setIntelCollapsed] = React.useState(false);
     const [preparing, setPreparing] = React.useState(false);
     const weeklyIds = data.emperorView.weeklyActions.ids;
     const townDone = key => weeklyIds.includes(key + ':' + selected?.id);
@@ -364,6 +494,7 @@ export function createFrontierWarScreen({
         h(
           'div',
           {
+            ref: warPanzoomRef,
             className: 'tm09-panzoom-layer' + (smoothZoom ? ' smooth' : ''),
             style: {
               transform: `translate3d(${warPan.x.toFixed(1)}px, ${warPan.y.toFixed(1)}px, 0) scale(${warZoom})`,
@@ -449,7 +580,21 @@ export function createFrontierWarScreen({
                 h('span', null, pin?.short || g.name),
                 h('span', { className: 'tm09-zone-status' + (zone.danger ? ' danger' : '') }, zone.status)
               );
-            })
+            }),
+            selected &&
+              h(
+                'button',
+                {
+                  type: 'button',
+                  className: 'tm09-zone-pill tm09-intel-toggle',
+                  'aria-expanded': !intelCollapsed,
+                  onClick: () => {
+                    sound('click', props.playSfx);
+                    setIntelCollapsed(v => !v);
+                  },
+                },
+                intelCollapsed ? '展开军情' : '收起军情'
+              )
           )
         : null,
 
@@ -492,7 +637,7 @@ export function createFrontierWarScreen({
       ),
 
       // Expanded Left Theater Military Intelligence Card (战区军情与主动出击胜率预估)
-      selected
+      selected && !intelCollapsed
         ? h(
             'aside',
             { className: 'tm09-intel-card', key: selected.id, 'data-war-no-drag': 'true', 'aria-label': `${selected.name}战区军情总览` },
@@ -514,7 +659,7 @@ export function createFrontierWarScreen({
                 'div',
                 { className: 'tm09-intel-portrait' },
                 generalPortraitUrl
-                  ? h('img', { src: generalPortraitUrl, alt: pins[selected.id]?.commanderTitle || '边镇总兵' })
+                  ? h('img', { src: generalPortraitUrl, alt: pins[selected.id]?.commanderTitle || '边镇总兵', decoding: 'async' })
                   : null
               ),
               h(

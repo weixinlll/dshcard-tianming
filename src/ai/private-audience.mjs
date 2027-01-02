@@ -1,4 +1,6 @@
 import { previousAudience } from './reign-recall.mjs';
+import { letterSummary } from '../kernel/palace-nights.mjs';
+import { assignmentsFor } from '../kernel/order-terms.mjs';
 import { petitionContext, petitionAnswer } from './petition-dialogue.mjs';
 import { assignmentReply } from './first-assignment.mjs';
 import { writeScene } from './writing-strategies.mjs';
@@ -19,9 +21,13 @@ function audienceCounsel(subject, isConsort, perceivedView, text) {
   if (!isConsort && fiscalTopic(text)) return fiscalCounsel(perceivedView, text);
   if (isConsort && (!perceivedView.haremView.heirs?.length || !/宫中|皇嗣|储君|皇子|读书|教习|东宫/.test(text))) return null;
   if (isConsort) {
+    const heirs = perceivedView.haremView.heirs;
+    const candidates = heirs.filter(child => heirs.length === 1 || text.includes(child.name));
+    if (candidates.length !== 1 || candidates[0].talent >= 100) return null;
+    const child = candidates[0];
     return {
-      label: '准奏：开文华殿经筵教习东宫皇嗣',
-      ops: [{ type: 'TUTOR_IMPERIAL_HEIR' }],
+      label: '准奏 · 开经筵教习' + child.name,
+      ops: [{ type: 'TUTOR_IMPERIAL_HEIR', heirId: child.id }],
     };
   }
   switch (subject.officeId) {
@@ -117,12 +123,18 @@ export async function generateAudienceResponse({
   });
 
   const petition = petitionContext(perceivedView, subject.id, petitionFocus);
-  const assignment = perceivedView.emperorView?.npcMemories?.[subject.id]?.assignment;
+  const letters = subject.evening?.cases || [];
+  const letter = letters.findLast(item => playerText.includes(item.title) ||
+    (item.storyId === 'silk' && /那匹绸|绸缎|织户|工钱|二十三两|采办|借据|停织/.test(playerText))) ||
+    (/旧笺|旧信|上次的家书|那笔垫款|当初的留话/.test(playerText) && letters.at(-1));
+  if (letter) return { speaker: subject.name, reply: letterSummary(letter), emotion: '回忆', suggestion: null };
+  const tasks = assignmentsFor(perceivedView.emperorView, subject.id);
+  const assignment = tasks.find(task => playerText.includes(task.title)) || tasks[0];
   const askingAssignment = assignment && (alternative ||
     petition?.title.includes(assignment.title) || playerText.includes(assignment.title) ||
-    /初任|首任|第一件差事|上次的请示|那道朱批|复命|验收|那件差事|上次的差事|当初怎么批|如今办得如何|补议/.test(playerText)
+    /初任|首任|第一件差事|上次的请示|那道朱批|复命|验收|那件差事|上次的差事|当初怎么批|如今办得如何|补议|半额|另一半|原款|拨了多少|上回朕怎么批|凭据在哪|交接复核/.test(playerText)
   );
-  const assignmentFacts = askingAssignment && assignment.report ? assignmentReply(assignment, playerText) : '';
+  const assignmentFacts = askingAssignment ? assignmentReply(assignment, playerText) : '';
   const statement = alternative ? assignment.report.payment + '。' + (/凭据|作证|证据|验明/.test(playerText) ? assignment.report.evidence : '')
     : assignmentFacts || (!askingAssignment && !petition && !isConsort && debtStatement(perceivedView, playerText));
   const family = isConsort && subject.familyNews;

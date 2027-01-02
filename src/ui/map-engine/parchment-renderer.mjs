@@ -31,6 +31,27 @@ import {
 
 const WMP_DEG2RAD = Math.PI / 180;
 
+export function WMP_isCompactDevice() {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.innerWidth > 0 && window.innerWidth <= 960) return true;
+    if (window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches) return true;
+    const nav = typeof navigator !== 'undefined' ? navigator : null;
+    if (nav && Number(nav.deviceMemory) > 0 && Number(nav.deviceMemory) <= 4) return true;
+  } catch {
+    // Safe fallback
+  }
+  return false;
+}
+
+export function WMP_getRecommendedAtlasSize(mode = 'world') {
+  const compact = WMP_isCompactDevice();
+  if (mode === 'world') {
+    return compact ? { width: 1280, height: 720 } : { width: 1920, height: 1080 };
+  }
+  return compact ? { width: 1152, height: 648 } : { width: 1600, height: 900 };
+}
+
 // === Deterministic Fast Noise (Pure Integer Hashing — Zero Math.random!) ===
 function WMP_hash2(ix, iy, seed = 1627) {
   let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263) + Math.imul(seed, 1442695041);
@@ -268,24 +289,57 @@ function WMP_chaikinSmooth(flat, passes = 1) {
   return pts;
 }
 
+const WMP_SMOOTH_LAND_CACHE = new Map();
+const WMP_VISIBLE_LAND_CACHE = new Map();
+
+function WMP_getPreparedLandEntries(proj) {
+  const smoothPasses = proj.mode === 'frontier' ? 2 : proj.mode === 'china' ? 1 : 0;
+  let smoothedAll = WMP_SMOOTH_LAND_CACHE.get(smoothPasses);
+  if (!smoothedAll) {
+    smoothedAll = WMG_LAND_POLYGONS.map(entry => {
+      const outerRaw = Array.isArray(entry) ? entry : entry.o;
+      const holes = Array.isArray(entry) ? null : entry.h;
+      let minLon = Infinity;
+      let maxLon = -Infinity;
+      let minLat = Infinity;
+      let maxLat = -Infinity;
+      for (let j = 0; j < outerRaw.length; j += 2) {
+        const lon = outerRaw[j] / WMG_QUANT;
+        const lat = outerRaw[j + 1] / WMG_QUANT;
+        if (lon < minLon) minLon = lon;
+        if (lon > maxLon) maxLon = lon;
+        if (lat < minLat) minLat = lat;
+        if (lat > maxLat) maxLat = lat;
+      }
+      const outer = smoothPasses > 0 ? WMP_chaikinSmooth(outerRaw, smoothPasses) : outerRaw;
+      return { outerRaw, outer, holes, minLon, maxLon, minLat, maxLat };
+    });
+    WMP_SMOOTH_LAND_CACHE.set(smoothPasses, smoothedAll);
+  }
+  if (proj.mode === 'world') return smoothedAll;
+
+  const visKey = `${proj.mode}:${proj.reign || ''}:${smoothPasses}`;
+  let visible = WMP_VISIBLE_LAND_CACHE.get(visKey);
+  if (!visible) {
+    const padLon = proj.mode === 'china' ? 18 : 8;
+    const padLat = proj.mode === 'china' ? 12 : 6;
+    visible = smoothedAll.filter(
+      item =>
+        item.maxLon >= proj.lonMin - padLon &&
+        item.minLon <= proj.lonMax + padLon &&
+        item.maxLat >= proj.latMin - padLat &&
+        item.minLat <= proj.latMax + padLat
+    );
+    WMP_VISIBLE_LAND_CACHE.set(visKey, visible);
+  }
+  return visible;
+}
+
 function WMP_traceAllLand(ctx, proj, skipSeam = false) {
   ctx.beginPath();
-  const smoothPasses = proj.mode === 'frontier' ? 2 : proj.mode === 'china' ? 1 : 0;
-  for (let i = 0; i < WMG_LAND_POLYGONS.length; i++) {
-    const entry = WMG_LAND_POLYGONS[i];
-    const outerRaw = Array.isArray(entry) ? entry : entry.o;
-    const holes = Array.isArray(entry) ? null : entry.h;
-    if (proj.mode !== 'world') {
-      let hit = false;
-      for (let j = 0; j < outerRaw.length; j += 6) {
-        if (proj.isVisible(outerRaw[j] / WMG_QUANT, outerRaw[j + 1] / WMG_QUANT)) {
-          hit = true;
-          break;
-        }
-      }
-      if (!hit) continue;
-    }
-    const outer = smoothPasses > 0 ? WMP_chaikinSmooth(outerRaw, smoothPasses) : outerRaw;
+  const entries = WMP_getPreparedLandEntries(proj);
+  for (let i = 0; i < entries.length; i++) {
+    const { outer, holes } = entries[i];
     WMP_traceRing(ctx, outer, proj, !skipSeam, skipSeam);
     if (holes && !skipSeam) {
       for (let h = 0; h < holes.length; h++) {
@@ -329,13 +383,74 @@ function WMP_fillAntarcticaBand(ctx, proj) {
   ctx.stroke();
 }
 
-// === Elevation & Biome Math (Pure Procedural Shader!) ===
+// === Elevation & Biome Math (Pure Procedural Shader with Fast Bounding-Box Culling!) ===
+let WMP_ARID_BOXES = null;
+let WMP_SNOW_BOXES = null;
+let WMP_MOUNTAIN_BOXES = null;
+
+function WMP_ensureGeoBoxes() {
+  if (!WMP_ARID_BOXES) {
+    // d2 < 2.2 => |dl| < 1.484, |dt| < 1.484
+    WMP_ARID_BOXES = WMG_BIOME_ARID.map(b => ({
+      ...b,
+      invRx: 1 / b.rx,
+      invRy: 1 / b.ry,
+      maxDx: b.rx * 1.49,
+      maxDy: b.ry * 1.49,
+    }));
+  }
+  if (!WMP_SNOW_BOXES) {
+    // d2 < 2.0 => |dl| < 1.415, |dt| < 1.415
+    WMP_SNOW_BOXES = WMG_BIOME_SNOW.map(b => ({
+      ...b,
+      invRx: 1 / b.rx,
+      invRy: 1 / b.ry,
+      maxDx: b.rx * 1.42,
+      maxDy: b.ry * 1.42,
+    }));
+  }
+  if (!WMP_MOUNTAIN_BOXES) {
+    // dist2 < 18 => max radius sqrt(18) ≈ 4.243 deg
+    const pad = 4.26;
+    WMP_MOUNTAIN_BOXES = WMG_MOUNTAINS.map(m => {
+      const pts = m.pts;
+      let minLon = Infinity;
+      let maxLon = -Infinity;
+      let minLat = Infinity;
+      let maxLat = -Infinity;
+      for (let i = 0; i < pts.length; i += 2) {
+        const x = pts[i];
+        const y = pts[i + 1];
+        if (x < minLon) minLon = x;
+        if (x > maxLon) maxLon = x;
+        if (y < minLat) minLat = y;
+        if (y > maxLat) maxLat = y;
+      }
+      return {
+        pts,
+        height: m.height,
+        snow: m.snow,
+        invFalloff: 1 / (3.2 + m.height * 3.8),
+        minLon: minLon - pad,
+        maxLon: maxLon + pad,
+        minLat: minLat - pad,
+        maxLat: maxLat + pad,
+      };
+    });
+  }
+}
+
 function WMP_evalAridWeight(lon, lat) {
   let w = 0;
-  for (let i = 0; i < WMG_BIOME_ARID.length; i++) {
-    const b = WMG_BIOME_ARID[i];
-    const dl = (lon - b.lon) / b.rx;
-    const dt = (lat - b.lat) / b.ry;
+  const boxes = WMP_ARID_BOXES;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const adx = lon - b.lon;
+    if (adx >= b.maxDx || adx <= -b.maxDx) continue;
+    const ady = lat - b.lat;
+    if (ady >= b.maxDy || ady <= -b.maxDy) continue;
+    const dl = adx * b.invRx;
+    const dt = ady * b.invRy;
     const d2 = dl * dl + dt * dt;
     if (d2 < 2.2) {
       const k = Math.exp(-d2 * 1.15) * b.strength;
@@ -347,10 +462,15 @@ function WMP_evalAridWeight(lon, lat) {
 
 function WMP_evalSnowWeight(lon, lat) {
   let w = 0;
-  for (let i = 0; i < WMG_BIOME_SNOW.length; i++) {
-    const b = WMG_BIOME_SNOW[i];
-    const dl = (lon - b.lon) / b.rx;
-    const dt = (lat - b.lat) / b.ry;
+  const boxes = WMP_SNOW_BOXES;
+  for (let i = 0; i < boxes.length; i++) {
+    const b = boxes[i];
+    const adx = lon - b.lon;
+    if (adx >= b.maxDx || adx <= -b.maxDx) continue;
+    const ady = lat - b.lat;
+    if (ady >= b.maxDy || ady <= -b.maxDy) continue;
+    const dl = adx * b.invRx;
+    const dt = ady * b.invRy;
     const d2 = dl * dl + dt * dt;
     if (d2 < 2.0) {
       const k = Math.exp(-d2 * 1.35) * b.strength;
@@ -362,7 +482,10 @@ function WMP_evalSnowWeight(lon, lat) {
 
 function WMP_evalMountainElevation(lon, lat, chains) {
   let e = 0;
-  for (const m of chains) {
+  for (let c = 0; c < chains.length; c++) {
+    const m = chains[c];
+    if (lon < m.minLon || lon > m.maxLon || lat < m.minLat || lat > m.maxLat) continue;
+    if (m.height <= e) continue;
     const pts = m.pts;
     for (let j = 0; j < pts.length - 2; j += 2) {
       const x1 = pts[j];
@@ -375,9 +498,13 @@ function WMP_evalMountainElevation(lon, lat, chains) {
       const t = WMP_clamp(((lon - x1) * dx + (lat - y1) * dy) / len2, 0, 1);
       const px = x1 + t * dx;
       const py = y1 + t * dy;
-      const dist2 = (lon - px) * (lon - px) + (lat - py) * (lat - py);
+      const dLon = lon - px;
+      if (dLon >= 4.25 || dLon <= -4.25) continue;
+      const dLat = lat - py;
+      if (dLat >= 4.25 || dLat <= -4.25) continue;
+      const dist2 = dLon * dLon + dLat * dLat;
       if (dist2 < 18) {
-        const contrib = Math.exp(-dist2 / (3.2 + m.height * 3.8)) * m.height;
+        const contrib = Math.exp(-dist2 * m.invFalloff) * m.height;
         if (contrib > e) e = contrib;
       }
     }
@@ -469,21 +596,28 @@ function WMP_buildBasePixelCanvas(proj, scaleDiv = 1) {
   mctx.fill('evenodd');
   mctx.restore();
   const maskData = mctx.getImageData(0, 0, cw, ch).data;
+  // Release temporary mask backing store immediately after reading pixels
+  maskCanvas.width = 0;
+  maskCanvas.height = 0;
 
   // Precompute soft distance-from-coast watercolor wet-edge buffer inside land
   const isChina = proj.mode === 'china';
   const isFrontier = proj.mode === 'frontier';
   const isWorld = proj.mode === 'world';
 
+  WMP_ensureGeoBoxes();
+
   // Build elevation + raw ridged-crest grids first so NW hillshade, cunfa brush grain & crystalline snow veins are razor-sharp!
-  // Cull distant ranges once, and share each sample between relief and snow tint.
-  const chains = WMG_MOUNTAINS.filter(({ pts }) => {
-    if (isWorld) return true;
-    const lngs = pts.filter((_, i) => !(i % 2));
-    const lats = pts.filter((_, i) => i % 2);
-    return Math.max(...lngs) >= proj.lonMin - 5 && Math.min(...lngs) <= proj.lonMax + 5 &&
-      Math.max(...lats) >= proj.latMin - 5 && Math.min(...lats) <= proj.latMax + 5;
-  });
+  // Cull distant ranges once via precomputed bounding boxes, and share each sample between relief and snow tint.
+  const chains = isWorld
+    ? WMP_MOUNTAIN_BOXES
+    : WMP_MOUNTAIN_BOXES.filter(
+        m =>
+          m.maxLon >= proj.lonMin - 1 &&
+          m.minLon <= proj.lonMax + 1 &&
+          m.maxLat >= proj.latMin - 1 &&
+          m.minLat <= proj.latMax + 1
+      );
   const mountainGrid = new Float32Array(cw * ch);
   const elevGrid = new Float32Array(cw * ch);
   const ridgeGrid = new Float32Array(cw * ch);
@@ -943,6 +1077,11 @@ function WMP_drawOceanWaves(ctx, proj) {
   wctx.globalCompositeOperation = 'source-over';
 
   ctx.drawImage(waveCanvas, 0, 0);
+  // Release temporary full-resolution offscreen canvas backing stores immediately (frees ~15MB on mobile!)
+  maskCanvas.width = 0;
+  maskCanvas.height = 0;
+  waveCanvas.width = 0;
+  waveCanvas.height = 0;
   ctx.restore();
 }
 
@@ -1701,11 +1840,18 @@ function WMP_drawCoastlinesAndBorders(ctx, proj) {
 
 // Cache synthesized map canvases in-memory per (mode, width, height) for instantaneous 60fps switching!
 const WMP_CACHE = new Map();
+const WMP_MAX_CACHE = 4;
 
 export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height = 1080) {
   const safeMode = mode === 'china' || Object.hasOwn(FRONTIER_EXTENTS, mode) ? mode : 'world';
   const key = `${safeMode}:${width}x${height}`;
-  if (WMP_CACHE.has(key)) return WMP_CACHE.get(key);
+  if (WMP_CACHE.has(key)) {
+    const hit = WMP_CACHE.get(key);
+    // Refresh LRU order
+    WMP_CACHE.delete(key);
+    WMP_CACHE.set(key, hit);
+    return hit;
+  }
 
   const proj = WMP_createProjection(safeMode, width, height);
   const canvas = document.createElement('canvas');
@@ -1717,6 +1863,8 @@ export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height 
   const pixelCanvas = WMP_buildBasePixelCanvas(proj, proj.mode === 'frontier' ? 2 : safeMode === 'world' ? 1.5 : 1.25);
   ctx.imageSmoothingEnabled = true;
   ctx.drawImage(pixelCanvas, 0, 0, width, height);
+  pixelCanvas.width = 0;
+  pixelCanvas.height = 0;
 
   // 2. Vintage graticule grid + compass roses & rhumb rays
   WMP_drawGraticule(ctx, proj);
@@ -1752,6 +1900,15 @@ export function WMP_getProceduralMapCanvas(mode = 'world', width = 1920, height 
   WMP_drawCloudBorders(ctx, proj);
 
   const entry = { canvas, proj, width, height, mode: safeMode };
+  if (WMP_CACHE.size >= WMP_MAX_CACHE) {
+    const oldestKey = WMP_CACHE.keys().next().value;
+    const evicted = oldestKey ? WMP_CACHE.get(oldestKey) : null;
+    if (oldestKey) WMP_CACHE.delete(oldestKey);
+    if (evicted?.canvas) {
+      evicted.canvas.width = 0;
+      evicted.canvas.height = 0;
+    }
+  }
   WMP_CACHE.set(key, entry);
   return entry;
 }
@@ -1772,8 +1929,7 @@ export function WMP_drawSharpFrame(targetCanvas, mode, viewZoom = 1, panX = 0, p
     targetCanvas.height = h;
   }
 
-  const baseW = mode === 'world' ? 1920 : 1600;
-  const baseH = mode === 'world' ? 1080 : 900;
+  const { width: baseW, height: baseH } = WMP_getRecommendedAtlasSize(mode);
   const atlas = WMP_getProceduralMapCanvas(mode, baseW, baseH);
 
   const ctx = targetCanvas.getContext('2d');

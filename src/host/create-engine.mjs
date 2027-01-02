@@ -1,5 +1,6 @@
 import { CORE_BALANCE, MING_FRAMEWORK } from '../data/index.mjs';
 import { palaceNightOrders } from '../kernel/palace-nights.mjs';
+import { canServe, delegatedOption } from '../kernel/order-terms.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { CommandBus } from '../kernel/command-bus.mjs';
 import { TurnPipeline } from '../kernel/turn-pipeline.mjs';
@@ -67,6 +68,42 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
     pipeline.registerModule(mod);
   }
 
+  function delegateMemorials(state, role, monthly = false) {
+    const office = role === 'chancellor' ? 'grand_secretary' : 'ceremonial_eunuch';
+    const holder = state.court.ministers[state.court.offices[office]];
+    const result = { state, receipts: [], events: [], decisions: [] };
+    if (!canServe(holder)) return result;
+    for (const item of state.court.pendingMemorials) {
+      const option = delegatedOption(item);
+      if (!option) continue;
+      const orders = [{ type: 'RESOLVE_MEMORIAL', memorialId: item.id, optionId: option.id,
+        rescriptText: holder.name + '代批 · ' + option.label }, ...option.ops];
+      const before = result.state.fiscal;
+      const batch = commandBus.confirmOps(result.state, orders, { atomic: true, balanceConfig });
+      if (!batch.committed) continue;
+      const after = batch.state.fiscal;
+      result.state = batch.state;
+      result.events.push(...batch.events);
+      result.receipts.push(...batch.receipts);
+      result.decisions.push({
+        memorialId: item.id, title: item.title, optionId: option.id, label: option.label,
+        treasury: after.treasuryTrue - before.treasuryTrue, inner: after.innerTreasury - before.innerTreasury,
+        grain: after.granaryTrue - before.granaryTrue,
+        factions: option.ops.filter(op => op.factionId && op.powerDelta > 0).map(op => op.factionId),
+      });
+      if (monthly && result.decisions.length >= 2) break;
+    }
+    if (!result.decisions.length) return result;
+    const report = commandBus.confirmOps(result.state, [{
+      type: 'DELEGATE_RESOLVE_MEMORIALS', delegateRole: role, decisions: result.decisions, monthly,
+    }], { actorRole: ACTOR_ROLES.SYSTEM, balanceConfig });
+    if (!report.committed) throw new Error(report.receipts[0].reason);
+    result.state = report.state;
+    result.events.push(...report.events);
+    result.receipts.push(...report.receipts);
+    return result;
+  }
+
   return Object.freeze({
     balanceConfig,
     frameworkData: MING_FRAMEWORK,
@@ -90,8 +127,12 @@ export function createTianmingEngine({ balanceConfig = CORE_BALANCE } = {}) {
       return commandBus.confirmOps(state, orders, { ...options, atomic, balanceConfig });
     },
 
+    delegateMemorials,
+
     endMonthlyTurn(state) {
-      return pipeline.resolveMonthlyTurn(state, { balanceConfig });
+      const role = state.court.governanceMode;
+      const ready = ['chancellor', 'eunuch'].includes(role) ? delegateMemorials(state, role, true).state : state;
+      return pipeline.resolveMonthlyTurn(ready, { balanceConfig });
     },
 
     project(state, options) {

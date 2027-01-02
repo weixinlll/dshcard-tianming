@@ -1,3 +1,4 @@
+import { meetingHint } from '../../kernel/action-cost.mjs';
 import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { createPlayerIntent, V4_SCREENS } from '../contracts.mjs';
 import {
@@ -240,6 +241,10 @@ export function createAiDramaTheaterScreen({
       else goToScreen(destScreen || getAfterCourtScreenId(), props);
     }
 
+    const overnight = action => emitIntent(createPlayerIntent('HAREM_CHAMBER_INTIMATE', {
+      sceneId: scene.id, consortId: partnerId, action,
+    }), props);
+    const talkHint = meetingHint({ kind: 'SCENE_INTERACT', payload: { speech: speechInput } }, data.emperorView);
     const renderHistory =
       history.length > 0
         ? history
@@ -302,6 +307,7 @@ export function createAiDramaTheaterScreen({
                 ? h('img', {
                     src: partnerSpriteUrl,
                     alt: partnerName,
+                    decoding: 'async',
                     className: 'tm12-sprite-standalone tm-sprite-breathe',
                   })
                 : null
@@ -349,6 +355,10 @@ export function createAiDramaTheaterScreen({
                   },
                   '心声'
                 ),
+                scene.chamberAction && data.emperorView.meeting?.consortId === partnerId &&
+                  ['stay', 'bedchamber'].map(action => h('button', {
+                    key: action, type: 'button', className: 'tm12-paper-link', disabled: busy, onClick: () => overnight(action),
+                  }, (action === 'stay' ? '陪宿' : '侍寝并留宿') + (data.emperorView.weekOfMonth === 4 ? ' · 月结' : '至下周'))),
                 typeof props.onOpenAiDispatch === 'function'
                   ? h(
                       'button',
@@ -629,13 +639,13 @@ export function createAiDramaTheaterScreen({
                   )),
                   h('input', {
                     type: 'text',
-                    className: 'tm12-compose-input',
+                    className: 'tm12-compose-input', title: talkHint,
                     disabled: busy,
                     value: speechInput,
                     maxLength: 1600, 'data-teach': 'compose',
                     placeholder: busy
                       ? '对方思忖回应中…'
-                      : `对${partnerName}说点什么，或写下神态动作，回车发送…`,
+                      : talkHint + ' · 对' + partnerName + '说…',
                     onChange: e => setSpeechInput(e.target.value),
                   }),
                   h(

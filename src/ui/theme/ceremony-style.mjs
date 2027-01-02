@@ -58,10 +58,31 @@ export const CEREMONY_STYLE = `
   .tm-rite header small{display:none}
 }
 @media(max-width:760px) {
-  .tm-rite-body{display:block}
-  .tm-rite-lineup{height:32vh;min-height:185px;gap:8px}
-  .tm-rite-person span{top:12%;font-size:12px;padding:4px 2px}
+  .tm-rite-body{display:flex;flex-direction:column;gap:10px;min-height:0;padding-bottom:14px}
+  .tm-rite-lineup{height:30dvh;min-height:168px;gap:6px;padding:6px 0}
+  .tm-rite-person span{top:10%;font-size:11.5px;padding:3px 2px}
   .tm-rite-person small{display:none}
   .tm-rite .tm-rite-person{padding:4px}
+  .tm-rite-paper{padding:14px 14px;gap:8px}
+  .tm-rite-reply{min-height:70px;max-height:30dvh}
+}
+@media(max-height:540px) {
+  .tm-rite {padding:8px 12px;gap:6px}
+  .tm-rite header {padding-bottom:5px;gap:8px;flex-wrap:nowrap}
+  .tm-rite header p {display:none}
+  .tm-rite h2 {font-size:20px;letter-spacing:.12em}
+  .tm-rite button,.tm-rite input {padding:5px 9px;font-size:12.5px}
+  .tm-rite-body {display:grid;grid-template-columns:1.25fr 1fr;gap:10px;min-height:0;padding-bottom:4px;overflow:hidden}
+  .tm-rite-lineup {height:auto;min-height:0;padding:4px 0;gap:6px}
+  .tm-rite-person strong {font-size:17px}
+  .tm-rite-person span {top:8%;font-size:11px;padding:3px 2px}
+  .tm-rite-person small {display:none}
+  .tm-rite .tm-rite-person {padding:6px 4px}
+  .tm-rite-paper {padding:10px 12px;gap:5px;overflow-y:auto;outline-offset:-5px}
+  .tm-rite-paper h3 {font-size:16px}
+  .tm-rite-paper small,.tm-rite-paper p {font-size:12px;line-height:1.45}
+  .tm-rite-reply {min-height:46px;max-height:26dvh;padding-top:6px}
+  .tm-rite blockquote {font-size:13.5px;line-height:1.5}
+  .tm-rite .tm-rite-issue {padding:7px 10px;font-size:13px}
 }
 `;

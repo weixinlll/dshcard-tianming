@@ -81,6 +81,7 @@ export async function runMonthlySettlementPipeline({
   });
   let finalState = settledState;
   const extraEvents = [];
+  const receipts = [];
 
   // 7a. Deterministic Monthly Macro Realm Pulse (agriculture/trade/river/frontier/scholarly monthly developments)
   const realmPulse = simulateMonthlyRealmPulse(
@@ -98,6 +99,7 @@ export async function runMonthlySettlementPipeline({
     }
     finalState = pulseRes.state;
     extraEvents.push(...pulseRes.events);
+    receipts.push(...pulseRes.receipts);
   }
 
   // 7b. Inject 1 fresh Emergent Twist Memorial (or detonate due Foreshadow Thread!) & Comprehensive Monthly Gazette
@@ -167,6 +169,7 @@ export async function runMonthlySettlementPipeline({
       if (order) order.followUp = { id, title, authorId };
     }
     extraEvents.push(...memRes.events);
+    receipts.push(...memRes.receipts);
   }
 
   const returns = assignmentReturnOps(finalState);
@@ -175,6 +178,7 @@ export async function runMonthlySettlementPipeline({
     if (!result.committed) throw new Error(result.receipts.find(r => r.reason)?.reason || '复命折未能呈递');
     finalState = result.state;
     extraEvents.push(...result.events);
+    receipts.push(...result.receipts);
   }
 
   const postMemoPerceived = engine.project(finalState, { latestOnly: true });
@@ -199,6 +203,7 @@ export async function runMonthlySettlementPipeline({
   if (gazRes.committed) {
     finalState = gazRes.state;
     extraEvents.push(...gazRes.events);
+    receipts.push(...gazRes.receipts);
   }
 
   if (polishedCommentary) {
@@ -217,6 +222,7 @@ export async function runMonthlySettlementPipeline({
   return {
     state: finalState,
     events: [...turnReport.events, ...extraEvents],
+    receipts,
     turnReport,
     aiAdvisorHints: buildAiImperialCounsel(postMemoPerceived),
     turnEnd: true,

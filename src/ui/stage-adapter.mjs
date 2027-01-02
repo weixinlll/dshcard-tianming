@@ -1,3 +1,4 @@
+import { actionPrice, meetingHint } from '../kernel/action-cost.mjs';
 import {
   createPlayerIntent,
   audienceForSubject,
@@ -126,11 +127,13 @@ export function createStageBridge({ React, renderFullChronicle }) {
         ? {
             key: `audience:${gameId}:${data.meta.turn}:${targetMinister.id}`,
             placeholder: `向 ${targetMinister.name}（${targetMinister.officeTitle}）垂询军国方略…`,
-            submitLabel: '宣谕垂询',
+            submitLabel: actionPrice({ kind: 'AUDIENCE_SPEAK', payload: { subjectId: targetMinister.id } }, data.emperorView).renew
+              ? '确认续谈 · 1 点' : '宣谕垂询',
             async onSubmit(text) {
               if (!String(text || '').trim()) return false;
               return advance({
-                ...createPlayerIntent('AUDIENCE_SPEAK', { subjectKind: 'minister', subjectId: targetMinister.id, text }),
+                ...createPlayerIntent('AUDIENCE_SPEAK', { subjectKind: 'minister', subjectId: targetMinister.id, text,
+                  renew: actionPrice({ kind: 'AUDIENCE_SPEAK', payload: { subjectId: targetMinister.id } }, data.emperorView).renew }),
                 checkpoint: true,
               });
             },
@@ -189,7 +192,7 @@ export function createStageBridge({ React, renderFullChronicle }) {
           null,
           `${cal.dynastyName || '大明'} · ${cal.eraName || '崇祯'}${formatEraYearLabel(cal.eraYear)}·${formatLunarMonth(cal.month)}（${dayPhaseShort}）`
         ),
-        h('span', null, `${formatSilverWan(data.fiscalView?.treasuryReported)} · 民心 ${morale} · 精力 ${data.emperorView.energy} · 每问 1 点`),
+        h('span', null, `${formatSilverWan(data.fiscalView?.treasuryReported)} · 民心 ${morale} · 精力 ${data.emperorView.energy} · ${meetingHint({ kind: 'AUDIENCE_SPEAK', payload: { subjectId: targetId } }, data.emperorView)}`),
         h(
           'select',
           {

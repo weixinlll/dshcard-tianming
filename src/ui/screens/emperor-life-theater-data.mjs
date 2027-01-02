@@ -396,8 +396,8 @@ export const EMPEROR_LIFE_FOLK_SUMMONS = Object.freeze([
 
 export const EMPEROR_LIFE_QUICK_EDICT_HINTS = Object.freeze([
   '发内帑二十万两驰援边关军饷',
-  '着锦衣卫清查太仓账目并严办贪墨',
-  '挑浚京杭运河并开仓赈济灾民',
+  '着锦衣卫清查太仓账目',
+  '挑浚京杭运河，招抚流民归农',
 ]);
 
 export const EMPEROR_LIFE_FALLBACK_EMBERS = Object.freeze(

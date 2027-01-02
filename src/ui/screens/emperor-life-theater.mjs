@@ -171,6 +171,7 @@ export function createEmperorLifeScreens({
       className,
       src,
       alt: '',
+      decoding: 'async',
       'aria-hidden': 'true',
       onError: () => {
         if (!useFallback && fallbackFile && fallbackFile !== primaryFile) {

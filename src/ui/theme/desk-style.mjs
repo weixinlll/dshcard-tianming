@@ -283,12 +283,101 @@ export const DESK_SCREEN_STYLE = `
   font: inherit;
 }
 .tm02-hand .tm02-ai-box { margin-top: 10px; }
-@media (max-width: 760px) {
-  .tm02-topbar-meta { left: 10px; padding: 4px 6px; gap: 4px; }
-  .tm02-topbar-meta select { max-width: 36vw; }
-  .tm02-book-frame { display: block; overflow-y: auto; width: calc(100% - 20px); top: 62px; }
-  .tm02-page { padding: 14px; overflow-y: visible; }
-  .tm02-mem-title { font-size: 18px; }
-  .tm02-mem-body { font-size: 16px; }
+@media (max-width: 780px) {
+  .tm02-topbar-meta {
+    top: 8px;
+    left: 8px;
+    right: 102px;
+    padding: 4px 7px;
+    gap: 5px;
+    font-size: 12px;
+    letter-spacing: 0.04em;
+    overflow-x: auto;
+  }
+  .tm02-topbar-meta select {
+    max-width: 100%;
+    min-width: 0;
+    flex: 1;
+    font-size: 13px;
+  }
+  .tm02-nav-arrow {
+    padding: 3px 7px;
+    font-size: 11.5px;
+  }
+  .tm02-book-frame {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    width: calc(100% - 16px);
+    top: 48px;
+    bottom: max(8px, env(safe-area-inset-bottom, 8px));
+    max-height: none;
+    margin: 0;
+  }
+  .tm02-page {
+    padding: 13px;
+    overflow-y: visible;
+    flex: none;
+    gap: 9px;
+  }
+  .tm02-mem-title { font-size: 17px; }
+  .tm02-mem-body { font-size: 15px; line-height: 1.72; text-indent: 1.5em; }
+  .tm02-ai-textarea { min-height: 76px; font-size: 15px; }
+}
+@media (max-height: 540px) {
+  .tm02-topbar-meta {
+    top: 6px;
+    left: 8px;
+    right: auto;
+    max-width: calc(100% - 116px);
+    padding: 3px 8px;
+    gap: 6px;
+    font-size: 12px;
+    letter-spacing: 0.05em;
+  }
+  .tm02-topbar-meta select {
+    max-width: 34vw;
+    font-size: 12px;
+  }
+  .tm02-nav-arrow {
+    padding: 2px 7px;
+    font-size: 11.5px;
+  }
+  .tm02-book-frame {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    gap: 10px;
+    width: calc(100% - 16px);
+    top: 42px;
+    bottom: 6px;
+    max-height: none;
+    margin: 0;
+    overflow: hidden;
+  }
+  .tm02-page {
+    padding: 10px 12px;
+    gap: 7px;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    flex: initial;
+    border-top-width: 4px;
+    border-bottom-width: 4px;
+  }
+  .tm02-mem-head { padding-bottom: 5px; gap: 3px; }
+  .tm02-mem-title { font-size: 16px; }
+  .tm02-mem-author { font-size: 11.5px; }
+  .tm02-mem-body { font-size: 13.5px; line-height: 1.62; text-indent: 1.5em; }
+  .tm02-cabinet-card,
+  .tm02-whisper-card { padding: 6px 9px; font-size: 12.5px; line-height: 1.5; }
+  .tm02-opt-card { padding: 6px 9px; gap: 2px; }
+  .tm02-opt-card-title { font-size: 13px; }
+  .tm02-opt-card-sub { font-size: 11.5px; }
+  .tm02-ai-box { padding: 8px 10px; gap: 5px; }
+  .tm02-ai-textarea { min-height: 52px; padding: 6px 9px; font-size: 13px; line-height: 1.5; }
+  .tm02-chip { font-size: 12px; padding: 3px 9px; }
+  .tm02-ledger { padding: 6px 0; font-size: 12px; }
+  .tm02-rescript { padding: 6px 4px; font-size: 14px; }
 }
 `;

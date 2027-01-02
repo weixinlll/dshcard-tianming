@@ -253,8 +253,8 @@ export function apply(ctx) {
 
   // Zero-side-effect Six-Offices Edict Feasibility Preview RPC
   keep(
-    tavern.handle(`${PLUGIN_PACKAGE_NAME}:preview-edict`, async ({ text, perceivedView } = {}) => {
-      return controller.previewFreeformFromProjection(perceivedView, text);
+    tavern.handle(`${PLUGIN_PACKAGE_NAME}:preview-edict`, async ({ text, perceivedView, memorialId } = {}) => {
+      return controller.previewFreeformFromProjection(perceivedView, text, memorialId);
     })
   );
 

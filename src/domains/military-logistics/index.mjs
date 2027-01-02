@@ -132,7 +132,8 @@ export const MilitaryLogisticsModule = Object.freeze({
     BOOST_GARRISON_MORALE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
       validate(state, op) {
-        if (op.garrisonId && !state.military.garrisons[op.garrisonId]) return { ok: false, reason: '查无此镇' };
+        if (op.garrisonId ? op.scope != null : op.scope !== 'all') return { ok: false, reason: '请指定一处军镇或明确犒赏全军' };
+        if (op.garrisonId && !Object.hasOwn(state.military.garrisons, op.garrisonId)) return { ok: false, reason: '查无此镇' };
         if (op.garrisonId && state.military.garrisons[op.garrisonId].morale >= 100) return { ok: false, reason: '军心已满' };
         return { ok: true, summary: '传旨犒赏将士，提振军心' };
       },
@@ -140,13 +141,13 @@ export const MilitaryLogisticsModule = Object.freeze({
         const military = structuredClone(state.military);
         const bonus = clamp(Number(op.bonus) || 8, 1, 25);
         for (const g of Object.values(military.garrisons)) {
-          if (!op.garrisonId || op.garrisonId === g.id) {
+          if (op.scope === 'all' || op.garrisonId === g.id) {
             g.morale = clamp100(g.morale + bonus);
           }
         }
         return {
           slicePatches: { military },
-          summary: `九边欢腾，营伍士气提振 +${bonus}`,
+          summary: (op.scope === 'all' ? '全军' : military.garrisons[op.garrisonId].name) + '士气提振 +' + bonus,
           events: [
             {
               type: 'GARRISON_REWARDED',

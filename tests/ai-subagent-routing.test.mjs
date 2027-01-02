@@ -111,7 +111,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
   assert.equal(audCall.conversation?.selection?.model, 'claude-sonnet-4');
   assert.match(audCall.system, /酒馆私设/);
 
-  // 3b. Harem Bedchamber Intimacy with Empress Zhou -> SAME persona.c_empress_zhou + auto-opens In-Card Theater!
+  // 3b. A short palace visit with Empress Zhou -> SAME persona.c_empress_zhou + auto-opens In-Card Theater!
   const haremRes = await dispatchPlayerIntent({
     engine,
     state,
@@ -121,7 +121,7 @@ test('AI Overhaul 1: Dual-Model Routing, Unified Persistent Persona Subagent & U
     acceptAgent,
     intent: {
       kind: INTENT_KINDS.HAREM_CHAMBER_INTIMATE,
-      payload: { consortId: 'c_empress_zhou', action: 'bedchamber', playerNote: '今夜只愿与皇后静坐红帐' },
+      payload: { consortId: 'c_empress_zhou', action: 'pillow_talk', playerNote: '今夜只愿与皇后静坐红帐' },
     },
   });
   state = haremRes.state;
@@ -357,7 +357,7 @@ test('AI Overhaul 3: Native DSH Tavern LLM Catalog & Generation Preset Bridge', 
       payload: { subjectKind: 'consort', subjectId: 'c_empress_zhou', text: '皇后今晚气色甚好。' },
     },
     agent: async callArgs => {
-      if (callArgs.id === 'persona.c_empress_zhou') capturedSystems.push(callArgs.system);
+      if (callArgs.id.startsWith('persona.c_empress_zhou.')) capturedSystems.push(callArgs.system);
       return { text: '周皇后垂眸浅笑，指尖轻拢袖口道：「陛下日理万机，难得今夜清闲。」' };
     },
     acceptAgent: () => {},

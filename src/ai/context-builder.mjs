@@ -407,6 +407,7 @@ export function buildCharacterRecall(view, personId) {
     ...(evening && { 宫中旧事: {
       上回: consort.bedchamberMemories.at(-1)?.note, 近况: evening.relation, 回笺: evening.letter,
       牵挂: evening.matter?.title, 进展: evening.matter?.message, 陛下原话: evening.matter?.promise,
+      本人旧笺: evening.cases?.slice(-2),
     } }),
     assignment: memory?.assignment,
     impression: memory?.impression,

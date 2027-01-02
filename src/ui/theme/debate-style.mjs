@@ -323,11 +323,161 @@ export const DEBATE_SCREEN_STYLE = `
   cursor: default;
 }
 
-@media (max-width: 1020px) {
-  .tm03-body,
+@media (max-width: 960px) {
   .tm04-body {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 10px;
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm04-scrolls-trio {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    flex: none;
+    padding-bottom: 0;
+  }
+  .tm04-stage-actor {
+    height: auto;
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .tm04-stage-actor.selected {
+    transform: none;
+  }
+  .tm04-actor-sprite-slot {
+    display: none;
+  }
+  .tm04-actor-vtags {
+    position: static;
+    flex-direction: column;
+    gap: 4px;
+    justify-content: flex-start;
+    margin-right: 6px;
+    pointer-events: auto;
+  }
+  .tm04-voffice,
+  .tm04-vstance {
+    writing-mode: horizontal-tb;
+    padding: 2px 6px;
+    font-size: 11px;
+    white-space: nowrap;
+  }
+  .tm04-actor-plaque {
+    width: 100%;
+    padding: 8px 10px;
+    backdrop-filter: none;
+  }
+  .tm04-scroll-summary {
+    max-height: none;
+    text-align: left;
+  }
+  .tm04-edict-scroll {
+    flex: none;
+    overflow-y: visible;
+    border-top-width: 8px;
+    border-bottom-width: 8px;
+    padding: 12px 14px;
+    gap: 8px;
+  }
+  .tm04-seal-submit {
+    width: 64px;
+    height: 64px;
+    font-size: 19px;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm04-body {
+    display: grid;
+    grid-template-columns: 58% 42%;
+    gap: 10px;
+    padding: 6px 10px;
+    overflow: hidden;
+  }
+  .tm04-scrolls-trio {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+    flex: initial;
+    padding-bottom: 0;
+  }
+  .tm04-stage-actor {
+    height: 100%;
+    flex-direction: column;
+    justify-content: flex-end;
+  }
+  .tm04-actor-sprite-slot {
+    display: flex;
+    margin-bottom: -18px;
+  }
+  .tm04-actor-vtags {
+    position: absolute;
+    top: 4px;
+    left: 3px;
+    right: 3px;
+    flex-direction: row;
+    margin-right: 0;
+    pointer-events: none;
+  }
+  .tm04-voffice,
+  .tm04-vstance {
+    writing-mode: vertical-rl;
+    padding: 3px 2px;
+    font-size: 10px;
+  }
+  .tm04-actor-plaque {
+    width: 100%;
+    padding: 5px 6px;
+    gap: 3px;
+    backdrop-filter: none;
+  }
+  .tm04-actor-name {
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+  }
+  .tm04-scroll-summary {
+    font-size: 11px;
+    line-height: 1.35;
+    max-height: 44px;
+    text-align: center;
+  }
+  .tm04-adopt-btn {
+    width: 100%;
+    padding: 3px 4px;
+    font-size: 11.5px;
+    letter-spacing: 0.08em;
+  }
+  .tm04-edict-scroll {
+    flex: initial;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-top-width: 6px;
+    border-bottom-width: 6px;
+    padding: 8px 11px;
+    gap: 6px;
+  }
+  .tm04-step-title {
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  .tm04-step-box {
+    padding: 5px 8px;
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .tm04-dispatch-pill {
+    padding: 5px 3px;
+    font-size: 11.5px;
+  }
+  .tm04-edict-input {
+    padding: 5px 8px;
+    font-size: 12.5px;
+  }
+  .tm04-seal-submit {
+    width: 54px;
+    height: 54px;
+    font-size: 16px;
   }
 }
 `;

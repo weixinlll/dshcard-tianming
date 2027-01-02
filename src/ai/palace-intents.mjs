@@ -1,3 +1,4 @@
+import { isOvernight } from '../kernel/action-cost.mjs';
 import { publicChanges } from './reign-journal.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { buildIndulgeOutcome, composeHaremChamberScene } from './ports.mjs';
@@ -128,7 +129,7 @@ export async function skipCourt({ engine, workingState, payload, gameId, agent, 
   };
 }
 
-export async function visitChamber({ engine, workingState, kind, payload, gameId, agent, acceptAgent, useConversation, safeHostPrefix }) {
+export async function visitChamber({ engine, workingState, kind, payload, cost, gameId, agent, acceptAgent, useConversation, safeHostPrefix }) {
   const consortId = String(payload.consortId || '').trim();
   const action = String(payload.action || 'wine').trim();
   const consort = workingState.harem?.consorts?.[consortId];
@@ -180,9 +181,11 @@ export async function visitChamber({ engine, workingState, kind, payload, gameId
   );
 
   const actual = publicChanges(workingState, nextState, false);
-  const effSummary = [chamberEvt.actionLabel, chamberEvt.evening?.result, ...actual, '精力 -1',
+  const effSummary = [chamberEvt.actionLabel, chamberEvt.evening?.result, ...actual, cost ? '精力 -1' : '本场已付',
+    isOvernight({ kind, payload }) && (workingState.emperor.weekOfMonth === 4 ? '留宿并结算本月' : '留宿至下周'),
     chamberEvt.conceived && '诊出喜脉', action === 'petition' && '下周等她回信'].filter(Boolean).join(' · ');
   const shouldOpenTheater =
+    !isOvernight({ kind, payload }) &&
     !['cold_palace', 'pardon', 'gift', 'promote'].includes(action) &&
     payload.openTheater !== false &&
     haremAiCfg.autoOpenHaremTheater !== false;

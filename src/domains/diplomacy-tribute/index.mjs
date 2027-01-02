@@ -224,19 +224,14 @@ export const DiplomacyTributeModule = Object.freeze({
     SIGN_FRONTIER_TRUCE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
       validate(state, op) {
-        const polities = Object.values(state.diplomacy.polities || {});
-        if (op.polityId && !Object.hasOwn(state.diplomacy.polities, op.polityId)) return { ok: false, reason: '查无议和对象' };
-        const target = op.polityId ? state.diplomacy.polities[op.polityId] : polities.sort((a,b) => b.hostility - a.hostility)[0];
+        if (!op.polityId || !Object.hasOwn(state.diplomacy.polities, op.polityId)) return { ok: false, reason: '请明确指定议和对象' };
+        const target = state.diplomacy.polities[op.polityId];
         if (target?.truceMonths > 0) return { ok: false, reason: target.name + '尚在休兵期内' };
-        if (!polities.length) return { ok: false, code: 'NO_POLITY', reason: '周边无外邦政权' };
         return { ok: true, summary: '许塞外开马市羁縻议款，暂息兵戈半年' };
       },
       apply(state, op, { balanceConfig }) {
         const diplomacy = structuredClone(state.diplomacy);
-        const polities = Object.values(diplomacy.polities);
-        const target =
-          (op.polityId && diplomacy.polities[op.polityId]) ||
-          polities.sort((a, b) => b.hostility - a.hostility)[0];
+        const target = diplomacy.polities[op.polityId];
         const months = balanceConfig.diplomacy.peaceTalkTruceMonths || 6;
 
         target.truceMonths = Math.max(target.truceMonths || 0, months);

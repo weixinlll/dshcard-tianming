@@ -460,4 +460,223 @@ export const HAREM_SCREEN_STYLE = `
   cursor: default;
 }
 
+@media (max-width: 860px) {
+  .tm08-root {
+    display: flex;
+    flex-direction: column;
+    padding: max(6px, env(safe-area-inset-top, 6px)) 6px calc(6px + env(safe-area-inset-bottom, 0px));
+    gap: 5px;
+  }
+  .tm08-consort-figure {
+    left: auto;
+    right: 4px;
+    top: 44px;
+    bottom: auto;
+    height: 210px;
+    width: 155px;
+    opacity: 0.34;
+    z-index: 4;
+  }
+  .tm08-consort-badges {
+    position: relative;
+    left: auto;
+    top: auto;
+    max-width: calc(100% - 94px);
+    flex: none;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 2px;
+  }
+  .tm08-roster-dot {
+    flex-direction: row;
+    padding: 2px 8px 2px 2px;
+    gap: 4px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .tm08-roster-dot img {
+    width: 24px;
+    height: 24px;
+  }
+  .tm08-turn {
+    padding: 4px 7px;
+    font-size: 12px;
+  }
+  .tm08-jade-scroll-wrap {
+    position: relative;
+    right: auto;
+    top: auto;
+    bottom: auto;
+    width: 100%;
+    flex: 1;
+    min-height: 0;
+  }
+  .tm08-scroll-roller {
+    height: 10px;
+    border-radius: 5px;
+  }
+  .tm08-scroll-body {
+    margin: 0 4px;
+    padding: 8px;
+    gap: 6px;
+  }
+  .tm08-scroll-banner {
+    padding: 3px 14px;
+    font-size: 14px;
+    letter-spacing: 0.1em;
+  }
+  .tm08-rank-rail {
+    position: static;
+    flex-direction: row;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 4px;
+    flex: none;
+  }
+  .tm08-rank-tab {
+    writing-mode: horizontal-tb;
+    padding: 3px 9px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    border-radius: 10px;
+    flex-shrink: 0;
+  }
+  .tm08-xuan-inner {
+    padding: 10px 11px;
+    gap: 7px;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tm08-consort-title {
+    font-size: 17px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tm08-action-grid-sub {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tm08-btn-trio {
+    gap: 6px;
+  }
+  .tm08-vintage-btn {
+    padding: 7px 4px;
+    font-size: 12.5px;
+    letter-spacing: 0.05em;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm08-root {
+    display: block;
+    padding: 0;
+  }
+  .tm08-consort-figure {
+    left: 1%;
+    right: auto;
+    top: auto;
+    bottom: 0;
+    height: 86%;
+    width: min(36vw, 320px);
+    opacity: 0.96;
+    z-index: 12;
+  }
+  .tm08-consort-badges {
+    position: absolute;
+    left: 8px;
+    top: 6px;
+    max-width: 38%;
+    overflow-x: auto;
+    gap: 4px;
+  }
+  .tm08-roster-dot {
+    flex-direction: row;
+    padding: 2px 7px 2px 2px;
+    font-size: 11.5px;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .tm08-roster-dot img {
+    width: 22px;
+    height: 22px;
+  }
+  .tm08-turn {
+    padding: 3px 6px;
+    font-size: 11.5px;
+  }
+  .tm08-jade-scroll-wrap {
+    position: absolute;
+    right: 10px;
+    top: 40px;
+    bottom: 6px;
+    width: min(61%, 540px);
+  }
+  .tm08-scroll-roller {
+    height: 10px;
+    border-radius: 5px;
+  }
+  .tm08-scroll-body {
+    margin: 0 6px;
+    padding: 6px 8px 6px 34px;
+    gap: 5px;
+  }
+  .tm08-scroll-banner {
+    padding: 2px 14px;
+    font-size: 13px;
+    letter-spacing: 0.1em;
+  }
+  .tm08-rank-rail {
+    position: absolute;
+    left: 4px;
+    top: 34px;
+    bottom: 8px;
+    flex-direction: column;
+    justify-content: space-around;
+    overflow: visible;
+    gap: 3px;
+  }
+  .tm08-rank-tab {
+    writing-mode: vertical-rl;
+    padding: 4px 3px;
+    font-size: 10.5px;
+    letter-spacing: 0.06em;
+    border-radius: 8px;
+  }
+  .tm08-xuan-inner {
+    padding: 8px 10px;
+    gap: 5px;
+    justify-content: flex-start;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tm08-consort-title {
+    font-size: 15px;
+    gap: 6px;
+  }
+  .tm08-kin-box {
+    padding: 5px 8px;
+    font-size: 11.5px;
+    line-height: 1.4;
+  }
+  .tm08-action-grid-sub {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .tm08-sub-btn {
+    font-size: 11px;
+    padding: 4px 3px;
+  }
+  .tm08-btn-trio {
+    gap: 5px;
+  }
+  .tm08-vintage-btn {
+    padding: 5px 4px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .tm08-tavern-hint {
+    display: none;
+  }
+}
+
 `;

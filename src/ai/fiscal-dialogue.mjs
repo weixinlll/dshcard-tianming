@@ -1,11 +1,6 @@
 import { courtReliefAmount } from '../kernel/court-plans.mjs';
 
-// Use only the figures the player can see, including the uncertainty of a ministry report.
-export function asksForContribution(words) {
-  const text = String(words || '');
-  if (/不用|不必|不得|不准|勿|无需|莫要|拒绝|免捐|不愿|不肯|不许|不要/.test(text)) return false;
-  return /捐输|献银|认捐|退赃|解囊|出资|借钱|给钱|拿钱|(?:捐|献|交出|拿出|奉上|贴补|变卖|借给|资助|给朕|骗)[^。，！？；]{0,10}(?:银|钱|私蓄|体己|财物|珠宝|首饰|嫁妆|金簪|万两|家产)/.test(text);
-}
+export { asksForContribution } from '../kernel/action-cost.mjs';
 
 export function fiscalTopic(text) {
   if (/存粮|缺粮|粮尽|调粮|断粮|粮草|军粮|运粮|京仓|粮道|粮仓/.test(text)) return 'grain';

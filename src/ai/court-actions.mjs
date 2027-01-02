@@ -68,7 +68,7 @@ export function resolveMorningCourtAction(engine, state, payload) {
     });
   } else if (action === 'military_aid') {
     ops.push({ type: 'APPLY_FISCAL_OUTCOME', requireFunds: true, treasuryDelta: -60000, reason: '当廷急拨犒军赏银驰援边关' });
-    ops.push({ type: 'BOOST_GARRISON_MORALE', bonus: 10 });
+    ops.push({ type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 10 });
     ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'military_household', satisfactionDelta: 6 });
     ops.push({
       type: 'RECORD_DECREE_OUTCOME',

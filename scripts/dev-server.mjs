@@ -38,11 +38,11 @@ const DEV_HTML = `<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <title>《天命·山河》宋明水墨史书预览壳 · DSH Tavern GameMode</title>
   <style>
-    html, body { margin: 0; padding: 0; background: #12110F; width: 100%; height: 100vh; overflow: hidden; }
-    #app { width: 100%; height: 100vh; overflow: hidden; }
+    html, body { margin: 0; padding: 0; background: #12110F; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+    #app { width: 100%; height: 100vh; height: 100dvh; overflow: hidden; }
   </style>
 </head>
 <body>
@@ -598,11 +598,11 @@ const DEV_HTML = `<!doctype html>
         const clean = String(rel || '').replace(/^\\/+/, '').replace(/^art\\/+/, '');
         return clean ? '/assets/art/' + clean : '';
       },
-      previewFreeformHandler: async ({ text }) => {
+      previewFreeformHandler: async ({ text, memorialId }) => {
         const r = await fetch('/api/preview', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, memorialId }),
         });
         return await r.json();
       },
@@ -879,7 +879,7 @@ export async function startDevServer({
 
       if (req.method === 'POST' && url.pathname === '/api/preview') {
         const body = await readJsonBody(req);
-        const preview = controller.previewFreeformOnState(currentState, body.text || '');
+        const preview = controller.previewFreeformOnState(currentState, body.text || '', body.memorialId);
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
         res.end(JSON.stringify({ ok: true, ...preview }));
         return;

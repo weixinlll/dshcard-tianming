@@ -15,6 +15,15 @@ const FIRST_WEEK_LAYOUT = `
 .tm-learn-grid button:first-child{grid-column:1/-1;padding:12px 15px;background:linear-gradient(110deg,#78251d,#973827);color:#fff3d3;font-size:19px}
 .tm-learn-grid button:first-child small{color:#ffebbc}
 @media(max-width:560px){.tm-learn-grid button{padding:7px;font-size:15px}.tm-learn-grid small{font-size:12px}.tm-learn-current{flex-wrap:wrap}}
+@media(max-height:540px){
+  .tm-learn-current{margin:0 0 6px;font-size:12px;gap:6px;flex-wrap:wrap}
+  .tm-learn-energy i{height:11px;width:6px}
+  .tm-learn-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .tm-learn-grid button{padding:5px 8px;font-size:13px;line-height:1.28}
+  .tm-learn-grid button:first-child{grid-column:span 2;padding:6px 10px;font-size:14.5px}
+  .tm-learn-grid small{font-size:11px;line-height:1.25}
+  .tm-learn-grid button:after{font-size:18px}
+}
 `;
 
 export function createFirstWeek(React, Modal) {
@@ -78,7 +87,7 @@ export function createFirstWeek(React, Modal) {
       h('span', { className: 'tm-learn-energy', 'aria-hidden': true },
         Array.from({ length: maxEnergy }, (_, i) => h('i', { key: i, className: i < energy ? 'full' : '' }))),
       h('b', null, '精力 ' + energy + '/' + maxEnergy),
-      energy ? '问话、办事各耗 1 点，查阅免费。' : '安寝到下周即可恢复。'),
+      energy ? '会谈 1 点含两次追问，办事另计，查阅免费。' : '安寝到下周即可恢复。'),
     h('div', { className: 'tm-learn-grid' }, lessons.slice(0, visibleCount).map(lesson =>
       h('button', { key: lesson.id, type: 'button', onClick: () => start(lesson) },
         lesson.title, h('small', null, lesson.hint)))));

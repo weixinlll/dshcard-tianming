@@ -3,6 +3,7 @@ import { createDispatchCouncil } from './dispatch-council.mjs';
 import {
   WMP_createProjection,
   WMP_getProceduralMapCanvas,
+  WMP_getRecommendedAtlasSize,
   WMP_projectNode,
 } from '../map-engine/parchment-renderer.mjs';
 
@@ -349,6 +350,27 @@ const WMS_CSS = `
 }
 .wms-root.wms-dragging {
   cursor: grabbing;
+}
+.wms-root.wms-dragging .wms-route-line,
+.wms-root.wms-dragging .wms-ambient-mist,
+.wms-root.wms-dragging .wms-expedition-dot {
+  animation-play-state: paused !important;
+}
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .wms-route-line.wms-highlighted {
+    filter: none;
+  }
+  .wms-layer-pills,
+  .wms-mode-seg,
+  .wms-compass-ctrl,
+  .wms-route-legend {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .wms-node-btn {
+    min-width: 28px;
+    min-height: 28px;
+  }
 }
 .wms-viewport {
   position: relative;
@@ -988,6 +1010,104 @@ const WMS_CSS = `
   opacity: 0.5;
   cursor: not-allowed;
 }
+@media (max-width: 860px) {
+  .wms-controls-bar {
+    top: 48px;
+    left: 8px;
+    right: 8px;
+    max-width: none;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 5px;
+    padding-bottom: 2px;
+  }
+  .wms-mode-seg,
+  .wms-layer-pills,
+  .wms-compass-ctrl {
+    flex-shrink: 0;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .wms-route-legend {
+    display: none;
+  }
+  .wms-edge-hint {
+    left: 8px;
+    bottom: 72px;
+    font-size: 11.5px;
+    padding: 4px 8px;
+  }
+  .wms-region-slip {
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom, 8px));
+    top: auto;
+    transform: none;
+    width: auto;
+    max-height: 56dvh;
+    padding: 11px 12px;
+  }
+}
+@media (max-height: 540px) {
+  .wms-controls-bar {
+    top: 42px;
+    left: 8px;
+    right: auto;
+    max-width: calc(100% - 120px);
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 5px;
+  }
+  .wms-mode-seg,
+  .wms-layer-pills,
+  .wms-compass-ctrl {
+    flex-shrink: 0;
+    height: 26px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .wms-mode-btn,
+  .wms-layer-pill {
+    height: 20px;
+    font-size: 11px;
+    padding: 0 7px;
+  }
+  .wms-compass-btn {
+    min-width: 24px;
+    height: 24px;
+    font-size: 12.5px;
+  }
+  .wms-route-legend {
+    display: none;
+  }
+  .wms-edge-hint {
+    left: 8px;
+    bottom: 50px;
+    font-size: 11px;
+  }
+  .wms-region-slip {
+    left: auto;
+    right: 8px;
+    top: 40px;
+    bottom: 8px;
+    transform: none;
+    width: min(310px, 46vw);
+    max-height: none;
+    padding: 9px 11px;
+  }
+  .wms-slip-title {
+    font-size: 14px;
+  }
+  .wms-slip-poem {
+    margin: 4px 0;
+    font-size: 11.5px;
+  }
+  .wms-freeform-input {
+    min-height: 40px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .wms-route-line, .wms-expedition-dot, .wms-panzoom-layer.wms-mode-ink-in {
     animation: none !important;
@@ -1254,8 +1374,7 @@ function WMS_renderCompassRose(h, cx, cy, radius) {
 
 export function WMS_ProceduralMapCanvas({ React, mode, zoom = 1, className = 'wms-backdrop-img' }) {
   const canvasRef = React.useRef(null);
-  const baseW = mode === 'world' ? 1920 : 1600;
-  const baseH = mode === 'world' ? 1080 : 900;
+  const { width: baseW, height: baseH } = WMP_getRecommendedAtlasSize(mode);
 
   React.useEffect(() => {
     const el = canvasRef.current;
@@ -1310,6 +1429,10 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     } = props || {};
 
     const stageRef = React.useRef(null);
+    const panzoomElRef = React.useRef(null);
+    const pointersRef = React.useRef(new Map());
+    const pinchRef = React.useRef(null);
+    const rafCommitRef = React.useRef(0);
     const dragRef = React.useRef({
       active: false,
       pointerId: null,
@@ -1382,6 +1505,40 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       };
     };
 
+    const syncTransformDom = (nextPan, nextZoom) => {
+      const el = panzoomElRef.current;
+      if (el && el.style) {
+        el.style.transform = `translate3d(${nextPan.x.toFixed(1)}px, ${nextPan.y.toFixed(1)}px, 0) scale(${nextZoom})`;
+      }
+    };
+
+    const scheduleReactTransformCommit = (immediate = false) => {
+      if (immediate || typeof requestAnimationFrame !== 'function') {
+        if (rafCommitRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafCommitRef.current);
+          rafCommitRef.current = 0;
+        }
+        setZoom(zoomRef.current);
+        setPan({ x: panRef.current.x, y: panRef.current.y });
+        return;
+      }
+      if (rafCommitRef.current) return;
+      rafCommitRef.current = requestAnimationFrame(() => {
+        rafCommitRef.current = 0;
+        setZoom(zoomRef.current);
+        setPan({ x: panRef.current.x, y: panRef.current.y });
+      });
+    };
+
+    React.useEffect(() => {
+      return () => {
+        if (rafCommitRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafCommitRef.current);
+          rafCommitRef.current = 0;
+        }
+      };
+    }, []);
+
     const applyZoomAtPoint = (nextZoomRaw, clientX, clientY, smooth = false) => {
       const prevZoom = zoomRef.current;
       const minZ = modeRef.current === 'world' ? WMS_WORLD_MIN_ZOOM : WMS_CHINA_MIN_ZOOM;
@@ -1403,8 +1560,12 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
       zoomRef.current = nextZoom;
       panRef.current = nextPan;
       setSmoothMove(smooth);
-      setZoom(nextZoom);
-      setPan(nextPan);
+      if (smooth) {
+        scheduleReactTransformCommit(true);
+      } else {
+        syncTransformDom(nextPan, nextZoom);
+        scheduleReactTransformCommit(false);
+      }
     };
 
     // Pure mouse-wheel zoom on the active map ONLY — NEVER auto-switches between China and World!
@@ -1425,23 +1586,87 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
     const handlePointerDown = e => {
       if (e.button !== undefined && e.button !== 0) return;
       if (e.target?.closest?.('[data-wms-no-drag="true"]')) return;
+      const pid = e.pointerId ?? 1;
+      const cx = e.clientX ?? 0;
+      const cy = e.clientY ?? 0;
+      pointersRef.current.set(pid, { x: cx, y: cy });
+      setSmoothMove(false);
+
+      if (pointersRef.current.size === 2) {
+        const pts = Array.from(pointersRef.current.values());
+        const startDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        pinchRef.current = {
+          startDist,
+          startZoom: zoomRef.current,
+          lastMidX: midX,
+          lastMidY: midY,
+        };
+        dragRef.current.movedDistance = WMS_DRAG_THRESHOLD_PX + 2;
+        if (!isDragging) setIsDragging(true);
+        return;
+      }
+
+      pinchRef.current = null;
       dragRef.current = {
         active: true,
-        pointerId: e.pointerId ?? 1,
-        startX: e.clientX ?? 0,
-        startY: e.clientY ?? 0,
+        pointerId: pid,
+        startX: cx,
+        startY: cy,
         originPanX: panRef.current.x,
         originPanY: panRef.current.y,
         movedDistance: 0,
       };
-      setSmoothMove(false);
     };
 
     const handlePointerMove = e => {
+      const pid = e.pointerId ?? 1;
+      const cx = e.clientX ?? 0;
+      const cy = e.clientY ?? 0;
+      if (pointersRef.current.has(pid)) {
+        pointersRef.current.set(pid, { x: cx, y: cy });
+      }
+
+      // Two-finger touch pinch-to-zoom + midpoint pan!
+      if (pointersRef.current.size >= 2 && pinchRef.current) {
+        const pts = Array.from(pointersRef.current.values());
+        const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        const p = pinchRef.current;
+        const minZ = modeRef.current === 'world' ? WMS_WORLD_MIN_ZOOM : WMS_CHINA_MIN_ZOOM;
+        const maxZ = modeRef.current === 'world' ? WMS_WORLD_MAX_ZOOM : WMS_CHINA_MAX_ZOOM;
+        const targetZoom = WMS_clamp(Number((p.startZoom * (dist / p.startDist)).toFixed(3)), minZ, maxZ);
+        const prevZoom = zoomRef.current;
+        const rect = stageRef.current?.getBoundingClientRect?.();
+        const centerX = rect ? rect.left + rect.width / 2 : 0;
+        const centerY = rect ? rect.top + rect.height / 2 : 0;
+        const px = midX - centerX;
+        const py = midY - centerY;
+        const ratio = targetZoom / prevZoom;
+        const panAfterMidMoveX = panRef.current.x + (midX - p.lastMidX);
+        const panAfterMidMoveY = panRef.current.y + (midY - p.lastMidY);
+        const rawPanX = px - (px - panAfterMidMoveX) * ratio;
+        const rawPanY = py - (py - panAfterMidMoveY) * ratio;
+        const bounds = computeBounds(targetZoom);
+        const nextPan = {
+          x: WMS_clamp(rawPanX, -bounds.maxX, bounds.maxX),
+          y: WMS_clamp(rawPanY, -bounds.maxY, bounds.maxY),
+        };
+        p.lastMidX = midX;
+        p.lastMidY = midY;
+        zoomRef.current = targetZoom;
+        panRef.current = nextPan;
+        syncTransformDom(nextPan, targetZoom);
+        scheduleReactTransformCommit(false);
+        return;
+      }
+
       const d = dragRef.current;
-      if (!d.active) return;
-      const dx = (e.clientX ?? 0) - d.startX;
-      const dy = (e.clientY ?? 0) - d.startY;
+      if (!d.active || (d.pointerId !== null && d.pointerId !== pid)) return;
+      const dx = cx - d.startX;
+      const dy = cy - d.startY;
       const dist = Math.hypot(dx, dy);
       if (dist > d.movedDistance) {
         d.movedDistance = dist;
@@ -1450,18 +1675,47 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
         setIsDragging(true);
       }
       const bounds = computeBounds(zoomRef.current);
-      const rawX = d.originPanX + dx;
-      const rawY = d.originPanY + dy;
-      const clampedX = WMS_clamp(rawX, -bounds.maxX, bounds.maxX);
-      const clampedY = WMS_clamp(rawY, -bounds.maxY, bounds.maxY);
-      setPan({ x: clampedX, y: clampedY });
+      const nextPan = {
+        x: WMS_clamp(d.originPanX + dx, -bounds.maxX, bounds.maxX),
+        y: WMS_clamp(d.originPanY + dy, -bounds.maxY, bounds.maxY),
+      };
+      panRef.current = nextPan;
+      syncTransformDom(nextPan, zoomRef.current);
+      scheduleReactTransformCommit(false);
     };
 
-    const finishDrag = () => {
-      if (!dragRef.current.active) return;
-      dragRef.current.active = false;
-      dragRef.current.pointerId = null;
-      setIsDragging(false);
+    const finishDrag = e => {
+      const pid = e?.pointerId ?? dragRef.current.pointerId;
+      if (e?.type === 'pointerleave' && e?.pointerType && e.pointerType !== 'mouse') {
+        return;
+      }
+      if (pid !== null && pid !== undefined) {
+        pointersRef.current.delete(pid);
+      } else {
+        pointersRef.current.clear();
+      }
+      if (pointersRef.current.size === 1) {
+        const [[remId, remPt]] = Array.from(pointersRef.current.entries());
+        pinchRef.current = null;
+        dragRef.current = {
+          active: true,
+          pointerId: remId,
+          startX: remPt.x,
+          startY: remPt.y,
+          originPanX: panRef.current.x,
+          originPanY: panRef.current.y,
+          movedDistance: WMS_DRAG_THRESHOLD_PX + 2,
+        };
+        return;
+      }
+      if (pointersRef.current.size === 0) {
+        pinchRef.current = null;
+        if (!dragRef.current.active && !isDragging) return;
+        dragRef.current.active = false;
+        dragRef.current.pointerId = null;
+        setIsDragging(false);
+        scheduleReactTransformCommit(true);
+      }
     };
 
     const handleDoubleClick = e => {
@@ -1602,6 +1856,7 @@ export function createWorldMapStage({ React, resolveAssetUrl = null }) {
         h(
           'div',
           {
+            ref: panzoomElRef,
             key: `${mode}-${modeAnimKey}`,
             className:
               'wms-panzoom-layer wms-mode-ink-in' + (smoothMove ? ' wms-smooth' : ''),

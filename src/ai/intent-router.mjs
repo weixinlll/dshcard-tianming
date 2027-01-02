@@ -1,10 +1,10 @@
-import { actionEnergyCost, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
+import { actionPrice, isOvernight, nextMeeting, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
 import { monthlyOpening } from './monthly-report.mjs';
 import { handleCampaign } from './historical-audience.mjs';
 import { recordReignAction } from './reign-journal.mjs';
 import { courtIsOpen } from '../kernel/court-session.mjs';
 import { consultFrontier } from './diplomatic-envoy.mjs';
-import { buildScenarioWorldState, resumeReign } from '../kernel/state-factory.mjs';
+import { beginReign, resumeReign } from '../kernel/state-factory.mjs';
 import { INTENT_KINDS } from './intent-kinds.mjs';
 import { applyOrders, resolveMemorial, issueEdict } from './order-intents.mjs';
 import { visitIncognito, changePhase, advancePhase, restForWeek, closeMonth } from './calendar-intents.mjs';
@@ -103,7 +103,7 @@ export async function dispatchPlayerIntent({
 
   // 1. Scenario selection / Custom Dynasty Charter inauguration (turnEnd: false)
   if (kind === INTENT_KINDS.SELECT_SCENARIO) {
-    const nextState = buildScenarioWorldState({
+    const nextState = beginReign({
       mode: payload.mode === 'custom' ? 'custom' : 'historical',
       scenarioId: payload.scenarioId,
       dynastyName: payload.dynastyName,
@@ -127,22 +127,58 @@ export async function dispatchPlayerIntent({
     state = { ...state, chronicle: { ...state.chronicle, openingSnapshot } };
   }
 
-  const cost = actionEnergyCost(intent);
-  const energy = availableEnergy(state.emperor);
+  const overnight = isOvernight(intent);
+  const { emperor } = state;
+  let completeLegacyNight = false;
+  if (overnight) {
+    const ledger = weeklyLedger(state);
+    if ((payload.weekKey && payload.weekKey !== ledger.key) ||
+        (!payload.weekKey && emperor.lastOvernightRevision === state.meta.actionRevision && emperor.lastOvernightRevision != null)) {
+      throw new Error('上次留宿已结算，请查看当前周次');
+    }
+    if (payload.sceneId && (payload.sceneId !== emperor.activeScene?.id ||
+        emperor.activeScene.partner?.id !== payload.consortId)) throw new Error('此次邀约已结束，请重新翻牌');
+    const previous = Object.values(state.harem.consorts).find(c => c.bedchamberMemories?.some(m =>
+      m.dayNumber === emperor.dayNumber && ['stay', 'bedchamber'].includes(m.action)));
+    if (previous && previous.id !== payload.consortId) throw new Error('本周已留宿，请回宫安寝至下周');
+    completeLegacyNight = Boolean(previous || ledger.ids.includes('palace:overnight'));
+    if (emperor.activeScene && !completeLegacyNight && (!payload.sceneId || !emperor.activeScene.chamberAction)) {
+      throw new Error('请先结束当前会面');
+    }
+  }
+  const price = actionPrice(intent, emperor);
+  if (price.blocked) throw new Error(price.blocked);
+  if (price.renew && !payload.renew) throw new Error('本场两次追问已用完，请确认续谈 1 点');
+  const cost = completeLegacyNight ? 0 : price.cost;
+  const energy = availableEnergy(emperor);
   if (energy < cost) throw new Error(EXHAUSTED_HINT);
   const delegating = kind === INTENT_KINDS.DELEGATE_COURT_GOVERNANCE;
+  const revision = (state.meta.actionRevision || 0) + 1;
 
-  // Apply the price to a successful step only. Venues already spend their point internally.
-  // Incidental AI effects cannot refund the cost or bill the same step twice.
   function finish(result) {
-    if (cost && result.state.emperor.energy !== energy - cost) {
-      result.state = { ...result.state, emperor: { ...result.state.emperor, energy: energy - cost } };
+    if (signal?.aborted) throw signal.reason || new Error('操作已中止');
+    const current = { ...result.state.emperor };
+    if (current.dayNumber === emperor.dayNumber) {
+      current.meeting = nextMeeting(intent, current, price);
+      if (delegating && payload.mode !== 'personal') {
+        current.courtAttendance ||= 'delegated';
+      } else if (['SPEAK_IN_MORNING_COURT', 'CONVENE_COURT_DEBATE', 'MORNING_COURT_ACTION',
+        'CONSULT_CAMPAIGN', 'SEAL_CAMPAIGN_ORDER', 'HOLD_IMPERIAL_EXAM', 'RESOLVE_MEMORIAL_OPTION',
+        'DELEGATE_COURT_GOVERNANCE', 'EXECUTE_OPS'].includes(kind) ||
+        (kind === 'FREEFORM_EDICT' && !payload.noteOnly)) {
+        current.courtAttendance = 'present';
+        current.absentCourtStreak = 0;
+      }
     }
+    if (overnight) current.lastOvernightRevision = revision;
+    result.state = { ...result.state, emperor: current, meta: { ...result.state.meta, actionRevision: revision } };
     if (delegating) result.state = markWeeklyAction(result.state, 'governance');
     return recordReignAction(state, result, kind, payload);
   }
 
-  let workingState = state;
+  // Venue operations already charge before applying their own recovery.
+  let workingState = cost && kind !== 'START_AFTER_COURT_SCENE'
+    ? { ...state, emperor: { ...emperor, energy: energy - cost } } : state;
   if (kind === INTENT_KINDS.CONSULT_CAMPAIGN || kind === INTENT_KINDS.SEAL_CAMPAIGN_ORDER) {
     if (!workingState.campaign) throw new Error('本朝暂无此奏');
     const result = await handleCampaign({ workingState, kind, payload, agent, acceptAgent, useConversation, safeHostPrefix, signal });
@@ -168,6 +204,12 @@ export async function dispatchPlayerIntent({
 
   const handler = HANDLERS[kind];
   if (!Object.hasOwn(HANDLERS, kind)) throw new Error(`未知的行动意图类型: ${String(kind)}`);
-  const result = await handler({ engine, workingState, kind, payload, gameId, signal, agent, acceptAgent, useConversation, safeHostPrefix });
-  return finish(result);
+  const context = { engine, workingState, kind, payload, gameId, signal, agent, acceptAgent, useConversation, safeHostPrefix, cost };
+  if (completeLegacyNight) return finish(await restForWeek(context));
+  const result = await handler(context);
+  if (!overnight) return finish(result);
+  const rest = await restForWeek({ ...context, workingState: result.state, skipDream: true });
+  return finish({ ...rest, chamberScene: result.chamberScene,
+    events: rest.turnEnd ? rest.events : [...result.events, ...rest.events],
+    receipts: [...result.receipts, ...rest.receipts] });
 }

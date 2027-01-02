@@ -7,6 +7,15 @@ import { V4_NAV_ITEMS, formatSilverWan, formatGrainWan, formatRumorSilver } from
 
 export function createChroniclePrimitives({ React }) {
   const h = React.createElement;
+  const isCompactTouch = () => {
+    try {
+      if (typeof window === 'undefined') return false;
+      if (window.innerWidth > 0 && window.innerWidth <= 900) return true;
+      return Boolean(window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches);
+    } catch {
+      return false;
+    }
+  };
 
   function ChronicleSvgDefs() {
     return h(
@@ -128,7 +137,7 @@ export function createChroniclePrimitives({ React }) {
         viewBox: '0 0 100 100',
         role: 'img',
         'aria-label': `御宝印信：${text}`,
-        style: { flex: 'none', filter: 'url(#tm-seal-erosion)' },
+        style: { flex: 'none', filter: isCompactTouch() ? undefined : 'url(#tm-seal-erosion)' },
       },
       h('rect', {
         x: 4,
@@ -228,6 +237,7 @@ export function createChroniclePrimitives({ React }) {
             className: 'tm-silk-portrait-img',
             src,
             alt,
+            decoding: 'async',
             onError: () => setFailed(true),
           })
         : h(
@@ -279,6 +289,7 @@ export function createChroniclePrimitives({ React }) {
             className: 'tm-portrait-img',
             src,
             alt,
+            decoding: 'async',
             onError: () => setFailed(true),
           })
         : h(

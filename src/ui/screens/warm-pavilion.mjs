@@ -1,3 +1,6 @@
+import { meetingHint } from '../../kernel/action-cost.mjs';
+import { letterSummary } from '../../kernel/palace-nights.mjs';
+import { assignmentsFor } from '../../kernel/order-terms.mjs';
 import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { audienceForSubject, createPlayerIntent, V4_SCREENS } from '../contracts.mjs';
 
@@ -52,7 +55,9 @@ export function createStageAudienceScreen({
     const lines = audienceForSubject(data?.chronicleView?.audienceLines || [], activeSubject);
     const latestLine = lines.at(-1)?.dialogueRole === 'question' ? null : lines.at(-1);
     const question = lines.at(-2)?.dialogueRole === 'question' ? lines.at(-2).text : '';
-    const assignment = data.emperorView?.npcMemories?.[activeSubject?.id]?.assignment;
+    const assignments = assignmentsFor(data.emperorView, activeSubject?.id);
+    const assignment = assignments[0];
+    const letters = activeSubject?.evening?.cases || [];
     const reviewing = focus?.returnDesk && activeSubject?.id === focus.subjectId;
     const returnItem = assignment?.status === '待验收' && data.courtView.pendingMemorials.find(m => m.id === 'return_' + activeSubject.id);
     const additional = returnItem && returnItem.options.find(item => item.id === 'personal');
@@ -63,6 +68,7 @@ export function createStageAudienceScreen({
       暂缓: '一事可曾动银？若局势好转，你想怎么做？',
     };
     const followUp = assignment ? assignment.title + (taskQuestion[assignment.status] || '一事，朕当初如何批的？拿什么凭据来验明成效？')
+      : letters.length ? '「' + letters.at(-1).title + '」上次朕怎么批的？凭据在哪？'
       : subjectKind === 'consort' ? '若由你自己拿主意，最想朕替你做什么？'
       : /粮|饷|银|两|账/.test(latestLine?.text || '') ? '这些数中，哪些已经实点？还缺谁的凭据？'
       : '此事若交给你，几时可有回音？谁会从中阻挠？';
@@ -89,6 +95,9 @@ export function createStageAudienceScreen({
         : '臣' + activeSubject.name + '叩见陛下。' + business
       : '请陛下宣召臣妃独对。';
 
+    const talkHint = meetingHint({ kind: 'AUDIENCE_SPEAK', payload: {
+      subjectId, petition: focus?.subjectId === subjectId && focus?.returnDesk?.memorialId || '',
+    } }, data.emperorView);
     const askQuestion = async q => {
       const clean = String(q || '').trim();
       if (!clean || !activeSubject || busy) return;
@@ -238,6 +247,19 @@ export function createStageAudienceScreen({
                 '合卷'
               )
             ),
+            assignments.map(assignment => h('div', { key: assignment.caseId || assignment.title, style: { marginBottom: '12px', lineHeight: 1.7 } },
+              h('strong', null, assignment.title + ' · ' + assignment.status),
+              h('div', null, [
+                assignment.handlerName && '经手人 ' + assignment.handlerName,
+                assignment.requested && '请领 ' + assignment.requested + ' 两',
+                assignment.spent != null && assignment.fund + '实付 ' + assignment.spent + ' 两',
+                assignment.extraSpent && '续办另支 ' + assignment.extraSpent + ' 两',
+                assignment.returnDue && ['准行', '半额试办', '交接复核'].includes(assignment.status) && '第 ' + assignment.returnDue + ' 月复命',
+              ].filter(Boolean).join(' · ')),
+              assignment.rescript && h('div', null, '原批「' + assignment.rescript + '」'),
+              assignment.report && h('div', null, assignment.report.evidence),
+              assignment.finalRescript && h('div', null, '复批「' + assignment.finalRescript + '」'))),
+            letters.slice().reverse().map(item => h('p', { key: item.caseId }, letterSummary(item))),
             lines.length === 0
               ? h('div', { style: { fontSize: '13px', color: '#BBAE95' } }, '今日尚无起居注奏对录。')
               : lines.map(ln =>
@@ -343,7 +365,7 @@ export function createStageAudienceScreen({
                     setHistoryOpen(!historyOpen);
                   },
                 },
-                historyOpen ? '收起前文' : `前文 (${lines.length})`
+                historyOpen ? '收起前文' : assignment || letters.length ? '核对旧旨与前文' : `前文 (${lines.length})`
               )
             )
           ),
@@ -363,7 +385,7 @@ export function createStageAudienceScreen({
               className: 'tm07-ask-input',
               'data-teach': 'compose', value: askText,
               disabled: busy || !activeSubject,
-              placeholder: `直接向${activeSubject?.name || '臣妃'}发问或对话，回车即演…`,
+              placeholder: talkHint + ' · 向' + (activeSubject?.name || '臣妃') + '发问…', title: talkHint,
               'aria-label': '暖阁天子垂询',
               onChange: e => setAskText(e.target.value),
               onKeyDown: e => {

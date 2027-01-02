@@ -98,10 +98,13 @@ test('Foundation E2E 1: DSH Plugin registers gameMode, enforces intra-month turn
   assert.equal(state.fiscal.innerTreasury, 650000);
 
   // 4. Freeform imperial decree (offline fallback: start kaocheng reform & open sea trade) -> turnEnd: false
+  const text = '着即重开考成法，并准月港开海通商';
+  const preview = await handlers.get('dsh-card-tianming:preview-edict')({ text, perceivedView: registeredMode.project({ state }) });
+  assert.equal(preview.status, '待核验');
   const step3 = await registeredMode.advance({
     gameId: 'g1',
     state,
-    input: createPlayerIntent('FREEFORM_EDICT', { text: '着即重开考成法，并准月港开海通商' }),
+    input: createPlayerIntent('FREEFORM_EDICT', { text, planId: preview.planId }),
   });
   assert.equal(step3.turnEnd, false);
   state = step3.state;
@@ -161,7 +164,9 @@ test('Foundation E2E 2: Custom Fictional Dynasty Generator is deterministic and 
 
   const a = await registeredMode.create({ input: customInput });
   const b = await registeredMode.create({ input: customInput });
-  assert.deepEqual(a.state, b.state, 'Same custom dynasty seed must produce bit-identical WorldState');
+  assert.notEqual(a.state.meta.reignId, b.state.meta.reignId);
+  assert.deepEqual(a.state, { ...b.state, meta: { ...b.state.meta, reignId: a.state.meta.reignId } },
+    'Same seed must reproduce the world independently of the host conversation namespace');
   assert.equal(a.state.calendar.dynastyName, '大宸');
   assert.equal(a.state.meta.sealText, '受命于天永昌大宸');
 

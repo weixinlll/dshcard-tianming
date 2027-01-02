@@ -104,7 +104,7 @@ test('Regression 1 (P0): Strict DSH v8 host APIs never emit unhandledRejection o
         payload: { subjectKind: 'consort', subjectId: 'c_empress_zhou', text: '皇后安好？' },
       },
       agent: async args => {
-        if (args.id === 'persona.c_empress_zhou') capturedSystems.push(args.system);
+        if (args.id.startsWith('persona.c_empress_zhou.')) capturedSystems.push(args.system);
         return { text: '周皇后含笑行礼道：「托陛下洪福，六宫安宁。」' };
       },
       acceptAgent: () => {},
@@ -562,7 +562,7 @@ test('Regression 4 (P0): Faithful DSH Tavern 2.0.24-next plugin-game-mode keyPat
       state,
       input: {
         kind: INTENT_KINDS.HAREM_CHAMBER_INTIMATE,
-        payload: { consortId: 'c_empress_zhou', action: 'bedchamber' },
+        payload: { consortId: 'c_empress_zhou', action: 'pillow_talk' },
       },
       ...makeStrictHostTools(),
     });
@@ -570,7 +570,7 @@ test('Regression 4 (P0): Faithful DSH Tavern 2.0.24-next plugin-game-mode keyPat
     assert.equal(state.emperor.activeScene.source, 'llm', 'Must succeed via live LLM without falling back offline');
     assert.equal(state.emperor.activeScene.partnerMood, '含情凝望', 'Extractor via modelText must enrich scene');
     assert.equal(acceptedCount, 1, 'Only conversational agent call must call acceptAgent');
-    assert.equal(agentLog[0].id, 'persona.c_empress_zhou');
+    assert.equal(agentLog[0].id, 'persona.c_empress_zhou.' + state.meta.reignId);
     assert.equal(agentLog[0].conversational, true);
     assert.equal(agentLog[0].selection.model, 'claude-sonnet-4');
     assert.equal(modelTextLog[0].id, 'adviser.palace');
@@ -740,7 +740,11 @@ test('安寝四周和直接过月的日期相同，月末事件只计一次，�
     assert.equal(step.turnEnd, week === 4);
   }
   assert.equal(step.state.emperor.dayNumber, 29);
-  assert.equal(month.state.emperor.dayNumber, step.state.emperor.dayNumber);
+  for (const key of ['dayNumber', 'weekOfMonth', 'health', 'stress', 'energy', 'absentCourtStreak']) {
+    assert.equal(month.state.emperor[key], step.state.emperor[key], key);
+  }
+  assert.equal(month.state.emperor.absentCourtStreak, 4);
+  assert.deepEqual(month.state.fiscal, step.state.fiscal);
   assert.equal(step.events.filter(e => e.type === 'EMPEROR_SLEPT_DREAM').length, 4);
   assert.equal(new Set(step.events.map(e => e.id)).size, step.events.length);
   const announced = new Set(step.events.map(event => event.id));
@@ -799,9 +803,10 @@ test('同人召对接续前文、隔离旁人，长回复完整入档，私晤�
     }) }),
   });
   assert.deepEqual(more.state.fiscal, reply.state.fiscal);
-  assert.equal(more.state.emperor.energy, 0);
+  assert.equal(more.state.emperor.energy, 3);
+  assert.equal(more.state.emperor.energy, reply.state.emperor.energy);
   await assert.rejects(dispatchPlayerIntent({ engine, state: more.state,
-    intent: { kind: 'SCENE_INTERACT', payload: { speech: '再奏' } } }), /精力已用尽/);
+    intent: { kind: 'SCENE_INTERACT', payload: { speech: '再奏' } } }), /确认续谈/);
   const closed = await dispatchPlayerIntent({ engine, state: more.state, intent: { kind: 'CONCLUDE_SCENE' } });
   const slept = await dispatchPlayerIntent({ engine, state: closed.state, intent: { kind: 'SLEEP_END_DAY' } });
   assert.equal(slept.state.emperor.energy, slept.state.emperor.maxEnergy);
@@ -875,7 +880,7 @@ test('人物决策由独立成员准备，只有本人的常驻答话被采纳',
   });
   assert.equal(calls[0].member, 'tm-deliberation');
   assert.equal(calls[0].conversation, undefined);
-  assert.equal(calls[1].id, 'persona.c_empress_zhou');
+  assert.match(calls[1].id, /^persona\.c_empress_zhou\.[a-f\d]{16}$/);
   assert.ok(calls[1].conversation);
   assert.equal(calls[1].member, undefined);
   assert.match(calls[1].prompt, /不代弟弟求官/);

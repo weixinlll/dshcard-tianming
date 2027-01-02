@@ -1,6 +1,7 @@
 import { eraTemplate } from '../../data/scenarios/reign-language.mjs';
 import { imperialBenefits } from '../../kernel/imperial-benefits.mjs';
 import { courtIsOpen } from '../../kernel/court-session.mjs';
+import { retireAssignments } from '../../kernel/order-terms.mjs';
 import { AFTER_COURT_SCENES } from '../../data/index.mjs';
 import { ACTOR_ROLES, VISIBILITY_LEVELS } from '../../kernel/contracts.mjs';
 import { clamp, clamp100 } from '../../kernel/invariants.mjs';
@@ -426,8 +427,6 @@ function applyEmperorEventReaction(emp, evt) {
   switch (evt.type) {
     case 'MEMORIAL_RESCRIPTED':
       emp.stress = clamp100(emp.stress + 2);
-      emp.absentCourtStreak = 0;
-      emp.skipCourtToday = false;
       return true;
     case 'HAREM_FAVOR_BESTOWED':
       emp.stress = clamp100(emp.stress - 6);
@@ -460,6 +459,16 @@ export const EmperorPersonaModule = Object.freeze({
     };
   },
 
+  charges: {
+    PUNISH_MINISTER: {
+      validate: () => ({ ok: true }),
+      apply(state, op) {
+        if (op.severity === 'reprimanded') return {};
+        return { slicePatches: { emperor: retireAssignments(state.emperor, op.ministerId, state.meta.turn) } };
+      },
+    },
+  },
+
   operations: {
     TRANSITION_DAY_PHASE: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
@@ -484,10 +493,6 @@ export const EmperorPersonaModule = Object.freeze({
         const fromPhase = emperor.dayPhase;
         const toPhase = op.phase;
         emperor.dayPhase = toPhase;
-        if (toPhase === 'morning_court') {
-          emperor.absentCourtStreak = 0;
-          emperor.skipCourtToday = false;
-        }
 
         if (op.dailyBrief && typeof op.dailyBrief === 'object') {
           emperor.dailyBrief = {
@@ -609,7 +614,10 @@ export const EmperorPersonaModule = Object.freeze({
               : venue.id === 'imperial_clinic'
                 ? 1
                 : 0;
-        const energyRecoverCap = clamp(Math.round(rawEnergyRecover), 0, 2);
+        const repeatClinic = venue.id === 'imperial_clinic' && emperor.activitiesDoneThisMonth.some(
+          entry => entry.dayNumber === emperor.dayNumber && entry.venueId === venue.id
+        );
+        const energyRecoverCap = repeatClinic ? 0 : clamp(Math.round(rawEnergyRecover), 0, 2);
         let energyRecovered = 0;
         if (energyRecoverCap > 0 && emperor.energy < emperor.maxEnergy) {
           const prevEnergy = emperor.energy;
@@ -1050,7 +1058,7 @@ export const EmperorPersonaModule = Object.freeze({
         // Keep memory table bounded deterministically
         const keys = Object.keys(emperor.npcMemories);
         if (keys.length > MAX_NPC_MEMORIES) {
-          const inProgress = key => ['待裁', '半额试办', '准行', '待验收'].includes(emperor.npcMemories[key].assignment?.status);
+          const inProgress = key => ['待裁', '半额试办', '准行', '待验收', '待核销', '交接复核'].includes(emperor.npcMemories[key].assignment?.status);
           const sorted = keys.sort(
             (a, b) =>
               Number(inProgress(a)) - Number(inProgress(b)) ||
@@ -1058,8 +1066,14 @@ export const EmperorPersonaModule = Object.freeze({
               (emperor.npcMemories[a].lastDay || 0) - (emperor.npcMemories[b].lastDay || 0) ||
               a.localeCompare(b)
           );
-          while (sorted.length > MAX_NPC_MEMORIES) {
-            delete emperor.npcMemories[sorted.shift()];
+          while (sorted.length > MAX_NPC_MEMORIES && !inProgress(sorted[0])) {
+            const id = sorted.shift();
+            const task = emperor.npcMemories[id].assignment;
+            if (task) {
+              emperor.pastAssignments ??= {};
+              emperor.pastAssignments[id] = task;
+            }
+            delete emperor.npcMemories[id];
           }
         }
 
@@ -1240,15 +1254,12 @@ export const EmperorPersonaModule = Object.freeze({
         emperor.stress = clamp100(emperor.stress - imperialBenefits(emperor).restRelief);
         emperor.health = clamp100(emperor.health + 5);
 
-        // 3.5 Track consecutive absent-court stretches naturally without double-counting days already marked skipCourtToday
-        if (!emperor.skipCourtToday && emperor.dayPhase !== 'morning_court') {
-          const workedCourt = (emperor.dailyLog || []).some(
-            l => l.includes('批红') || l.includes('早朝') || l.includes('临朝') || l.includes('廷议')
-          );
-          if (!workedCourt) {
-            emperor.absentCourtStreak = Math.min(99, (emperor.absentCourtStreak || 0) + 1);
-          }
-        }
+        const attendance = emperor.courtAttendance || (emperor.skipCourtToday ? 'skipped' : 'absent');
+        if (attendance === 'absent') emperor.absentCourtStreak = Math.min(99, emperor.absentCourtStreak + 1);
+        if (attendance === 'present') emperor.absentCourtStreak = 0;
+        emperor.lastCourtAttendance = attendance;
+        emperor.courtAttendance = null;
+        emperor.meeting = null;
         emperor.skipCourtToday = false;
 
         // 4. Advance by 1 week (+7 days) into dawn_wake & clear daily log
@@ -1405,8 +1416,11 @@ export const EmperorPersonaModule = Object.freeze({
           },
         }[dest];
 
+        if (!emperor.courtAttendance && !emperor.skipCourtToday) {
+          emperor.absentCourtStreak = Math.min(99, (emperor.absentCourtStreak || 0) + 1);
+          emperor.courtAttendance = 'skipped';
+        }
         emperor.skipCourtToday = true;
-        emperor.absentCourtStreak = Math.min(99, (emperor.absentCourtStreak || 0) + 1);
         if (destMeta.isHarem) {
           emperor.haremDaysStreak = Math.min(99, (emperor.haremDaysStreak || 0) + 1);
         }

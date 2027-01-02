@@ -22,7 +22,10 @@ export class TurnPipeline {
     if (this.#modules.has(mod.id)) {
       throw new Error(`Duplicate domain module "${mod.id}"`);
     }
-    this.#modules.set(mod.id, mod);
+    this.#modules.set(mod.id, {
+      mod,
+      ownedSet: new Set(mod.ownedSlices),
+    });
 
     if (this.#commandBus) {
       for (const [opType, spec] of Object.entries(mod.charges || {})) {
@@ -52,22 +55,22 @@ export class TurnPipeline {
     // Carry any intra-turn facts emitted before hitting "End Turn"
     const turnEvents = [...(nextState.chronicle.turnFacts || [])];
     if (nextState.campaign) turnEvents.push(...closeReignMonth(nextState));
+    let frozenTurnEvents = Object.freeze([...turnEvents]);
     const phaseTrace = [];
 
     for (const phaseId of TURN_PHASE_ORDER) {
-      for (const mod of this.#modules.values()) {
+      for (const { mod, ownedSet } of this.#modules.values()) {
         const handler = mod.phases?.[phaseId];
         if (!handler) continue;
 
         const phaseRng = rootRng.fork(`t${turnNumber}:${phaseId}:${mod.id}`);
-        const ownedSet = new Set(mod.ownedSlices);
 
         const output = handler({
           state: nextState,
           turn: turnNumber,
           phaseId,
           rng: phaseRng,
-          turnEvents: Object.freeze([...turnEvents]),
+          turnEvents: frozenTurnEvents,
           balanceConfig,
         }) || {};
 
@@ -91,6 +94,7 @@ export class TurnPipeline {
             ...e,
           }));
           turnEvents.push(...stamped);
+          frozenTurnEvents = Object.freeze([...turnEvents]);
         }
 
         phaseTrace.push({ phaseId, moduleId: mod.id });

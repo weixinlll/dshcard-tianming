@@ -193,7 +193,7 @@ export async function openAfterCourtScene({
     label: '初稿',
   };
   const scene = {
-    id: `scene_t${turn}_${spec.id}_${doneCount + 1}`,
+    id: `scene_t${turn}_${spec.id}_${perceivedView.emperorView.dayNumber}_${perceivedView.meta.actionRevision || 0}_${doneCount + 1}`,
     venueId: spec.id,
     venueTitle: venueMeta.title,
     title,
@@ -350,7 +350,7 @@ export function buildHaremTheaterSceneFromChamber({
   };
 
   return {
-    id: `scene_harem_t${turn}_${consortId}_${action}`,
+    id: `scene_harem_t${turn}_${perceivedView.emperorView.dayNumber}_${perceivedView.meta.actionRevision || 0}_${consortId}_${action}`,
     venueId: 'harem_night',
     venueTitle: evening?.story || evening?.label || '椒房夜话',
     evening,

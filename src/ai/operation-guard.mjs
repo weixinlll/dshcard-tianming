@@ -127,6 +127,12 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
   const consorts = perceivedView?.haremView?.consorts || {};
   const garrisons = perceivedView?.militaryView?.garrisons || {};
   const groups = perceivedView?.strataView?.groups || {};
+  for (const [field, roster] of [['ministerId', ministers], ['targetMinisterId', ministers], ['consortId', consorts],
+    ['factionId', factions], ['garrisonId', garrisons], ['polityId', perceivedView?.diplomacyView?.polities || {}]]) {
+    if (rawOp[field] != null && !Object.hasOwn(roster, rawOp[field])) return null;
+  }
+  if (rawOp.groupId && rawOp.groupId !== 'all' && !Object.hasOwn(groups, rawOp.groupId)) return null;
+  if (rawOp.heirId != null && !perceivedView?.haremView?.heirs?.some(child => child.id === rawOp.heirId)) return null;
 
   switch (rawOp.type) {
     case 'APPLY_EMPEROR_DELTA': {
@@ -135,7 +141,6 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
       const bounds = [
         ['healthDelta', -15, 15],
         ['stressDelta', -20, 20],
-        ['energyDelta', -2, 2],
         ['prestigeDelta', -12, 12],
         ['dreadDelta', -12, 12],
       ];
@@ -211,6 +216,7 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
         }
       }
       if (!hasDelta) return null;
+      if (cleaned.treasuryDelta < 0 || cleaned.innerTreasuryDelta < 0 || cleaned.granaryDelta < 0) cleaned.requireFunds = true;
       if (rawOp.payArrearsFirst) cleaned.payArrearsFirst = true;
       if (rawOp.reason) cleaned.reason = String(rawOp.reason).trim().slice(0, 80);
       return cleaned;
@@ -288,12 +294,10 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
 
     case 'APPLY_HAREM_TWIST': {
       const cleaned = { type: 'APPLY_HAREM_TWIST' };
-      if (rawOp.consortId && consorts[rawOp.consortId]) {
-        cleaned.consortId = rawOp.consortId;
-      } else if (rawOp.consortId) {
-        const firstConsort = Object.values(consorts)[0];
-        if (firstConsort) cleaned.consortId = firstConsort.id;
-      }
+      if (rawOp.consortId) cleaned.consortId = rawOp.consortId;
+      else if (rawOp.favorDelta || rawOp.healthDelta || rawOp.schemingDelta || rawOp.birthHeir) return null;
+      if (rawOp.heirId) cleaned.heirId = rawOp.heirId;
+      else if (rawOp.heirTalentDelta) return null;
       let hasAny = false;
       const bounds = [
         ['favorDelta', -20, 20],
@@ -318,10 +322,11 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
     }
 
     case 'BOOST_GARRISON_MORALE':
+      if (rawOp.garrisonId ? rawOp.scope != null : rawOp.scope !== 'all') return null;
       return {
         type: 'BOOST_GARRISON_MORALE',
         bonus: clamp(Math.round(Number(rawOp.bonus) || 6), 1, 20),
-        ...(rawOp.garrisonId && garrisons[rawOp.garrisonId] ? { garrisonId: rawOp.garrisonId } : {}),
+        ...(rawOp.garrisonId ? { garrisonId: rawOp.garrisonId } : { scope: 'all' }),
       };
 
     case 'ADJUST_FISCAL_LEVER': {
@@ -331,9 +336,9 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
     }
 
     case 'TRANSFER_INNER_TREASURY': {
-      const avail = perceivedView?.fiscalView?.innerTreasury ?? 0;
-      const amt = clamp(Math.round(Number(rawOp.amount) || 0), 0, Math.min(250000, avail));
-      return amt >= 10000 ? { type: 'TRANSFER_INNER_TREASURY', amount: amt } : null;
+      const amount = rawOp.amount;
+      return Number.isSafeInteger(amount) && amount > 0 && amount <= (perceivedView?.fiscalView?.innerTreasury ?? 0)
+        ? { type: 'TRANSFER_INNER_TREASURY', amount } : null;
     }
 
     case 'DISPATCH_JINYIWEI_INVESTIGATION':
@@ -349,9 +354,7 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
         : null;
 
     case 'ALLOCATE_EMERGENCY_SUPPLY': {
-      const gid = rawOp.garrisonId && garrisons[rawOp.garrisonId]
-        ? rawOp.garrisonId
-        : Object.keys(garrisons)[0];
+      const gid = rawOp.garrisonId;
       return gid ? { type: 'ALLOCATE_EMERGENCY_SUPPLY', garrisonId: gid } : null;
     }
 
@@ -379,13 +382,14 @@ export function sanitizeSingleAiOp(rawOp, perceivedView) {
     }
 
     case 'SIGN_FRONTIER_TRUCE':
-      return rawOp.polityId ? { type: rawOp.type, polityId: rawOp.polityId } : { type: rawOp.type };
+      return rawOp.polityId ? { type: rawOp.type, polityId: rawOp.polityId } : null;
+    case 'TUTOR_IMPERIAL_HEIR':
+      return rawOp.heirId ? { type: rawOp.type, heirId: rawOp.heirId } : null;
     case 'COLLECT_MARITIME_CUSTOMS':
     case 'TIGHTEN_AUDIT_SWEEP':
     case 'DREDGE_GRAND_CANAL':
     case 'RESETTLE_VAGRANTS':
     case 'CURB_CLAN_STIPEND':
-    case 'TUTOR_IMPERIAL_HEIR':
       return { type: rawOp.type };
 
     default:
@@ -416,11 +420,13 @@ export function validateAndSanitizeMemorial(candidate, perceivedView, source = '
     if (!opt || typeof opt !== 'object') continue;
     const label = String(opt.label || '').trim().slice(0, 110);
     if (!label) continue;
+    const ops = sanitizeAiOps(opt.ops || [], perceivedView);
+    if (opt.ops && opt.ops.length !== ops.length) continue;
     options.push({
       id: String(opt.id || `ai_opt_${i + 1}`).slice(0, 48),
       label,
       rescriptText: String(opt.rescriptText || '知道了，着依议办理，钦此。').trim().slice(0, 180),
-      ops: sanitizeAiOps(opt.ops || [], perceivedView),
+      ops,
     });
   }
   if (options.length === 0) return null;

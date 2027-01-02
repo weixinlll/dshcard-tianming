@@ -113,26 +113,33 @@ ${chunks.join('\n\n')}
         let latestPerceived = null;
         let latestGameId = '';
 
-        function buildSlimPreviewProjection(view) {
+        function buildSlimPreviewProjection(view, memorialId) {
           if (!view || typeof view !== 'object') return null;
           const ministers = {};
           for (const [id, m] of Object.entries(view.courtView?.ministers || {})) {
             if (!m) continue;
-            ministers[id] = { id: m.id, name: m.name, officeId: m.officeId || null, officeTitle: m.officeTitle || '' };
+            ministers[id] = { id: m.id, name: m.name, officeId: m.officeId || null, officeTitle: m.officeTitle || '', hookStrength: m.hookStrength, hookConsumed: m.hookConsumed };
           }
           const garrisons = {};
           for (const [id, g] of Object.entries(view.militaryView?.garrisons || {})) {
             if (!g) continue;
-            garrisons[id] = { id: g.id, name: g.name, arrearsMonths: g.arrearsMonths || 0, supplyDays: g.supplyDays || 0 };
+            garrisons[id] = { id: g.id, name: g.name, arrearsMonths: g.arrearsMonths || 0, supplyDays: g.supplyDays || 0, front: { posts: g.front?.posts } };
           }
           return {
-            courtView: { ministers },
+            meta: view.meta,
+            emperorView: { weeklyActions: view.emperorView?.weeklyActions },
+            courtView: { ministers, plans: view.courtView?.plans, factions: view.courtView?.factions,
+              pendingMemorials: view.courtView?.pendingMemorials?.filter(m => m.id === memorialId) },
             fiscalView: {
-              innerTreasury: view.fiscalView?.innerTreasury ?? 0,
-              reforms: view.fiscalView?.reforms || {},
+              innerTreasury: view.fiscalView?.innerTreasury, arrearsReported: view.fiscalView?.arrearsReported,
+              levers: view.fiscalView?.levers, budgetInputs: { collection: view.fiscalView?.budgetInputs?.collection },
+              reforms: view.fiscalView?.reforms, reformPrices: view.fiscalView?.reformPrices,
+              reformLaunchCost: view.fiscalView?.reformLaunchCost,
             },
+            espionageView: view.espionageView,
+            haremView: { heirs: view.haremView?.heirs },
             militaryView: { garrisons },
-            diplomacyView: { seaBanPolicy: view.diplomacyView?.seaBanPolicy || 'strict_ban' },
+            diplomacyView: { seaBanPolicy: view.diplomacyView?.seaBanPolicy, polities: view.diplomacyView?.polities },
           };
         }
 
@@ -143,11 +150,11 @@ ${chunks.join('\n\n')}
             const clean = String(rel || '').replace(/^\\/+/, '');
             return clean && typeof hostUi.assetUrl === 'function' ? hostUi.assetUrl('art/' + clean) : '';
           },
-          previewFreeformHandler: ({ text, gameId } = {}) =>
+          previewFreeformHandler: ({ text, gameId, memorialId } = {}) =>
             hostUi.callHost(${JSON.stringify(PLUGIN_PACKAGE_NAME + ':preview-edict')}, {
               gameId: gameId || latestGameId || undefined,
               text,
-              perceivedView: buildSlimPreviewProjection(latestPerceived),
+              memorialId, perceivedView: buildSlimPreviewProjection(latestPerceived, memorialId),
             }),
           loadHostAiCatalog: ({ gameId } = {}) =>
             hostUi.callHost(${JSON.stringify(PLUGIN_PACKAGE_NAME + ':host-ai-catalog')}, {

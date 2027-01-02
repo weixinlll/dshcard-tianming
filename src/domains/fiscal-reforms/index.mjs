@@ -264,6 +264,9 @@ export const FiscalReformsModule = Object.freeze({
     APPLY_FISCAL_OUTCOME: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
       validate(state, op) {
+        if (op.requireFunds && state.fiscal.granaryTrue < -Number(op.granaryDelta || 0)) {
+          return { ok: false, code: 'INSUFFICIENT_GRAIN', reason: '京仓存粮不足，请先补粮' };
+        }
         if (op.requireFunds && (state.fiscal.innerTreasury < -Number(op.innerTreasuryDelta || 0) ||
             state.fiscal.treasuryTrue < -Number(op.treasuryDelta || 0))) {
           return { ok: false, code: 'INSUFFICIENT_FUNDS', reason: '库银不足，请暂缓或补足经费' };

@@ -11,10 +11,10 @@ export function createMemorialDeskScreen({
     const [writing, setWriting] = React.useState(!memorial?.options?.length || Boolean(text));
     async function check() {
       try {
-        const result = await props.onPreviewFreeform(text.trim());
-        setPreview({ text, note: edictPreviewText(props.data, result) });
+        const result = await props.onPreviewFreeform(text.trim(), memorial?.id);
+        setPreview({ text, revision: props.data.meta.actionRevision, note: result.status + ' · ' + edictPreviewText(props.data, result) });
       } catch {
-        setPreview({ text, note: '暂时无法核算，请稍后再试。' });
+        setPreview({ text, revision: props.data.meta.actionRevision, note: '暂时无法核算，请稍后再试。' });
       }
     }
     async function send() {
@@ -33,18 +33,18 @@ export function createMemorialDeskScreen({
             onClick: () => setWriting(!writing) }, writing ? '收起手书' : text ? '继续手书 · 已留草稿' : '另拟朱批')
         : h('strong', null, memorial ? '亲批此折' : '亲拟圣旨'),
       writing && h('div', { className: 'tm02-ai-box' },
-        personal && h('small', null, '手书将另行结案。要按折中金额拨付，请选上方批法。'),
+        personal && h('small', null, '手书可写折中批法或对应拨款，留批语则原折留中。'),
         h('textarea', {
           className: 'tm02-ai-textarea', value: text, maxLength: 320, disabled: props.busy,
           placeholder: '写下要办的事、银两和期限，可先请六科预核。',
           'aria-label': '御笔手写朱批或圣旨', onChange: e => setText(e.target.value),
         }),
-        preview?.text === text && h('small', { role: 'status' }, '预核 · ' + preview.note),
+        preview?.text === text && preview.revision === props.data.meta.actionRevision && h('small', { role: 'status' }, '预核 · ' + preview.note),
         h('div', { className: 'tm02-ai-head' },
           props.onPreviewFreeform && h('button', { className: 'tm02-nav-arrow', type: 'button',
             disabled: props.busy || !text.trim(), onClick: check }, '六科预核'),
           h('button', { className: 'tm02-lacquer-btn crimson', type: 'button',
-            disabled: props.busy || !text.trim(), onClick: send }, props.busy ? '办理中…' : memorial ? '用印 · 另批此折' : '用印 · 颁旨'))));
+            disabled: props.busy || !text.trim(), onClick: send }, props.busy ? '办理中…' : memorial ? '核对另批' : '核对手旨'))));
   }
 
   return function MemorialDeskScreen(props) {

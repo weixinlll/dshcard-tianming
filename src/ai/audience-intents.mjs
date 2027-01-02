@@ -50,10 +50,9 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
   const prevHistory = Array.isArray(prevDebate?.history) ? prevDebate.history : [];
 
   const council = payload.mode === 'council';
-  const consultOnly = council || payload.mode === 'consult' ||
-    (payload.mode !== 'decree' && /[？?]|如何|可否|奏明|速议|何策|是否/.test(text));
+  if (payload.mode === 'decree') throw new Error('请在手书预核后用印');
   const audience = await generateMorningCourtAudience({
-    council, useConversation, consultOnly,
+    council, useConversation, consultOnly: true,
     playerSpeech: text,
     perceivedView: perceived,
     history: prevHistory,
@@ -67,31 +66,19 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
   let nextState = workingState;
   const allEvents = [];
   const allReceipts = [];
-  if (!consultOnly && audience.safeOps?.length) {
-    const effects = engine.executeOperations(nextState, audience.safeOps, { atomic: true });
-    if (!effects.committed) throw new Error(effects.receipts.find(r => r.reason)?.reason || '旨意未能施行');
-    nextState = effects.state;
-    allEvents.push(...effects.events);
-    allReceipts.push(...effects.receipts);
-  }
-  const combinedEffects = consultOnly
-    ? ['问策待议 · 尚未下旨']
-    : allReceipts.map(r => r.status === 'feasible' ? r.summary : `未执行 · ${r.reason}`).filter(Boolean);
-  if (!combinedEffects.length) combinedEffects.push('尚无可执行条目，请在六部司务中选定具体政令');
+  const combinedEffects = ['问策待议 · 尚未下旨'];
 
   const turnEntry = {
     id: `mc_${workingState.meta.turn}_${(workingState.chronicle.nextLineSeq || prevHistory.length) + 1}`,
     kind: 'morning_court',
     dayNumber: workingState.emperor.dayNumber, turn: workingState.meta.turn,
-    mode: council ? 'council' : consultOnly ? 'consult' : 'decree',
-    options: consultOnly ? audience.options : [],
+    mode: council ? 'council' : 'consult',
+    options: audience.options,
     topicSummary: audience.topicSummary || text.slice(0, 22),
     emperorLine: text,
     emperorSpeech: text,
     speeches: Array.isArray(audience.speeches) ? audience.speeches : [],
-    outcomeSummary: consultOnly
-      ? '群臣已陈利弊，候陛下裁决。'
-      : allReceipts.length ? '已按旨办理' : '朝议已记，尚待明确施行之法。',
+    outcomeSummary: '群臣已陈利弊，候陛下裁决。',
     effectsSummary: combinedEffects,
     source: audience.source || 'offline_court',
     aiError: audience.aiError || null,
@@ -116,7 +103,7 @@ export async function speakAtCourt({ engine, workingState, kind, payload, gameId
     },
     {
       type: 'RECORD_AUDIENCE_LINE',
-      speaker: `${consultOnly ? '临轩垂询' : '圣谕临轩'}（${perceived.emperor?.name || '天子'}）`,
+      speaker: `临轩垂询（${perceived.emperor?.name || '天子'}）`,
       text: turnEntry.emperorLine,
       emotion: '威严',
     },
@@ -151,7 +138,7 @@ export async function summonPerson({ engine, workingState, kind, payload, gameId
   const perceived = engine.project(workingState, { latestOnly: true });
   const subjectKind = payload.subjectKind === 'consort' ? 'consort' : 'minister';
   const people = subjectKind === 'consort' ? perceived.haremView.consorts : perceived.courtView.ministers;
-  const subject = payload.subjectId ? people[payload.subjectId] : Object.values(people)[0];
+  const subject = people[payload.subjectId];
   if (!subject?.id) throw new Error('传召之人已不在此处，请另择一人');
   if (subjectKind === 'consort' && subject.confined) throw new Error('尚在禁足，请到后宫玉牒解除禁足');
   if (text.length > 1600) throw new Error('召对问话请控制在 1600 字内');

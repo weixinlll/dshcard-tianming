@@ -100,8 +100,8 @@ function buildChainFollowUpMemorial(theme, decreeText, ctx) {
           label: '朱批：乘乱逼签半年关市休兵，专力整顿内政！',
           rescriptText: '不战而屈人之兵！着边臣借势定约休兵半年，令九边养精蓄锐，钦此。',
           ops: [
-            { type: 'SIGN_FRONTIER_TRUCE' },
-            { type: 'BOOST_GARRISON_MORALE', bonus: 8 },
+            { type: 'SIGN_FRONTIER_TRUCE', polityId: 'later_jin' },
+            { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 8 },
           ],
         },
         {
@@ -109,7 +109,7 @@ function buildChainFollowUpMemorial(theme, decreeText, ctx) {
           label: '朱批：令精骑夜袭敌军粮草大营，震慑塞外！',
           rescriptText: '机不可失！着选敢死精骑踏破敌营草场，缴获尽赏三军，钦此！',
           ops: [
-            { type: 'BOOST_GARRISON_MORALE', bonus: 14 },
+            { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 14 },
             { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 55000, reason: '夜袭缴获塞外驼马军资' },
           ],
         },
@@ -270,8 +270,8 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
         headline: '反间密信直刺敌营心腹，塞外诸部顿生嫌隙！',
         narrative: `陛下密遣精通满蒙语的死士携伪造密约潜入关外，果然挑起建州诸贝勒互相猜疑、撤兵自保！${ctx.garrison}趁势出击斩获颇丰，边镇士气大振！`,
         ops: [
-          { type: 'BOOST_GARRISON_MORALE', bonus: 13 },
-          { type: 'SIGN_FRONTIER_TRUCE' },
+          { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 13 },
+          { type: 'SIGN_FRONTIER_TRUCE', polityId: 'later_jin' },
         ],
         speaker: ctx.warMinister,
         title: '兵部尚书',
@@ -281,7 +281,7 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
         headline: '死士潜入关外散布疑云，敌军探马明显迟疑',
         narrative: `锦衣卫与边镇夜不收联手出关，成功将离间密笺送入敌营外围。虽未令敌酋立刻内讧，却成功打乱其秋冬季叩关部署，为我军争得宝贵喘息。`,
         ops: [
-          { type: 'BOOST_GARRISON_MORALE', bonus: 7 },
+          { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 7 },
           { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -20000, reason: '密赏关外死士活动银两' },
         ],
         speaker: ctx.warMinister,
@@ -293,7 +293,7 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
         narrative: `关外盘查骤严，派出的密使刚递出半截风声便被敌哨察觉，只得重金贿赂马市牙人方才脱身逃回，虽带回些许敌营粮草虚实，却也折损了暗桩经费。`,
         ops: [
           { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -45000, reason: '营救暴露暗桩耗费密费' },
-          { type: 'BOOST_GARRISON_MORALE', bonus: 3 },
+          { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 3 },
         ],
         speaker: ctx.warMinister,
         title: '兵部尚书',
@@ -303,7 +303,7 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
         headline: '将计就计引发关外真内讧！敌部密使竟连夜叩关献诚！',
         narrative: `原本只是试探性的一招离间，谁料敌营内部本就积怨已深，陛下的密信竟成了压垮骆驼的最后一根稻草！不仅敌军仓皇退舍，更有关外密使星夜递来急奏！`,
         ops: [
-          { type: 'BOOST_GARRISON_MORALE', bonus: 10 },
+          { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 10 },
           { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -15000, reason: '厚赏离间有功死士' },
         ],
         speaker: ctx.warMinister,
@@ -486,7 +486,7 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
         narrative: `陛下钦点「${shortDecree}」，礼工二部广召巧匠与泰西算师日夜钻研，竟真试制出可用实物！推广军民后，九边战力与民生稼穑同步跃升！`,
         ops: [
           { type: 'APPLY_FISCAL_OUTCOME', innerTreasuryDelta: -30000, reason: '拨内帑奖赏工部格物巧匠' },
-          { type: 'BOOST_GARRISON_MORALE', bonus: 9 },
+          { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 9 },
           { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 7, wealthDelta: 4 },
         ],
         speaker: ctx.warMinister,
@@ -678,7 +678,7 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
         narrative: `满朝谁也没料到，陛下随口颁下的「${shortDecree}」竟误打误撞击中某股暗藏势力的软肋！不仅意外震出银粮与军心，还立刻催生了一道烫手连锁密折直呈御案！`,
         ops: [
           { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 95000, corruptionDelta: -4, reason: '奇诏误中暗流意外抄获羡余' },
-          { type: 'BOOST_GARRISON_MORALE', bonus: 6 },
+          { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 6 },
         ],
         speaker: ctx.revenueMinister,
         title: '户部尚书',
@@ -728,14 +728,14 @@ function synthesizeOfflineFreeformOutcome(cleanText, perceivedView, { tier, rng,
 export async function resolveFreeformEdictWithTwist(
   text,
   perceivedView,
-  { gameId = 'local', agent, acceptAgent, edictSeq = 0, aiConfig = null, memorial = null } = {}
+  { gameId = 'local', agent, acceptAgent, edictSeq = 0, aiConfig = null, memorial = null, confirmedOps = null } = {}
 ) {
   const cleanText = String(text || '').trim();
   if (!cleanText) {
     return { coreOps: [], twistOps: [], outcome: null, followUpMemorial: null, source: 'empty' };
   }
 
-  const canonicalOps = interpretFreeformEdictOffline(cleanText, perceivedView);
+  const canonicalOps = confirmedOps ?? interpretFreeformEdictOffline(cleanText, perceivedView);
   const hasCanonicalRule = !(canonicalOps.length === 1 && canonicalOps[0].type === 'QUEUE_EDICT');
   const { tier, rng } = rollMandateOutcomeTier(cleanText, perceivedView, edictSeq);
 
@@ -764,17 +764,17 @@ export async function resolveFreeformEdictWithTwist(
       const system = [
         `你是《天命·山河》的「AI 天命剧作导演」。皇帝亲口下了一道自由圣旨：「${cleanText}」。`,
         `天命骰盘已掷出本次裁决档位：【${tier}】！`,
-        `今为${digest.era}。按此档位写出旨意传到谁手里、谁受益、谁为难。只用本朝制度和所给在任人物、军镇，写一句当事人回话。已定命令以 matchedCoreOps 为准，额外变化须有 ops 对应。`,
+        `今为${digest.era}。按此档位写出旨意传到谁手里、谁受益、谁为难。只用本朝制度和所给在任人物、军镇，写一句当事人回话。已定命令以 matchedCoreOps 为准，其余事项只能提出待批建议，不得描述为既成事实。`,
         '若档位是「意料之外反转」，可顺势生成一道后续连锁密折 followUpMemorial（否则设为 null）。',
         '严格返回纯 JSON（不要 Markdown 代码块）：',
         '{"headline":"8~22字吸睛裁决标题","narrative":"80~220字符合本朝人事和实际处置的回报","effectsSummary":["太仓实银 +8.0万两","民心 +6"],"courtReaction":{"speaker":"真实人物姓名","title":"官职","line":"30~80字当场台词"},"ops":[...],"followUpMemorial":null}',
-        'ops 仅允许使用以下安全有界指令（禁止造假不存在的ID）：',
+        'ops 为待批建议，默认为空数组。建议中必须指定有效目标，禁止追加既成结果。',
         '- APPLY_FISCAL_OUTCOME {treasuryDelta?:-250000..250000, innerTreasuryDelta?:-180000..180000, granaryDelta?:-400000..400000, corruptionDelta?:-12..12, reason}',
         '- APPLY_STRATA_SHOCK {groupId?:"all"|"gentry"|"yeoman"|"merchant"|"military_household"|"vagrant"|"royal_clan", satisfactionDelta?:-18..18, vagrantToYeoman?:-300..300}',
         '- SHIFT_COURT_FACTION {factionId?, powerDelta?:-20..20, ministerId?, loyaltyDelta?:-20..20, prestigeDelta?:-20..20}',
         '- APPLY_HAREM_TWIST {consortId?, favorDelta?:-20..20, healthDelta?:-15..15, clanStipendDelta?:-80000..80000, reason}',
-        '- BOOST_GARRISON_MORALE {bonus:1..20}',
-        '- SIGN_FRONTIER_TRUCE {}, DREDGE_GRAND_CANAL {}, RESETTLE_VAGRANTS {}, TIGHTEN_AUDIT_SWEEP {}',
+        '- BOOST_GARRISON_MORALE {garrisonId, bonus:1..20}',
+        '- SIGN_FRONTIER_TRUCE {polityId}, DREDGE_GRAND_CANAL {}, RESETTLE_VAGRANTS {}, TIGHTEN_AUDIT_SWEEP {}',
       ].join('\n');
 
       const response = await invokeAgentWithTimeout(
@@ -790,6 +790,7 @@ export async function resolveFreeformEdictWithTwist(
             ministers,
             consorts,
             garrisons,
+            polities: Object.values(perceivedView.diplomacyView?.polities || {}).map(({ id, name }) => ({ id, name })),
             matchedCoreOps: hasCanonicalRule ? canonicalOps : [],
           }),
           aiConfig: aiConfig || perceivedView?.emperorView?.aiConfig,

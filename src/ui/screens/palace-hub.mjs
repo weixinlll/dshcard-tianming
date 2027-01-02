@@ -59,6 +59,7 @@ export function createAfterCourtPalaceScreen({
       consorts.find(c => c.rankId === 'empress') || consorts[0] || null;
 
     const [hubTab, setHubTab] = React.useState('governance'); // 'governance' | 'inner' | 'roam'
+    const [leftTab, setLeftTab] = React.useState('todo'); // 'todo' | 'talents'
     const [selectedMinisterId, setSelectedMinisterId] = React.useState(defaultMinister?.id || '');
     const [selectedConsortId, setSelectedConsortId] = React.useState(defaultConsort?.id || '');
     const [pickerState, setPickerState] = React.useState(null); // { kind: 'minister'|'consort', venueId: string } | null
@@ -201,8 +202,6 @@ export function createAfterCourtPalaceScreen({
       if (e && typeof e.preventDefault === 'function') e.preventDefault();
       const trimmed = edictDraft.trim();
       if (!trimmed || busy) return;
-      fireSfx('seal', props);
-      fireSeal('御笔颁旨', props);
       const res = await emitIntent(createPlayerIntent('FREEFORM_EDICT', { text: trimmed }), props);
       if (res !== false) {
         setEdictDraft('');
@@ -216,9 +215,9 @@ export function createAfterCourtPalaceScreen({
       if (!trimmed || typeof props.onPreviewFreeform !== 'function') return;
       try {
         const res = await props.onPreviewFreeform(trimmed);
-        setEdictPreview(res || null);
+        setEdictPreview({ text: trimmed, revision: data.meta.actionRevision, summary: res.status + ' · ' + res.summary });
       } catch {
-        setEdictPreview(null);
+        setEdictPreview({ text: trimmed, revision: data.meta.actionRevision, summary: '暂时无法核算，请稍后再试。' });
       }
     }
 
@@ -627,7 +626,7 @@ export function createAfterCourtPalaceScreen({
         { className: 'tm11-stage-grid' },
 
         h(EmperorPanel, {
-          props, ev, todoItems, treasuryReported, consorts, encounterRemaining,
+          props, ev, leftTab, setLeftTab, todoItems, treasuryReported, consorts, encounterRemaining,
           setDreamModalOpen, handleTriggerEncounter, handleStartVenue,
         }),
 
@@ -1069,7 +1068,7 @@ export function createAfterCourtPalaceScreen({
                         }
                       },
                     },
-                    h('div', { className: 'tm11-slip-avatar' }, pUrl ? h('img', { src: pUrl, alt: person.name }) : null),
+                    h('div', { className: 'tm11-slip-avatar' }, pUrl ? h('img', { src: pUrl, alt: person.name, decoding: 'async', loading: 'lazy' }) : null),
                     h(
                       'div',
                       { style: { flex: 1, minWidth: 0 } },
@@ -1197,7 +1196,7 @@ export function createAfterCourtPalaceScreen({
                         });
                       },
                     },
-                    h('div', { className: 'tm11-slip-avatar' }, pUrl ? h('img', { src: pUrl, alt: item.name }) : null),
+                    h('div', { className: 'tm11-slip-avatar' }, pUrl ? h('img', { src: pUrl, alt: item.name, decoding: 'async', loading: 'lazy' }) : null),
                     h(
                       'div',
                       { style: { flex: 1, minWidth: 0 } },
@@ -1273,7 +1272,7 @@ export function createAfterCourtPalaceScreen({
                   )
                 )
               ),
-              edictPreview
+              edictPreview?.text === edictDraft.trim() && edictPreview.revision === data.meta.actionRevision
                 ? h(
                     'div',
                     { className: 'tm11-whisper-box' },
@@ -1281,9 +1280,7 @@ export function createAfterCourtPalaceScreen({
                     h(
                       'div',
                       null,
-                      typeof edictPreview === 'string'
-                        ? edictPreview
-                        : edictPreview.summary || edictPreview.explanation || '圣旨已拟妥，钤宝即发六科施行。'
+                      edictPreview.summary
                     )
                   )
                 : null,
@@ -1309,7 +1306,7 @@ export function createAfterCourtPalaceScreen({
                     className: 'tm12-speak-seal',
                     disabled: busy || !edictDraft.trim(),
                   },
-                  busy ? '颁行中…' : '钤宝颁旨'
+                  busy ? '颁行中…' : '核对手旨'
                 )
               )
             )

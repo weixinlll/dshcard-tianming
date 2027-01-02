@@ -332,26 +332,127 @@ export const RECORDS_SCREEN_STYLE = `
   .tm10-book-spread {
     left: 4%;
     right: 4%;
-    top: 64px;
+    top: 58px;
     bottom: 5%;
   }
-  .tm09-command-bar {
-    flex-wrap: wrap;
-    left: 28px;
-    right: 28px;
+}
+
+@media (max-width: 820px) {
+  .tm10-top-actions {
+    top: 8px;
+    right: 8px;
+    gap: 6px;
   }
-  .tm09-cmd-group.g-supply,
-  .tm09-cmd-group.g-war {
+  .tm10-close-book-btn,
+  .tm10-verdict-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .tm10-book-spread {
+    left: 8px;
+    right: 8px;
+    top: 48px;
+    bottom: max(8px, env(safe-area-inset-bottom, 8px));
+    grid-template-columns: 1fr;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    padding: 6px;
+  }
+  .tm10-left-page {
+    height: auto;
+    overflow: visible;
+    padding: 14px 14px 44px;
+    border-right: none;
+    border-radius: 3px;
+  }
+  .tm10-vchronicle {
+    overflow: visible;
+  }
+  .tm10-spine-title {
+    display: none;
+  }
+  .tm10-right-page {
+    height: auto;
+    overflow: visible;
+    grid-template-rows: auto auto;
+    gap: 14px;
+    padding: 14px 12px;
     border-left: none;
-    padding-left: 4px;
+    border-radius: 3px;
   }
-  .tm07-dialogue-box {
-    grid-template-columns: auto 1fr;
+  .tm10-right-half {
+    min-height: 190px;
   }
-  .tm07-brush-choices {
-    grid-column: 1 / -1;
-    flex-direction: row;
-    flex-wrap: wrap;
+  .tm10-verdict-slip {
+    position: relative;
+    left: auto;
+    right: auto;
+    top: auto;
+    margin-bottom: 8px;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm10-top-actions {
+    top: 5px;
+    right: 8px;
+    gap: 6px;
+  }
+  .tm10-close-book-btn,
+  .tm10-verdict-btn {
+    padding: 3px 9px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+  }
+  .tm10-book-spread {
+    left: 8px;
+    right: 8px;
+    top: 40px;
+    bottom: 6px;
+    grid-template-columns: 1fr 1fr;
+    overflow: hidden;
+    gap: 0;
+    padding: 5px;
+  }
+  .tm10-left-page {
+    height: 100%;
+    overflow: hidden;
+    padding: 10px 12px 34px 14px;
+    border-right: 1px solid rgba(118, 88, 52, 0.34);
+    border-radius: 3px 0 0 3px;
+  }
+  .tm10-vchronicle {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    font-size: 12.5px;
+    line-height: 1.58;
+    gap: 7px;
+  }
+  .tm10-spine-title,
+  .tm10-collector-seals {
+    display: none;
+  }
+  .tm10-folio-pager {
+    right: 10px;
+    bottom: 6px;
+  }
+  .tm10-right-page {
+    height: 100%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    grid-template-rows: minmax(150px, 52%) minmax(140px, 48%);
+    gap: 6px;
+    padding: 8px 10px;
+    border-left: 1px solid rgba(118, 88, 52, 0.24);
+    border-radius: 0 3px 3px 0;
+  }
+  .tm10-right-half {
+    min-height: 0;
+  }
+  .tm10-diagram-title {
+    font-size: 12px;
   }
 }
 `;

@@ -15,6 +15,7 @@ export function weeklyLedger(state) {
   const key = state.meta.turn + ':' + week;
   const saved = state.chronicle.weeklyActions;
   const ids = saved?.key === key && Array.isArray(saved.ids) ? saved.ids.map(canonicalAction) : [];
+  if (ids.includes('heir:tutor') && state.harem.heirs?.length) ids.push('heir:tutor:' + state.harem.heirs[0].id);
   return { key, ids: [...new Set(ids)] };
 }
 
@@ -31,6 +32,7 @@ export function courtActionId(action) {
 // Track the actual order even when it accompanies a memorial, a payment or a signed edict.
 export function weeklyOrderId(op) {
   switch (op.type) {
+    case 'INTIMATE_CHAMBER_ACTION': return ['bedchamber', 'stay'].includes(op.action) ? 'palace:overnight' : null;
     case 'SET_SEA_BAN_POLICY': return 'sea:policy';
     case 'TRANSFER_INNER_TREASURY': return 'inner:transfer';
     case 'DREDGE_GRAND_CANAL': return 'canal:dredge';
@@ -38,7 +40,7 @@ export function weeklyOrderId(op) {
     case 'RESETTLE_VAGRANTS': return 'resettle';
     case 'CURB_CLAN_STIPEND': return 'clan:stipend';
     case 'COLLECT_MARITIME_CUSTOMS': return 'customs';
-    case 'TUTOR_IMPERIAL_HEIR': return 'heir:tutor';
+    case 'TUTOR_IMPERIAL_HEIR': return 'heir:tutor:' + op.heirId;
     case 'ALLOCATE_EMERGENCY_SUPPLY': return 'grain:' + op.garrisonId;
     case 'RECRUIT_GARRISON_TROOPS': return 'recruit:' + op.garrisonId;
     case 'TRAIN_EQUIP_GARRISON': return 'train:' + op.garrisonId;

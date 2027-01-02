@@ -126,6 +126,28 @@ const WORKSPACE_V4_SHARED_CSS = `
   font-size: 11.5px;
   color: #7D5E3A;
 }
+@media (max-width: 860px), (max-height: 540px) {
+  .tm-v4-ret-plaque {
+    top: 8px;
+    right: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  .tm-v4-ret-inline {
+    padding: 4px 10px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
+  }
+  .tm-v4-ret-square {
+    top: 8px;
+    right: 8px;
+    width: 42px;
+    height: 42px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+  }
+}
 `;
 
 export function createWorkspaceScreens({

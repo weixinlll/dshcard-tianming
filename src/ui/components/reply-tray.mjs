@@ -63,7 +63,7 @@ export function useReplyDesk(React, props) {
       reportError('已有一道命令待办，可先撤回。');
       return;
     }
-    if (data.emperorView.energy < 2) {
+    if (data.emperorView.energy < 1 + (request.current?.cost ?? 1)) {
       reportError('余下的精力已留给这次问话。安寝到下周再办。');
       return;
     }

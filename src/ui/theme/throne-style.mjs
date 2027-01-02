@@ -732,4 +732,264 @@ export const THRONE_SCREEN_STYLE = `
   color: #1D1712;
 }
 
+@media (max-width: 860px) {
+  .tm04-ritual-header {
+    min-height: 0;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .tm04-imperial-seal-mini {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
+  }
+  .tm04-ritual-sub {
+    display: none;
+  }
+  .tm04-mode-pills {
+    order: 3;
+    width: 100%;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    gap: 5px;
+    padding-bottom: 1px;
+  }
+  .tm04-tab-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+  .tm04-throne-stage {
+    padding: 6px 8px calc(8px + env(safe-area-inset-bottom, 0px));
+    justify-content: stretch;
+  }
+  .tm04-flank-minister {
+    opacity: 0.28;
+    width: 130px;
+    height: 55%;
+  }
+  .tm04-flank-tag {
+    display: none;
+  }
+  .tm04-audience-scroll {
+    width: 100%;
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    max-height: 100%;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(14, 10, 8, 0.92);
+  }
+  .tm04-scroll-subbar {
+    padding: 6px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tm04-court-feed {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+  .tm04-throne-compose {
+    padding: 6px 10px 8px;
+    gap: 5px;
+  }
+  .tm04-prompt-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+  }
+  .tm04-prompt-chip {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .tm04-throne-input {
+    padding: 7px 10px;
+    font-size: 16px;
+  }
+  .tm04-proclaim-btn {
+    padding: 7px 13px;
+    font-size: 13px;
+  }
+  .tm04-panel-wrap {
+    padding: 10px 10px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm04-lacquer-card {
+    padding: 10px 12px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(18, 13, 10, 0.95);
+  }
+  .tm04-debate-subbar {
+    padding: 5px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tm02-outcome-card {
+    top: 46px;
+    width: calc(100% - 16px);
+    max-height: calc(100% - 56px);
+    overflow-y: auto;
+    padding: 11px 12px;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm04-ritual-header {
+    min-height: 38px;
+    padding: 4px 10px;
+    flex-wrap: nowrap;
+    gap: 8px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .tm04-imperial-seal-mini {
+    width: 26px;
+    height: 26px;
+    font-size: 10.5px;
+  }
+  .tm04-ritual-sub,
+  .tm04-stat-strip {
+    display: none;
+  }
+  .tm04-mode-pills {
+    order: 0;
+    width: auto;
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    gap: 4px;
+    padding-bottom: 0;
+  }
+  .tm04-tab-btn {
+    padding: 3px 9px;
+    font-size: 11.5px;
+    flex-shrink: 0;
+  }
+  .tm04-throne-stage {
+    padding: 4px 10px 6px;
+    justify-content: stretch;
+  }
+  .tm04-flank-minister {
+    width: 130px;
+    height: 78%;
+    opacity: 0.52;
+  }
+  .tm04-flank-tag {
+    display: none;
+  }
+  .tm04-audience-scroll {
+    width: min(860px, calc(100% - 16px));
+    height: auto;
+    flex: 1;
+    min-height: 0;
+    max-height: 100%;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(14, 10, 8, 0.91);
+  }
+  .tm04-scroll-subbar {
+    padding: 4px 10px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .tm04-scroll-subbar-left {
+    font-size: 12px;
+  }
+  .tm04-mini-gold-btn {
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .tm04-court-feed {
+    padding: 6px 10px;
+    gap: 6px;
+  }
+  .tm04-emperor-decree {
+    padding: 5px 9px;
+    font-size: 12.5px;
+    line-height: 1.48;
+  }
+  .tm04-minister-reply {
+    padding: 6px 9px;
+    gap: 2px;
+  }
+  .tm04-minister-text {
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .tm04-throne-compose {
+    padding: 5px 10px 6px;
+    gap: 4px;
+  }
+  .tm04-prompt-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 4px;
+  }
+  .tm04-prompt-chip {
+    font-size: 11px;
+    padding: 2px 8px;
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+  .tm04-throne-input {
+    padding: 5px 10px;
+    font-size: 13px;
+  }
+  .tm04-proclaim-btn {
+    padding: 5px 13px;
+    font-size: 12.5px;
+  }
+  .tm04-panel-wrap {
+    padding: 8px 12px 10px;
+  }
+  .tm04-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .tm04-cards-grid.two-col {
+    grid-template-columns: 0.9fr 1.1fr;
+    gap: 8px;
+  }
+  .tm04-lacquer-card {
+    padding: 9px 11px;
+    gap: 6px;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(18, 13, 10, 0.95);
+  }
+  .tm04-order-btn {
+    padding: 6px 9px;
+  }
+  .tm04-dark-textarea {
+    min-height: 52px;
+    padding: 6px 9px;
+    font-size: 12.5px;
+  }
+  .tm04-debate-subbar {
+    padding: 4px 10px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tm02-lacquer-btn {
+    padding: 6px 14px;
+    font-size: 12.5px;
+  }
+  .tm02-outcome-card {
+    top: 40px;
+    width: min(560px, 92vw);
+    max-height: calc(100% - 48px);
+    overflow-y: auto;
+    padding: 9px 12px;
+  }
+}
+
 `;

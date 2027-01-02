@@ -256,4 +256,187 @@ export const AUDIENCE_SCREEN_STYLE = `
   cursor: default;
 }
 
+@media (max-width: 820px) {
+  .tm07-top-left {
+    top: 8px;
+    left: 8px;
+    right: 98px;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tm07-plaque {
+    padding: 4px 10px;
+    font-size: 13.5px;
+    letter-spacing: 0.08em;
+  }
+  .tm07-bamboo-toggle {
+    padding: 4px 9px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+  }
+  .tm07-bamboo-drawer {
+    top: 48px;
+    left: 8px;
+    width: min(280px, calc(100vw - 16px));
+    max-height: 62dvh;
+  }
+  .tm07-actor-stage {
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: 42%;
+    height: 52%;
+    width: min(76vw, 320px);
+    opacity: 0.86;
+  }
+  .tm07-history-pop {
+    left: 8px;
+    right: 8px;
+    top: 48px;
+    bottom: auto;
+    max-height: 46dvh;
+    padding: 10px 12px;
+  }
+  .tm07-dialogue-box {
+    left: 8px;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom, 8px));
+    min-height: 0;
+    max-height: 66dvh;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .tm07-vrole-tag {
+    writing-mode: horizontal-tb;
+    padding: 4px 10px;
+    font-size: 13.5px;
+    letter-spacing: 0.12em;
+    align-self: flex-start;
+  }
+  .tm07-speech-line {
+    font-size: 15px;
+    line-height: 1.58;
+    max-height: 28dvh;
+  }
+  .tm07-ask-input {
+    font-size: 16px;
+    padding: 6px 9px;
+  }
+  .tm07-brush-choices {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+  .tm07-brush-strip {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
+    clip-path: none;
+    border-radius: 4px;
+    padding: 7px 10px;
+    font-size: 13px;
+    letter-spacing: 0.04em;
+    line-height: 1.4;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm07-top-left {
+    top: 6px;
+    left: 8px;
+    right: auto;
+    gap: 6px;
+    flex-wrap: nowrap;
+  }
+  .tm07-plaque {
+    padding: 3px 10px;
+    font-size: 13px;
+    letter-spacing: 0.08em;
+  }
+  .tm07-bamboo-toggle {
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+  .tm07-bamboo-drawer {
+    top: 40px;
+    left: 8px;
+    width: 250px;
+    max-height: calc(100% - 48px);
+    padding: 8px;
+  }
+  .tm07-actor-stage {
+    left: 4%;
+    transform: none;
+    bottom: 100px;
+    height: 74%;
+    width: min(32vw, 260px);
+    opacity: 0.92;
+  }
+  .tm07-history-pop {
+    left: 10px;
+    right: 10px;
+    top: 40px;
+    bottom: auto;
+    max-height: 56dvh;
+    padding: 10px 12px;
+  }
+  .tm07-dialogue-box {
+    left: 10px;
+    right: 10px;
+    bottom: 6px;
+    min-height: 0;
+    max-height: calc(100% - 46px);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 12px;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px 12px;
+  }
+  .tm07-vrole-tag {
+    writing-mode: vertical-rl;
+    padding: 6px 5px;
+    font-size: 13px;
+    letter-spacing: 0.14em;
+    align-self: stretch;
+  }
+  .tm07-speech-col {
+    gap: 5px;
+  }
+  .tm07-speech-meta {
+    font-size: 11.5px;
+  }
+  .tm07-speech-line {
+    font-size: 13.5px;
+    line-height: 1.48;
+    max-height: 28dvh;
+  }
+  .tm07-ask-input {
+    font-size: 13px;
+    padding: 4px 8px;
+  }
+  .tm07-ask-btn {
+    font-size: 12px;
+    padding: 4px 10px;
+  }
+  .tm07-brush-choices {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .tm07-brush-strip {
+    white-space: normal;
+    clip-path: none;
+    border-radius: 3px;
+    padding: 5px 8px;
+    font-size: 11.5px;
+    line-height: 1.32;
+    letter-spacing: 0.03em;
+  }
+}
+
 `;

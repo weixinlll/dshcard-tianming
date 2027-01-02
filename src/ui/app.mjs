@@ -1,5 +1,5 @@
 import { createReplyTray, replyDestination, useReplyDesk } from './components/reply-tray.mjs';
-import { actionEnergyCost, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
+import { actionPrice, isOvernight, availableEnergy, EXHAUSTED_HINT } from '../kernel/action-cost.mjs';
 import { personalMemorial } from '../kernel/order-terms.mjs';
 import { createReignBook } from './components/emperor-life-timeline.mjs';
 import { orderConfirmation, createOrderReview } from './components/confirm-order.mjs';
@@ -95,7 +95,6 @@ function tianmingAppHostStyle(isImmersed, isOsFullscreen) {
       position: 'fixed',
       inset: 0,
       width: '100vw',
-      height: '100vh',
       zIndex: 10050,
       background: '#0D0B09',
       overflow: 'hidden',
@@ -110,7 +109,6 @@ function tianmingAppHostStyle(isImmersed, isOsFullscreen) {
       bottom: 0,
       top: hasWinTitlebar ? 'var(--dsh-windows-titlebar-height, 40px)' : 0,
       width: '100vw',
-      height: hasWinTitlebar ? 'calc(100vh - var(--dsh-windows-titlebar-height, 40px))' : '100vh',
       zIndex: 10050,
       background: '#0D0B09',
       overflow: 'hidden',
@@ -603,27 +601,55 @@ export function createTianmingUi({
         return false;
       }
       if (busy || inFlight.current) return false;
-      if (data?.emperorView?.activeScene && ['HAREM_CHAMBER_INTIMATE', 'START_AFTER_COURT_SCENE', 'SKIP_COURT_INDULGE', 'END_MONTH', 'SLEEP_END_DAY'].includes(intent.kind)) {
+      const overnight = isOvernight(intent);
+      if (overnight) intent = { ...intent, payload: { ...intent.payload, weekKey: data.emperorView.weeklyActions.key } };
+      if (data?.emperorView?.activeScene && !overnight && ['HAREM_CHAMBER_INTIMATE', 'START_AFTER_COURT_SCENE', 'SKIP_COURT_INDULGE', 'END_MONTH', 'SLEEP_END_DAY'].includes(intent.kind)) {
         setLocalError('请先回到正在进行的对话，点「起驾回宫」收尾。');
         desk.markUnread(null);
         handleNavigate(V4_SCREENS.AI_THEATER);
         return false;
       }
-      if (actionEnergyCost(intent) > availableEnergy(data?.emperorView)) {
-        setLocalError(EXHAUSTED_HINT);
+      const price = actionPrice(intent, data?.emperorView);
+      if (price.blocked || price.cost > availableEnergy(data?.emperorView)) {
+        setLocalError(price.blocked || EXHAUSTED_HINT);
         return false;
       }
-      const details = !alreadyConfirmed && orderConfirmation(intent, data);
       inFlight.current = true;
+      if (intent.kind === 'FREEFORM_EDICT') {
+        const { text, memorialId } = intent.payload;
+        try {
+          const preview = await previewFn(text, memorialId);
+          const note = memorialId ? '仅留批语 · 原折留中' : '仅留批语';
+          const details = [preview.blocked ? '手书待澄清' : '核对手旨 · ' + preview.status, preview.summary,
+            preview.blocked ? null : '确认用印', note];
+          const approval = await new Promise(resolve => setReview({ details, resolve, energy: 1 }));
+          if (!approval) {
+            inFlight.current = false;
+            return false;
+          }
+          const noteOnly = approval === 'note';
+          intent = { ...intent, payload: { text, memorialId, noteOnly, planId: preview.planId } };
+          if (noteOnly) opts = { ...opts, sealText: '留批存查' };
+          alreadyConfirmed = true;
+        } catch (error) {
+          setLocalError(error.message);
+          inFlight.current = false;
+          return false;
+        }
+      }
+      const details = price.renew
+        ? ['继续会谈', '本场两次追问已用完。续谈可再问三次，用印另计。', '继续谈 · 1 点']
+        : !alreadyConfirmed && orderConfirmation(intent, data);
       if (details) {
-        const confirmed = await new Promise(resolve => setReview({ details, resolve, energy: actionEnergyCost(intent) }));
+        const confirmed = await new Promise(resolve => setReview({ details, resolve, energy: price.cost }));
         if (!confirmed) {
           inFlight.current = false;
           return false;
         }
       }
+      if (price.renew) intent = { ...intent, payload: { ...intent.payload, renew: true } };
       const route = replyDestination(intent, activeScreen, navFocus, selection);
-      if (route) desk.begin({ ...route, gameId, revision: props.revision, turn: data.meta.turn });
+      if (route) desk.begin({ ...route, gameId, revision: props.revision, turn: data.meta.turn, cost: price.cost });
       setPendingKind(intent.kind);
       const retryable = ['INTERVIEW_CANDIDATE', 'AUDIENCE_SPEAK', 'CONSULT_FRONTIER', 'CONSULT_CAMPAIGN'].includes(intent.kind) ||
         (intent.kind === 'SPEAK_IN_MORNING_COURT' && ['consult', 'council'].includes(intent.payload?.mode));
@@ -636,7 +662,8 @@ export function createTianmingUi({
       const sfxKind = opts.sfx !== undefined ? opts.sfx : inferred.sfx;
       const sealLabel = opts.sealText !== undefined ? opts.sealText : inferred.sealText;
 
-      if (finalIntent?.kind === 'END_MONTH' || finalIntent?.kind === 'SLEEP_END_DAY') {
+      const overnightMonth = overnight && data.emperorView.weekOfMonth === 4;
+      if (overnightMonth || finalIntent?.kind === 'END_MONTH' || finalIntent?.kind === 'SLEEP_END_DAY') {
         expectGazetteRef.current = true;
       } else {
         expectGazetteRef.current = false;
@@ -646,7 +673,7 @@ export function createTianmingUi({
       const autoOpenHarem = data?.emperorView?.aiConfig?.autoOpenHaremTheater !== false;
       const isDirectHaremTheater =
         finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' &&
-        autoOpenHarem &&
+        !overnight && autoOpenHarem &&
         !['cold_palace', 'pardon', 'gift', 'promote'].includes(finalIntent?.payload?.action) &&
         finalIntent?.payload?.openTheater !== false;
 
@@ -659,7 +686,7 @@ export function createTianmingUi({
         finalIntent?.kind === 'LAUNCH_GARRISON_OFFENSIVE' ||
         finalIntent?.kind === 'TRIGGER_RANDOM_ENCOUNTER' ||
         finalIntent?.kind === 'WORLD_REGION_ACTION' ||
-        (finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' && !isDirectHaremTheater) ||
+        (finalIntent?.kind === 'HAREM_CHAMBER_INTIMATE' && !overnightMonth && !isDirectHaremTheater) ||
         finalIntent?.kind === 'HOLD_IMPERIAL_EXAM' ||
         finalIntent?.kind === 'HOLD_HAREM_SELECTION'
       ) {
@@ -723,7 +750,22 @@ export function createTianmingUi({
     const ActiveWorkspaceComponent = WORKSPACES[activeScreen] || WORKSPACES[V4_SCREENS.INK_MAP];
     const activeHostError = error && String(error) !== dismissedHostError ? error : '';
     const displayError = tianmingFormatDisplayError(activeHostError || localError);
-    const previewFn = previewFreeformHandler ? text => previewFreeformHandler({ gameId, text }) : null;
+    async function previewFn(text, memorialId = null) {
+      if (!previewFreeformHandler) throw new Error('六科预核暂不可用，请稍后再试');
+      let timer;
+      try {
+        const preview = await Promise.race([
+          previewFreeformHandler({ gameId, text, memorialId }),
+          new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error('预核超时，手书已保留，请重试')), 8000);
+          }),
+        ]);
+        if (!preview?.summary || (!preview.blocked && !preview.planId)) throw new Error('预核未返回有效清单，请重试');
+        return preview;
+      } finally {
+        clearTimeout(timer);
+      }
+    }
     const currentDayPhase = data?.emperorView?.dayPhase || 'morning_court';
 
     const sharedScreenProps = {

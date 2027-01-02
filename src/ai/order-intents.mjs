@@ -3,9 +3,15 @@ import { courtIsOpen } from '../kernel/court-session.mjs';
 import { assignmentDecision, assignmentReply } from './first-assignment.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { resolveFreeformEdictWithTwist } from './ports.mjs';
+import { edictPlan } from './edict-parser.mjs';
+import { orderTerms } from '../kernel/order-terms.mjs';
 
 export async function applyOrders({ engine, workingState, payload }) {
   let ops = Array.isArray(payload.ops) ? payload.ops : [];
+  if (ops.some(op => ['INTIMATE_CHAMBER_ACTION', 'PERFORM_EMPEROR_ACTIVITY', 'SKIP_COURT_TO_HAREM',
+    'DELEGATE_RESOLVE_MEMORIALS', 'SET_GOVERNANCE_MODE', 'RESOLVE_MEMORIAL', 'DISMISS_MEMORIAL_BY_RESCRIPT'].includes(op.type))) {
+    throw new Error('请从对应去处确认行程与精力');
+  }
   const debate = workingState.chronicle.activeDebate;
   if (payload.debateId) {
     if (!courtIsOpen(workingState.emperor)) throw new Error('本周已经退朝，安寝至下周再议');
@@ -54,29 +60,32 @@ export async function applyOrders({ engine, workingState, payload }) {
   };
 }
 
-export async function resolveMemorial({ engine, workingState, kind, payload }) {
+// Record the committed receipt, including any enforced spending limits, on the
+// same unpublished draft. Only the final state is returned to the host.
+function commitRuling(engine, state, orders, memorial, optionId, text) {
+  const result = engine.executeOperations(state, orders, { atomic: true });
+  if (!result.committed) throw new Error(result.receipts.find(r => r.reason)?.reason || '朱批执行受阻');
+  const decision = assignmentDecision(state, memorial, optionId, text, result.receipts);
+  if (!decision) return result;
+  const saved = engine.executeOperations(result.state, [decision], { actorRole: ACTOR_ROLES.SYSTEM });
+  if (!saved.committed) throw new Error(saved.receipts[0]?.reason || '原案未能归档');
+  return {
+    state: saved.state, decision, events: [...result.events, ...saved.events],
+    receipts: [...result.receipts, ...saved.receipts],
+  };
+}
+
+export async function resolveMemorial({ engine, workingState, payload }) {
   const mem = (workingState.court.pendingMemorials || []).find(m => m.id === payload.memorialId);
   if (!mem) {
     throw new Error('该奏疏已批红归档');
   }
   const option = mem.options?.find(o => o.id === payload.optionId);
   if (!option) throw new Error('该批复选项已失效，请重新阅折');
-  const decision = assignmentDecision(workingState, mem, option.id, payload.rescriptText || option.rescriptText);
-  const combinedOps = [
-    {
-      type: 'RESOLVE_MEMORIAL',
-      memorialId: mem.id,
-      optionId: option?.id || 'custom',
-      rescriptText: payload.rescriptText || option?.rescriptText,
-    },
-    ...(option?.ops || []),
-    ...(decision ? [decision] : []),
-  ];
-  const res = engine.executeOperations(workingState, combinedOps, { atomic: true });
-  if (!res.committed) {
-    const reason = res.receipts.map(r => r.reason).filter(Boolean).join('；') || '朱批执行受阻';
-    throw new Error(reason);
-  }
+  const text = payload.rescriptText || option.rescriptText || option.label;
+  const orders = signedOrders(workingState, { optionId: option.id, ops: option.ops || [] }, text, mem.id);
+  const res = commitRuling(engine, workingState, orders, mem, option.id, text);
+  const { decision } = res;
 
   let nextState = res.state;
   const allEvents = [...res.events];
@@ -98,9 +107,9 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
         narrative: payload.rescriptText || option?.rescriptText || '知道了，着依议办理，钦此。',
         effectsSummary: effectsSummary.length ? effectsSummary : ['旨意已交六科颁行天下'],
         courtReaction: decision ? {
-          speaker: decision.name,
-          title: decision.assignment.report ? '复命结案' : '初任回奏',
-          line: decision.assignment.report
+          speaker: mem.category === 'assignment_audit' ? '户部' : decision.assignment.handlerName || decision.name,
+          title: mem.category === 'assignment_audit' ? '离任核账' : decision.assignment.report ? '复命结案' : '初任回奏',
+          line: decision.assignment.report || mem.category === 'assignment_audit'
             ? decision.assignment.acknowledgement
             : assignmentReply(decision.assignment) + (decision.assignment.returnDue ? '下月我带凭据来复命。' : ''),
         } : {
@@ -128,108 +137,89 @@ export async function resolveMemorial({ engine, workingState, kind, payload }) {
   };
 }
 
+// Resolve the memorial and the signed instructions on the same draft. A failed
+// payment, stale appointment or exhausted weekly order also rolls back the seal.
+function signedOrders(state, plan, text, memorialId) {
+  if (!memorialId) return plan.ops;
+  const memorial = state.court.pendingMemorials.find(item => item.id === memorialId);
+  if (!memorial) throw new Error('该奏疏已批红归档');
+  const choice = plan.optionId || 'custom';
+  return [{ type: 'RESOLVE_MEMORIAL', memorialId, optionId: choice, rescriptText: text }, ...plan.ops];
+}
+
+export function previewEdict(engine, state, view, text, memorialId = null) {
+  const plan = edictPlan(text, view, memorialId);
+  if (plan.blocked) return { ...plan, receipts: [{ status: 'rejected', reason: plan.blocked }] };
+  if (!state) return { ...plan, receipts: plan.ops.map(op => ({ op, status: 'pending' })) };
+  const orders = signedOrders(state, plan, text, memorialId);
+  const { receipts } = engine.previewOperations(state, orders);
+  const blocked = receipts.find(r => r.status !== 'feasible')?.reason;
+  if (blocked) return { ...plan, planId: null, blocked, status: '封驳', summary: blocked, receipts };
+  return { ...plan, status: '可执行', receipts };
+}
+
+function additionalPetition(resolved, perceived, seq) {
+  const additions = resolved.twistOps.filter(op => [
+    'SIGN_FRONTIER_TRUCE', 'TRANSFER_INNER_TREASURY', 'ALLOCATE_EMERGENCY_SUPPLY',
+    'PUNISH_MINISTER', 'DISPATCH_JINYIWEI_INVESTIGATION', 'START_REFORM', 'SET_SEA_BAN_POLICY',
+    'ADJUST_FISCAL_LEVER', 'DREDGE_GRAND_CANAL', 'CURB_CLAN_STIPEND', 'RESETTLE_VAGRANTS',
+  ].includes(op.type) || (op.type === 'APPLY_FISCAL_OUTCOME' && (op.treasuryDelta < 0 || op.innerTreasuryDelta < 0)))
+    .slice(0, 4).map(op => op.type === 'APPLY_FISCAL_OUTCOME' ? { ...op, requireFunds: true } : op);
+  const id = 'edict_follow_' + perceived.meta.turn + '_' + seq;
+  if (!additions.length) {
+    return resolved.followUpMemorial && { ...resolved.followUpMemorial, id, templateId: id, urgency: 'urgent', category: 'edict_followup' };
+  }
+  const effect = orderTerms(perceived, additions).effect;
+  return {
+    id, templateId: id, title: '《手旨续议 · ' + effect.slice(0, 28) + '》', category: 'edict_followup',
+    excerpt: '原旨已办，另有一议尚待亲裁。' + effect, authorName: '通政司', urgency: 'urgent',
+    options: [
+      { id: 'approve', label: '准行续议', rescriptText: '依所列条款另办。', ops: additions },
+      { id: 'decline', label: '驳回续议', rescriptText: '止于原旨。', ops: [] },
+    ],
+  };
+}
+
 export async function issueEdict({ engine, workingState, payload, gameId, agent, acceptAgent }) {
   const text = String(payload.text || '').trim();
-  if (!text) throw new Error('圣旨或朱批内容不可为空');
-  const targetMemorialId = payload.memorialId ? String(payload.memorialId) : null;
-  const targetMemorial = targetMemorialId
-    ? (workingState.court?.pendingMemorials || []).find(m => m.id === targetMemorialId) || null
-    : null;
-  if (targetMemorialId && !targetMemorial) throw new Error('该奏疏已批红归档');
+  if (!text || text.length > 320) throw new Error('请将手书写在 1 到 320 字以内');
+  const memorialId = payload.memorialId || null;
+  const memorial = memorialId && workingState.court.pendingMemorials.find(m => m.id === memorialId);
+  if (memorialId && !memorial) throw new Error('该奏疏已批红归档');
   const perceived = engine.project(workingState, { latestOnly: true });
-  const edictSeq = (workingState.chronicle?.nextOutcomeSeq ?? workingState.chronicle?.recentOutcomes?.length ?? 0) + 1;
-
-  const resolved = await resolveFreeformEdictWithTwist(text, perceived, {
-    memorial: targetMemorial && {
-      title: targetMemorial.title,
-      authorName: targetMemorial.authorName,
-      excerpt: String(targetMemorial.excerpt || '').slice(0, 140),
-    },
-    gameId,
-    agent,
-    acceptAgent,
-    edictSeq,
-  });
-
-  let nextState = workingState;
-  const allEvents = [];
-  const allReceipts = [];
-
-  // 4a. Execute explicit canonical player ops first so known directives always honor strict validation
-  if (resolved.coreOps.length > 0) {
-    const coreRes = engine.executeOperations(nextState, resolved.coreOps, {
-      atomic: true,
+  const seq = (workingState.chronicle.nextOutcomeSeq ?? workingState.chronicle.recentOutcomes?.length ?? 0) + 1;
+  const noteOnly = payload.noteOnly === true;
+  let result = { state: workingState, receipts: [], events: [] };
+  const archive = [];
+  let outcome;
+  if (noteOnly) {
+    outcome = {
+      headline: memorial ? '留中 · ' + memorial.title : '御笔批语已记入起居注', outcomeTier: '仅留批语',
+      narrative: text, effectsSummary: [memorial ? '原折留中，仍可亲批' : '批语存查'], source: 'annotation',
+    };
+  } else {
+    const plan = previewEdict(engine, workingState, perceived, text, memorialId);
+    if (plan.blocked) throw new Error(plan.blocked);
+    if (payload.planId !== plan.planId) throw new Error('手旨或朝局已有变化，请重新预核并确认');
+    const orders = signedOrders(workingState, plan, text, memorialId);
+    result = commitRuling(engine, workingState, orders, memorial, plan.optionId, text);
+    const resolved = await resolveFreeformEdictWithTwist(text, perceived, {
+      memorial: memorial && { title: memorial.title, authorName: memorial.authorName },
+      gameId, agent, acceptAgent, edictSeq: seq, confirmedOps: plan.ops,
     });
-    if (!coreRes.committed) {
-      const reason = coreRes.receipts.map(r => r.reason).filter(Boolean).join('；') || '圣旨遭六科封驳';
-      throw new Error(reason);
-    }
-    nextState = coreRes.state;
-    allEvents.push(...coreRes.events);
-    allReceipts.push(...coreRes.receipts);
+    const followUp = additionalPetition(resolved, perceived, seq);
+    if (followUp) archive.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: followUp });
+    const actual = result.receipts.filter(r => r.op.type !== 'UPDATE_NPC_MEMORY').map(r => r.summary).filter(Boolean);
+    outcome = {
+      ...resolved.outcome, effectsSummary: actual, followUpMemorialTitle: followUp?.title || null,
+      headline: memorial ? '已批红 · ' + memorial.title : '手旨已办 · ' + text.slice(0, 22),
+      narrative: actual.join('。') + (followUp ? '。续议已另呈御案，候旨。' : '。'),
+      courtReaction: resolved.twistOps.length ? null : resolved.outcome?.courtReaction,
+    };
   }
-
-  // 4b. Apply safe bounded twist / dramatic ripple ops (non-blocking if an optional op fails precondition)
-  if (resolved.twistOps.length > 0) {
-    const twistRes = engine.executeOperations(nextState, resolved.twistOps, {
-      actorRole: ACTOR_ROLES.PLAYER,
-    });
-    nextState = twistRes.state;
-    allEvents.push(...twistRes.events);
-    allReceipts.push(...twistRes.receipts);
-  }
-
-  // 4c. Dismiss target memorial if handwritten reply, inject follow-up chain memorial + record outcome
-  const systemOps = [];
-  if (targetMemorial) {
-    const decision = assignmentDecision(workingState, targetMemorial, 'custom', text);
-    if (decision) systemOps.push(decision);
-    systemOps.push({
-      type: 'DISMISS_MEMORIAL_BY_RESCRIPT',
-      memorialId: targetMemorial.id,
-      rescriptText: text,
-    });
-  }
-  let followUpMemorialTitle = null;
-  if (resolved.followUpMemorial) {
-    systemOps.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: resolved.followUpMemorial });
-    followUpMemorialTitle = resolved.followUpMemorial.title;
-    systemOps.push({
-      type: 'PLANT_FORESHADOW_THREAD',
-      title: `奇诏「${text.slice(0, 12)}」朝野余波`,
-      sourceVenue: '奉天御案',
-      seedSummary: `陛下亲颁「${text.slice(0, 32)}」后，两京暗流涌动，数日后或有连环变局发作。`,
-      ownerName: '内阁六部',
-      dueInDays: 1,
-      severity: 'high',
-    });
-  }
-  if (resolved.outcome) {
-    systemOps.push({
-      type: 'RECORD_DECREE_OUTCOME',
-      outcome: {
-        ...resolved.outcome,
-        effectsSummary: allReceipts.length
-          ? allReceipts.map(r => r.status === 'feasible' ? r.summary : `未执行 · ${r.reason}`)
-          : ['本次批复已记入起居注'],
-        decreeText: text,
-        followUpMemorialTitle,
-      },
-    });
-  }
-  if (systemOps.length > 0) {
-    const sysRes = engine.executeOperations(nextState, systemOps, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
-    if (!sysRes.committed) throw new Error(sysRes.receipts.find(r => r.reason)?.reason || '批复归档失败');
-    nextState = sysRes.state;
-    allEvents.push(...sysRes.events);
-    allReceipts.push(...sysRes.receipts);
-  }
-
-  return {
-    state: nextState,
-    events: allEvents,
-    receipts: allReceipts,
-    interpreterSource: resolved.source,
-    turnEnd: false,
-  };
+  archive.push({ type: 'RECORD_DECREE_OUTCOME', outcome: { ...outcome, decreeText: text } });
+  const saved = engine.executeOperations(result.state, archive, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+  if (!saved.committed) throw new Error(saved.receipts.find(r => r.reason)?.reason || '批复归档失败');
+  return { state: saved.state, events: [...result.events, ...saved.events],
+    receipts: [...result.receipts, ...saved.receipts], interpreterSource: outcome.source, turnEnd: false };
 }

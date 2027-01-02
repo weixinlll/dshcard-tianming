@@ -1,15 +1,77 @@
 import { weeklyOrderBlocked } from './weekly-actions.mjs';
 
 export function personalMemorial(item) {
-  return item?.category === 'first_assignment' || item?.category === 'assignment_return';
+  return ['first_assignment', 'assignment_return', 'assignment_audit'].includes(item?.category);
 }
 
 export function requiresImperialReview(item) {
-  return personalMemorial(item) || item?.category === 'reign_return';
+  return item?.urgency === 'urgent' || personalMemorial(item) ||
+    ['reign_return', 'court_intrigue', 'foreshadow_payoff', 'edict_followup'].includes(item?.category);
+}
+
+// Standing authority covers routine paperwork and standard grain shipments.
+// Money, appointments, new policies and penalties must come back for a seal.
+export function delegatedOption(item) {
+  if (requiresImperialReview(item)) return null;
+  if (!item.options?.length) return { id: 'file', label: '阅存', ops: [] };
+  return item.options.find(option => option.ops?.every(op => {
+    if (op.type === 'SHIFT_COURT_FACTION') return !op.ministerId;
+    if (op.type === 'APPLY_FISCAL_OUTCOME') return !op.treasuryDelta && !op.innerTreasuryDelta &&
+      !op.granaryDelta && !op.arrearsDelta;
+    return ['ALLOCATE_EMERGENCY_SUPPLY', 'APPLY_STRATA_SHOCK', 'BOOST_GARRISON_MORALE'].includes(op.type);
+  })) || null;
 }
 
 export function memorialSubjectId(item) {
-  return personalMemorial(item) ? item.id.replace(/^(first|return)_/, '') : item?.authorId;
+  return personalMemorial(item) ? item.id.replace(/^(first|return|audit)_/, '') : item?.authorId;
+}
+
+export function canServe(minister) {
+  return Boolean(minister && !minister.disgraced && !minister.imprisoned);
+}
+
+// Keep the original applicant's private testimony out of a successor's brief.
+export function assignmentsFor(emperor, personId) {
+  if (!personId) return [];
+  const cases = [];
+  const own = emperor.npcMemories?.[personId]?.assignment || emperor.pastAssignments?.[personId];
+  if (own) cases.push(own);
+  const tasks = [...Object.values(emperor.pastAssignments || {}),
+    ...Object.values(emperor.npcMemories || {}).map(m => m.assignment)];
+  for (const task of tasks) {
+    if (!task || task === own || task.handlerId !== personId) continue;
+    const { caseId, title, handlerId, handlerName, status, originalStatus, fund, spent, extraSpent,
+      report, returnDue, acknowledgement, finalRescript, verdict, writtenOff } = task;
+    cases.push({ caseId, title, handlerId, handlerName, status, originalStatus, fund, spent, extraSpent,
+      report, returnDue, acknowledgement, finalRescript, verdict, writtenOff });
+  }
+  return cases;
+}
+
+export function assignmentEligible(state, item) {
+  if (!personalMemorial(item)) return true;
+  const id = memorialSubjectId(item);
+  const task = state.emperor.npcMemories?.[id]?.assignment;
+  if (item.category === 'assignment_audit') return task?.status === '待核销';
+  if (item.category === 'first_assignment' && task && task.status !== '待裁') return false;
+  if (item.category === 'assignment_return' && task && task.status !== '待验收') return false;
+  const handler = task?.handlerId || id;
+  return canServe(state.court.ministers[handler]) || Boolean(state.harem.consorts[handler]);
+}
+
+// A paid case stays on the original account until its handover or write-off.
+export function retireAssignments(emperor, ministerId, turn) {
+  let memories = emperor.npcMemories;
+  for (const memory of Object.values(memories || {})) {
+    const task = memory.assignment;
+    if (!task || (task.handlerId || memory.id) !== ministerId) continue;
+    if (!['待裁', '准行', '半额试办', '待验收', '交接复核'].includes(task.status)) continue;
+    if (memories === emperor.npcMemories) memories = { ...memories };
+    const status = task.spent > 0 ? '待核销' : '已撤回';
+    const assignment = { ...task, status, removedTurn: turn, originalStatus: task.originalStatus || task.status };
+    memories[memory.id] = { ...memory, assignment, impression: task.title + ' · ' + status };
+  }
+  return memories === emperor.npcMemories ? emperor : { ...emperor, npcMemories: memories };
 }
 
 // Only use figures the player can see. Final validation belongs to the command bus.
@@ -28,7 +90,7 @@ export function orderTerms(data, ops) {
   const fiscal = data.fiscalView;
   const song = data.meta?.scenarioId === 'song_1140';
   const investigator = song ? '亲事官' : '缇骑';
-  const plans = data.courtView.plans;
+  const plans = data.courtView.plans || {};
   let debt = fiscal.arrearsReported;
   const effects = [];
   let blocked = '';
@@ -49,6 +111,7 @@ export function orderTerms(data, ops) {
         }
         break;
       case 'ALLOCATE_EMERGENCY_SUPPLY':
+        blocked ||= plans['grain_' + op.garrisonId]?.blocked;
         effects.push(plans['grain_' + op.garrisonId]?.effect);
         break;
       case 'CONFISCATE_ILLICIT_ESTATE': {
@@ -61,7 +124,7 @@ export function orderTerms(data, ops) {
         if (!hook?.investigated || hook.consumed) blocked = '此案已结或尚无凭据';
         const seized = seizure[hook?.strength] || 0;
         const paid = Math.min(seized, debt);
-        effects.push('追银 ' + seized + ' 两，偿欠 ' + paid + ' 两，余 ' + (seized - paid) +
+        effects.push('抄没' + data.courtView.ministers[op.ministerId].name + '私庄，追银 ' + seized + ' 两，偿欠 ' + paid + ' 两，余 ' + (seized - paid) +
           ' 两入太仓', '贪腐 −' + seizure.corruptionDrop);
         debt -= paid;
         break;
@@ -80,7 +143,8 @@ export function orderTerms(data, ops) {
         const status = fiscal.reforms[op.reformId];
         if (status?.unlocked || status?.progress > 0) blocked = '这项国策已推行';
         const cost = fiscal.reformPrices?.[op.reformId] ?? fiscal.reformLaunchCost;
-        effects.push('变法开办费，太仓支出 ' + cost + ' 两');
+        const name = { kaocheng: '考成法', land_survey: '清丈田亩', red_barbarian_cannon: '火器新法' }[op.reformId];
+        effects.push((name || status?.name || '变法') + '开办费，太仓支出 ' + cost + ' 两');
         break;
       }
       case 'APPLY_FISCAL_OUTCOME':
@@ -119,15 +183,16 @@ export function orderTerms(data, ops) {
         break;
       default:
         effects.push({
-          SIGN_FRONTIER_TRUCE: '议和休兵，期间不能出击',
+          SIGN_FRONTIER_TRUCE: '与' + (data.diplomacyView?.polities?.[op.polityId]?.name || '边境对手') + '议和休兵，期间不能出击',
           RESETTLE_VAGRANTS: '流民归农，流民满意 +12，自耕农满意 +6',
           DREDGE_GRAND_CANAL: '疏通漕河，减少运粮损耗',
-          TUTOR_IMPERIAL_HEIR: '开经筵，提升皇嗣器识',
+          TUTOR_IMPERIAL_HEIR: '开经筵，教习' + (data.haremView?.heirs?.find(h => h.id === op.heirId)?.name || '皇嗣'),
           CURB_CLAN_STIPEND: '削减宗室岁禄，各宫恩宠 −5',
           BESTOW_HAREM_FAVOR: '增加后宫恩宠',
           COLLECT_MARITIME_CUSTOMS: '关税收入内帑',
           BLACKMAIL_MINISTER: '以把柄胁迫效力',
-          PUNISH_MINISTER: op.severity === 'dismissed' ? '革职' : '惩处涉事官员',
+          PUNISH_MINISTER: (data.courtView.ministers[op.ministerId]?.name || '涉事官员') +
+            ({ dismissed: '革职', imprisoned: '下狱', reprimanded: '申饬' }[op.severity] || '受罚'),
           SHIFT_COURT_FACTION: '改变朝中党势',
         }[op.type] || op.reason);
     }
@@ -136,6 +201,7 @@ export function orderTerms(data, ops) {
 }
 
 export function edictPreviewText(data, preview) {
+  if (preview?.summary) return preview.summary;
   const refusal = preview?.receipts?.find(item => item.reason);
   if (refusal) return refusal.reason;
   const { effect, blocked } = orderTerms(data, preview?.ops);

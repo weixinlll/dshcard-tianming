@@ -6,6 +6,7 @@ import { SCENARIO_CHONGZHEN_1627, CUSTOM_DYNASTY_LEXICON, MING_FRAMEWORK } from 
 import { computeCliodynamicsPsi } from './population-pressure.mjs';
 import { assertWorldInvariants } from './invariants.mjs';
 import { SeededRng } from './rng.mjs';
+import { assignmentEligible, canServe, retireAssignments } from './order-terms.mjs';
 
 /**
  * Canonical Deterministic JSON Serialization & State Hashing
@@ -702,9 +703,32 @@ function restoreCourt(state, id) {
   return { ...state, court: { ...court, factions, ministers } };
 }
 
+// Campaign identity belongs to the save, independently of the simulation seed.
+export function beginReign(input) {
+  const state = buildScenarioWorldState(input);
+  state.meta.reignId = globalThis.crypto.randomUUID().replaceAll('-', '').slice(0, 16);
+  return state;
+}
+
 export function resumeReign(state) {
   const id = state.meta.scenarioId;
-  if (state.court) return restoreCourt(state, id);
+  if (state.court) {
+    const restored = restoreCourt(state, id);
+    const { court } = restored;
+    let emperor = restored.emperor;
+    for (const memory of Object.values(emperor.npcMemories || {})) {
+      const task = memory.assignment;
+      if (!task || !['待裁', '准行', '半额试办', '待验收', '交接复核'].includes(task.status)) continue;
+      const handler = task.handlerId || memory.id;
+      if (!canServe(court.ministers[handler]) && !restored.harem.consorts[handler]) {
+        emperor = retireAssignments(emperor, handler, restored.meta.turn);
+      }
+    }
+    const valid = item => assignmentEligible(restored, item);
+    if (emperor === restored.emperor && court.pendingMemorials.every(valid) && !court.scheduledMemorials?.some(item => !valid(item))) return restored;
+    return { ...restored, emperor, court: { ...court, pendingMemorials: court.pendingMemorials.filter(valid),
+      scheduledMemorials: (court.scheduledMemorials || []).filter(valid) } };
+  }
   if (!state.campaign) return state;
 
   // v0.3.0 saved only the audience. Restore its choices into a playable realm on first read.

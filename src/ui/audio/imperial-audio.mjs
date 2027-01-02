@@ -553,7 +553,7 @@ export function createImperialAudioEngine(options = {}) {
       return false;
     }
 
-    noiseBuffer = createNoiseBuffer(ctx, 4.0);
+    noiseBuffer = createNoiseBuffer(ctx, 2.4);
 
     // Master chain: dry + lightweight warm stereo delay -> soft limiter -> masterGain -> destination
     const compressor = ctx.createDynamicsCompressor();
@@ -1699,12 +1699,57 @@ export function createImperialAudioEngine(options = {}) {
     unlock();
   }
 
+  let suspendTimer = null;
+
+  function clearSuspendTimer() {
+    if (suspendTimer) {
+      clearTimeout(suspendTimer);
+      suspendTimer = null;
+    }
+  }
+
+  function scheduleContextSuspend(delayMs = 140) {
+    clearSuspendTimer();
+    if (!ctx || state.disposed || typeof ctx.suspend !== 'function') return;
+    suspendTimer = setTimeout(() => {
+      suspendTimer = null;
+      if (!ctx || state.disposed) return;
+      if ((!active || state.muted || tabHidden) && ctx.state === 'running') {
+        try {
+          const p = ctx.suspend();
+          if (p && typeof p.catch === 'function') p.catch(() => {});
+        } catch {
+          // Ignore
+        }
+      }
+    }, delayMs);
+  }
+
   function handleVisibilityChange() {
     if (typeof document === 'undefined') return;
     tabHidden = document.visibilityState === 'hidden';
-    applyVolumes(0.25);
-    if (tabHidden) stopScheduler();
-    else if (active && state.unlocked) unlock();
+    applyVolumes(0.18);
+    if (tabHidden) {
+      stopScheduler();
+      scheduleContextSuspend(160);
+    } else {
+      clearSuspendTimer();
+      if (active && state.unlocked && !state.muted) unlock();
+    }
+  }
+
+  function handlePageHide() {
+    tabHidden = true;
+    applyVolumes(0.08);
+    stopScheduler();
+    scheduleContextSuspend(40);
+  }
+
+  function handlePageShow() {
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+    tabHidden = false;
+    clearSuspendTimer();
+    if (active && state.unlocked && !state.muted) unlock();
   }
 
   function attachBrowserListeners() {
@@ -1719,11 +1764,14 @@ export function createImperialAudioEngine(options = {}) {
     if (!visibilityListenerAttached && typeof document !== 'undefined') {
       visibilityListenerAttached = true;
       document.addEventListener('visibilitychange', handleVisibilityChange);
+      window.addEventListener('pagehide', handlePageHide);
+      window.addEventListener('pageshow', handlePageShow);
     }
   }
 
   function unlock() {
     if (!active || state.disposed || !state.supported || state.muted || tabHidden) return false;
+    clearSuspendTimer();
     if (ctx?.state === 'running' && state.unlocked && state.running) return true;
     if (!initGraph() || !ctx) return false;
 
@@ -1836,11 +1884,14 @@ export function createImperialAudioEngine(options = {}) {
   function setMuted(nextMuted) {
     state.muted = Boolean(nextMuted);
     rememberMix();
-    if (state.muted) stopScheduler();
-    if (!state.muted) {
+    applyVolumes(0.12);
+    if (state.muted) {
+      stopScheduler();
+      scheduleContextSuspend(150);
+    } else {
+      clearSuspendTimer();
       unlock();
     }
-    applyVolumes(0.14);
     notifyListeners();
     return state.muted;
   }
@@ -1896,7 +1947,8 @@ export function createImperialAudioEngine(options = {}) {
     active = false;
     detachUnlockListeners();
     stopScheduler();
-    applyVolumes(0.2);
+    applyVolumes(0.15);
+    scheduleContextSuspend(180);
   }
 
   function subscribe(listener) {
@@ -1922,11 +1974,16 @@ export function createImperialAudioEngine(options = {}) {
   function dispose() {
     if (state.disposed) return;
     state.disposed = true;
+    clearSuspendTimer();
     stopScheduler();
     detachUnlockListeners();
     if (visibilityListenerAttached && typeof document !== 'undefined') {
       visibilityListenerAttached = false;
       document.removeEventListener('visibilitychange', handleVisibilityChange);
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('pagehide', handlePageHide);
+        window.removeEventListener('pageshow', handlePageShow);
+      }
     }
     listeners.clear();
     if (ctx) {

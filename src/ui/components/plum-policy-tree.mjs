@@ -207,13 +207,24 @@ const PPT_PETAL_PATHS = Object.freeze([
 
 const PPT_FALLING_PETAL_PATH = 'M 0 -4.8 C 3.4 -4.2, 5.8 -1.2, 4.4 2.2 C 3.1 5.0, -0.6 5.6, -2.9 3.8 C -5.2 2.0, -5.0 -1.8, -2.4 -4.0 C -1.4 -4.8, -0.6 -4.9, 0 -4.8 Z';
 
+function pptIsCompactTouchDevice() {
+  if (typeof window === 'undefined') return false;
+  try {
+    if (window.innerWidth > 0 && window.innerWidth <= 960) return true;
+    if (window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches) return true;
+  } catch {
+    // Ignore
+  }
+  return false;
+}
+
 
 const PPT_STYLE_CSS = `
 .ppt-root {
   position: relative;
   width: 100%;
   height: 100%;
-  min-height: 440px;
+  min-height: 0;
   overflow: hidden;
   border-radius: 6px;
   border: 1.5px solid rgba(132, 101, 58, 0.56);
@@ -322,10 +333,27 @@ const PPT_STYLE_CSS = `
   position: absolute;
   inset: 0;
   cursor: grab;
+  touch-action: none;
   z-index: 8;
 }
 .ppt-canvas-stage.dragging {
   cursor: grabbing;
+}
+.ppt-canvas-stage.dragging .ppt-ink-multiply {
+  mix-blend-mode: normal;
+}
+.ppt-canvas-stage.dragging .ppt-bud-pulse,
+.ppt-canvas-stage.dragging .ppt-sap-flow {
+  animation-play-state: paused;
+}
+@media (max-width: 960px), (hover: none) and (pointer: coarse) {
+  .ppt-ink-multiply {
+    mix-blend-mode: normal;
+  }
+  .ppt-tabs, .ppt-tools, .ppt-detail-card {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 .ppt-svg {
   width: 100%;
@@ -688,6 +716,52 @@ const PPT_STYLE_CSS = `
   color: #4A3D2E;
   pointer-events: none;
 }
+@media (max-width: 860px), (max-height: 540px) {
+  .ppt-topbar {
+    top: 5px;
+    left: 6px;
+    right: 6px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ppt-tabs,
+  .ppt-tools {
+    flex-shrink: 0;
+    padding: 2px 4px;
+    gap: 3px;
+  }
+  .ppt-tab-btn {
+    font-size: 10.5px;
+    padding: 2px 7px;
+  }
+  .ppt-detail-card {
+    left: 6px;
+    right: 6px;
+    bottom: 6px;
+    padding: 6px 9px;
+    gap: 4px;
+    max-height: 52%;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .ppt-detail-name {
+    font-size: 13.5px;
+  }
+  .ppt-effect {
+    font-size: 11.5px;
+    line-height: 1.38;
+  }
+  .ppt-btn-launch,
+  .ppt-btn-sprout {
+    font-size: 11.5px;
+    padding: 4px 10px;
+  }
+  .ppt-legend {
+    display: none;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .ppt-branch-grow, .ppt-sap-flow, .ppt-bud-pulse, .ppt-bloom-pop, .ppt-wash-outer, .ppt-wash-mid, .ppt-wash-core, .ppt-unfold-petal, .ppt-ripple, .ppt-petal-shot, .ppt-ink-droplet {
     animation: none !important;
@@ -902,7 +976,7 @@ function pptBuildStatusLabel(status, progress) {
 export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {}) {
   const h = React.createElement;
 
-  function PlumBlossomGlyph({ status, progress, isUltimate, isCustom, hovered }) {
+  function PlumBlossomGlyph({ status, progress, isUltimate, isCustom, hovered, liteGpu = false }) {
     const angles = [-4, 70, 146, 214, 289];
     const petalScale =
       status === 'completed'
@@ -947,19 +1021,22 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
     const ringRadius = 21.5;
     const circumference = 2 * Math.PI * ringRadius;
     const dashOffset = circumference * (1 - Math.max(0, Math.min(100, progress || 0)) / 100);
+    const fltBranch = liteGpu ? undefined : 'url(#ppt-ink-bleed-branch)';
+    const fltPetal = liteGpu ? undefined : 'url(#ppt-ink-bleed-petal)';
+    const mulCls = liteGpu ? undefined : 'ppt-ink-multiply';
 
     return h(
       'g',
       { className: status === 'unlocked' ? 'ppt-bud-pulse' : status === 'completed' ? 'ppt-bloom-pop' : '' },
       // Raw-Xuan wet watercolor halo bleed (no sticker border!)
       status === 'completed'
-        ? h('circle', { r: 28, fill: 'url(#ppt-halo-crimson)', className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-petal)', opacity: hovered ? 0.96 : 0.78 })
+        ? h('circle', { r: 28, fill: 'url(#ppt-halo-crimson)', className: mulCls, filter: fltPetal, opacity: hovered ? 0.96 : 0.78 })
         : status === 'active'
-          ? h('circle', { r: 25, fill: 'url(#ppt-halo-amber)', className: 'ppt-ink-multiply', opacity: 0.85 })
+          ? h('circle', { r: 25, fill: 'url(#ppt-halo-amber)', className: mulCls, opacity: 0.85 })
           : status === 'unlocked' && hovered
             ? h('circle', { r: 24, fill: 'url(#ppt-halo-gold)', opacity: 0.88 })
             : isCustom
-              ? h('circle', { r: 25, fill: 'url(#ppt-halo-jade)', className: 'ppt-ink-multiply', opacity: 0.72 })
+              ? h('circle', { r: 25, fill: 'url(#ppt-halo-jade)', className: mulCls, opacity: 0.72 })
               : null,
 
       // Ultimate subtle hand-brushed antique-gold lotus halo
@@ -970,7 +1047,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
             stroke: '#B68934',
             strokeWidth: 1.3,
             strokeDasharray: '6 3 2 3',
-            filter: 'url(#ppt-ink-bleed-branch)',
+            filter: fltBranch,
             opacity: status === 'excluded' ? 0.28 : 0.84,
           })
         : null,
@@ -1011,7 +1088,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
               strokeLinecap: 'round',
               strokeDasharray: circumference.toFixed(1),
               strokeDashoffset: dashOffset.toFixed(1),
-              filter: 'url(#ppt-ink-bleed-branch)',
+              filter: fltBranch,
               className: 'ppt-arc-spin',
             })
           )
@@ -1021,7 +1098,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
       washFill
         ? h(
             'g',
-            { className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-petal)', opacity: status === 'completed' ? 0.56 : 0.36 },
+            { className: mulCls, filter: fltPetal, opacity: status === 'completed' ? 0.56 : 0.36 },
             angles.map((ang, i) =>
               h('path', {
                 key: `wp-${i}`,
@@ -1037,8 +1114,8 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
       h(
         'g',
         {
-          className: status === 'completed' || status === 'active' ? 'ppt-ink-multiply' : '',
-          filter: status === 'locked' ? undefined : 'url(#ppt-ink-bleed-petal)',
+          className: !liteGpu && (status === 'completed' || status === 'active') ? 'ppt-ink-multiply' : '',
+          filter: status === 'locked' ? undefined : fltPetal,
         },
         angles.map((ang, i) =>
           h('path', {
@@ -1062,9 +1139,9 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
             h('circle', {
               r: status === 'completed' ? 6.2 : 4.6,
               fill: status === 'completed' ? '#5E0E0A' : '#85420C',
-              className: 'ppt-ink-multiply',
+              className: mulCls,
               opacity: status === 'completed' ? 0.8 : 0.62,
-              filter: 'url(#ppt-ink-bleed-petal)',
+              filter: fltPetal,
             }),
             // Curved ink filaments radiating like Song brush painting
             [0, 48, 96, 144, 198, 250, 305].map((deg, idx) => {
@@ -1125,7 +1202,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
       status === 'excluded'
         ? h(
             'g',
-            { stroke: '#52493F', strokeWidth: 1.7, strokeLinecap: 'round', opacity: 0.68, filter: 'url(#ppt-ink-bleed-branch)' },
+            { stroke: '#52493F', strokeWidth: 1.7, strokeLinecap: 'round', opacity: 0.68, filter: fltBranch },
             h('path', { d: 'M -9 -8 L 9 8' }),
             h('path', { d: 'M 8 -9 L -8 8' })
           )
@@ -1331,13 +1408,19 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
     const [bursts, setBursts] = React.useState([]);
 
     const [viewBox, setViewBox] = React.useState({ x: 0, y: 0, w: PPT_CANVAS_W, h: PPT_CANVAS_H });
+    const [isDraggingStage, setIsDraggingStage] = React.useState(false);
     const stageRef = React.useRef(null);
+    const svgRef = React.useRef(null);
+    const pointersRef = React.useRef(new Map());
+    const pinchRef = React.useRef(null);
+    const rafViewRef = React.useRef(0);
     const viewBoxRef = React.useRef(viewBox);
     viewBoxRef.current = viewBox;
     const dragRef = React.useRef(null);
     const animFrameRef = React.useRef(null);
     const prevCompletedRef = React.useRef(null);
     const burstSeqRef = React.useRef(1);
+    const liteGpu = pptIsCompactTouchDevice() || isDraggingStage;
 
     const selectedId = controlledId && nodeMap[controlledId] ? controlledId : nodeMap[internalSelectedId] ? internalSelectedId : allNodes[0]?.id || 'single_whip';
     const selectedNode = nodeMap[selectedId] || allNodes[0];
@@ -1418,6 +1501,9 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
         if (animFrameRef.current && typeof cancelAnimationFrame === 'function') {
           cancelAnimationFrame(animFrameRef.current);
         }
+        if (rafViewRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafViewRef.current);
+        }
       };
     }, []);
 
@@ -1488,27 +1574,135 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
       return () => el.removeEventListener('wheel', onWheel);
     }, []);
 
-    const handlePointerDown = e => {
-      if (e.target && e.target.closest && e.target.closest('.ppt-node-group')) return;
-      dragRef.current = { x: e.clientX, y: e.clientY, vx: viewBox.x, vy: viewBox.y };
+    const syncSvgViewBoxDom = vb => {
+      const svgEl = svgRef.current;
+      if (svgEl && typeof svgEl.setAttribute === 'function') {
+        svgEl.setAttribute('viewBox', `${vb.x.toFixed(1)} ${vb.y.toFixed(1)} ${vb.w.toFixed(1)} ${vb.h.toFixed(1)}`);
+      }
     };
 
-    const handlePointerMove = e => {
-      if (!dragRef.current) return;
-      const rect = e.currentTarget?.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : { width: 800, height: 500 };
-      const scaleX = viewBox.w / Math.max(1, rect.width);
-      const scaleY = viewBox.h / Math.max(1, rect.height);
-      const dx = (e.clientX - dragRef.current.x) * scaleX;
-      const dy = (e.clientY - dragRef.current.y) * scaleY;
-      setViewBox({
-        ...viewBox,
-        x: Math.max(-100, Math.min(PPT_CANVAS_W - viewBox.w + 100, dragRef.current.vx - dx)),
-        y: Math.max(-60, Math.min(PPT_CANVAS_H - viewBox.h + 60, dragRef.current.vy - dy)),
+    const scheduleViewBoxCommit = (nextVb, immediate = false) => {
+      viewBoxRef.current = nextVb;
+      syncSvgViewBoxDom(nextVb);
+      if (immediate || typeof requestAnimationFrame !== 'function') {
+        if (rafViewRef.current && typeof cancelAnimationFrame === 'function') {
+          cancelAnimationFrame(rafViewRef.current);
+          rafViewRef.current = 0;
+        }
+        setViewBox(nextVb);
+        return;
+      }
+      if (rafViewRef.current) return;
+      rafViewRef.current = requestAnimationFrame(() => {
+        rafViewRef.current = 0;
+        setViewBox(viewBoxRef.current);
       });
     };
 
-    const handlePointerUp = () => {
-      dragRef.current = null;
+    const handlePointerDown = e => {
+      if (e.button !== undefined && e.button !== 0) return;
+      if (e.target && e.target.closest && e.target.closest('.ppt-node-group')) return;
+      const pid = e.pointerId ?? 1;
+      const cx = e.clientX ?? 0;
+      const cy = e.clientY ?? 0;
+      pointersRef.current.set(pid, { x: cx, y: cy });
+      if (pointersRef.current.size === 2) {
+        const pts = Array.from(pointersRef.current.values());
+        const startDist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const cur = viewBoxRef.current;
+        pinchRef.current = {
+          startDist,
+          startW: cur.w,
+          startH: cur.h,
+          lastMidX: (pts[0].x + pts[1].x) * 0.5,
+          lastMidY: (pts[0].y + pts[1].y) * 0.5,
+        };
+        if (!isDraggingStage) setIsDraggingStage(true);
+        return;
+      }
+      pinchRef.current = null;
+      const cur = viewBoxRef.current;
+      dragRef.current = { pointerId: pid, x: cx, y: cy, vx: cur.x, vy: cur.y, moved: false };
+    };
+
+    const handlePointerMove = e => {
+      const pid = e.pointerId ?? 1;
+      const cx = e.clientX ?? 0;
+      const cy = e.clientY ?? 0;
+      if (pointersRef.current.has(pid)) {
+        pointersRef.current.set(pid, { x: cx, y: cy });
+      }
+      const rect = e.currentTarget?.getBoundingClientRect ? e.currentTarget.getBoundingClientRect() : { width: 800, height: 500 };
+
+      if (pointersRef.current.size >= 2 && pinchRef.current) {
+        const pts = Array.from(pointersRef.current.values());
+        const dist = Math.max(12, Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y));
+        const midX = (pts[0].x + pts[1].x) * 0.5;
+        const midY = (pts[0].y + pts[1].y) * 0.5;
+        const p = pinchRef.current;
+        const invZoomFactor = p.startDist / dist;
+        const nw = Math.max(360, Math.min(1180, p.startW * invZoomFactor));
+        const nh = Math.max(220, Math.min(730, p.startH * invZoomFactor));
+        const cur = viewBoxRef.current;
+        const relX = rect.width > 0 ? (midX - (rect.left || 0)) / rect.width : 0.5;
+        const relY = rect.height > 0 ? (midY - (rect.top || 0)) / rect.height : 0.5;
+        const panDx = ((midX - p.lastMidX) / Math.max(1, rect.width)) * cur.w;
+        const panDy = ((midY - p.lastMidY) / Math.max(1, rect.height)) * cur.h;
+        const anchorX = cur.x - panDx + relX * cur.w;
+        const anchorY = cur.y - panDy + relY * cur.h;
+        p.lastMidX = midX;
+        p.lastMidY = midY;
+        scheduleViewBoxCommit({
+          x: Math.max(-100, Math.min(PPT_CANVAS_W - nw + 100, anchorX - relX * nw)),
+          y: Math.max(-60, Math.min(PPT_CANVAS_H - nh + 60, anchorY - relY * nh)),
+          w: nw,
+          h: nh,
+        }, false);
+        return;
+      }
+
+      if (!dragRef.current || (dragRef.current.pointerId !== null && dragRef.current.pointerId !== pid)) return;
+      if (!dragRef.current.moved && Math.hypot(cx - dragRef.current.x, cy - dragRef.current.y) >= 5) {
+        dragRef.current.moved = true;
+        if (!isDraggingStage) setIsDraggingStage(true);
+      }
+      const cur = viewBoxRef.current;
+      const scaleX = cur.w / Math.max(1, rect.width);
+      const scaleY = cur.h / Math.max(1, rect.height);
+      const dx = (cx - dragRef.current.x) * scaleX;
+      const dy = (cy - dragRef.current.y) * scaleY;
+      scheduleViewBoxCommit({
+        x: Math.max(-100, Math.min(PPT_CANVAS_W - cur.w + 100, dragRef.current.vx - dx)),
+        y: Math.max(-60, Math.min(PPT_CANVAS_H - cur.h + 60, dragRef.current.vy - dy)),
+        w: cur.w,
+        h: cur.h,
+      }, false);
+    };
+
+    const handlePointerUp = e => {
+      if (e?.type === 'pointerleave' && e?.pointerType && e.pointerType !== 'mouse') {
+        return;
+      }
+      const pid = e?.pointerId ?? dragRef.current?.pointerId;
+      if (pid !== null && pid !== undefined) {
+        pointersRef.current.delete(pid);
+      } else {
+        pointersRef.current.clear();
+      }
+      if (pointersRef.current.size === 1) {
+        const [[remId, remPt]] = Array.from(pointersRef.current.entries());
+        const cur = viewBoxRef.current;
+        pinchRef.current = null;
+        dragRef.current = { pointerId: remId, x: remPt.x, y: remPt.y, vx: cur.x, vy: cur.y, moved: true };
+        return;
+      }
+      if (pointersRef.current.size === 0) {
+        pinchRef.current = null;
+        const hadDrag = Boolean(dragRef.current || isDraggingStage);
+        dragRef.current = null;
+        if (isDraggingStage) setIsDraggingStage(false);
+        if (hadDrag) scheduleViewBoxCommit(viewBoxRef.current, true);
+      }
     };
 
     const handleSelectNode = node => {
@@ -1675,15 +1869,17 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
         'div',
         {
           ref: stageRef,
-          className: `ppt-canvas-stage${dragRef.current ? ' dragging' : ''}`,
+          className: `ppt-canvas-stage${isDraggingStage ? ' dragging' : ''}`,
           onPointerDown: handlePointerDown,
           onPointerMove: handlePointerMove,
           onPointerUp: handlePointerUp,
+          onPointerCancel: handlePointerUp,
           onPointerLeave: handlePointerUp,
         },
         h(
           'svg',
           {
+            ref: svgRef,
             className: 'ppt-svg',
             viewBox: `${viewBox.x.toFixed(1)} ${viewBox.y.toFixed(1)} ${viewBox.w.toFixed(1)} ${viewBox.h.toFixed(1)}`,
             preserveAspectRatio: 'xMidYMid meet',
@@ -1785,7 +1981,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
           // 100% Pure-SVG Wang Mian Ancient Gnarled Plum Trunk & Artistic Extending Bare Shoots (焦墨老梅干)
           h(
             'g',
-            { className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-branch)', pointerEvents: 'none' },
+            { className: liteGpu ? undefined : 'ppt-ink-multiply', filter: liteGpu ? undefined : 'url(#ppt-ink-bleed-branch)', pointerEvents: 'none' },
             PPT_TRUNK_LIMBS.map(limb => {
               const sampled = pptSamplePolylineCatmull(limb.pts, 6);
               const polyD = pptBuildTaperedPolygon(sampled, limb.r0, limb.r1, limb.seed);
@@ -1830,7 +2026,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
           // Organic Tapered Calligraphic Ink Plum Branches (Parent -> Child ARE the living plum boughs!)
           h(
             'g',
-            { className: 'ppt-ink-multiply', filter: 'url(#ppt-ink-bleed-branch)' },
+            { className: liteGpu ? undefined : 'ppt-ink-multiply', filter: liteGpu ? undefined : 'url(#ppt-ink-bleed-branch)' },
             allNodes.flatMap((child, idx) =>
               (child.parentIds || [])
                 .map(pid => nodeMap[pid])
@@ -2009,6 +2205,7 @@ export function createPlumPolicyTree({ React, resolveAssetUrl = () => '' } = {})
                     isUltimate: Boolean(node.isUltimate),
                     isCustom: Boolean(node.isCustom),
                     hovered: isHovered || isSelected,
+                    liteGpu,
                   })
                 ),
                 // Whisper-thin calligrapher mist tag beneath blossom (raw Xuan harmony)

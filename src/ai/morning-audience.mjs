@@ -82,7 +82,7 @@ function extractMorningCourtSemanticOps(playerSpeech, perceivedView) {
     rawOps.push({ type: 'APPLY_EMPEROR_DELTA', dreadDelta: 3, reason: '当廷雷霆筹饷' });
   }
   if (/出兵|练兵|北伐|犒赏|平辽|杀敌|整军|军饷|红夷|火器/.test(clean)) {
-    rawOps.push({ type: 'BOOST_GARRISON_MORALE', bonus: 7 });
+    rawOps.push({ type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 7 });
     rawOps.push({
       type: 'APPLY_EMPEROR_DELTA',
       prestigeDelta: 2,

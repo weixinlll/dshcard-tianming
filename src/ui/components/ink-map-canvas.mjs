@@ -172,6 +172,33 @@ const INK_MAP_HUD_CSS = `
   border-radius: 4px;
   cursor: pointer;
 }
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .tm-map-sys-popover {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(16, 13, 10, 0.98);
+  }
+}
+@media (max-width: 860px) {
+  .tm-map-hub .tm-map-top-ribbon-wrap {
+    top: max(6px, env(safe-area-inset-top, 6px));
+    left: 8px;
+    max-width: calc(100% - 114px);
+  }
+  .tm-map-hub .tm-ink-ribbon-bar {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior-x: contain;
+    max-width: 100%;
+    padding: 4px 10px 4px 14px;
+  }
+  .tm-map-return-palace-btn {
+    top: max(8px, env(safe-area-inset-top, 8px));
+    right: 8px;
+    padding: 6px 10px;
+    font-size: 12px;
+  }
+}
 .tm-map-hub .tm-jade-plaque-rack {
   top: 48px;
   right: 16px;
@@ -227,6 +254,56 @@ const INK_MAP_HUD_CSS = `
 .tm-map-hub .tm-quick-edict-popover {
   bottom: 88px;
   max-width: calc(100% - 36px);
+}
+@media (max-height: 540px) {
+  .tm-map-hub .tm-map-top-ribbon-wrap {
+    top: 4px;
+    left: 8px;
+    max-width: calc(100% - 110px);
+  }
+  .tm-map-hub .tm-ink-ribbon-bar {
+    min-height: 28px;
+    padding: 2px 10px 2px 12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tm-map-return-palace-btn {
+    top: 5px;
+    right: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+  .tm-map-hub .tm-jade-plaque-rack {
+    top: 38px;
+    right: 8px;
+    gap: 4px;
+  }
+  .tm-map-hub .tm-jade-tablet {
+    width: 25px;
+    min-height: 48px;
+    padding: 4px 2px;
+    font-size: 11.5px;
+  }
+  .tm-map-hub .tm-map-scroll-pair {
+    bottom: 6px;
+    left: 8px;
+    gap: 5px;
+  }
+  .tm-map-hub .tm-handscroll-body {
+    width: 26px;
+    min-height: 60px;
+    padding: 5px 2px;
+    font-size: 11.5px;
+  }
+  .tm-map-hub .tm-map-bottom-seals {
+    bottom: 6px;
+    right: 8px;
+  }
+  .tm-map-hub .tm-map-urgent-wrap {
+    bottom: 6px;
+    max-width: calc(100% - 220px);
+  }
 }
 `;
 

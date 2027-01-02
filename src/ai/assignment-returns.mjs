@@ -1,3 +1,5 @@
+import { canServe } from '../kernel/order-terms.mjs';
+
 // Only the explicit extension can spend new silver. Other costs belong to the selected order.
 function fiscalChange(changes, reason) {
   return { type: 'APPLY_FISCAL_OUTCOME', ...changes, reason };
@@ -59,7 +61,7 @@ function returnCase(state, id, track, half) {
         ruling: '撤乐能让人休息，却扫宗亲的兴。雇人应宴须另付工钱。',
       };
     case 'wit': {
-      const heir = state.harem.heirs?.[0];
+      const heir = state.harem.heirs?.find(child => child.motherId === id && child.talent < 100);
       return {
         evidence: half ? '廊下十人里，已有六人能自己读完家书。另四人总在点灯前被叫走。'
           : '夜学已能分班。有人给母亲写了回信，也有人把信折回袖里，怕被抄走。',
@@ -67,7 +69,7 @@ function returnCase(state, id, track, half) {
           (heir ? heir.name + '的师傅愿用空白信笺教人写信。' : '若要再开一班，得另请女史。'),
         keep: ['只验字帖', '不收家书，凭字帖考校。你也不必夜夜陪读。', palace({ healthDelta: 4, favorDelta: 2 })],
         extend: ['添设日课', '白日另开一班，借信笺习字，不问家事。',
-          palace(heir ? { favorDelta: 3, heirTalentDelta: half ? 3 : 5 } : { favorDelta: 7 })],
+          palace(heir ? { favorDelta: 3, heirId: heir.id, heirTalentDelta: half ? 3 : 5 } : { favorDelta: 7 })],
         ruling: '验字帖省银省力。日课能让误了夜学的人补上，' + (heir ? '也让皇嗣一同练字。' : '要另付束脩。'),
       };
     }
@@ -114,6 +116,7 @@ export function requestAlternative(state, personId, question, focus) {
   if (!item || item.options.some(opt => opt.id === 'personal')) return null;
 
   const palace = changes => ({ type: 'APPLY_HAREM_TWIST', consortId: personId, ...changes });
+  const heir = state.harem.heirs?.find(child => child.motherId === personId && child.talent < 100);
   const proposals = {
     military: ['换班引水', '请两班军户轮流管水，免征民夫。田能浇上，只是守卒换防后又得下田。',
       '准军户轮值引水，不得克扣换防口粮。', goodwill('yeoman', 5), goodwill('military_household', -4)],
@@ -126,7 +129,7 @@ export function requestAlternative(state, personId, question, focus) {
       '准你亲自领奏小宴，原班乐工轮休。', palace({ healthDelta: -3, favorDelta: 4 }), goodwill('royal_clan', 2)],
     wit: ['亲授补课', '误了课的几个人，我在点灯前亲自补教一刻。用我编的短札，只呈字帖。少歇一刻的是我。',
       '准你亲授补课，只验字帖，不收家书。', palace({ healthDelta: -3, favorDelta: 6,
-        ...(state.harem.heirs?.length ? { heirTalentDelta: 2 } : {}) })],
+        ...(heir ? { heirId: heir.id, heirTalentDelta: 2 } : {}) })],
     clan: ['先查自家', '从我外家头一张单子查起。我愿当面叫他们退领，亲戚情面只好舍了。',
       '准先查你家礼单，重领者照价退回。', goodwill('royal_clan', -3), fiscalChange({ corruptionDelta: -3 }, '外家退领')],
   };
@@ -138,13 +141,31 @@ export function assignmentReturnOps(state) {
   const ops = [];
   for (const memory of Object.values(state.emperor.npcMemories || {})) {
     const task = memory.assignment;
-    if (!task || !['准行', '半额试办'].includes(task.status)) continue;
+    if (!task || !['准行', '半额试办', '待核销', '交接复核'].includes(task.status)) continue;
     if (task.returnDue > state.meta.turn) continue;
     const id = memory.id;
-    const minister = state.court.ministers[id];
+    if (task.status === '待核销') {
+      const auditId = 'audit_' + id;
+      if ([...state.court.pendingMemorials, ...(state.court.scheduledMemorials || [])].some(item => item.id === auditId)) continue;
+      const successor = state.court.ministers[state.court.offices.ministry_revenue];
+      const options = [{ id: 'close', label: '核销原账，停止试办', rescriptText: '照原额核销，余事停办。', ops: [] }];
+      if (canServe(successor) && successor.id !== id) {
+        options.push({ id: 'handover', label: '交' + successor.name + '复核，下月复命',
+          rescriptText: '原款交' + successor.name + '核账，毋得再领。', ops: [] });
+      }
+      ops.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: {
+        id: auditId, templateId: auditId, category: 'assignment_audit', authorName: '户部',
+        authorId: successor?.id, title: '《' + memory.name + '离任 · ' + task.title + '核销》',
+        urgency: 'urgent', excerpt: '原差经手人已离任。太仓已支 ' + task.spent + ' 两，请定交接或核销。两案均无新增支出。',
+        options,
+      } });
+      continue;
+    }
+    const minister = state.court.ministers[task.handlerId || id];
     const person = minister || state.harem.consorts[id];
-    if (!person) continue;
-    const half = task.status === '半额试办';
+    if (!person || (minister && !canServe(minister))) continue;
+    const originalStatus = task.originalStatus || task.status;
+    const half = originalStatus === '半额试办';
     const report = returnCase(state, id, task.track, half);
     if (!report) continue;
     const { evidence, problem, keep, extend, ruling } = report;
@@ -153,22 +174,22 @@ export function assignmentReturnOps(state) {
     const cost = fiscalChange(minister ? { treasuryDelta: -extra } : { innerTreasuryDelta: -extra }, task.title + '续办');
     const payment = (minister ? '太仓' : '内帑') + '已拨 ' + spent + ' 两';
     const assignment = {
-      ...task, spent, originalStatus: task.status, status: '待验收',
+      ...task, spent, originalStatus, status: '待验收',
       report: { turn: state.meta.turn, payment, evidence, problem, ruling },
     };
     const memorial = {
       id: 'return_' + id, templateId: 'return_' + id, category: 'assignment_return',
-      authorId: minister ? id : null, authorName: (minister ? '' : '尚宫局代呈 · ') + person.name,
+      authorId: minister?.id || null, authorName: (minister ? '' : '尚宫局代呈 · ') + person.name,
       title: '《' + person.name + '复命 · ' + task.title + '》', urgency: 'high',
-      excerpt: '前旨' + task.status + '，' + payment + '。\n' + evidence + '\n' + problem,
+      excerpt: '前旨' + originalStatus + '，' + payment + '。\n' + evidence + '\n' + problem,
       cabinetDraft: ruling, secretWhisper: '原款已支，按原议收尾无需再拨。若续办，只另支新列的款项。',
       options: [
         { id: 'close', label: keep[0], rescriptText: keep[1], ops: keep.slice(2) },
         { id: 'extend', label: extend[0], rescriptText: extend[1], ops: [{ ...cost, requireFunds: true }, ...extend.slice(2)] },
       ],
     };
-    ops.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial },
-      { type: 'UPDATE_NPC_MEMORY', personId: id, assignment, impression: task.title + ' · 带据复命' });
+    ops.push({ type: 'UPDATE_NPC_MEMORY', personId: id, assignment, impression: task.title + ' · 带据复命' },
+      { type: 'INJECT_EMERGENT_MEMORIAL', memorial });
   }
   return ops;
 }

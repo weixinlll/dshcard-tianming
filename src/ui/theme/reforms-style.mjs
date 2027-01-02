@@ -172,6 +172,8 @@ export const REFORMS_SCREEN_STYLE = `
   gap: 6px;
   overflow-y: auto;
   overflow-x: hidden;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
   scrollbar-width: none;
   -ms-overflow-style: none;
 }
@@ -301,6 +303,121 @@ export const REFORMS_SCREEN_STYLE = `
   cursor: default;
   background: linear-gradient(180deg, #5A5248 0%, #3E3831 100%);
   border-color: #2C2722;
+}
+
+@media (max-width: 860px) {
+  .tm05-root {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 46px 8px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm05-title-stamp {
+    top: max(6px, env(safe-area-inset-top, 6px));
+    left: 8px;
+    right: 98px;
+    padding: 2px 8px;
+  }
+  .tm05-title-h1 {
+    font-size: 18px;
+    letter-spacing: 0.08em;
+  }
+  .tm05-title-seal,
+  .tm05-reform-note {
+    display: none;
+  }
+  .tm05-tree-stage {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    height: 48dvh;
+    min-height: 290px;
+    flex: none;
+  }
+  .tm05-ledger-wrap {
+    position: relative;
+    inset: auto;
+    width: 100%;
+    flex: none;
+    margin: 0;
+  }
+  .tm05-ledger-book {
+    overflow-y: visible;
+    border-right-width: 12px;
+    padding: 11px 12px;
+    gap: 6px;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm05-root {
+    overflow: hidden;
+    display: block;
+    padding: 0;
+  }
+  .tm05-title-stamp {
+    top: 4px;
+    left: 10px;
+    right: auto;
+    padding: 2px 10px;
+  }
+  .tm05-title-h1 {
+    font-size: 17px;
+    letter-spacing: 0.1em;
+  }
+  .tm05-title-seal,
+  .tm05-reform-note {
+    display: none;
+  }
+  .tm05-tree-stage {
+    position: absolute;
+    left: 8px;
+    top: 38px;
+    bottom: 6px;
+    right: calc(42% + 14px);
+    width: auto;
+    height: auto;
+    min-height: 0;
+  }
+  .tm05-ledger-wrap {
+    position: absolute;
+    right: 8px;
+    top: 38px;
+    bottom: 6px;
+    left: auto;
+    width: 42%;
+    height: auto;
+    margin: 0;
+  }
+  .tm05-ledger-book {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-right-width: 12px;
+    padding: 8px 11px;
+    gap: 4px;
+  }
+  .tm05-ledger-title {
+    font-size: 14px;
+    padding: 2px 6px;
+  }
+  .tm05-dual-box {
+    padding: 5px 8px;
+    gap: 2px;
+  }
+  .tm05-dual-row {
+    font-size: 12.5px;
+  }
+  .tm05-month-plan {
+    padding: 4px 2px;
+    font-size: 12px;
+  }
+  .tm05-launch-btn {
+    padding: 6px 12px;
+    font-size: 12.5px;
+    width: 96%;
+  }
 }
 
 `;

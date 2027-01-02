@@ -29,6 +29,50 @@ import { VISIBILITY_LEVELS } from './contracts.mjs';
  * Secrets stay inside TruthState; UI NEVER receives raw hidden values unless audited by Jinyiwei.
  */
 
+const VP_OFFICE_TITLE_MAP = Object.freeze(
+  Object.fromEntries(MING_FRAMEWORK.offices.map(o => [o.id, o.title]))
+);
+const VP_FACTION_NAME_MAP = Object.freeze(
+  Object.fromEntries(MING_FRAMEWORK.factions.map(f => [f.id, f.name]))
+);
+const VP_TRAIT_RULES_MAP = Object.freeze(
+  Object.fromEntries((AFTER_COURT_SCENES.reputationTraitRules || []).map(r => [r.label, r.hint]))
+);
+const VP_VENUES_BY_ID = Object.freeze(
+  Object.fromEntries((AFTER_COURT_SCENES.venues || []).map(v => [v.id, v]))
+);
+const VP_DEFAULT_GEO = Object.freeze({
+  joseon: ['ming', 'ming_vassal', 48],
+  ryukyu: ['ming', 'ming_vassal', 26],
+  annam: ['ming', 'ming_vassal', 44],
+  taiwan: ['holland', 'rival_colony', 34],
+  siam: ['mughal', 'independent', 46],
+  japan: ['tokugawa', 'independent', 78],
+  luzon: ['spain', 'rival_colony', 52],
+  malacca: ['holland', 'rival_colony', 48],
+  java: ['holland', 'rival_colony', 62],
+  australia: ['holland', 'independent', 24],
+  india: ['mughal', 'independent', 74],
+  samarkand: ['safavid', 'independent', 50],
+  persia: ['safavid', 'independent', 72],
+  mecca: ['ottoman', 'independent', 54],
+  cairo: ['ottoman', 'independent', 64],
+  malindi: ['ottoman', 'independent', 36],
+  cape_good_hope: ['holland', 'rival_colony', 42],
+  moscow: ['europe_north', 'independent', 70],
+  ottoman: ['ottoman', 'independent', 86],
+  holland: ['holland', 'independent', 80],
+  england: ['europe_north', 'independent', 78],
+  papal_rome: ['europe_north', 'independent', 58],
+  europe_west: ['spain', 'independent', 88],
+  california: ['spain', 'rival_colony', 32],
+  mexico: ['spain', 'rival_colony', 58],
+  brazil: ['spain', 'rival_colony', 54],
+  americas: ['spain', 'rival_colony', 60],
+});
+const VP_INITIAL_KNOWN = new Set(['joseon', 'ryukyu', 'japan', 'taiwan', 'annam', 'luzon']);
+const VP_INITIAL_RUMORED = new Set(['siam', 'malacca', 'java', 'india', 'samarkand', 'persia']);
+
 export function projectRumorRange(
   trueValue,
   { seed, turn, key, corruptionIndex, intelCoverage, config, min = 0, max = Infinity }
@@ -163,7 +207,7 @@ function projectEmperorView(state) {
   const activitiesDoneThisMonth = rawActs.map((item, idx) => {
     if (typeof item === 'string') {
       visitCounts[item] = (visitCounts[item] || 0) + 1;
-      const v = (AFTER_COURT_SCENES.venues || []).find(x => x.id === item);
+      const v = VP_VENUES_BY_ID[item];
       return {
         id: `act_view_${idx + 1}`,
         venueId: item,
@@ -267,16 +311,13 @@ function projectEmperorView(state) {
   }));
   const dueForeshadowCount = foreshadowThreads.filter(t => !t.resolved && t.dueInDays <= 1).length;
 
-  const traitRulesMap = Object.fromEntries(
-    (AFTER_COURT_SCENES.reputationTraitRules || []).map(r => [r.label, r.hint])
-  );
   const reputationTraits =
     Array.isArray(emp.reputationTraits) && emp.reputationTraits.length > 0
       ? [...emp.reputationTraits]
       : ['初登大宝'];
   const reputationTraitEntries = reputationTraits.map(label => ({
     label,
-    hint: traitRulesMap[label] || '朝野据此揣摩圣心',
+    hint: VP_TRAIT_RULES_MAP[label] || '朝野据此揣摩圣心',
   }));
 
   const dailyBrief =
@@ -334,6 +375,8 @@ function projectEmperorView(state) {
     weekLabel: `第 ${weekOfMonth} 周`,
     completedMonthCycleBySleep,
     weeklyActions: weeklyLedger(state),
+    meeting: emp.meeting ? { ...emp.meeting } : null,
+    courtAttendance: emp.courtAttendance || null,
     dayPhase,
     dayPhaseLabel: dayPhaseMeta.label,
     dayPhaseShortLabel: dayPhaseMeta.shortLabel,
@@ -357,6 +400,7 @@ function projectEmperorView(state) {
     dailyBrief,
     dailyLog: Array.isArray(emp.dailyLog) ? [...emp.dailyLog] : [],
     npcMemories,
+    pastAssignments: structuredClone(emp.pastAssignments || {}),
     rememberedNpcList,
     foreshadowThreads,
     dueForeshadowCount,
@@ -381,37 +425,6 @@ function projectEmperorView(state) {
 function projectDiplomacyView(state) {
   const dip = state.diplomacy || {};
   const rawNodes = dip.worldNodes && typeof dip.worldNodes === 'object' ? dip.worldNodes : {};
-  const defaultGeo = {
-    joseon: ['ming', 'ming_vassal', 48],
-    ryukyu: ['ming', 'ming_vassal', 26],
-    annam: ['ming', 'ming_vassal', 44],
-    taiwan: ['holland', 'rival_colony', 34],
-    siam: ['mughal', 'independent', 46],
-    japan: ['tokugawa', 'independent', 78],
-    luzon: ['spain', 'rival_colony', 52],
-    malacca: ['holland', 'rival_colony', 48],
-    java: ['holland', 'rival_colony', 62],
-    australia: ['holland', 'independent', 24],
-    india: ['mughal', 'independent', 74],
-    samarkand: ['safavid', 'independent', 50],
-    persia: ['safavid', 'independent', 72],
-    mecca: ['ottoman', 'independent', 54],
-    cairo: ['ottoman', 'independent', 64],
-    malindi: ['ottoman', 'independent', 36],
-    cape_good_hope: ['holland', 'rival_colony', 42],
-    moscow: ['europe_north', 'independent', 70],
-    ottoman: ['ottoman', 'independent', 86],
-    holland: ['holland', 'independent', 80],
-    england: ['europe_north', 'independent', 78],
-    papal_rome: ['europe_north', 'independent', 58],
-    europe_west: ['spain', 'independent', 88],
-    california: ['spain', 'rival_colony', 32],
-    mexico: ['spain', 'rival_colony', 58],
-    brazil: ['spain', 'rival_colony', 54],
-    americas: ['spain', 'rival_colony', 60],
-  };
-  const initialKnown = new Set(['joseon', 'ryukyu', 'japan', 'taiwan', 'annam', 'luzon']);
-  const initialRumored = new Set(['siam', 'malacca', 'java', 'india', 'samarkand', 'persia']);
   const worldNodes = {};
   let vassalCount = 0;
   let protectorateCount = 0;
@@ -422,11 +435,11 @@ function projectDiplomacyView(state) {
   for (const node of atlas.nodes || []) {
     const saved = rawNodes[node.id];
     const [defSphere, defSov, defDef] =
-      node.layer === 'china' ? ['ming', 'ming_core', 70] : defaultGeo[node.id] || ['independent', 'independent', 45];
+      node.layer === 'china' ? ['ming', 'ming_core', 70] : VP_DEFAULT_GEO[node.id] || ['independent', 'independent', 45];
     const defaultFog =
-      node.layer === 'china' || initialKnown.has(node.id)
+      node.layer === 'china' || VP_INITIAL_KNOWN.has(node.id)
         ? 'known'
-        : initialRumored.has(node.id)
+        : VP_INITIAL_RUMORED.has(node.id)
           ? 'rumored'
           : 'fogged';
     const fogLevel = saved?.fogLevel || defaultFog;
@@ -483,9 +496,10 @@ function projectDiplomacyView(state) {
       lastActionSummary: saved?.lastActionSummary || eraTemplate(state.meta.scenarioId, node.poeticNote) || '远邦通使待定',
     };
   }
-  const expeditions = Array.isArray(dip.expeditions) ? structuredClone(dip.expeditions) : [];
+  const { worldNodes: _rawWorldNodes, expeditions: rawExpeditions, ...dipRest } = dip;
+  const expeditions = Array.isArray(rawExpeditions) ? structuredClone(rawExpeditions) : [];
   return {
-    ...structuredClone(dip),
+    ...structuredClone(dipRest),
     worldNodes,
     missionTerms: MISSION_META,
     expeditions,
@@ -568,8 +582,8 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
   const treasuryReported = Math.round(state.fiscal.treasuryTrue * (1 + lieRatio));
   const auditRevealed = auditCoverage >= 0.5;
 
-  const officeTitleMap = Object.fromEntries(MING_FRAMEWORK.offices.map(o => [o.id, o.title]));
-  const factionNameMap = Object.fromEntries(MING_FRAMEWORK.factions.map(f => [f.id, f.name]));
+  const officeTitleMap = VP_OFFICE_TITLE_MAP;
+  const factionNameMap = VP_FACTION_NAME_MAP;
 
   // Sanitize ministers: hide true loyalty/ambition unless espionage has investigated them
   const hooks = state.espionage.hooks || {};
@@ -855,6 +869,7 @@ export function projectPlayerView(state, balanceConfig, { latestOnly = false } =
     courtView: {
       plans: courtPlans(state, balanceConfig),
       governanceMode: state.court.governanceMode || 'personal',
+      delegationHistory: structuredClone(state.court.delegationHistory || []),
       delegatedMonths: Number(state.court.delegatedMonths || 0),
       cabinetVsEunuchBalance: state.court.cabinetVsEunuchBalance,
       offices: { ...state.court.offices },

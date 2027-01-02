@@ -123,7 +123,7 @@ export async function generateCourtDebate({
     propose(revOrWar, '暂闭海口', song
       ? '海船挟粮北去，金人便能就食。宁肯少收一季舶税，也请先封住海口，安定军心。'
       : '倭船混在商船中，沿岸哨军分辨不及。宁可损了商税，也请先收紧海防，安定军心。',
-      '收紧海口，整饬军心', [{ type: 'SET_SEA_BAN_POLICY', policy: 'strict' }, { type: 'BOOST_GARRISON_MORALE', bonus: 6 }]);
+      '收紧海口，整饬军心', [{ type: 'SET_SEA_BAN_POLICY', policy: 'strict' }, { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 6 }]);
     propose(innerOrCensor, '先核舶账', '开海之前，先把舶货底册与实缴对一遍。查账要占一名人手，本月就少查一宗别案。',
       '清核舶账，暂缓改例', [audit]);
   } else if (/流民|寇|匪|赈|荒|剿|抚/.test(cleanTopic)) {

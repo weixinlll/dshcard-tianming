@@ -57,7 +57,7 @@ export function reignPetition(view, events) {
     ops: [
       ...(silver ? [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: silver, requireFunds: silver < 0, reason: title }] : []),
       { type: 'APPLY_STRATA_SHOCK', groupId, satisfactionDelta },
-      ...(bonus ? [{ type: 'BOOST_GARRISON_MORALE', bonus }] : []),
+      ...(bonus ? [{ type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus }] : []),
     ],
   }));
   const memorial = {

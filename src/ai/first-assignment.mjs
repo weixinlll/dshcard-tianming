@@ -1,9 +1,9 @@
 import { returnAcknowledgement } from './assignment-returns.mjs';
-import { personalMemorial, memorialSubjectId } from '../kernel/order-terms.mjs';
+import { assignmentEligible, canServe, personalMemorial, memorialSubjectId } from '../kernel/order-terms.mjs';
 
 const ASSIGNMENTS = {
   military: ['边堡屯田', '春耕抽调守军，眼前城防便薄。请拨三万两雇募民夫，先试一堡。', '军心 +5',
-    { type: 'BOOST_GARRISON_MORALE', bonus: 5 }],
+    { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 5 }],
   fiscal: ['三船对验', '船户执单与京仓收数不合。请拨三万两设临时验所，沿漕逐船复秤。', '贪腐 −5',
     { type: 'APPLY_FISCAL_OUTCOME', corruptionDelta: -5 }],
   integrity: ['乡里公榜', '乡民不敢进衙告官。请拨三万两巡县张榜，让百姓持完粮票当场核对。', '自耕农满意 +6',
@@ -25,7 +25,7 @@ export const HALF_PLANS = {
 function halfOption(track, personId, exam, title) {
   const cost = exam ? { treasuryDelta: -15000 } : { innerTreasuryDelta: -5000 };
   const [benefit, impact] = {
-    military: ['军心 +2', { type: 'BOOST_GARRISON_MORALE', bonus: 2 }],
+    military: ['军心 +2', { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 2 }],
     fiscal: ['贪腐 −2', { type: 'APPLY_FISCAL_OUTCOME', corruptionDelta: -2 }],
     integrity: ['自耕农满意 +3', { type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 3 }],
   }[track] || ['恩宠 +3', { type: 'APPLY_HAREM_TWIST', consortId: personId, favorDelta: 3, reason: title }];
@@ -71,7 +71,10 @@ export function firstAssignment(candidate, personId, exam) {
       type: 'UPDATE_NPC_MEMORY', personId, name, kind: exam ? 'minister' : 'consort',
       lastTopic: interviewed ? candidate.question : origin,
       rememberedQuote: interviewed ? candidate.question : '',
-      assignment: { title, track, status: '待裁', halfPlan, statement: statement.slice(0, 160), request },
+      assignment: {
+        caseId: proposal.id, handlerId: personId, handlerName: name, fund: exam ? '太仓' : '内帑',
+        requested: exam ? 30000 : 10000, title, track, status: '待裁', halfPlan, statement: statement.slice(0, 160), request,
+      },
       lastReply: interviewed ? statement : '', impression: exam ? '殿试蒙拔擢' : '初见于御前',
     },
   ];
@@ -98,6 +101,9 @@ export const NEXT_STEP = {
 
 export function assignmentReply(assignment, question = '') {
   const { status, title, track } = assignment;
+  if (status === '已撤回') return title + '因离任撤回，原请款未支。';
+  if (status === '待核销') return title + '原已拨 ' + assignment.spent + ' 两，离任后待核销。';
+  if (status === '交接复核' || assignment.writtenOff) return assignment.acknowledgement;
   if (assignment.report) {
     const { payment, evidence, problem, ruling } = assignment.report;
     if (status === '已结案') {
@@ -121,25 +127,42 @@ export function assignmentReply(assignment, question = '') {
   }
   const prefix = {
     待裁: title + '还在候旨。最怕银子花了，却无人能验。',
-    准行: '蒙准试办' + title + '，只是批了银子，还得有实据才能报成。',
+    准行: '蒙准试办' + title + '，' + (assignment.spent ? assignment.fund + '已拨 ' + assignment.spent + ' 两。' : '') + '还得有实据才能报成。',
     暂缓: title + '既已暂缓，我不敢动银。若许我先把章程写清，',
     另批: '关于' + title + '，我记着那道朱批「' + (assignment.rescript || '') + '」。',
   };
   return (prefix[status] || '') + NEXT_STEP[track];
 }
 
-export function assignmentDecision(state, memorial, choice, rescript) {
+export function assignmentDecision(state, memorial, choice, rescript, receipts) {
   if (!personalMemorial(memorial)) return null;
+  if (!assignmentEligible(state, memorial)) throw new Error('原差已撤或经手人已离任');
   const personId = memorialSubjectId(memorial);
   const minister = state.court.ministers[personId];
   const person = minister || state.harem.consorts[personId];
-  if (!person) return null;
+  if (!person) throw new Error('原案人物查无记录');
   const previous = state.emperor.npcMemories?.[personId]?.assignment;
   const option = memorial.options.find(item => item.id === choice);
-  const payment = option?.ops.find(op => op.requireFunds);
-  const spent = Math.max(0, -(payment?.treasuryDelta || payment?.innerTreasuryDelta || 0));
+  if (!option) throw new Error('请按原案批法重新核验');
+  const payment = receipts.find(r => r.status === 'feasible' && r.op.type === 'APPLY_FISCAL_OUTCOME' && r.op.requireFunds)?.previewImpact;
+  const spent = Math.max(0, -(payment?.treasuryDelta || payment?.innerDelta || 0));
+  if (memorial.category === 'assignment_audit') {
+    const successor = state.court.ministers[memorial.authorId];
+    const transfer = choice === 'handover';
+    if (transfer && (!canServe(successor) || successor.id !== state.court.offices.ministry_revenue)) {
+      throw new Error('户部经手人已更换，请核销原账');
+    }
+    const acknowledgement = previous.title + '原支 ' + previous.spent + ' 两，' +
+      (transfer ? '交' + successor.name + '复核，下月复命。' : '照原额核销，停止试办。');
+    const assignment = {
+      ...previous, acknowledgement, verdict: option.label, finalRescript: rescript,
+      ...(transfer ? { status: '交接复核', handlerId: successor.id, handlerName: successor.name, returnDue: state.meta.turn + 1 }
+        : { status: '已结案', writtenOff: true, closedTurn: state.meta.turn }),
+    };
+    return { type: 'UPDATE_NPC_MEMORY', personId, assignment, name: person.name, impression: acknowledgement };
+  }
   if (memorial.category === 'assignment_return') {
-    if (!previous?.report) return null;
+    if (!previous?.report) throw new Error('原案复命凭据缺失，请核对');
     const verdict = option?.label || '另批';
     const assignment = {
       ...previous, status: '已结案', verdict, finalRescript: rescript.slice(0, 160),
@@ -157,8 +180,9 @@ export function assignmentDecision(state, memorial, choice, rescript) {
     pilot: ['准行', 5], half: ['半额试办', 2], defer: ['暂缓', -2],
   }[choice] || ['另批', 0];
   const assignment = {
-    ...previous, title, request, track, status,
-    ...(spent > 0 ? { spent, returnDue: state.meta.turn + 1 } : {}),
+    ...previous, title, request, track, status, caseId: memorial.id, handlerId: personId, handlerName: person.name,
+    fund: minister ? '太仓' : '内帑', approved: spent, spent, decidedTurn: state.meta.turn, decidedWeek: state.emperor.weekOfMonth,
+    ...(spent > 0 ? { returnDue: state.meta.turn + 1 } : {}),
     halfPlan: previous?.halfPlan || (choice === 'half' ? HALF_PLANS[track] : ''),
     rescript: rescript.slice(0, 160),
   };

@@ -133,7 +133,7 @@
           "label": "朱批：宣捷午门！厚赏有功将士以扬国威",
           "rescriptText": "将士用命，朕心深慰！着兵部即行叙功升赏，传首九边以壮军声，钦此。",
           "ops": [
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 10 }
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 10 }
           ]
         },
         {
@@ -141,7 +141,7 @@
           "label": "朱批：乘胜许其叩关互市议和，争取半年休兵整顿内政",
           "rescriptText": "兵凶战危，既挫其锋，准边臣相机羁縻议款，容朝廷休养生息，钦此。",
           "ops": [
-            { "type": "SIGN_FRONTIER_TRUCE" }
+            { "type": "SIGN_FRONTIER_TRUCE", "polityId": "later_jin" }
           ]
         }
       ]
@@ -195,9 +195,7 @@
           "id": "open_classics_mat",
           "label": "朱批：准开文华殿经筵，并命宿儒教习东宫皇嗣",
           "rescriptText": "准奏。朕当亲御经筵与诸臣讲求治道，并着礼部简选端士辅导皇储，钦此。",
-          "ops": [
-            { "type": "TUTOR_IMPERIAL_HEIR" }
-          ]
+          "opsTemplate": "TUTOR_NAMED_HEIR"
         },
         {
           "id": "focus_practical_statecraft",

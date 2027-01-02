@@ -11,7 +11,6 @@ const HEIR_NAME_POOL = ['皇子·慈炯', '皇子·慈炤', '皇子·承禧', '�
 const MAX_INDUCTED_CONSORTS = 8;
 const MAX_CHAMBER_MEMORIES = 12;
 const MAX_RECENT_CHAMBER_EVENTS = 12;
-const MAX_HEIRS = 12;
 
 const RIVALRY_TEMPLATES = Object.freeze([
   Object.freeze({ kind: 'public_slight', label: '宫斗争风' }),
@@ -27,6 +26,28 @@ function deterministicRoll01(seedText) {
     hash = Math.imul(hash, 16777619);
   }
   return ((hash >>> 0) % 10000) / 10000;
+}
+
+function registerHeir(harem, consort, state, turn) {
+  const { eraName, eraYear, month } = state.calendar;
+  const eraLabel = `${eraName}${eraYear}年${month}月`;
+  harem.heirs ??= [];
+  let seq = harem.heirs.length + 1;
+  while (harem.heirs.some(child => child.id === `h_born_t${turn}_${seq}`)) seq++;
+  const names = REIGN_HEIRS[state.meta.scenarioId] || HEIR_NAME_POOL;
+  const baseName = consort.id === 'ming_1582.wanggongfei' && state.calendar.year === 1582
+    ? '皇长子·常洛' : names[(turn + seq) % names.length];
+  const heirName = harem.heirs.some(child => child.name === baseName) ? `${baseName}·序${seq}` : baseName;
+  const talent = 68 + Math.round(deterministicRoll01(`heir:${state.meta.seed || 1}:${turn}:${consort.id}:${seq}`) * 24);
+  const heirId = `h_born_t${turn}_${seq}`;
+  harem.heirs.push({ id: heirId, name: heirName, age: 1, motherId: consort.id, talent });
+  consort.pregnancyMonths = 0;
+  const payload = {
+    consortId: consort.id, consortName: consort.name, clanId: consort.clanId || null, heirId, heirName, talent,
+    summary: `${consort.name}喜诞${heirName}（器识 ${talent}），已入玉牒`,
+  };
+  pushRecentChamberEvent(harem, { id: `hce_birth_t${turn}_${seq}`, type: 'HEIR_BORN', turn, eraLabel, ...payload });
+  return { type: 'HEIR_BORN', visibility: VISIBILITY_LEVELS.PUBLIC, payload };
 }
 
 function inferDefaultSpriteKey(consort) {
@@ -225,9 +246,12 @@ export const HaremClanModule = Object.freeze({
     APPLY_HAREM_TWIST: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO, ACTOR_ROLES.SYSTEM],
       validate(state, op) {
-        const hasConsort = !op.consortId || Boolean(state.harem.consorts[op.consortId]);
-        if (!hasConsort) {
+        const needsConsort = op.favorDelta || op.healthDelta || op.schemingDelta || op.birthHeir;
+        if ((needsConsort || op.consortId != null) && !Object.hasOwn(state.harem.consorts, op.consortId)) {
           return { ok: false, code: 'CONSORT_NOT_FOUND', reason: '六宫玉牒查无此妃' };
+        }
+        if ((op.heirTalentDelta || op.heirId != null) && !state.harem.heirs?.some(child => child.id === op.heirId)) {
+          return { ok: false, reason: '请指定玉牒在册的皇嗣' };
         }
         const keys = ['favorDelta', 'healthDelta', 'schemingDelta', 'clanStipendDelta', 'heirTalentDelta'];
         const hasNumeric = keys.some(k => typeof op[k] === 'number' && Number.isFinite(op[k]));
@@ -238,8 +262,7 @@ export const HaremClanModule = Object.freeze({
       },
       apply(state, op) {
         const harem = structuredClone(state.harem);
-        const consort =
-          (op.consortId && harem.consorts[op.consortId]) || Object.values(harem.consorts || {})[0] || null;
+        const consort = harem.consorts[op.consortId];
         const notes = [];
 
         const favorDelta = clamp(Math.round(Number(op.favorDelta) || 0), -20, 20);
@@ -267,26 +290,15 @@ export const HaremClanModule = Object.freeze({
           notes.push(`宗藩岁禄 ${clanStipendDelta > 0 ? '+' : ''}${(clanStipendDelta / 10000).toFixed(1)}万两`);
         }
 
-        if (!Array.isArray(harem.heirs)) harem.heirs = [];
-        if (heirTalentDelta && harem.heirs.length > 0) {
-          harem.heirs[0].talent = clamp100((harem.heirs[0].talent || 70) + heirTalentDelta);
-          notes.push(`${harem.heirs[0].name}器识 ${heirTalentDelta > 0 ? '+' : ''}${heirTalentDelta}`);
+        if (heirTalentDelta) {
+          const child = harem.heirs.find(item => item.id === op.heirId);
+          child.talent = clamp100((child.talent ?? 70) + heirTalentDelta);
+          notes.push(`${child.name}器识 ${heirTalentDelta > 0 ? '+' : ''}${heirTalentDelta}`);
         }
 
-        let bornHeirName = null;
-        if (op.birthHeir && harem.heirs.length < 6) {
-          const names = REIGN_HEIRS[state.meta.scenarioId] || HEIR_NAME_POOL;
-          const name = names[(state.meta.turn + harem.heirs.length) % names.length];
-          harem.heirs.push({
-            id: `h_heir_t${state.meta.turn}_${harem.heirs.length + 1}`,
-            name,
-            age: 1,
-            motherId: consort?.id || null,
-            talent: 74,
-          });
-          bornHeirName = name;
-          notes.push(`喜诞皇嗣 ${name}`);
-        }
+        const birth = op.birthHeir ? registerHeir(harem, consort, state, state.meta.turn) : null;
+        const bornHeirName = birth?.payload.heirName || null;
+        if (birth) notes.push(birth.payload.summary);
 
         const reason = op.reason ? String(op.reason).trim().slice(0, 80) : '六宫波澜';
         const summary = `${reason}（${notes.join('，') || '宫闱静谧'}）`;
@@ -296,6 +308,7 @@ export const HaremClanModule = Object.freeze({
           summary,
           previewImpact: { consortId: consort?.id || null, favorDelta, clanStipendDelta, bornHeirName },
           events: [
+            ...(birth ? [birth] : []),
             {
               type: 'HAREM_TWIST_APPLIED',
               visibility: VISIBILITY_LEVELS.COURT,
@@ -308,22 +321,25 @@ export const HaremClanModule = Object.freeze({
 
     TUTOR_IMPERIAL_HEIR: {
       allowedRoles: [ACTOR_ROLES.PLAYER, ACTOR_ROLES.SCENARIO],
-      validate(state) {
-        if (!state.harem.heirs?.length) return { ok: false, code: 'NO_HEIR', reason: '尚无皇嗣可供教习' };
-        return { ok: true, summary: '选翰林大儒开文华殿经筵教习东宫皇嗣' };
+      validate(state, op) {
+        const child = state.harem.heirs?.find(item => item.id === op.heirId);
+        if (!child) return { ok: false, code: 'NO_HEIR', reason: '请指定玉牒在册的皇嗣' };
+        if (child.talent >= 100) return { ok: false, reason: child.name + '器识已满' };
+        return { ok: true, summary: '开经筵教习' + child.name };
       },
-      apply(state, _op, { balanceConfig }) {
+      apply(state, op, { balanceConfig }) {
         const harem = structuredClone(state.harem);
         const gain = balanceConfig.harem.tutorHeirTalentGain || 5;
-        harem.heirs[0].talent = clamp100((harem.heirs[0].talent ?? 70) + gain);
+        const child = harem.heirs.find(item => item.id === op.heirId);
+        child.talent = clamp100((child.talent ?? 70) + gain);
         return {
           slicePatches: { harem },
-          summary: `东宫讲学日进，${harem.heirs[0].name} 圣学器识升至 ${harem.heirs[0].talent}`,
+          summary: `经筵讲学，${child.name}器识升至 ${child.talent}`,
           events: [
             {
               type: 'IMPERIAL_HEIR_TUTORED',
               visibility: VISIBILITY_LEVELS.PUBLIC,
-              payload: { heirName: harem.heirs[0].name, talent: harem.heirs[0].talent },
+              payload: { heirId: child.id, heirName: child.name, talent: child.talent },
             },
           ],
         };
@@ -504,7 +520,7 @@ export const HaremClanModule = Object.freeze({
           }
         }
 
-        // Deterministic pregnancy conception check for bedchamber & wine
+        // Only a confirmed intimate overnight stay can initiate pregnancy.
         let newlyConceived = false;
         if (meta.pregnancy > 0 && consort.pregnancyMonths === 0 && consort.health >= 40) {
           const priorNights = consort.bedchamberMemories.filter(m => m.action === 'bedchamber').length;
@@ -666,46 +682,10 @@ export const HaremClanModule = Object.freeze({
         if (consort.pregnancyMonths >= 1) {
           consort.pregnancyMonths += 1;
           if (consort.pregnancyMonths >= 10) {
-            consort.pregnancyMonths = 0;
-            const heirSeq = harem.heirs.length + 1;
-            const names = REIGN_HEIRS[state.meta.scenarioId] || HEIR_NAME_POOL;
-            const poolName = consort.id === 'ming_1582.wanggongfei' && state.calendar.year === 1582
-              ? '皇长子·常洛' : names[(turn + heirSeq) % names.length];
-            const heirName = harem.heirs.some(h => h.name === poolName) ? `${poolName}·序${heirSeq}` : poolName;
-            const talent =
-              68 +
-              Math.round(deterministicRoll01(`heir:${state.meta?.seed || 1}:${turn}:${consort.id}:${heirSeq}`) * 24);
-            const heirId = `h_born_t${turn}_${heirSeq}`;
-            if (harem.heirs.length < MAX_HEIRS) {
-              harem.heirs.push({ id: heirId, name: heirName, age: 1, motherId: consort.id, talent });
-            }
+            events.push(registerHeir(harem, consort, state, turn));
             consort.favor = clamp100(consort.favor + 8);
             consort.intimacy = clamp100(consort.intimacy + 6);
             consort.jealousy = clamp100(consort.jealousy - 10);
-            const birthSummary = `${consort.name}十月怀胎瓜熟蒂落，喜诞${heirName}（器识 ${talent}）`;
-            pushRecentChamberEvent(harem, {
-              id: `hce_birth_t${turn}_${heirSeq}`,
-              type: 'HEIR_BORN',
-              turn,
-              eraLabel,
-              consortId: consort.id,
-              consortName: consort.name,
-              heirName,
-              summary: birthSummary,
-            });
-            events.push({
-              type: 'HEIR_BORN',
-              visibility: VISIBILITY_LEVELS.PUBLIC,
-              payload: {
-                consortId: consort.id,
-                consortName: consort.name,
-                clanId: consort.clanId || null,
-                heirId,
-                heirName,
-                talent,
-                summary: birthSummary,
-              },
-            });
           }
         }
       }

@@ -342,6 +342,7 @@ export async function advanceAfterCourtScene({
   // Mode A: Pure insight peek (`运起心术·察言观色`) without advancing the dramatic act
   if (revealInsight && !choiceId && !String(speech || '').trim()) {
     const nextScene = structuredClone(activeScene);
+    if (nextScene.insightUnlocked) return { scene: nextScene, safeOps: [], source: 'insight' };
     nextScene.insightUnlocked = true;
     nextScene.tension = clamp100((nextScene.tension ?? 40) + 3);
     const insightSummary = '已洞察对方心声 · 帝王心术 +1';

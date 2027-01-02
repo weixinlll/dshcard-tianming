@@ -140,7 +140,7 @@ export async function advancePhase({ engine, workingState }) {
   };
 }
 
-export async function restForWeek({ engine, workingState, gameId, agent, acceptAgent }) {
+export async function restForWeek({ engine, workingState, gameId, agent, acceptAgent, skipDream = false }) {
   const perceived = engine.project(workingState, { latestOnly: true });
   const dailyLog = Array.isArray(workingState.emperor?.dailyLog)
     ? workingState.emperor.dailyLog
@@ -151,7 +151,7 @@ export async function restForWeek({ engine, workingState, gameId, agent, acceptA
     : [];
 
   const due = tryDetonateDueForeshadow(workingState, 7);
-  const dream = await composeImperialDream(perceived, {
+  const dream = skipDream ? null : await composeImperialDream(perceived, {
     dailyLog,
     npcMemories,
     foreshadowThreads,
@@ -192,43 +192,22 @@ export async function restForWeek({ engine, workingState, gameId, agent, acceptA
     ],
     { actorRole: ACTOR_ROLES.SYSTEM }
   );
-  if (tickRes.committed) {
-    nextState = tickRes.state;
-    allEvents.push(...tickRes.events);
-    allReceipts.push(...tickRes.receipts);
-  } else {
-    // Backward-safe fallback if TICK_DAY_AND_DREAM not registered yet
-    const fb = engine.executeOperations(
-      nextState,
-      [
-        { type: 'TRANSITION_DAY_PHASE', phase: 'morning_court' },
-        { type: 'APPLY_EMPEROR_DELTA', stressDelta: -18, energyDelta: 2, healthDelta: 3, mood: '清朗', reason: '寝宫安眠恢复圣躬' },
-      ],
-      { actorRole: ACTOR_ROLES.SYSTEM }
-    );
-    if (fb.committed) {
-      nextState = fb.state;
-      allEvents.push(...fb.events);
-      allReceipts.push(...fb.receipts);
+  if (!tickRes.committed) throw new Error(tickRes.receipts.find(r => r.reason)?.reason || '本周未能结算');
+  nextState = tickRes.state;
+  allEvents.push(...tickRes.events);
+  allReceipts.push(...tickRes.receipts);
+  if (dream) {
+    const record = engine.executeOperations(nextState, [{
+      type: 'RECORD_AUDIENCE_LINE',
+      speaker: '【夜半梦兆 · ' + dream.omen + '】',
+      text: dream.title + '——' + dream.narrative,
+      emotion: '幽微',
+    }], { actorRole: ACTOR_ROLES.SYSTEM });
+    if (record.committed) {
+      nextState = record.state;
+      allEvents.push(...record.events);
+      allReceipts.push(...record.receipts);
     }
-  }
-
-  const recRes = engine.executeOperations(
-    nextState,
-    [
-      {
-        type: 'RECORD_AUDIENCE_LINE',
-        speaker: `【夜半梦兆 · ${dream.omen}】`,
-        text: `${dream.title}——${dream.narrative}`,
-        emotion: '幽微',
-      },
-    ],
-    { actorRole: ACTOR_ROLES.SYSTEM }
-  );
-  if (recRes.committed) {
-    nextState = recRes.state;
-    allEvents.push(...recRes.events);
-    allReceipts.push(...recRes.receipts);
   }
 
   // Weekly cycle rollover: sleeping at Week 4 automatically settles the entire month!
@@ -242,8 +221,9 @@ export async function restForWeek({ engine, workingState, gameId, agent, acceptA
     });
     return {
       state: settled.state,
+      // The month report already contains the old week's committed turn facts.
       events: settled.events,
-      receipts: allReceipts,
+      receipts: [...allReceipts, ...settled.receipts],
       sleepDream: dream,
       turnReport: settled.turnReport,
       aiAdvisorHints: settled.aiAdvisorHints,
@@ -261,12 +241,15 @@ export async function restForWeek({ engine, workingState, gameId, agent, acceptA
   };
 }
 
-export async function closeMonth({ engine, workingState, gameId, agent, acceptAgent }) {
-  return runMonthlySettlementPipeline({
-    engine,
-    workingState,
-    gameId,
-    agent,
-    acceptAgent,
-  });
+export async function closeMonth(context) {
+  let workingState = context.workingState;
+  const receipts = [];
+  for (let week = workingState.emperor.weekOfMonth || 1; week <= 4; week++) {
+    if (context.signal?.aborted) throw context.signal.reason;
+    const result = await restForWeek({ ...context, workingState, skipDream: true });
+    receipts.push(...result.receipts);
+    if (result.turnEnd) return { ...result, receipts, monthCompletedBySleep: false };
+    workingState = result.state;
+  }
+  throw new Error('周次有误，未能结算本月');
 }

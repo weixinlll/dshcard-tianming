@@ -364,18 +364,180 @@ export const SHADOW_SCREEN_STYLE = `
   cursor: default;
 }
 
-@media (max-width: 1020px) {
-  .tm05-ledger-wrap {
-    position: relative;
-    right: auto;
-    top: auto;
-    bottom: auto;
-    width: 94%;
-    margin: 220px auto 16px;
+@media (max-width: 960px) {
+  .tm06-header {
+    height: auto;
+    min-height: 44px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tm06-title {
+    font-size: 16px;
+    letter-spacing: 0.08em;
+  }
+  .tm06-header-right {
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  .tm06-agent-badge {
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+  .tm06-audit-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
   }
   .tm06-body {
-    grid-template-columns: 1fr;
+    display: flex;
+    flex-direction: column;
     overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tm06-web-stage {
+    height: 270px;
+    min-height: 260px;
+    flex: none;
+    overflow: hidden;
+  }
+  .tm06-hub-plaque {
+    padding: 3px 9px;
+    font-size: 12px;
+  }
+  .tm06-portrait-ring {
+    width: 50px;
+    height: 50px;
+  }
+  .tm06-node-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .tm06-thread-tag {
+    font-size: 10px;
+    padding: 1px 5px;
+  }
+  .tm06-swap-bar {
+    bottom: 4px;
+  }
+  .tm06-dossier-col {
+    height: auto;
+    flex: none;
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm06-bamboo-spine {
+    width: 18px;
+  }
+  .tm06-dossier-sheet {
+    overflow-y: visible;
+    padding: 12px 13px;
+    gap: 7px;
+  }
+  .tm06-dossier-band {
+    font-size: 15px;
+    padding: 4px 8px;
+  }
+  .tm06-case-head {
+    font-size: 16px;
+  }
+  .tm06-case-body {
+    font-size: 13.5px;
+    line-height: 1.6;
+  }
+  .tm06-wax-seal {
+    width: 30px;
+    height: 30px;
+  }
+  .tm06-dark-btn {
+    padding: 8px 12px;
+    font-size: 13px;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm06-header {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 10px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .tm06-title {
+    font-size: 15px;
+    letter-spacing: 0.08em;
+  }
+  .tm06-agent-badge {
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .tm06-audit-btn {
+    padding: 3px 9px;
+    font-size: 11.5px;
+  }
+  .tm06-body {
+    display: grid;
+    grid-template-columns: 56% 44%;
+    overflow: hidden;
+  }
+  .tm06-web-stage {
+    height: 100%;
+    min-height: 0;
+    flex: initial;
+    overflow: hidden;
+  }
+  .tm06-portrait-ring {
+    width: 52px;
+    height: 52px;
+  }
+  .tm06-node-tag {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .tm06-hub-plaque {
+    font-size: 12px;
+    padding: 3px 9px;
+  }
+  .tm06-dossier-col {
+    height: 100%;
+    flex: initial;
+    padding: 6px 8px 6px 4px;
+  }
+  .tm06-bamboo-spine {
+    width: 16px;
+  }
+  .tm06-dossier-sheet {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 8px 12px;
+    gap: 5px;
+  }
+  .tm06-dossier-band {
+    font-size: 14px;
+    padding: 3px 6px;
+    letter-spacing: 0.14em;
+  }
+  .tm06-case-head {
+    font-size: 14.5px;
+  }
+  .tm06-case-body {
+    font-size: 12.5px;
+    line-height: 1.5;
+    padding: 5px 2px;
+  }
+  .tm06-proof-stamp {
+    font-size: 11.5px;
+    padding: 2px 8px;
+  }
+  .tm06-wax-seal {
+    display: none;
+  }
+  .tm06-action-stack {
+    gap: 5px;
+  }
+  .tm06-dark-btn {
+    padding: 6px 10px;
+    font-size: 12px;
+    letter-spacing: 0.08em;
   }
 }
 `;

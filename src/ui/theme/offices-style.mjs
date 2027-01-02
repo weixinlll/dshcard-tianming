@@ -398,4 +398,195 @@ export const OFFICES_SCREEN_STYLE = `
   font-size: 12px;
 }
 
+@media (max-width: 960px) {
+  .tm03-header {
+    height: auto;
+    min-height: 44px;
+    padding: 6px 10px;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .tm03-title-scroll {
+    padding: 3px 12px;
+    font-size: 15px;
+    letter-spacing: 0.1em;
+  }
+  .tm03-header-right {
+    gap: 6px;
+  }
+  .tm03-exam-btn {
+    padding: 4px 10px;
+    font-size: 12px;
+    letter-spacing: 0.06em;
+  }
+  .tm03-body {
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .tm03-network-stage {
+    height: 310px;
+    min-height: 300px;
+    flex: none;
+    overflow: hidden;
+  }
+  .tm03-scale-center {
+    top: 30%;
+    transform: translate(-50%, -50%) scale(0.76);
+  }
+  .tm03-scale-label {
+    font-size: 10.5px;
+    padding: 1px 6px;
+  }
+  .tm03-oct-node {
+    gap: 2px;
+  }
+  .tm03-oct-frame {
+    width: 50px;
+    height: 50px;
+    padding: 2.5px;
+  }
+  .tm03-oct-title-tag {
+    font-size: 10px;
+    padding: 2px 2px;
+    letter-spacing: 0.04em;
+  }
+  .tm03-extra-roster {
+    left: 6px;
+    right: 6px;
+    bottom: 4px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tm03-extra-pill {
+    font-size: 11px;
+    padding: 2px 7px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .tm03-book-col {
+    height: auto;
+    flex: none;
+    padding: 8px 10px calc(12px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm03-stitched-book {
+    overflow-y: visible;
+    border-right-width: 12px;
+    padding: 12px;
+    gap: 8px;
+  }
+  .tm03-book-head {
+    font-size: 17px;
+  }
+  .tm03-hero-portrait {
+    width: 92px;
+    height: 108px;
+  }
+  .tm03-wood-btn {
+    font-size: 12.5px;
+    padding: 7px 5px;
+    letter-spacing: 0.08em;
+  }
+}
+
+@media (max-height: 540px) {
+  .tm03-header {
+    height: 38px;
+    min-height: 38px;
+    padding: 0 10px;
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .tm03-title-scroll {
+    padding: 2px 12px;
+    font-size: 14px;
+    letter-spacing: 0.1em;
+  }
+  .tm03-exam-btn {
+    padding: 3px 9px;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+  }
+  .tm03-body {
+    display: grid;
+    grid-template-columns: 56% 44%;
+    overflow: hidden;
+  }
+  .tm03-network-stage {
+    height: 100%;
+    min-height: 0;
+    flex: initial;
+    overflow: hidden;
+  }
+  .tm03-scale-center {
+    top: 16%;
+    transform: translate(-50%, -50%) scale(0.68);
+  }
+  .tm03-oct-frame {
+    width: 52px;
+    height: 52px;
+    padding: 2.5px;
+  }
+  .tm03-oct-title-tag {
+    font-size: 10.5px;
+    padding: 3px 2px;
+    letter-spacing: 0.05em;
+  }
+  .tm03-extra-roster {
+    left: 6px;
+    right: 6px;
+    bottom: 4px;
+    gap: 4px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tm03-book-col {
+    height: 100%;
+    flex: initial;
+    padding: 6px 8px 6px 4px;
+  }
+  .tm03-stitched-book {
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    border-right-width: 12px;
+    padding: 8px 11px;
+    gap: 5px;
+  }
+  .tm03-book-head {
+    font-size: 15px;
+    padding-bottom: 4px;
+  }
+  .tm03-hero-portrait {
+    width: 72px;
+    height: 84px;
+  }
+  .tm03-hero-vname {
+    font-size: 13px;
+    max-height: 92px;
+  }
+  .tm03-faction-vstamp {
+    font-size: 11px;
+    padding: 4px 3px;
+  }
+  .tm03-stats-stack {
+    gap: 4px;
+  }
+  .tm03-hook-stamp {
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+  .tm03-btn-stack,
+  .tm03-btn-grid,
+  .tm03-btn-grid-3 {
+    gap: 5px;
+  }
+  .tm03-wood-btn {
+    font-size: 12px;
+    padding: 5px 4px;
+    letter-spacing: 0.06em;
+  }
+}
+
 `;

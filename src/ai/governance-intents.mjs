@@ -1,10 +1,12 @@
 import { eraTemplate } from '../data/scenarios/reign-language.mjs';
-import { requiresImperialReview } from '../kernel/order-terms.mjs';
+import { canServe } from '../kernel/order-terms.mjs';
 import { ACTOR_ROLES } from '../kernel/contracts.mjs';
 import { resolveMorningCourtAction } from './court-actions.mjs';
 
 export async function delegateCourt({ engine, workingState, payload }) {
-  const mode = ['chancellor', 'eunuch', 'personal'].includes(payload.mode) ? payload.mode : 'chancellor';
+  const mode = payload.mode || 'chancellor';
+  if (!['chancellor', 'eunuch', 'personal'].includes(mode)) throw new Error('请选定代政人选');
+  let handled = { state: workingState, receipts: [], events: [], decisions: [] };
   const handlePendingNow = payload.handlePendingNow !== false;
   const permanent = payload.permanent !== false;
   const court = workingState.court || {};
@@ -40,130 +42,39 @@ export async function delegateCourt({ engine, workingState, payload }) {
     const officeKey = isEunuch ? 'ceremonial_eunuch' : 'grand_secretary';
     const holderId = court.offices?.[officeKey];
     const holder = court.ministers?.[holderId];
-    if (!holder) throw new Error('此职空缺，请先任命');
+    if (!canServe(holder)) throw new Error('此职空缺，请先任命');
     const holderName = holder.name;
     const roleTitle = holder.officeTitle || (isEunuch ? '司礼监掌印' : '内阁首辅');
-    const pendingCount = (court.pendingMemorials || []).filter(m => !requiresImperialReview(m)).length;
-    if (!permanent && (!handlePendingNow || !pendingCount)) throw new Error('眼下没有可交办的常折');
-
-    if (permanent) {
-      ops.push({ type: 'SET_GOVERNANCE_MODE', mode });
-    }
-    if (handlePendingNow && pendingCount) {
-      ops.push({ type: 'DELEGATE_RESOLVE_MEMORIALS', delegateRole: mode });
-    }
-
-    const gov = holder?.governance ?? 75;
-    const integ = holder?.integrity ?? 65;
-    const amb = holder?.ambition ?? 40;
-    const effectsParts = [];
-    let narrative = '';
-    let outcomeTier = isEunuch ? '司礼代批' : '委政首辅';
-
-    if (isEunuch) {
-      ops.push({
-        type: 'APPLY_FISCAL_OUTCOME',
-        innerTreasuryDelta: 65000,
-        corruptionDelta: 2,
-        reason: `${holderName}代行批红并催缴商税充实内帑`,
-      });
-      ops.push({ type: 'SHIFT_COURT_FACTION', factionId: 'qingliu', powerDelta: -4 });
-      ops.push({
-        type: 'APPLY_EMPEROR_DELTA',
-        stressDelta: -12,
-        healthDelta: 3,
-        mood: '舒泰',
-        reason: '委任司礼监代批得以歇息',
-      });
-      effectsParts.push(
-        `代决奏折 ${handlePendingNow ? pendingCount : 0} 份`,
-        '内帑 +6.5万两',
-        '劳心 -12',
-        '清流势力 -4',
-        '司礼势力上升',
-        '贪腐 +2'
-      );
-      narrative = `你将朱笔与批红之权暂托${roleTitle}·${holderName}。内廷办事雷厉风行，不仅代批了御案积折，更借榷关替你搜罗了一笔内帑私银；然东林清流私下颇有微词，内廷权焰亦随之高涨。`;
-    } else if (gov >= 72 && integ >= 62) {
-      ops.push({
-        type: 'APPLY_FISCAL_OUTCOME',
-        treasuryDelta: 60000,
-        corruptionDelta: -2,
-        reason: `贤相${holderName}代行理政清核钱粮`,
-      });
-      ops.push({ type: 'APPLY_STRATA_SHOCK', groupId: 'yeoman', satisfactionDelta: 3 });
-      ops.push({
-        type: 'APPLY_EMPEROR_DELTA',
-        stressDelta: -14,
-        healthDelta: 4,
-        mood: '清朗',
-        reason: '委政贤相垂拱而治',
-      });
-      outcomeTier = '垂拱治平';
-      effectsParts.push(
-        `首辅代决奏折 ${handlePendingNow ? pendingCount : 0} 份`,
-        '太仓库银 +6.0万两',
-        '贪腐 -2',
-        '自耕农 +3',
-        '劳心 -14 · 龙体 +4',
-        `${holderName}权势渐增`
-      );
-      narrative = `你垂拱深宫，将朝堂一应常政全权委托${roleTitle}·${holderName}调度。幸而${holderName}老成持重、治政干练，条分缕析批完积折并督催钱粮入库，让你得以腾出全部精力游幸后宫或微服巡游——只是六部堂官如今遇事渐先请示首辅，内阁权势已悄然看涨。`;
-    } else {
-      ops.push({
-        type: 'APPLY_FISCAL_OUTCOME',
-        treasuryDelta: -35000,
-        corruptionDelta: 3,
-        reason: `${holderName}专权代政门生故吏趁机渔利`,
-      });
-      ops.push({
-        type: 'APPLY_EMPEROR_DELTA',
-        stressDelta: -12,
-        healthDelta: 3,
-        mood: '温润',
-        reason: '暂离案牍烦忧',
-      });
-      outcomeTier = '权相暗炽';
-      effectsParts.push(
-        `代决奏折 ${handlePendingNow ? pendingCount : 0} 份`,
-        '太仓库银 -3.5万两',
-        '贪腐 +3',
-        '劳心 -12',
-        `${holderName}野心与派系势力大增！`
-      );
-      narrative = `你将朝政全权托付给${roleTitle}·${holderName}。你固然清闲舒心，但${holderName}野心颇炽（野心 ${amb}），其门生党羽趁机大肆安插亲信、上下其手。若久不制衡或遣锦衣卫敲打，恐生权相专政之患！`;
-    }
-
+    if (handlePendingNow) handled = engine.delegateMemorials(workingState, mode);
+    if (!permanent && !handled.decisions.length) throw new Error('眼下没有可交办的常折，急奏或用度不足的折子仍候亲批');
+    if (permanent) ops.push({ type: 'SET_GOVERNANCE_MODE', mode });
+    const count = handled.decisions.length;
+    const savedStress = Math.min(12, count * 4);
+    if (count) ops.push({ type: 'APPLY_EMPEROR_DELTA', stressDelta: -savedStress, reason: holderName + '代阅常折' });
+    const details = handled.decisions.map(item => item.title + ' · ' + item.label +
+      (item.grain ? '，京仓拨出 ' + Math.abs(item.grain) + ' 石' : ''));
+    const mandate = permanent ? '每月代批至多两份常折' : '本次代批常折';
     ops.push({
       type: 'RECORD_DECREE_OUTCOME',
       outcome: {
-        headline: permanent
-          ? `【长期委政】${roleTitle}·${holderName}受命总揽常政！`
-          : `【本月代政】${roleTitle}·${holderName}已批本次常折`,
-        decreeText: permanent
-          ? `着${roleTitle}${holderName}总领日常票拟批办，朕垂拱而治，紧要军国大事仍须密奏！`
-          : `本月常折着交${roleTitle}${holderName}妥为拟办，其余留待朕亲裁。`,
-        outcomeTier,
-        narrative,
-        effectsSummary: effectsParts.join(' · '),
-        courtReaction: {
-          speaker: holderName,
-          line: isEunuch
-            ? '奴婢叩谢皇爷天恩！外朝那些酸儒只管交给奴婢应对，皇爷尽管回宫安心歇息！'
-            : '臣蒙圣上托付心腹重任，必当鞠躬尽瘁、不负陛下知遇之恩！',
-        },
+        headline: roleTitle + ' · ' + holderName + '已领命',
+        decreeText: '着' + holderName + mandate + '。军国急奏、款项与人事仍由朕亲裁。',
+        outcomeTier: isEunuch ? '司礼代批' : '委政首辅',
+        narrative: details.join('。') || '本次尚无可交办的常折，待下月再呈代批清单。',
+        effectsSummary: ['代批 ' + count + ' 份', '御案尚存 ' + handled.state.court.pendingMemorials.length + ' 份',
+          count && '劳心 −' + savedStress, count && holderName + '权势渐增'].filter(Boolean).join(' · '),
       },
     });
   }
 
   const decree = ops.find(op => op.type === 'RECORD_DECREE_OUTCOME');
   decree.outcome = eraTemplate(workingState.meta.scenarioId, decree.outcome);
-  const res = engine.executeOperations(workingState, ops, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
+  const res = engine.executeOperations(handled.state, ops, { actorRole: ACTOR_ROLES.SYSTEM, atomic: true });
   if (!res.committed) throw new Error(res.receipts.find(item => item.reason)?.reason || '委政未成');
   return {
     state: res.state,
-    events: res.events,
-    receipts: res.receipts,
+    events: [...handled.events, ...res.events],
+    receipts: [...handled.receipts, ...res.receipts],
     turnEnd: false,
   };
 }

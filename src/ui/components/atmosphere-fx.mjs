@@ -515,30 +515,24 @@ export const ATMOSPHERE_FX_CSS = `
     transform: translate3d(0, -3px, 0) scaleY(1.008);
   }
 }
-@keyframes tm-sprite-speaking-pulse {
+@keyframes tm-sprite-speaking-halo {
   0%, 100% {
-    filter:
-      drop-shadow(0 18px 34px rgba(0, 0, 0, 0.62))
-      drop-shadow(0 0 18px rgba(232, 186, 102, 0.42))
-      brightness(1.03) saturate(1.05);
+    opacity: 0.76;
+    transform: translate(-50%, -50%) scale(1.02);
   }
   50% {
-    filter:
-      drop-shadow(0 20px 38px rgba(0, 0, 0, 0.66))
-      drop-shadow(0 0 30px rgba(244, 202, 118, 0.62))
-      brightness(1.07) saturate(1.08);
+    opacity: 1;
+    transform: translate(-50%, -52%) scale(1.1);
   }
 }
 @keyframes tm-sprite-enter {
   0% {
     opacity: 0;
-    transform: translate3d(0, 22px, 0) scale(0.965);
-    filter: blur(4px) drop-shadow(0 10px 20px rgba(0, 0, 0, 0.4));
+    transform: translate3d(0, 18px, 0) scale(0.97);
   }
   65% {
     opacity: 0.96;
-    transform: translate3d(0, -2px, 0) scale(1.004);
-    filter: blur(0px) drop-shadow(0 18px 30px rgba(0, 0, 0, 0.56));
+    transform: translate3d(0, -2px, 0) scale(1.003);
   }
   100% {
     opacity: 1;
@@ -602,8 +596,32 @@ export const ATMOSPHERE_FX_CSS = `
 .tm-sprite-enter .tm-sprite-breathe {
   animation-delay: 0.62s;
 }
+.tm-sprite-figure.is-speaking .tm-sprite-aura {
+  animation: tm-sprite-speaking-halo 2.6s ease-in-out infinite;
+}
 .tm-sprite-speaking {
-  animation: tm-sprite-speaking-pulse 2.8s ease-in-out infinite;
+  filter:
+    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.62))
+    drop-shadow(0 0 20px rgba(236, 192, 108, 0.46))
+    brightness(1.04) saturate(1.06);
+}
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .tm-sprite-speaking,
+  .tm-sprite-rim-moon,
+  .tm-sprite-rim-candle,
+  .tm-sprite-rim-court,
+  .tm-sprite-rim-ink {
+    filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.56));
+  }
+  .tm-sprite-dim {
+    filter: brightness(0.76);
+  }
+  .tm-fx-ember-mote,
+  .tm-fx-petal-mote,
+  .tm-fx-corner-svg {
+    box-shadow: none;
+    filter: none;
+  }
 }
 .tm-sprite-rim-moon {
   filter:
@@ -842,6 +860,17 @@ export function createAtmosphereFx({ React } = {}) {
   const h = React.createElement;
   let uniqueSeq = 0;
 
+  function isCompactFxDevice() {
+    if (typeof window === 'undefined') return false;
+    try {
+      if (window.innerWidth > 0 && window.innerWidth <= 900) return true;
+      if (window.matchMedia?.('(hover: none) and (pointer: coarse)')?.matches) return true;
+    } catch {
+      // Ignore
+    }
+    return false;
+  }
+
   function AtmosphereFxStyles() {
     return h('style', { 'data-tm-atmosphere-fx': '1' }, ATMOSPHERE_FX_CSS);
   }
@@ -927,7 +956,6 @@ export function createAtmosphereFx({ React } = {}) {
         className: 'tm-fx-seal-layer',
         'aria-hidden': 'true',
       },
-      h(AtmosphereFxStyles),
       h('div', {
         className: 'tm-fx-seal-ring',
         style: { left, top, width: `${size}px`, height: `${size}px` },
@@ -1238,7 +1266,6 @@ export function createAtmosphereFx({ React } = {}) {
         className: 'tm-fx-abacus',
         style: compact ? { padding: '3px 0', gap: '3px' } : undefined,
       },
-      h(AtmosphereFxStyles),
       label
         ? h(
             'div',
@@ -1347,7 +1374,6 @@ export function createAtmosphereFx({ React } = {}) {
         'aria-valuemin': 0,
         'aria-valuemax': safeMax,
       },
-      h(AtmosphereFxStyles),
       label ? h('span', { className: 'tm-fx-brush-label' }, label) : null,
       h(
         'div',
@@ -1429,7 +1455,9 @@ export function createAtmosphereFx({ React } = {}) {
    * Tranquil 3-depth winter snow particles for Scene 08; strictly respects `prefers-reduced-motion`.
    */
   function SnowfallOverlay({ density = 40, intensity = 1, style = null } = {}) {
-    const count = Math.max(8, Math.min(ATMOSPHERE_FX_SNOWFLAKES.length, Math.round(Number(density) || 40)));
+    const compact = isCompactFxDevice();
+    const rawCount = Math.max(8, Math.min(ATMOSPHERE_FX_SNOWFLAKES.length, Math.round(Number(density) || 40)));
+    const count = compact ? Math.min(18, Math.max(8, Math.round(rawCount * 0.45))) : rawCount;
     const alphaScale = Math.max(0.2, Math.min(1.2, Number(intensity) || 1));
 
     return h(
@@ -1439,7 +1467,6 @@ export function createAtmosphereFx({ React } = {}) {
         style: style || undefined,
         'aria-hidden': 'true',
       },
-      h(AtmosphereFxStyles),
       ...ATMOSPHERE_FX_SNOWFLAKES.slice(0, count).map(flake =>
         h('span', {
           key: `snow-${flake.id}`,
@@ -1449,7 +1476,7 @@ export function createAtmosphereFx({ React } = {}) {
             width: `${flake.sizePx}px`,
             height: `${flake.sizePx}px`,
             opacity: Number(Math.min(0.95, flake.opacity * alphaScale).toFixed(2)),
-            filter: flake.blurPx > 0 ? `blur(${flake.blurPx}px)` : undefined,
+            filter: !compact && flake.blurPx > 0 ? `blur(${flake.blurPx}px)` : undefined,
             animationDuration: `${flake.durationSec}s`,
             animationDelay: `${flake.delaySec}s`,
             '--tm-sway': `${flake.swayPx}px`,
@@ -1505,7 +1532,6 @@ export function createAtmosphereFx({ React } = {}) {
         },
         'aria-hidden': 'true',
       },
-      h(AtmosphereFxStyles),
       h(
         'svg',
         {
@@ -1705,7 +1731,6 @@ export function createAtmosphereFx({ React } = {}) {
         onClick: onClick || undefined,
         'aria-label': label || undefined,
       },
-      h(AtmosphereFxStyles),
       h(
         'svg',
         {
@@ -1730,9 +1755,11 @@ export function createAtmosphereFx({ React } = {}) {
     intensity = 1,
     style = null,
   } = {}) {
+    const compact = isCompactFxDevice();
     const normalizedMode = String(mode || 'embers').toLowerCase();
     const alphaScale = Math.max(0.2, Math.min(1.2, Number(intensity) || 1));
-    const maxCount = Math.max(6, Math.min(ATMOSPHERE_FX_EMBERS.length, Math.round(Number(density) || 22)));
+    const rawMax = Math.max(6, Math.min(ATMOSPHERE_FX_EMBERS.length, Math.round(Number(density) || 22)));
+    const maxCount = compact ? Math.min(12, Math.max(6, Math.round(rawMax * 0.5))) : rawMax;
 
     const filtered = ATMOSPHERE_FX_EMBERS.filter(item => {
       if (normalizedMode === 'lanterns') return !item.isPetal;
@@ -1747,7 +1774,6 @@ export function createAtmosphereFx({ React } = {}) {
         style: style || undefined,
         'aria-hidden': 'true',
       },
-      h(AtmosphereFxStyles),
       ...filtered.map(mote =>
         h('span', {
           key: `ember-${mote.id}`,
@@ -1792,8 +1818,7 @@ export function createAtmosphereFx({ React } = {}) {
           opacity,
           ...(style || {}),
         },
-      },
-      h(AtmosphereFxStyles)
+      }
     );
   }
 
@@ -1884,7 +1909,6 @@ export function createAtmosphereFx({ React } = {}) {
         style: { opacity, ...(style || {}) },
         'aria-hidden': 'true',
       },
-      h(AtmosphereFxStyles),
       ...corners.map(c =>
         h(
           'svg',
@@ -1937,6 +1961,7 @@ export function createAtmosphereFx({ React } = {}) {
       ? h('img', {
           src,
           alt,
+          decoding: 'async',
           draggable: false,
           className: `tm-sprite-breathe ${imgClasses}`,
           style: {
@@ -1958,14 +1983,13 @@ export function createAtmosphereFx({ React } = {}) {
       'div',
       {
         key: enterKey !== null && enterKey !== undefined ? `sprite-${enterKey}` : undefined,
-        className: 'tm-sprite-figure tm-sprite-enter',
+        className: `tm-sprite-figure tm-sprite-enter${speaking ? ' is-speaking' : ''}`,
         style: {
           height,
           maxWidth,
           ...(style || {}),
         },
       },
-      h(AtmosphereFxStyles),
       h('div', {
         className: `tm-sprite-aura ${moodKey}`,
         'aria-hidden': 'true',

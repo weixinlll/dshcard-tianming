@@ -139,7 +139,7 @@ function buildTheaterFollowUpMemorial(venueId, partner, snap) {
         rescriptText: `昨夜所议正合朕心！着即依议清核银粮、加厚边军赏格，钦此！`,
         ops: [
           { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: 95000, corruptionDelta: -4, reason: '夜宴密策清核部院耗羡' },
-          { type: 'BOOST_GARRISON_MORALE', bonus: 9 },
+          { type: 'BOOST_GARRISON_MORALE', garrisonId: snap.worstGarrison.id, bonus: 9 },
         ],
       },
       {
@@ -429,7 +429,7 @@ function buildOfflineTheaterReply({
         mood: '豪迈',
         reason: '夜论边防大增武略',
       },
-      { type: 'BOOST_GARRISON_MORALE', bonus: 6 }
+      { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 6 }
     );
     effectsSummary.push('⚔ 振奋军心 +6 · 武略 +3', '圣望 +2');
   } else if (intent === 'statecraft_reform') {

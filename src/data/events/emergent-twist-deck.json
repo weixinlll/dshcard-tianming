@@ -61,7 +61,7 @@
           "label": "朱批：奇器可用！千里镜星夜发往九边，厚赐洋商",
           "rescriptText": "凡利军国者皆非淫巧！着将千里镜配发{{garrison}}哨探，赐洋商织锦以励来者，钦此。",
           "ops": [
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 10 },
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 10 },
             { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -30000, "reason": "赐赏西洋商贾采买奇器" },
             { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 5 }
           ]
@@ -189,7 +189,7 @@
           "label": "朱批：将计就计！明许内应，暗设红夷火炮伏兵邀击",
           "rescriptText": "奇谋贵在先手！着{{garrison}}严阵设伏，果系真降则破敌草场，系诈降则轰杀来骑！",
           "ops": [
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 12 },
+            { "type": "BOOST_GARRISON_MORALE", "garrisonId": "__GARRISON_ID__", "bonus": 12 },
             { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -50000, "reason": "密赏死士与设伏火药钱粮" }
           ]
         },
@@ -198,7 +198,7 @@
           "label": "朱批：将密信抄送敌酋反施离间，乘乱逼签休兵之约",
           "rescriptText": "不战而屈人之兵，善之善者也！着边臣密遣细作散布此信，令敌自猜忌而求关市休兵。",
           "ops": [
-            { "type": "SIGN_FRONTIER_TRUCE" },
+            { "type": "SIGN_FRONTIER_TRUCE", "polityId": "later_jin" },
             { "type": "SHIFT_COURT_FACTION", "ministerId": "__MINISTER_ID__", "prestigeDelta": 8 }
           ]
         },
@@ -207,7 +207,7 @@
           "label": "朱批：严守城池绝不冒险，将逃将解京交镇抚司严审",
           "rescriptText": "九边安危系于一线，岂可轻信降人！着押解来京审明虚实，诸镇坚壁清野。",
           "ops": [
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 5 },
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 5 },
             { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 4 }
           ]
         }
@@ -393,7 +393,7 @@
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 75000, "reason": "海商归附报效军饷与洋税" },
             { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 10, "wealthDelta": 5 },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 6 }
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 6 }
           ]
         },
         {
@@ -402,7 +402,7 @@
           "rescriptText": "海疆寸土不容贼寇肆虐！着发银十万两增造福船火炮，限期肃清舟山海面！",
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -100000, "reason": "重造东南水师福船剿倭" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 10 }
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 10 }
           ]
         },
         {
@@ -434,7 +434,7 @@
           "label": "朱批：天赐神铁！命工部运回陨铁锻造九边宝刀神铳",
           "rescriptText": "天降玄铁以助大明平辽，此乃天命在朕！着工部火速打造神兵赏赐边将，钦此。",
           "ops": [
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 11 },
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 11 },
             { "type": "SHIFT_COURT_FACTION", "factionId": "military_nobles", "powerDelta": 6 }
           ]
         },
@@ -554,8 +554,8 @@
           "label": "朱批：准开大同马市册封宗女联姻，千匹骏马尽拨九边！",
           "rescriptText": "以一郡主仪仗而收千骑北藩，善莫大焉！着礼部厚办妆奁册封和亲，骏马尽配宣大辽东！",
           "ops": [
-            { "type": "SIGN_FRONTIER_TRUCE" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 9 },
+            { "type": "SIGN_FRONTIER_TRUCE", "polityId": "mongol_chahar" },
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 9 },
             { "type": "APPLY_HAREM_TWIST", "clanStipendDelta": -25000, "reason": "宗女外藩册封略减内宗岁支" }
           ]
         },
@@ -565,7 +565,7 @@
           "rescriptText": "天朝自有体统，岂可轻易和亲！着赐封顺义王衔、拨银六万两重赏其献马之功，钦此。",
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -60000, "reason": "赐封漠南部落并重价购马" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 7 },
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 7 },
             { "type": "SHIFT_COURT_FACTION", "factionId": "qingliu", "powerDelta": 5 }
           ]
         }
@@ -600,7 +600,7 @@
           "rescriptText": "免其受党争倾轧！赐内帑二万两聘为暖阁密客，所献火器图谱密发九边试制。",
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -20000, "reason": "厚聘民间奇才为密幕" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 8 }
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 8 }
           ]
         }
       ]
@@ -690,7 +690,7 @@
           "label": "朱批：密审幕后真凶还{{consort}}清白，严整内廷宫规",
           "rescriptText": "朕岂受奸人离间！着密拿挑唆真凶杖毙，温言抚慰{{consort}}，东宫加派亲信护卫。",
           "ops": [
-            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 14, "healthDelta": 6, "heirTalentDelta": 4, "reason": "明察冤情抚慰后宫" },
+            { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 14, "healthDelta": 6, "reason": "明察冤情抚慰后宫" },
             { "type": "SHIFT_COURT_FACTION", "factionId": "eunuch", "powerDelta": -5 }
           ]
         },
@@ -767,7 +767,7 @@
           "rescriptText": "义商急公好义，朕甚嘉焉！准给茶盐专引二年，唯敢夹带铁器火药出关者抄家灭族！",
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 160000, "payArrearsFirst": true, "reason": "晋商急公垫银清偿边饷积欠" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 8 },
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 8 },
             { "type": "APPLY_STRATA_SHOCK", "groupId": "merchant", "satisfactionDelta": 8, "wealthDelta": 5 }
           ]
         },
@@ -843,7 +843,7 @@
           "rescriptText": "藩邦忠义朕心大慰！着拨银五万两助朝鲜军械，并命辽东精骑按图袭焚敌粮！",
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": -50000, "reason": "赐朝鲜火器并奇袭敌军粮道" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 13 }
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 13 }
           ]
         },
         {
@@ -852,7 +852,7 @@
           "rescriptText": "嘉其忠忱，赐锦帛白银犒赏使臣；此图秘发九边防备，各镇稳守要隘，钦此。",
           "ops": [
             { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -20000, "reason": "赏赐朝鲜密使采纳军情" },
-            { "type": "BOOST_GARRISON_MORALE", "bonus": 7 }
+            { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 7 }
           ]
         }
       ]
@@ -957,7 +957,7 @@
       },
       "ops": [
         { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -10000, "reason": "微服重金购海防孤本" },
-        { "type": "BOOST_GARRISON_MORALE", "bonus": 8 },
+        { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 8 },
         { "type": "SHIFT_COURT_FACTION", "factionId": "imperial_loyalist", "powerDelta": 4 }
       ]
     },
@@ -976,7 +976,7 @@
       },
       "ops": [
         { "type": "APPLY_FISCAL_OUTCOME", "innerTreasuryDelta": -15000, "corruptionDelta": -2, "reason": "抚恤伤残老卒并严查克扣" },
-        { "type": "BOOST_GARRISON_MORALE", "bonus": 10 },
+        { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 10 },
         { "type": "APPLY_STRATA_SHOCK", "groupId": "military_household", "satisfactionDelta": 9 }
       ]
     },
@@ -1048,7 +1048,7 @@
       },
       "ops": [
         { "type": "APPLY_FISCAL_OUTCOME", "treasuryDelta": 75000, "corruptionDelta": -4, "reason": "核销边镇吃空饷虚额" },
-        { "type": "BOOST_GARRISON_MORALE", "bonus": 6 }
+        { "type": "BOOST_GARRISON_MORALE", "scope": "all", "bonus": 6 }
       ]
     },
     {
@@ -1065,7 +1065,7 @@
         "line": "陛下日理万机犹念宫中，妾身别无他求，唯愿圣躬康泰、山河永固。"
       },
       "ops": [
-        { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 10, "healthDelta": 5, "heirTalentDelta": 3, "reason": "御苑梅下深谈融洽六宫" }
+        { "type": "APPLY_HAREM_TWIST", "consortId": "__CONSORT_ID__", "favorDelta": 10, "healthDelta": 5, "reason": "御苑梅下深谈融洽六宫" }
       ]
     },
     {

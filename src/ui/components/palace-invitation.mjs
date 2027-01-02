@@ -1,3 +1,4 @@
+import { actionPrice, isOvernight } from '../../kernel/action-cost.mjs';
 import { createPlayerIntent } from '../contracts.mjs';
 
 const NIGHT_INVITATION_CSS = `
@@ -40,7 +41,7 @@ const NIGHT_INVITATION_CSS = `
 
 const NIGHT_GROUPS = {
   相伴: ['free', 'stroll', 'music', 'care', 'banquet', 'teach'],
-  亲近: ['bedchamber', 'pillow_talk', 'wine', 'bathe'],
+  亲近: ['bedchamber', 'stay', 'pillow_talk', 'wine', 'bathe'],
   藏钩: ['guess'],
 };
 
@@ -63,7 +64,9 @@ export function createPalaceInvitation({ React, assetUrl, resolveSprite }) {
     const suggested = options.find(item => item.favorite && !item.blocked) ||
       options.find(item => !item.blocked && item.action !== 'free') || options[0];
     const current = choice === null && !family ? suggested : options[choice];
-    const canVisit = current && !current.blocked && data.emperorView.energy > 0 &&
+    const visit = { kind: 'HAREM_CHAMBER_INTIMATE', payload: { consortId: person?.id, action: current?.action } };
+    const { cost } = actionPrice(visit, data.emperorView);
+    const canVisit = current && !current.blocked && data.emperorView.energy >= cost &&
       (tab !== '藏钩' || hand) && (current.action !== 'free' || text.trim());
     const art = c => assetUrl(resolveSprite(c), resolveAssetUrl);
     const switchTab = next => {
@@ -146,13 +149,14 @@ export function createPalaceInvitation({ React, assetUrl, resolveSprite }) {
               onChange: e => write({ ...notes, [id]: e.target.value }),
             }),
             h('footer', null,
-              h('small', null, !data.emperorView.energy ? '精力已尽，安寝至下周' :
+              h('small', null, !cost ? '本次短访已付费' : !data.emperorView.energy ? '精力已尽，安寝至下周' :
                 family && story?.stage === 'waiting' ? '也可先陪她做点别的' :
                 current?.action === 'free' && !text.trim() ? '写下今晚的约定' :
                 family && !current ? '先选处置办法' : tab === '藏钩' ? '猜中再加 4 点情愫' :
                 current?.action === 'petition' ? '下周来收回信' : '赴约耗 1 点精力'),
               current && h('button', { type: 'button', className: 'tm-night-confirm', disabled: busy || !canVisit, onClick: confirm },
-                busy ? '正在传话…' : family ? '就这样办 · 1 精力' : '赴约 · ' + current.label))),
+                busy ? '正在传话…' : family ? '就这样办 · 1 精力' :
+                  isOvernight(visit) && data.emperorView.weekOfMonth === 4 ? '留宿并结算本月' : '赴约 · ' + current.label))),
         )));
   };
 }

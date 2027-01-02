@@ -23,9 +23,10 @@ const NIGHT_ACTIONS = {
   banquet: { label: '六宫小宴', silver: 3000, stress: -5, rivals: -6, line: '席间有人试着说了个笑话。见你也笑，她们才敢放下筷子，聊起各宫的趣事来。' },
   care: { label: '煎茶照料', health: 8, jealousy: -5, intimacy: 4, line: '她把茶盏捧在掌间，往榻里挪了挪。「你坐近些，我就暖和了。」' },
   teach: { label: '陪孩子读书', heir: 3, stress: 3, intimacy: 5, line: '她悄悄把书合上，让孩子凭自己的话讲完刚才那一页。' },
-  bedchamber: { label: '红帐侍寝', favor: 9, intimacy: 14, health: -2, jealousy: -8, rivals: 7, pregnancy: .28 },
+  stay: { label: '陪宿至下周', intimacy: 3, stress: -4, line: '她掩了灯，只留下窗外的月光。天明再回宫。' },
+  bedchamber: { label: '侍寝并留宿至下周', favor: 9, intimacy: 14, health: -2, jealousy: -8, rivals: 7, pregnancy: .28 },
   bathe: { label: '赐浴更衣', favor: 5, intimacy: 8, health: 4, jealousy: -4, rivals: 3 },
-  wine: { label: '对月小酌', favor: 6, intimacy: 10, jealousy: -5, scheming: 2, rivals: 4, pregnancy: .08 },
+  wine: { label: '对月小酌', favor: 6, intimacy: 10, jealousy: -5, scheming: 2, rivals: 4 },
   pillow_talk: { label: '枕边密语', favor: 4, intimacy: 9, jealousy: -3, scheming: 3, rivals: 2 },
   gift: { label: '赏赐珠翠', silver: 2000, favor: 10, intimacy: 5, health: 1, jealousy: -10, rivals: 5 },
   promote: { label: '晋封位分', favor: 14, intimacy: 6, health: 2, jealousy: -14, scheming: 4, rivals: 10 },
@@ -46,6 +47,34 @@ function palaceTraits(c) {
 function nightWeek(state) {
   const week = state.emperor.weekOfMonth || Math.floor(((state.emperor.dayNumber || 1) - 1) / 7) % 4 + 1;
   return (state.meta.turn - 1) * 4 + week;
+}
+
+// Older saves kept only the selected lead and the emperor's note.
+function pendingLetter(c, week) {
+  const open = c.palacePromise;
+  const story = PALACE_STORIES[open?.id];
+  const lead = story?.leads[open?.choice];
+  if (!lead) return null;
+  const ready = week > open.week;
+  return {
+    caseId: c.id + '.' + open.id + '.' + open.week, storyId: open.id, title: story.title,
+    handlerId: c.id, visibility: 'private', week: open.week, dueWeek: open.week + 1,
+    note: open.note || '', decision: open.decision || lead.label, fund: '内帑',
+    spent: open.spent ?? lead.silver ?? 0, status: ready ? '待裁' : '待回信',
+    evidence: ready ? lead.response : '',
+  };
+}
+
+export function letterSummary(record) {
+  const lines = [
+    record.title + ' · ' + record.status,
+    record.note && '当时陛下说「' + record.note + '」',
+    record.decision + (record.spent ? '，内帑已付 ' + record.spent + ' 两' : '，未动内帑'),
+    record.evidence || '下周回信',
+    record.verdict && '后来陛下定了「' + record.verdict + '」' + (record.extraSpent ? '，另支 ' + record.extraSpent + ' 两' : '，未再支银'),
+    record.result,
+  ];
+  return lines.filter(Boolean).join('。').replace(/。+/g, '。');
 }
 
 function palaceChild(state, c) {
@@ -122,9 +151,12 @@ export function palaceNightView(state, c, compact = false) {
     return item ? [preview(item, key)] : [];
   });
   const letter = c.nightLetter && nightWeek(state) > c.nightLetter.week ? c.nightLetter.text : '';
+  const pending = pendingLetter(c, nightWeek(state));
+  const cases = (c.letterCases || []).map(record => ({ ...record }));
+  if (pending) cases.push(pending);
   return {
     relation, favorite, invitation: c.jealousy >= 65 ? '陛下还记得，上回说要来陪我的事么？' : invitation,
-    child: child?.name || null, letter, ...(options && { options }),
+    child: child?.name || null, letter, cases, ...(options && { options }),
     matter: matter && { ...matter, actions: compact ? [] : matter.actions.map(a => preview(a, matter.stage)) },
   };
 }
@@ -169,8 +201,15 @@ export function recordPalaceNight(state, harem, c, op, plan, roll) {
   const child = palaceChild({ harem }, c);
   if (child && plan.heir) child.talent = Math.min(100, child.talent + plan.heir);
   if (op.action === 'petition') {
-    c.palacePromise = { id: plan.id, week, choice: op.choice, note };
+    c.palacePromise = { id: plan.id, week, choice: op.choice, note, decision: plan.label, spent: plan.silver || 0 };
   } else if (op.action === 'answer') {
+    const record = pendingLetter(c, week);
+    // Keep the last ruling on each distinct story when a petition recurs.
+    c.letterCases = (c.letterCases || []).filter(item => item.storyId !== plan.id);
+    c.letterCases.push({
+      ...record, status: '已结案', closedWeek: week, verdict: plan.label,
+      extraSpent: plan.silver || 0, result: plan.line || '', finalNote: note,
+    });
     delete c.palacePromise;
     c.matterClosedTurn = state.meta.turn;
     if (plan.id === 'weaving') c.weavingResolved = true;

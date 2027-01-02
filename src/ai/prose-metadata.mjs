@@ -270,7 +270,7 @@ function synthesizeProseMetadataDeterministically({
 
   // 4. Military / Troop / Morale Pep-Talk
   if (/传令|着令|下旨|即刻|犒赏/.test(playerStr) && /出兵|练兵|北伐|杀敌|犒赏/.test(playerStr)) {
-    rawSafeOps.push({ type: 'BOOST_GARRISON_MORALE', bonus: 5 });
+    rawSafeOps.push({ type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 5 });
     rawSafeOps.push({
       type: 'APPLY_EMPEROR_DELTA',
       talentKey: 'martial',
@@ -376,7 +376,7 @@ export async function extractProseMetadataFast({
       '- 恩宠/温存/失宠/赏赐：APPLY_HAREM_TWIST {consortId?, favorDelta?:-20..20, healthDelta?:-15..15, schemingDelta?:-15..15, reason}',
       '- 帝王劳心/圣望/威仪/权术/武略变化：APPLY_EMPEROR_DELTA {stressDelta?:-20..20, prestigeDelta?:-12..12, dreadDelta?:-12..12, talentKey?:"statecraft"|"learning"|"martial"|"mysticism", talentDelta?:-6..8, mood?, reason}',
       '- 朝堂派系/大臣忠诚变化或惩处：SHIFT_COURT_FACTION {factionId?, powerDelta?:-20..20, ministerId?, loyaltyDelta?:-20..20} 或 PUNISH_MINISTER {ministerId, severity:"reprimanded"|"dismissed"|"imprisoned"}',
-      '- 军心士气/民心变动：BOOST_GARRISON_MORALE {bonus:1..20} 或 APPLY_STRATA_SHOCK {groupId?, satisfactionDelta?:-18..18}',
+      '- 军心士气/民心变动：BOOST_GARRISON_MORALE {garrisonId, bonus:1..20} 或 APPLY_STRATA_SHOCK {groupId?, satisfactionDelta?:-18..18}',
     ].join('\n');
     const response = await invokeAgentWithTimeout(
       agent,

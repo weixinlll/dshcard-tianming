@@ -1,3 +1,4 @@
+import { actionPrice, meetingHint } from '../../kernel/action-cost.mjs';
 import { V4_SCREENS, createPlayerIntent } from '../contracts.mjs';
 import { createProgressPanel } from '../components/first-week.mjs';
 
@@ -94,6 +95,9 @@ export function createHistoricalCouncil(React) {
     const [reading, setReading] = React.useState(false);
     const person = chapter.actors.find(item => item.id === speaker) || chapter.actors[0];
     const turn = chapter.serial;
+    const audience = { kind: 'CONSULT_CAMPAIGN', payload: { turn, person: person?.id } };
+    const price = actionPrice(audience, emperorView);
+    const cannotAsk = Boolean(price.blocked) || emperorView.energy < price.cost;
     const selected = chapter.choices.find(item => item.id === selection && !item.blocked);
     const last = chapter.decisions.at(-1);
     const exchange = chapter.exchanges.findLast(item => item.turn === turn && item.person === person?.id);
@@ -108,7 +112,7 @@ export function createHistoricalCouncil(React) {
 
     async function ask(event) {
       event.preventDefault();
-      if (busy || exhausted) return;
+      if (busy || cannotAsk) return;
       setSelection('');
       const ok = await onIntent(createPlayerIntent('CONSULT_CAMPAIGN', {
         turn, person: person.id, text: questions[person.id] || '',
@@ -168,7 +172,7 @@ export function createHistoricalCouncil(React) {
     }
 
     function deliberation() {
-      const hint = exhausted ? '本周精力已尽。回宫安寝后可再来，留意本议截止月份。'
+      const hint = exhausted && cannotAsk ? '本周精力已尽。回宫安寝后可再来，留意本议截止月份。'
         : selected ? '已选「' + selected.label + '」。点「核对用印」，在确认页颁诏。'
         : suggestion ? person.name + '建议「' + suggestion.label + '」。点选这道批法，或另择一项。'
         : exchange ? '下方点选批法，再核对用印。也可以换人听听异议。'
@@ -185,15 +189,15 @@ export function createHistoricalCouncil(React) {
           h('nav', { className: 'hc-tabs', 'aria-label': '听取奏报' },
             chapter.actors.map(item => h('button', { key: item.id, type: 'button', disabled: busy,
               'aria-pressed': item.id === person.id, onClick: () => listen(item.id) }, item.name)),
-            h('small', null, '余 ' + emperorView.energy + ' 精力 · 问话、用印各 1 点')),
+            h('small', null, '余 ' + emperorView.energy + ' 精力 · ' + meetingHint(audience, emperorView) + ' · 用印 1 点')),
           h('div', { className: 'hc-reply', key: person.id + chapter.exchanges.length, 'aria-live': 'polite' },
             exchange && h('small', null, '朕问 · ' + exchange.question),
             h('p', null, exchange?.reply || person.line)),
           h('form', { className: 'hc-form', onSubmit: ask },
-            h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy || exhausted,
+            h('input', { value: questions[person.id] || '', maxLength: 240, disabled: busy || cannotAsk,
               'aria-label': '御问', placeholder: exchange ? '追问代价，或问他上回的主张' : '依你看，朕该如何定夺？谁要为此付代价？',
               onChange: e => setQuestions({ ...questions, [person.id]: e.target.value }) }),
-            h('button', { type: 'submit', 'data-teach': exchange ? 'reask' : 'ask', disabled: busy || exhausted }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
+            h('button', { type: 'submit', 'data-teach': exchange ? 'reask' : 'ask', disabled: busy || cannotAsk }, busy ? '候奏中…' : (exchange ? '追问' : '问') + person.name))),
         h('p', { className: 'hc-guidance', role: 'status' }, hint),
         h('div', { className: 'hc-options' }, chapter.choices.map(item => {
           const proposed = item === suggestion;

@@ -86,7 +86,7 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
       effectText: (market ? '库银 +' + market + ' 两' : '运费抵尽，库银无增收') + ' · 军心 +4 · 军户 +3',
       ops: [
         ...(market ? [{ type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: market, reason: '边地商税实解' }] : []),
-        { type: 'BOOST_GARRISON_MORALE', bonus: 4 },
+        { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 4 },
         { type: 'APPLY_STRATA_SHOCK', groupId: 'military_household', satisfactionDelta: 3 },
       ],
     },
@@ -163,7 +163,7 @@ export function simulateMonthlyRealmPulse(beforePerceivedView, settledPerceivedV
       effectText: '太仓库银 -3.0万两 · 三军军心 +3 · 军户 +2',
       ops: [
         { type: 'APPLY_FISCAL_OUTCOME', treasuryDelta: -30000, reason: '补发边镇迎击游骑赏银药弹' },
-        { type: 'BOOST_GARRISON_MORALE', bonus: 3 },
+        { type: 'BOOST_GARRISON_MORALE', scope: 'all', bonus: 3 },
         { type: 'APPLY_STRATA_SHOCK', groupId: 'military_household', satisfactionDelta: 2 },
       ],
     },
@@ -457,11 +457,13 @@ export function buildMonthlyGazette(
       caseReports.push({ ministerId: p.targetMinisterId, summary: (p.targetMinisterName || '官员') +
         (p.strength === 'strong' ? '私庄账册已查实' : '收受馈赠的凭据已到') });
     } else if (evt.type === 'EDICT_EXECUTED') {
-      courtItems.push(`【政令落实】前月颁行圣旨已由六科督办落案`);
+      const rate = Math.round(p.execRate * 100);
+      courtItems.push('【政令落实】' + p.handlerName + '经办「' + p.title + '」，办成 ' + rate + '%，余 ' + (100 - rate) + '% 待核。');
     } else if (evt.type === 'DELEGATE_GOVERNANCE_REPORT') {
-      courtItems.push(
-        `【${p.roleLabel || '首辅'}代政】${p.delegateName || '重臣'}代行批红（累计委政第 ${p.delegatedMonths || 1} 月，代决常折 ${p.resolvedCount || 0} 份，其党羽权势渐增）`
-      );
+      const details = p.decisions?.map(item => item.title + ' ' + item.label +
+        (item.grain ? '，京仓拨出 ' + Math.abs(item.grain) + ' 石' : '')).join('。');
+      courtItems.push('【' + p.roleLabel + '代政】' + p.delegateName + '代批 ' + p.resolvedCount + ' 份。' +
+        (details || p.resolvedTitles?.join('、') || ''));
     }
   }
   const factions = Object.values(settledPerceivedView.courtView?.factions || {});

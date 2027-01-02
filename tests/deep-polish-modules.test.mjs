@@ -221,11 +221,11 @@ test('Deep Polish 6: Emergent AI Twist Loop — Freeform Decree Outcome, Random 
   const engine = createTianmingEngine();
   let state = engine.createScenarioGame({ mode: 'historical', seed: 20261225 });
 
-  // 1. Arbitrary creative freeform decree produces dramatic latestDecreeOutcome
+  // 1. A handwritten annotation is saved without executing unreviewed orders.
   const freeformRes = await dispatchPlayerIntent({
     engine,
     state,
-    intent: createPlayerIntent('FREEFORM_EDICT', { text: '微服出宫去酒楼听百姓骂朕，暗访京师民情' }),
+    intent: createPlayerIntent('FREEFORM_EDICT', { text: '微服出宫去酒楼听百姓骂朕，暗访京师民情', noteOnly: true }),
   });
   assert.equal(freeformRes.turnEnd, false);
   state = freeformRes.state;

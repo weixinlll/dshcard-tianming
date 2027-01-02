@@ -1,4 +1,5 @@
-import { edictPreviewText, orderTerms, requiresImperialReview } from '../../kernel/order-terms.mjs';
+import { meetingHint } from '../../kernel/action-cost.mjs';
+import { delegatedOption, edictPreviewText, orderTerms } from '../../kernel/order-terms.mjs';
 import { createCourtFloor } from '../components/court-floor.mjs';
 import {
   V4_SCREENS,
@@ -46,7 +47,7 @@ export function createCourtDebateScreen({
     const ministersMap = data?.courtView?.ministers || {};
     const allMinisters = Object.values(ministersMap);
     const pendingMemorials = data?.courtView?.pendingMemorials || [];
-    const routineCount = pendingMemorials.filter(item => !requiresImperialReview(item)).length;
+    const routineCount = pendingMemorials.filter(delegatedOption).length;
     const governanceMode = data?.courtView?.governanceMode || 'personal';
     const delegatedMonths = Number(data?.courtView?.delegatedMonths || 0);
 
@@ -67,7 +68,7 @@ export function createCourtDebateScreen({
     const [previewNote, setPreviewNote] = React.useState('');
     React.useEffect(() => {
       setPreviewNote('');
-      if (customEdict.trim().length < 4 || !onPreviewFreeform) return;
+      if (!customEdict.trim() || !onPreviewFreeform) return;
       let active = true;
       const timer = setTimeout(async () => {
         try {
@@ -81,7 +82,7 @@ export function createCourtDebateScreen({
         active = false;
         clearTimeout(timer);
       };
-    }, [customEdict]);
+    }, [customEdict, data.meta.actionRevision]);
     const hallBgUrl =
       assetUrl(song ? 'bg_03_court_palace.jpg' : 'bg_22_forbidden_city_hall.jpg', props.resolveAssetUrl) ||
       assetUrl('bg_04_golden_hall.jpg', props.resolveAssetUrl);
@@ -516,7 +517,7 @@ export function createCourtDebateScreen({
                   [['consult', '问一位'], ['council', '听两臣辩议'], ['decree', '亲拟旨意']].map(([id, label]) =>
                     h('button', { key: id, type: 'button', className: 'tm04-prompt-chip' + (courtMode === id ? ' selected' : ''),
                       'aria-pressed': courtMode === id, disabled: busy, onClick: () => setCourtMode(id) }, label)),
-                  h('span', null, courtMode === 'decree' ? '下一步核对旨意，再用印。' : '问策不花钱，点核准后才办理。')),
+                  h('span', null, courtMode === 'decree' ? '下一步核对旨意，再用印。' : meetingHint({ kind: 'SPEAK_IN_MORNING_COURT', payload: { mode: courtMode } }, data.emperorView) + ' · 核准另计')),
                 h(
                   'div',
                   { className: 'tm04-compose-row' },
@@ -792,7 +793,7 @@ export function createCourtDebateScreen({
                             h(
                               'div',
                               { style: { fontSize: '13px', lineHeight: 1.65, color: '#E7DAC0' } },
-                              `让${privy}「${pillarEunuch?.name || '待补'}」过手章奏。可补内帑、牵制朝臣，贪腐与内廷权势也会增长。`
+                              `让${privy}「${pillarEunuch?.name || '待补'}」代阅常折，减轻劳心。内廷权势随之增长，拨银须亲批。`
                             ),
                             h(
                               'button',
@@ -1097,7 +1098,7 @@ export function createCourtDebateScreen({
                               h('div', { className: 'tm04-step-title' }, '自拟手旨 · 填写后只办手旨'),
                               h('input', {
                                 type: 'text',
-                                className: 'tm04-edict-input',
+                                className: 'tm04-edict-input', maxLength: 320,
                                 value: customEdict,
                                 disabled: busy,
                                 placeholder: '留空则颁行所选方案',

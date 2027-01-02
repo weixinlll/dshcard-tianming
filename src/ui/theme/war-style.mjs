@@ -769,4 +769,221 @@ export const WAR_SCREEN_STYLE = `
   cursor: default;
 }
 
+.tm09-intel-card,
+.tm09-overseas-list,
+.tm09-zone-bar,
+.tm09-command-bar {
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+}
+
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  .tm09-header-plaque,
+  .tm09-zone-bar,
+  .tm09-intel-card,
+  .tm09-polity-tag,
+  .tm09-zoom-ctrl,
+  .tm09-zoom-hint,
+  .tm09-command-bar,
+  .tm09-overseas-drawer {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+  .tm09-header-plaque,
+  .tm09-zone-bar,
+  .tm09-polity-tag,
+  .tm09-zoom-ctrl {
+    background: rgba(18, 14, 11, 0.94);
+  }
+  .tm09-intel-card,
+  .tm09-command-bar,
+  .tm09-overseas-drawer {
+    background: rgba(17, 13, 10, 0.96);
+  }
+  .tm09-garrison-pin {
+    filter: drop-shadow(0 2px 4px rgba(20, 10, 4, 0.5));
+  }
+}
+
+@media (max-width: 860px) {
+  .tm09-header-plaque {
+    left: 86px;
+    top: max(6px, env(safe-area-inset-top, 6px));
+    padding: 4px 9px;
+    max-width: calc(100% - 94px);
+  }
+  .tm09-header-title {
+    font-size: 13.5px;
+  }
+  .tm09-header-sub,
+  .tm09-polity-strip,
+  .tm09-zoom-hint {
+    display: none;
+  }
+  .tm09-zone-bar {
+    left: 8px;
+    right: 8px;
+    top: 44px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 3px 6px;
+    gap: 5px;
+  }
+  .tm09-zone-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 3px 8px;
+    font-size: 11.5px;
+  }
+  .tm09-intel-toggle {
+    position: sticky;
+    right: 0;
+    margin-left: auto;
+    background: #271911;
+    border-color: rgba(242, 204, 128, 0.85);
+    color: #FFF2D2;
+    box-shadow: -8px 0 12px rgba(17, 13, 10, 0.94);
+    z-index: 2;
+  }
+  .tm09-intel-card {
+    left: 8px;
+    top: 82px;
+    width: min(268px, calc(100% - 16px));
+    max-height: calc(100% - 178px);
+    padding: 8px 9px;
+    gap: 6px;
+  }
+  .tm09-zoom-bar {
+    right: 8px;
+    bottom: calc(92px + env(safe-area-inset-bottom, 0px));
+  }
+  .tm09-command-bar {
+    left: 6px;
+    right: 6px;
+    bottom: max(6px, env(safe-area-inset-bottom, 6px));
+    padding: 4px 6px;
+    gap: 6px;
+    justify-content: flex-start;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .tm09-cmd-group {
+    flex: 0 0 auto;
+    min-width: max-content;
+  }
+  .tm09-cmd-group-label {
+    white-space: nowrap;
+    font-size: 10px;
+    padding-right: 4px;
+  }
+  .tm09-cmd-btn {
+    padding: 5px 8px;
+    flex: 0 0 auto;
+  }
+  .tm09-cmd-title {
+    font-size: 12.5px;
+  }
+  .tm09-cmd-sub {
+    font-size: 11px;
+  }
+  .tm09-overseas-drawer {
+    left: 8px;
+    right: 8px;
+    width: auto;
+    top: 44px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+@media (max-height: 540px) {
+  .tm09-header-plaque {
+    left: 88px;
+    top: 5px;
+    padding: 3px 9px;
+    max-width: calc(100% - 98px);
+  }
+  .tm09-header-title {
+    font-size: 13px;
+  }
+  .tm09-header-sub,
+  .tm09-polity-strip,
+  .tm09-zoom-hint {
+    display: none;
+  }
+  .tm09-zone-bar {
+    left: 8px;
+    right: 8px;
+    top: 38px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding: 2px 6px;
+    gap: 4px;
+  }
+  .tm09-zone-pill {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 2px 8px;
+    font-size: 11px;
+  }
+  .tm09-intel-card {
+    left: 8px;
+    top: 70px;
+    bottom: 64px;
+    width: min(244px, 34vw);
+    max-height: none;
+    padding: 6px 8px;
+    gap: 5px;
+  }
+  .tm09-brief > strong {
+    font-size: 15px;
+  }
+  .tm09-brief p {
+    font-size: 12px;
+    line-height: 1.4;
+  }
+  .tm09-front-stats,
+  .tm09-battle-note {
+    font-size: 11.5px;
+  }
+  .tm09-zoom-bar {
+    right: 8px;
+    bottom: 64px;
+  }
+  .tm09-command-bar {
+    left: 8px;
+    right: 8px;
+    bottom: 5px;
+    padding: 4px 6px;
+    gap: 6px;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+  }
+  .tm09-cmd-group {
+    flex: 0 0 auto;
+    gap: 2px;
+  }
+  .tm09-cmd-group-label {
+    font-size: 10px;
+  }
+  .tm09-cmd-btn {
+    padding: 3px 8px;
+    flex: 0 0 auto;
+    gap: 1px;
+  }
+  .tm09-cmd-title {
+    font-size: 12px;
+  }
+  .tm09-cmd-sub {
+    font-size: 10.5px;
+  }
+  .tm09-overseas-drawer {
+    top: 38px;
+    right: 8px;
+    bottom: 64px;
+    width: min(360px, 50vw);
+    left: auto;
+  }
+}
+
 `;

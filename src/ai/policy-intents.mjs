@@ -154,7 +154,8 @@ export async function compileVerdict({ engine, workingState, kind, agent, accept
             kind: 'verdict',
             decreeText: '国史馆拟定庙号与谥号先评',
             outcomeTier: `${finalVerdict.grade} · ${finalVerdict.score}分`,
-            headline: `《明史》拟谥：${finalVerdict.fullTitle}`,
+            headline: (workingState.meta.mode === 'custom' ? '国史馆' :
+              workingState.meta.scenarioId === 'song_1140' ? '《宋史》' : '《明史》') + '拟谥 · ' + finalVerdict.fullTitle,
             narrative: finalVerdict.historianVerdict,
             effectsSummary: (finalVerdict.meritTags || []).join(' · ') || '功过待盖棺论定',
             courtReaction: {

@@ -4,10 +4,12 @@ import { councilDestination, createEmperorLifeTimeline } from '../components/emp
 
 export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fireSfx, goToScreen, renderFrameCorners }) {
   const EmperorLifeTimeline = createEmperorLifeTimeline(React);
-  return function EmperorPanel({ props, ev, todoItems, treasuryReported, consorts, encounterRemaining,
+  return function EmperorPanel({ props, ev, leftTab: controlledLeftTab, setLeftTab: controlledSetLeftTab, todoItems, treasuryReported, consorts, encounterRemaining,
     setDreamModalOpen, handleTriggerEncounter, handleStartVenue }) {
     const { data, busy } = props;
-    const [leftTab, setLeftTab] = React.useState('todo');
+    const [innerLeftTab, setInnerLeftTab] = React.useState('todo');
+    const leftTab = controlledLeftTab ?? innerLeftTab;
+    const setLeftTab = controlledSetLeftTab || setInnerLeftTab;
     const benefits = data.emperorView.benefits;
     const talentNotes = {
       statecraft: '查账覆盖 +' + benefits.auditPoints + ' 个百分点。议政、谈邦交可修习。',
@@ -67,7 +69,7 @@ export function createEmperorPanel({ React, h, resolveSpriteArt, resolveArt, fir
           'div',
           { className: 'tm11-emperor-medallion', title: `天子御容：${ev.name}` },
           emperorPortraitUrl
-            ? h('img', { src: emperorPortraitUrl, alt: ev.name })
+            ? h('img', { src: emperorPortraitUrl, alt: ev.name, decoding: 'async' })
             : h(
                 'div',
                 {

@@ -1,7 +1,9 @@
+import { beginReign } from '../kernel/state-factory.mjs';
 import { replyProgress } from './reply-progress.mjs';
 import { createTianmingEngine } from './create-engine.mjs';
 import { dispatchPlayerIntent, INTENT_KINDS } from '../ai/intent-router.mjs';
-import { interpretFreeformEdictOffline, normalizeDshAgentId } from '../ai/ports.mjs';
+import { previewEdict } from '../ai/order-intents.mjs';
+import { normalizeDshAgentId } from '../ai/ports.mjs';
 
 /**
  * Layer 4b DSH Tavern `gameMode` Host Controller (`imperial-chronicle`)
@@ -221,7 +223,7 @@ export function createGameModeController({
     version: 1,
 
     async create({ input }) {
-      const state = engine.createScenarioGame(input);
+      const state = beginReign(input);
       return { state };
     },
 
@@ -305,8 +307,10 @@ export function createGameModeController({
               throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
             }
 
+            const reignId = state.meta.reignId || 'legacy.' + state.meta.scenarioId + '.' + state.meta.seed;
+            const sessionId = callArgs?.conversation ? callArgs.id + '.' + reignId : callArgs?.id;
             const safeId = normalizeDshAgentId(
-              callArgs?.id,
+              sessionId,
               callArgs?.conversation ? 'persona' : 'logic'
             );
             const system = String(callArgs?.system || '');
@@ -498,23 +502,12 @@ export function createGameModeController({
    * Side-effect-free Edict Feasibility Preview (usable both by full state in local preview
    * and by projected snapshot in DSH RPC handler).
    */
-  function previewFreeformOnState(state, text) {
-    if (state.campaign && !state.court) return { ops: [], receipts: [] };
-    const perceived = engine.project(state);
-    const ops = interpretFreeformEdictOffline(text, perceived);
-    const { receipts } = engine.previewOperations(state, ops);
-    return { ops, receipts };
+  function previewFreeformOnState(state, text, memorialId) {
+    return previewEdict(engine, state, engine.project(state), text, memorialId);
   }
 
-  function previewFreeformFromProjection(perceivedView, text) {
-    if (!perceivedView || perceivedView.chapter) return { ops: [], receipts: [] };
-    const ops = interpretFreeformEdictOffline(text, perceivedView);
-    const receipts = ops.map(op => ({
-      op,
-      status: 'feasible',
-      summary: `拟发政令指令：${op.type}`,
-    }));
-    return { ops, receipts };
+  function previewFreeformFromProjection(perceivedView, text, memorialId) {
+    return previewEdict(engine, null, perceivedView, text, memorialId);
   }
 
   return Object.freeze({
