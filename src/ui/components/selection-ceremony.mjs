@@ -1,3 +1,4 @@
+import { actionPrice, meetingHint } from '../../kernel/action-cost.mjs';
 import { createPlayerIntent } from '../contracts.mjs';
 import { CEREMONY_STYLE } from '../theme/ceremony-style.mjs';
 
@@ -22,10 +23,13 @@ export function createSelectionCeremony(React) {
     const decree = exam ? '钦点状元' : '册封入宫';
     const background = exam ? 'bg_04_golden_hall.jpg' : 'bg_23_taiye_garden_guqin.jpg';
     const cal = data.calendar;
+    const interview = createPlayerIntent('INTERVIEW_CANDIDATE', { selection, candidateId: person.id });
+    const price = actionPrice(interview, data.emperorView);
+    const cannotAsk = Boolean(price.blocked) || data.emperorView.energy < price.cost;
     const ask = async text => {
-      if (busy || !text.trim()) return;
+      if (busy || cannotAsk || !text.trim()) return;
       const ok = await onIntent(createPlayerIntent('INTERVIEW_CANDIDATE', {
-        selection, candidateId: person.id, text: text.trim(),
+        ...interview.payload, text: text.trim(),
       }), { sfx: 'scroll', sealText: '' });
       if (ok !== false && text === question) setQuestion('');
     };
@@ -93,12 +97,12 @@ export function createSelectionCeremony(React) {
           h('div', { key: current?.id || person.id, className: 'tm-rite-reply', 'aria-live': 'polite' },
             current && h('small', null, '御问 · ' + lines.at(-2)?.text),
             h('blockquote', null, '「' + (current?.text || person.answer) + '」'),
-            current && h('small', null, '面询已录 · 用印后才定人选'),
+            !confirm && h('small', null, meetingHint(interview, data.emperorView) + ' · 用印另计'),
           ),
           !confirm && (person.halfAsked
             ? h('small', { className: 'tm-rite-plan' }, '已议半额 · 获选后可在首任请示中批复')
             : h('button', {
-                type: 'button', className: 'tm-rite-bargain', disabled: busy,
+                type: 'button', className: 'tm-rite-bargain', disabled: busy || cannotAsk,
                 onClick: () => ask(person.halfQuestion),
               }, '追问 · ' + person.halfQuestion)),
           confirm
@@ -108,7 +112,7 @@ export function createSelectionCeremony(React) {
                 h('button', { type: 'button', disabled: busy, onClick: () => setConfirm(false) }, '再作斟酌'))
             : h('form', { onSubmit: event => { event.preventDefault(); ask(question); } },
                 h('input', { value: question, disabled: busy, maxLength: 360, onChange: e => setQuestion(e.target.value), 'aria-label': '御前问话', placeholder: '写下你的追问…' }),
-                h('button', { type: 'submit', 'data-teach': current ? undefined : 'interview', disabled: busy || !question.trim() }, busy ? '候答…' : '面询')),
+                h('button', { type: 'submit', 'data-teach': current ? undefined : 'interview', disabled: busy || cannotAsk || !question.trim() }, busy ? '候答…' : price.renew ? '续谈' : '面询')),
           error && h('div', { role: 'alert' }, error),
           h('button', { type: 'button', className: 'tm-rite-issue', 'data-teach': confirm ? 'appoint' : 'consider', disabled: busy, onClick: choose },
             confirm ? '用印确认 · ' + person.name : decree + ' · ' + person.name),

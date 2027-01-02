@@ -1,3 +1,4 @@
+import { actionPrice, meetingHint } from '../../kernel/action-cost.mjs';
 import { weeklyOrderBlocked } from '../../kernel/weekly-actions.mjs';
 import { createPlayerIntent } from '../contracts.mjs';
 
@@ -47,11 +48,15 @@ export function createDispatchCouncil(React) {
       : mission === 'ally' && region.id === 'joseon' ? '能否协防' + target + '？能守多久，要朕答应什么？'
       : mission === 'ally' ? '若要缔盟，你方肯出什么条件？'
       : last ? '上回谈的条件还算数吗？' : '若只许先开一处商埠，你方要什么条件？';
+    const subject = front ? { garrisonId: garrison.id } : { regionId: region.id };
+    const consult = createPlayerIntent('CONSULT_FRONTIER', subject);
+    const price = actionPrice(consult, data.emperorView);
+    const cannotAsk = Boolean(price.blocked) || data.emperorView.energy < price.cost;
     const ask = async e => {
       e.preventDefault();
-      if (busy) return;
+      if (busy || cannotAsk) return;
       const ok = await onIntent(createPlayerIntent('CONSULT_FRONTIER', {
-        ...(front ? { garrisonId: garrison.id } : { regionId: region.id }), text: text.trim() || suggestion,
+        ...subject, text: text.trim() || suggestion,
       }), { sfx: 'scroll' });
       if (ok !== false) setText('');
     };
@@ -104,7 +109,9 @@ export function createDispatchCouncil(React) {
         h('form', { onSubmit: ask },
           h('input', { value: text, disabled: busy, onChange: e => setText(e.target.value), maxLength: 320,
             placeholder: suggestion, 'aria-label': '御前问策' }),
-          h('button', { type: 'submit', 'data-teach': 'ask', disabled: busy }, busy ? '候答…' : last ? '再问 · 1 精力' : '问策 · 1 精力')),
+          h('button', { type: 'submit', 'data-teach': 'ask', disabled: busy || cannotAsk },
+            busy ? '候答…' : price.renew ? '续谈' : last ? '追问' : front ? '问策' : '问使臣')),
+        !busy && h('small', null, meetingHint(consult, data.emperorView)),
         h('small', null, busy ? '可先返回，答复会记入故人记忆。' : front ? (engaged ? '本月军令已定。可以再问粮饷和战果。' : '可在下方直接选军令。主将有提议时，也可以点「依议下令」。') : '可按提示问使臣。将建议拟入国书，签发后使团才出发。'),
         front && h('section', null,
           h('nav', null, h('strong', null, '本月驻防'), front.posts.map((place, index) => h('button', { key: place,

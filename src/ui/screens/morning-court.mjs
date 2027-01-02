@@ -47,6 +47,7 @@ export function createCourtDebateScreen({
     const ministersMap = data?.courtView?.ministers || {};
     const allMinisters = Object.values(ministersMap);
     const pendingMemorials = data?.courtView?.pendingMemorials || [];
+    const urgentCount = pendingMemorials.filter(item => item.urgency === 'urgent').length;
     const routineCount = pendingMemorials.filter(delegatedOption).length;
     const governanceMode = data?.courtView?.governanceMode || 'personal';
     const delegatedMonths = Number(data?.courtView?.delegatedMonths || 0);
@@ -105,7 +106,8 @@ export function createCourtDebateScreen({
     const weeklyIds = new Set(data?.emperorView?.weeklyActions?.ids || []);
     const weeklyDone = id => weeklyIds.has(id);
     const governanceDone = weeklyDone('governance');
-    const routineNote = governanceDone ? '本周已委政，下周可改' : routineCount ? '代批 ' + routineCount + ' 份常折' : '暂无可交办的常折';
+    const routineNote = governanceDone ? '本周已委政，下周可改' : routineCount ? '仅代批眼下的 ' + routineCount + ' 份常折' : '暂无可交办的常折';
+    const standingNote = governanceDone ? '本周已办理' : '即办常折，此后每月最多两份，下周起可收回';
     function courtOrder(action, title, sfx = 'seal') {
       const plan = data.courtView.plans[action];
       return h('button', {
@@ -475,13 +477,13 @@ export function createCourtDebateScreen({
                         'button',
                         {
                           type: 'button',
-                          className: 'tm04-mini-gold-btn alert',
+                          className: 'tm04-mini-gold-btn' + (urgentCount ? ' alert' : ''),
                           onClick: () => {
                             sound('scroll', props.playSfx);
                             setCourtTab('memorials');
                           },
                         },
-                        `待批急奏 ${pendingMemorials.length} 折 ›`
+                        '待批 ' + pendingMemorials.length + ' 折' + (urgentCount ? ' · 急奏 ' + urgentCount : '') + ' ›'
                       )
                     : null,
                   h(
@@ -756,7 +758,7 @@ export function createCourtDebateScreen({
                                     { sfx: 'seal', sealText: '首辅代政' }
                                   ),
                               },
-                              h('strong', null, `本月交给${chief}「${pillarCabinet?.name || '首辅'}」全权处理`),
+                              h('strong', null, chief + '代批一次'),
                               h('small', null, routineNote)
                             ),
                             h(
@@ -776,7 +778,7 @@ export function createCourtDebateScreen({
                                   ),
                               },
                               h('strong', null, '长期委政' + chief),
-                              h('small', null, governanceDone ? '本周已办理' : '每月代行常政，最早下周收回')
+                              h('small', null, standingNote)
                             )
                           ),
 
@@ -811,7 +813,7 @@ export function createCourtDebateScreen({
                                     { sfx: 'seal', sealText: '司礼代批' }
                                   ),
                               },
-                              h('strong', null, `本月交${privy}「${pillarEunuch?.name || '掌印'}」代批`),
+                              h('strong', null, privy + '代批一次'),
                               h('small', null, routineNote)
                             ),
                             h(
@@ -831,7 +833,7 @@ export function createCourtDebateScreen({
                                   ),
                               },
                               h('strong', null, '长期交' + privy + '代批'),
-                              h('small', null, governanceDone ? '本周已办理' : '每月代行常政，最早下周收回')
+                              h('small', null, standingNote)
                             )
                           ),
 

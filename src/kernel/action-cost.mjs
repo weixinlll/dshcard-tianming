@@ -56,9 +56,10 @@ export function actionPrice(intent = {}, emperor = {}) {
 export function meetingHint(intent, emperor) {
   const { cost, used, renew, blocked } = actionPrice(intent, emperor);
   if (blocked) return blocked;
+  if (cost > availableEnergy(emperor)) return '本周精力已用尽，安寝后再谈';
+  if (used == null) return '此项 ' + cost + ' 点';
   if (renew) return '续谈 1 点，含两次追问';
   if (!cost) return '追问 0 点 · 还可问 ' + (3 - used % 3) + ' 次';
-  if (used == null) return '此项 1 点';
   return '会谈 1 点，含两次追问' + (emperor.energy === 1 ? ' · 问完可留议，下周再批' : '');
 }
 

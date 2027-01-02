@@ -51,7 +51,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         ? '初次登基？点「新手入门」跟着走一遍问策、批折和月报。' : '退朝后下周再开朝会。可先查账、召见或批折。',
       [AFTER_COURT]: '第' + week + '周 · ' + (week === 4 ? '安寝后呈上本月奏报' : '安寝可恢复精力，推进到下一周'),
       [MEMORIAL_DESK]: count ? '待批 ' + count + ' 折 · ' + lead : '本月已阅毕，可回宫安排行程',
-      [FRONTIER_WAR]: '点城镇比较守城、屯田和探哨。问策耗 1 点精力，核准后才下令。',
+      [FRONTIER_WAR]: '点城镇比较守城、屯田和探哨。可先问主将，核准后才下令。',
       [PLUM_REFORM]: '欠饷 ' + arrears + ' 万两 · ' + lead,
       [JINYIWEI_WEB]: (data.meta.scenarioId === 'song_1140' ? '亲事官已派 ' : '缇骑已派 ') + (data.espionageView?.agentsActive || 0) + ' 人 · ' + lead,
     };
@@ -73,7 +73,7 @@ export function createPlayGuide(React, ImperialScrollModal, audio) {
         h('b', { style: { color: data.emperorView.energy <= 1 ? '#ffb29b' : '#f3d59d', whiteSpace: 'nowrap' },
           title: '会谈 1 点含两次追问，批折或出行各花 1 点。安寝恢复精力。' },
           '精力 ' + data.emperorView.energy + '/' + data.emperorView.maxEnergy,
-          h('em', { className: 'tm-guide-energy-note', style: { fontStyle: 'normal' } }, ' · 每事 1 点')),
+          h('em', { className: 'tm-guide-energy-note', style: { fontStyle: 'normal' } }, ' · 安寝回满')),
         data.emperorView.energy === 0 && screen !== AFTER_COURT && !data.emperorView.activeScene &&
           h('button', { type: 'button', 'data-teach': 'rest', onClick: () => onNavigate(AFTER_COURT) }, '回宫安寝'),
         h('span', null, data.chapter?.due && screen === COURT_DEBATE ? data.chapter.topic : hints[screen] || lead),
