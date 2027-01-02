@@ -960,7 +960,7 @@ export const CourtBureaucracyModule = Object.freeze({
         const delegate = court.ministers[holderId];
         const resolvedTitles = op.decisions.map(item => item.title);
         const report = { turn: state.meta.turn, delegateId: holderId, delegateName: delegate.name,
-          factionId: delegate.factionId, decisions: structuredClone(op.decisions) };
+          factionId: delegate.factionId ?? null, decisions: structuredClone(op.decisions) };
         court.delegationHistory = [...(court.delegationHistory || []), report].slice(-24);
 
         if (delegate) {
@@ -995,7 +995,7 @@ export const CourtBureaucracyModule = Object.freeze({
                 resolvedCount: resolvedTitles.length,
                 resolvedTitles,
                 decisions: report.decisions,
-                delegatedMonths: court.delegatedMonths,
+                delegatedMonths: court.delegatedMonths ?? 0,
               },
             },
           ],

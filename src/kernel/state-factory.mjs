@@ -137,6 +137,8 @@ export function createInitialWorldState(overrides = {}) {
       aiConfig: mergedAiConfig,
     },
     court: {
+      governanceMode: 'personal',
+      delegatedMonths: 0,
       cabinetVsEunuchBalance: 50,
       offices: {
         grand_secretary: 'm_han_kuang',

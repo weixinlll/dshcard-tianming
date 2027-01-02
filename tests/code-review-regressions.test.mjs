@@ -282,6 +282,26 @@ test('廷议选一案，跨入口合办遇重复时整笔退回，异镇仍可�
   assert.equal(state.military.courierQueue.length, 2);
 });
 
+test('崇祯首周代批保留急奏，旧档与新档的回执和投影均可写入酒馆', async () => {
+  const { gameModeSpec: game } = createGameModeController();
+  for (const [mode, permanent] of [['chancellor', false], ['eunuch', true]]) {
+    const { state } = await game.create({ input: { mode: 'historical', scenarioId: 'ming_1627_chongzhen' } });
+    if (!permanent) {
+      delete state.court.governanceMode;
+      delete state.court.delegatedMonths;
+    }
+    const step = await game.advance({ state, input: {
+      kind: 'DELEGATE_COURT_GOVERNANCE', payload: { mode, permanent, handlePendingNow: true },
+    } });
+    const view = game.project({ state: step.state });
+    assert.deepEqual({ ...step, view }, JSON.parse(JSON.stringify({ ...step, view })));
+    assert.equal(step.state.emperor.energy, state.emperor.energy - 1);
+    assert.equal(step.state.court.pendingMemorials.length, 1);
+    assert.match(step.state.court.pendingMemorials[0].title, /九边积欠/);
+    if (permanent) assert.equal(step.state.court.delegatedMonths, 1);
+  }
+});
+
 test('委政保留御前回奏，空折不能领代批收益', async () => {
   const engine = createTianmingEngine();
   const state = engine.createScenarioGame({ mode: 'historical', scenarioId: 'ming_1542_jiajing', seed: 33 });

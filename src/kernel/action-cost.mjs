@@ -65,7 +65,7 @@ export function meetingHint(intent, emperor) {
 export function nextMeeting(intent, emperor, price) {
   const { kind, payload = {} } = intent;
   if (price.key) return { ...emperor.meeting, dayNumber: emperor.dayNumber, key: price.key, used: price.used + 1,
-    consortId: kind === 'SCENE_INTERACT' ? emperor.meeting?.consortId : null };
+    consortId: kind === 'SCENE_INTERACT' ? emperor.meeting?.consortId ?? null : null };
   const visit = kind === 'HAREM_CHAMBER_INTIMATE' && !isOvernight(intent) &&
     !['gift', 'promote', 'cold_palace', 'pardon', 'petition', 'answer'].includes(payload.action);
   const scene = emperor.activeScene;
