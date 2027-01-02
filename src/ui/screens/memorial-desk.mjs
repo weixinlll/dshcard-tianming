@@ -36,7 +36,7 @@ export function createMemorialDeskScreen({
         personal && h('small', null, '手书可写折中批法或对应拨款，留批语则原折留中。'),
         h('textarea', {
           className: 'tm02-ai-textarea', value: text, maxLength: 320, disabled: props.busy,
-          placeholder: '写下要办的事、银两和期限，可先请六科预核。',
+          placeholder: personal ? '写折中批法，如「半额试办」' : '如「发内帑一万两」。点六科预核可先看影响。',
           'aria-label': '御笔手写朱批或圣旨', onChange: e => setText(e.target.value),
         }),
         preview?.text === text && preview.revision === props.data.meta.actionRevision && h('small', { role: 'status' }, '预核 · ' + preview.note),

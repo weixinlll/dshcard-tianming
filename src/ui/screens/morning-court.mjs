@@ -1101,7 +1101,7 @@ export function createCourtDebateScreen({
                                 className: 'tm04-edict-input', maxLength: 320,
                                 value: customEdict,
                                 disabled: busy,
-                                placeholder: '留空则颁行所选方案',
+                                placeholder: '如「减税」。留空则核对所选方案',
                                 'aria-label': '另拟手旨',
                                 onChange: e => setCustomEdict(e.target.value),
                                 onKeyDown: e => {
@@ -1113,7 +1113,7 @@ export function createCourtDebateScreen({
                                 { className: 'tm04-preview-line' },
                                 previewNote
                                   ? `预核回执：${previewNote}`
-                                  : customEdict.trim() ? '依手旨另办' : chosenBlocked || '用印后交' + (handler?.name || chief) + '奉行'
+                                  : customEdict.trim() ? '只核对手旨，确认后生效' : chosenBlocked || '用印后交' + (handler?.name || chief) + '奉行'
                               )
                             ),
 
@@ -1127,10 +1127,10 @@ export function createCourtDebateScreen({
                                   className: 'tm04-seal-submit',
                                   disabled: busy || (!customEdict.trim() && !!chosenBlocked),
                                   onClick: handlePromulgate,
-                                  title: '钤盖御宝颁降圣旨',
+                                  title: customEdict.trim() ? '核对手旨的实际影响' : '核对所选方案',
                                 },
-                                h('span', null, '用宝'),
-                                h('span', null, '颁诏')
+                                h('span', null, '核对'),
+                                h('span', null, customEdict.trim() ? '手旨' : '用印')
                               )
                             )
                           )

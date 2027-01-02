@@ -282,6 +282,34 @@ test('廷议选一案，跨入口合办遇重复时整笔退回，异镇仍可�
   assert.equal(state.military.courierQueue.length, 2);
 });
 
+test('手旨撤销、减免与禁令不反向执行，混写撤销时整旨退回，改写后仍可核准', async () => {
+  const { gameModeSpec: game, previewFreeformFromProjection } = createGameModeController();
+  const { state } = await game.create({ input: { mode: 'historical', scenarioId: 'ming_1627_chongzhen' } });
+  const view = game.project({ state });
+  const memorialId = state.court.pendingMemorials[0].id;
+  const preview = text => previewFreeformFromProjection(view, text, memorialId);
+  for (const text of ['取消加派', '免除加派', '减少加派', '加派援军', '废除考成法', '撤销清丈，发内帑一万两',
+    '严禁加派', '莫要给周奎下狱', '是否恢复加税？', '反对开海', '不得行考成法，重开考成法']) {
+    const plan = preview(text);
+    assert.ok(plan.blocked, text);
+    assert.equal(plan.planId, null);
+    assert.deepEqual(plan.ops, []);
+  }
+  assert.match(preview('取消加派').summary, /户部/);
+  assert.match(preview('废除考成法').summary, /废止国策/);
+  assert.equal(preview('解除海禁').ops[0].policy, 'licensed_trade');
+  assert.equal(preview('加税').ops[0].value, 60);
+  const planId = preview('减税宽农').planId;
+  const issue = text => game.advance({ state, input: { kind: 'FREEFORM_EDICT', payload: { text, memorialId, planId } } });
+  await assert.rejects(issue('取消加派'), /户部/);
+  assert.equal(state.court.pendingMemorials.length, 3);
+  assert.equal(state.emperor.energy, 6);
+  const approved = await issue('减税宽农');
+  assert.equal(approved.state.fiscal.levers.landTaxRate, 40);
+  assert.equal(approved.state.court.pendingMemorials.some(m => m.id === memorialId), false);
+  assert.equal(approved.state.emperor.energy, 5);
+});
+
 test('崇祯首周代批保留急奏，旧档与新档的回执和投影均可写入酒馆', async () => {
   const { gameModeSpec: game } = createGameModeController();
   for (const [mode, permanent] of [['chancellor', false], ['eunuch', true]]) {

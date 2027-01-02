@@ -195,7 +195,8 @@ export function createOrderReview(React, Modal) {
       return () => window.removeEventListener('keydown', dismiss);
     }, [onFinish]);
     return h(Modal, {
-      open: true, title, confirmAction: 'review', badgeText: request.energy ? '确认耗 ' + request.energy + ' 精力' : '尚未执行', sealText: '恭请圣裁', primaryLabel: '返回再想想',
+      open: true, title, confirmAction: 'review', badgeText: request.energy ? (confirm ? '确认' : '留批语') + '耗 ' + request.energy + ' 精力' : '尚未执行', sealText: '恭请圣裁',
+      primaryLabel: note ? '返回修改' : '返回再想想',
       onClose: () => onFinish(false),
       extraAction: h(React.Fragment, null,
         note && h('button', { type: 'button', className: 'tm-plain-btn', onClick: () => onFinish('note') }, note),

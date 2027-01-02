@@ -3,6 +3,11 @@ import { orderTerms, personalMemorial } from '../kernel/order-terms.mjs';
 
 const DIGITS = '零一二三四五六七八九';
 const UNITS = { 十: 10, 百: 100, 千: 1000 };
+const REFORM_TERMS = [
+  [/考成|磨勘法/, 'kaocheng'],
+  [/清丈|丈量田亩/, 'land_survey'],
+  [/红夷|火器|大炮|床弩|佛郎机/, 'red_barbarian_cannon'],
+];
 
 function chineseSection(text) {
   if (!text) return 0;
@@ -63,6 +68,13 @@ function assignmentPlan(memorial, clause) {
   return { ops: option.ops, optionId: option.id, label: option.label };
 }
 
+function ordersTaxIncrease(clause) {
+  // Mentions like “减少加派” and “加派援军” are not orders to raise taxes.
+  const order = clause.replace(/\s/g, '')
+    .replace(/^(?:朕|准予|准|着|令|命|户部|即刻|即日|照准|决定|实行|继续|恢复|再次|重启|加紧|严行|田赋|再|请)+/, '');
+  return /^(?:加派(?:田赋|钱粮|税银?|军饷|辽饷|银两)?|加税|催科)(?:以?济边|以?充军饷)?$/.test(order);
+}
+
 function affirmativeClause(clause, view) {
   const ops = [];
   const ministers = Object.values(view.courtView?.ministers || {}).filter(m => m.name && clause.includes(m.name));
@@ -91,7 +103,7 @@ function affirmativeClause(clause, view) {
   } else if (/拨银|万两|千两|\d+两|两银|太仓拨/.test(clause)) {
     return { reason: '请写明银库、金额与用途' };
   }
-  for (const [pattern, reformId] of [[/考成|磨勘法/, 'kaocheng'], [/清丈|丈量田亩/, 'land_survey'], [/红夷|火器|大炮|床弩|佛郎机/, 'red_barbarian_cannon']]) {
+  for (const [pattern, reformId] of REFORM_TERMS) {
     if (!pattern.test(clause)) continue;
     if (!view.fiscalView?.reforms || !Number.isFinite(view.fiscalView.reformPrices?.[reformId] ?? view.fiscalView.reformLaunchCost)) {
       return { reason: '缺少国策进度或开办费用，待核验' };
@@ -119,6 +131,9 @@ function affirmativeClause(clause, view) {
   const raise = /加派|加税|催科/.test(clause);
   if (lower || raise) {
     if ((lower && raise) || /[0-9一二三四五六七八九十成档%]/.test(clause)) return { reason: '请在户部指定田赋档位，手旨每次只调十档' };
+    if (raise && !ordersTaxIncrease(clause)) {
+      return { reason: '请到户部核对田赋。若要提高十档，请写「加税」' };
+    }
     const rate = view.fiscalView?.levers?.landTaxRate;
     if (!Number.isFinite(rate)) return { reason: '缺少田赋档位，待户部核验' };
     const value = lower ? Math.max(10, rate - 10) : Math.min(90, rate + 10);
@@ -140,10 +155,23 @@ function affirmativeClause(clause, view) {
   return ops.length ? { ops } : { reason: '未识别可执行事项，请改写或仅留批语' };
 }
 
+function revocationReason(text) {
+  if (/加派|加税|催科|田赋|征税|减税/.test(text)) {
+    return '请到户部核对原税档，再调整田赋。手旨「减税」下调十档，「加税」上调十档';
+  }
+  if (REFORM_TERMS.some(([pattern]) => pattern.test(text))) {
+    return '手旨暂不能废止国策。可先查阅国策进度，或仅留批语';
+  }
+  return '手旨暂不能撤销已办事项。请另写要执行的政令，或仅留批语';
+}
+
 function classifyClause(text) {
   if (/若|如若|如果|倘|一旦|待.+再|除非|否则|下月|下周|明日|来月|月底|来年|日后|限期|[一二三四五六七八九十\d]+[日月周年]|之前|之后|再议|酌情/.test(text)) return '附条件';
   if (/[?？]|可否|能否|如何|何如|是否|几何|多少|何时|有何|请问|吗$|否$|么$/.test(text)) return '询问';
-  if (/不|勿|毋|禁(?!海)|莫要|切忌|严禁|暂停|且慢|暂缓|暂免|驳回|否决|停止|维持|无须|无需|休要|禁止|免予/.test(text.replaceAll('海禁', ''))) return '禁止';
+  if (/不|勿|毋|禁(?!海)|莫|切忌|严禁|暂停|且慢|暂缓|暂免|驳回|否决|停止|维持|无须|无需|休要|免予|反对|拒绝|以免|避免/.test(text.replace(/海禁|弛禁/g, ''))) return '禁止';
+  // Revoking an earlier order needs its original terms. Never treat its subject as a new order.
+  if (/取消|取缔|撤|废|罢[止免黜]|停[征办用发]|叫停|中止|终止|免[除去征]|豁免|减免|缓征/.test(text) ||
+      /(?:减少|削减|减轻|[罢停免])(?:加派|加税|催科|考成|清丈|征收)/.test(text)) return '撤销';
   return '准行';
 }
 
@@ -160,15 +188,16 @@ export function edictPlan(text, view, memorialId = null) {
     .split(/[,，。；;！!\n]|(?<=[?？])/).map(t => t.trim()).filter(Boolean);
   for (const fragment of fragments) {
     const clause = fragment.replace(/^(并且|并|另|又|再者)/, '').trim();
-    const kind = personalMemorial(memorial) && clause === '暂缓' ? '准行' : classifyClause(clause);
+    const kind = personalMemorial(memorial) && clause === '暂缓' ? '准行' : classifyClause(clause.replace(/\s/g, ''));
     if (/[「」『』“”"]/.test(clause)) issues.push('引文请仅留批语，执行指令请另行写明');
     if (kind !== '准行') {
       clauses.push({ kind, text: fragment });
       if (kind === '附条件') issues.push('请先明确条件和期限，再另行颁旨');
+      if (kind === '撤销') issues.push(revocationReason(clause));
       continue;
     }
     const plan = personalMemorial(memorial) ? assignmentPlan(memorial, clause) : affirmativeClause(clause, view || {});
-    clauses.push({ kind: plan.reason ? '待澄清' : kind, text: fragment, label: plan.label });
+    clauses.push({ kind: plan.reason ? '待澄清' : kind, text: fragment, ...(plan.label && { label: plan.label }) });
     if (plan.reason) issues.push(plan.reason);
     if (plan.optionId) {
       if (optionId) issues.push('一折只能采用一种批法');
@@ -182,7 +211,9 @@ export function edictPlan(text, view, memorialId = null) {
   if ((ops.length || optionId) && clauses.some(part => part.kind === '询问')) issues.push('请将问句和政令分开');
   if (clauses.some(c => c.kind === '禁止' && (
     (/内帑|内库|发帑/.test(c.text) && ops.some(o => o.type === 'TRANSFER_INNER_TREASURY')) ||
-    (/加派|加税/.test(c.text) && ops.some(o => o.type === 'ADJUST_FISCAL_LEVER' && o.value > view.fiscalView.levers.landTaxRate)) ||
+    (/加派|加税|催科/.test(c.text) && ops.some(o => o.type === 'ADJUST_FISCAL_LEVER' && o.value > view.fiscalView.levers.landTaxRate)) ||
+    (/减税|轻徭薄赋|宽农|蠲免/.test(c.text) && ops.some(o => o.type === 'ADJUST_FISCAL_LEVER' && o.value < view.fiscalView.levers.landTaxRate)) ||
+    REFORM_TERMS.some(([pattern, id]) => pattern.test(c.text) && ops.some(o => o.reformId === id)) ||
     (/议和|休兵/.test(c.text) && ops.some(o => o.type === 'SIGN_FRONTIER_TRUCE')) ||
     (/开海|通商/.test(c.text) && ops.some(o => o.policy === 'licensed_trade')) ||
     (/下狱|申饬|革职|罢官/.test(c.text) && ops.some(o => o.type === 'PUNISH_MINISTER'))
@@ -193,7 +224,7 @@ export function edictPlan(text, view, memorialId = null) {
   const parts = clauses.map(c => c.kind + '「' + c.text + '」' + (c.label || ''));
   const summary = [...parts, blocked || effect.effect, !blocked && (memorial ? '用印后归档' + memorial.title : '用印时复核')].filter(Boolean).join('。');
   const version = view?.meta?.actionRevision || 0;
-  const planId = !blocked && computeStateHash({ raw, memorialId, optionId, ops, summary, version,
+  const planId = blocked ? null : computeStateHash({ raw, memorialId, optionId, ops, summary, version,
     reign: view?.meta?.reignId || view?.meta?.seed, turn: view?.meta?.turn, week: view?.emperorView?.weeklyActions?.key,
     inner: view?.fiscalView?.innerTreasury, debt: view?.fiscalView?.arrearsReported });
   return { ops: blocked ? [] : ops, optionId, planId, clauses, blocked, summary, status: blocked ? '待澄清' : '待核验' };
