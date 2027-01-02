@@ -706,8 +706,8 @@ function restoreCourt(state, id) {
 }
 
 // Campaign identity belongs to the save, independently of the simulation seed.
-export function beginReign(input) {
-  const state = buildScenarioWorldState(input);
+export function beginReign(input, createScenario = buildScenarioWorldState) {
+  const state = createScenario(input);
   state.meta.reignId = globalThis.crypto.randomUUID().replaceAll('-', '').slice(0, 16);
   return state;
 }

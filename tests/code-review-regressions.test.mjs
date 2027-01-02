@@ -909,6 +909,32 @@ test('自定义遴选接入固定人物代理，并生成可追踪的首任请�
   assert.equal(personaCalls.at(-1).id, 'persona.m_exam_001');
 });
 
+test('旧档续用原人物会话，同种子新局及酒馆移交的开局分别建立会话', async () => {
+  const { gameModeSpec: mode } = createGameModeController({ useConversation: true });
+  const input = { mode: 'historical', scenarioId: 'ming_1627_chongzhen', seed: 123 };
+  const old = await mode.create({ input });
+  delete old.state.meta.reignId;
+  const fresh = await mode.create({ input });
+  const handoff = await mode.handoff.initialize({ snapshot: { payload: input } });
+  assert.match(handoff.state.meta.reignId, /^[a-f\d]{16}$/);
+  assert.notEqual(handoff.state.meta.reignId, fresh.state.meta.reignId);
+  const sessions = [];
+  const ask = state => mode.advance({
+    gameId: 'continued', state,
+    input: { kind: 'AUDIENCE_SPEAK', payload: { subjectId: 'c_empress_zhou', subjectKind: 'consort', text: '家书如何回？' } },
+    agent: async args => {
+      if (args.conversation) sessions.push(args.id);
+      return { text: '臣妾会亲笔回信，劝家中莫以国事相求。' };
+    },
+  });
+  const resumed = await ask(old.state);
+  await ask(structuredClone(resumed.state));
+  await ask(fresh.state);
+  await ask(handoff.state);
+  const id = 'persona.c_empress_zhou';
+  assert.deepEqual(sessions, [id, id, id + '.' + fresh.state.meta.reignId, id + '.' + handoff.state.meta.reignId]);
+});
+
 test('人物决策由独立成员准备，只有本人的常驻答话被采纳', async () => {
   const { gameModeSpec: mode } = createGameModeController({
     useConversation: true, adviserMembers: new Set(['tm-deliberation']),

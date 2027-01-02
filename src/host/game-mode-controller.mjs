@@ -223,7 +223,7 @@ export function createGameModeController({
     version: 1,
 
     async create({ input }) {
-      const state = beginReign(input);
+      const state = beginReign(input, engine.createScenarioGame);
       return { state };
     },
 
@@ -307,8 +307,10 @@ export function createGameModeController({
               throw signal.reason || Object.assign(new Error('操作已中止'), { name: 'AbortError' });
             }
 
-            const reignId = state.meta.reignId || 'legacy.' + state.meta.scenarioId + '.' + state.meta.seed;
-            const sessionId = callArgs?.conversation ? callArgs.id + '.' + reignId : callArgs?.id;
+            // Saves from before per-reign IDs keep their existing Tavern checkpoint keys.
+            const sessionId = callArgs?.conversation && state.meta.reignId
+              ? callArgs.id + '.' + state.meta.reignId
+              : callArgs?.id;
             const safeId = normalizeDshAgentId(
               sessionId,
               callArgs?.conversation ? 'persona' : 'logic'
@@ -487,7 +489,7 @@ export function createGameModeController({
       },
       async initialize({ snapshot }) {
         const payload = snapshot?.payload || null;
-        const state = engine.createScenarioGame(payload);
+        const { state } = await gameModeSpec.create({ input: payload });
         return {
           state,
           events: [],
