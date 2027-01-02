@@ -307,6 +307,7 @@ test('手旨撤销、减免与禁令不反向执行，混写撤销时整旨退�
   assert.equal(state.emperor.energy, 6);
   const approved = await issue('减税宽农');
   assert.equal(approved.state.fiscal.levers.landTaxRate, 40);
+  assert.match(approved.state.chronicle.latestDecreeOutcome.narrative, /田赋档位 50 → 40/);
   assert.equal(approved.state.court.pendingMemorials.some(m => m.id === memorialId), false);
   assert.equal(approved.state.emperor.energy, 5);
 });

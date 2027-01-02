@@ -211,9 +211,10 @@ export async function issueEdict({ engine, workingState, payload, gameId, agent,
     if (followUp) archive.push({ type: 'INJECT_EMERGENT_MEMORIAL', memorial: followUp });
     const actual = result.receipts.filter(r => r.op.type !== 'UPDATE_NPC_MEMORY').map(r => r.summary).filter(Boolean);
     outcome = {
-      ...resolved.outcome, effectsSummary: actual, followUpMemorialTitle: followUp?.title || null,
+      ...resolved.outcome, kind: 'signed_edict', effectsSummary: actual, followUpMemorialTitle: followUp?.title || null,
       headline: memorial ? '已批红 · ' + memorial.title : '手旨已办 · ' + text.slice(0, 22),
-      narrative: actual.join('。') + (followUp ? '。续议已另呈御案，候旨。' : '。'),
+      outcomeTier: followUp ? '原旨已办 · 续折待批' : '已用印',
+      narrative: actual.join('。') + '。',
       courtReaction: resolved.twistOps.length ? null : resolved.outcome?.courtReaction,
     };
   }

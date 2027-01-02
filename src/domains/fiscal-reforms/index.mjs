@@ -1,4 +1,5 @@
 import { collectShare } from '../../kernel/reign-finance.mjs';
+import { LEVER_LABELS } from '../../kernel/order-terms.mjs';
 import { budgetInputs, monthlyBudget } from '../../kernel/monthly-budget.mjs';
 import { MISSION_META } from '../../data/mission-terms.mjs';
 import {
@@ -138,7 +139,7 @@ export const FiscalReformsModule = Object.freeze({
         if (typeof op.value !== 'number' || op.value < 0 || op.value > 100) {
           return { ok: false, code: 'OUT_OF_RANGE', reason: '算珠刻度须在 0~100 之间' };
         }
-        return { ok: true, summary: `调整度支拨杆 ${op.lever} 至 ${op.value}` };
+        return { ok: true, summary: `调整${LEVER_LABELS[op.lever]}至 ${op.value} 档` };
       },
       apply(state, op) {
         const fiscal = structuredClone(state.fiscal);
@@ -146,7 +147,7 @@ export const FiscalReformsModule = Object.freeze({
         fiscal.levers[op.lever] = clamp100(Math.round(op.value));
         return {
           slicePatches: { fiscal },
-          summary: `户部度支 ${op.lever}: ${before} -> ${fiscal.levers[op.lever]}`,
+          summary: `${LEVER_LABELS[op.lever]}档位 ${before} → ${fiscal.levers[op.lever]}，月末按新档结算`,
           previewImpact: { lever: op.lever, before, after: fiscal.levers[op.lever] },
           events: [
             {
@@ -173,7 +174,7 @@ export const FiscalReformsModule = Object.freeze({
             reason: `御用内帑现银不足（仅余 ${state.fiscal.innerTreasury} 两）`,
           };
         }
-        return { ok: true, summary: `自御用内帑拨银 ${amount} 两充入户部太仓` };
+        return { ok: true, summary: `拨内帑银 ${amount} 两，先偿欠饷，余款入太仓` };
       },
       apply(state, op) {
         const fiscal = structuredClone(state.fiscal);
@@ -186,7 +187,7 @@ export const FiscalReformsModule = Object.freeze({
 
         return {
           slicePatches: { fiscal },
-          summary: `发内帑银 ${amount} 两入太仓（清偿积欠 ${debtPaid} 两，入库 ${amount - debtPaid} 两）`,
+          summary: `内帑支出 ${amount} 两，偿欠 ${debtPaid} 两，余 ${amount - debtPaid} 两入太仓`,
           previewImpact: { innerTreasuryDelta: -amount, debtPaid },
           events: [
             {

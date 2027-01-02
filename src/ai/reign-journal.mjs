@@ -170,7 +170,9 @@ export function recordReignAction(before, result, kind, payload) {
     ...(memorial?.category && memorialSubjectId(memorial) && { memorialId: memorial.id }),
     question: String(question || '').slice(0, 800),
     replies: replies.slice(0, 4).map(item => ({ speaker: item.speaker || '廷臣', text: String(item.text).slice(0, 1200) })),
-    narrative: outcome?.narrative || '', decision: scene?.worldEffectsSummary?.join(' · ') || outcome?.effectsSummary || court?.effectsSummary?.join(' · ') ||
+    narrative: outcome?.narrative || '',
+    decision: outcome?.kind === 'signed_edict' ? outcome.followUpMemorialTitle || '' :
+      scene?.worldEffectsSummary?.join(' · ') || outcome?.effectsSummary || court?.effectsSummary?.join(' · ') ||
       (option && option.label) || (counsel && counsel.suggestion.label) || '',
     lineIds: lines.map(line => line.id),
   };

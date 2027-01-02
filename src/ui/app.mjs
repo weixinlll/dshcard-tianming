@@ -969,7 +969,7 @@ export function createTianmingUi({
                     handleNavigate(V4_SCREENS.MEMORIAL_DESK, { memorialId: target?.id });
                   },
                 },
-                '径赴御案阅续折'
+                '去御案看续折'
               )
             : navFocus?.returnWar && h('button', {
                 type: 'button', className: 'tm-lacquer-btn',
@@ -988,7 +988,7 @@ export function createTianmingUi({
               'div',
               { style: { display: 'flex', flexDirection: 'column', gap: '10px', fontSize: '14px', lineHeight: 1.8 } },
               activeOutcomeModal.narrative ? h('p', { style: { margin: 0, whiteSpace: 'pre-line' } }, activeOutcomeModal.narrative) : null,
-              activeOutcomeModal.effectsSummary && activeOutcomeModal.source !== 'assignment'
+              activeOutcomeModal.effectsSummary && activeOutcomeModal.source !== 'assignment' && activeOutcomeModal.kind !== 'signed_edict'
                 ? h('div', { className: 'tm-rescript-quote', style: { margin: 0 } }, activeOutcomeModal.effectsSummary)
                 : null,
               activeOutcomeModal.changes?.length > 0
@@ -1009,7 +1009,7 @@ export function createTianmingUi({
                 ? h(
                     'div',
                     { style: { fontSize: '12.5px', color: 'var(--tm-cinnabar)', fontWeight: 700 } },
-                    `【连锁急递】新折已呈御案：${activeOutcomeModal.followUpMemorialTitle}`
+                    '待你亲批　' + activeOutcomeModal.followUpMemorialTitle
                   )
                 : null
             )
